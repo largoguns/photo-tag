@@ -1,0 +1,33 @@
+{% load i18n %}
+{# Event, date or location suggested from similar photos (spec 5.18). Each one posts an ordinary proposal. #}
+{% if suggestions %}
+<div class="suggestions stack">
+  <h3 class="small-title">{% translate "Sugerencias por fotos parecidas" %}</h3>
+  <ul class="scene-suggestions">
+    {% for suggestion in suggestions %}
+    <li>
+      <form method="post" action="{{ action }}" hx-post="{{ action }}">
+        {% csrf_token %}<input type="hidden" name="panel" value="{{ field }}">
+        {% if field == "event" %}
+        <input type="hidden" name="event_type" value="{{ suggestion.event_type.pk }}">
+        <input type="hidden" name="description" value="{{ suggestion.description }}">
+        {% elif field == "date" %}
+        <input type="hidden" name="precision" value="{{ suggestion.precision }}">
+        <input type="hidden" name="year" value="{{ suggestion.year }}">
+        {% else %}
+        <input type="hidden" name="location" value="{{ suggestion.location.name }}">
+        {% endif %}
+        <button type="submit" class="scene-suggestion{% if suggestion.strong %} strong{% endif %}">
+          {% if suggestion.reference %}<img src="{% url 'photo_image' suggestion.reference.pk 400 %}?v={{ suggestion.reference.image_version }}" alt="" loading="lazy">{% endif %}
+          <span class="scene-suggestion-text">
+            <span class="scene-suggestion-value">{% blocktranslate with value=suggestion.text %}¿{{ value }}?{% endblocktranslate %}</span>
+            <span class="muted">{{ suggestion.label }}{% if suggestion.reason_label %} · {{ suggestion.reason_label }}{% endif %}</span>
+          </span>
+        </button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="hint muted">{% if user.is_catalog_admin %}{% translate "Pulsar una sugerencia la guarda directamente." %}{% else %}{% translate "Pulsar una sugerencia crea una propuesta con tu voto; la deciden los votos." %}{% endif %}</p>
+</div>
+{% endif %}

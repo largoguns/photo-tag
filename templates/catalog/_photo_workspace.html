@@ -210,6 +210,8 @@
       <div class="panel-body stack">
         {% if photo.event_type %}<p>{% translate "Aceptado:" %} <strong>{{ photo.event_type }}</strong>{% if photo.event_description %} — {{ photo.event_description }}{% endif %}</p>{% endif %}
         {% if event_proposals %}<ul class="proposals">{% for proposal in event_proposals %}{% include "catalog/_proposal.html" with face=None panel="event" %}{% endfor %}</ul>{% endif %}
+        {% url 'propose_event' photo.pk as propose_event_url %}
+        {% include "catalog/_field_suggestions.html" with suggestions=event_suggestions field="event" action=propose_event_url %}
         <form method="post" class="stack" action="{% url 'propose_event' photo.pk %}" hx-post="{% url 'propose_event' photo.pk %}">
           {% csrf_token %}<input type="hidden" name="panel" value="event">
           <div class="field">
@@ -242,6 +244,8 @@
       <div class="panel-body stack">
         {% if photo.date_value %}<p>{% translate "Aceptada:" %} <strong>{{ photo.date_label }}</strong></p>{% endif %}
         {% if date_proposals %}<ul class="proposals">{% for proposal in date_proposals %}{% include "catalog/_proposal.html" with face=None panel="date" %}{% endfor %}</ul>{% endif %}
+        {% url 'propose_date' photo.pk as propose_date_url %}
+        {% include "catalog/_field_suggestions.html" with suggestions=date_suggestions field="date" action=propose_date_url %}
         <form method="post" class="stack date-form" action="{% url 'propose_date' photo.pk %}" hx-post="{% url 'propose_date' photo.pk %}">
           {% csrf_token %}<input type="hidden" name="panel" value="date">
           <div class="field">
@@ -272,6 +276,8 @@
       <div class="panel-body stack">
         {% if photo.location %}<p>{% translate "Aceptada:" %} <strong>{{ photo.location }}</strong></p>{% endif %}
         {% if location_proposals %}<ul class="proposals">{% for proposal in location_proposals %}{% include "catalog/_proposal.html" with face=None panel="location" %}{% endfor %}</ul>{% endif %}
+        {% url 'propose_location' photo.pk as propose_location_url %}
+        {% include "catalog/_field_suggestions.html" with suggestions=location_suggestions field="location" action=propose_location_url %}
         <form method="post" class="inline-form" action="{% url 'propose_location' photo.pk %}" hx-post="{% url 'propose_location' photo.pk %}">
           {% csrf_token %}<input type="hidden" name="panel" value="location">
           <label for="location-name">{% if not photo.location and not location_proposals %}{% translate "¿Dónde se hizo?" %}{% elif user.is_catalog_admin %}{% translate "Cambiar la ubicación" %}{% else %}{% translate "Proponer otra ubicación" %}{% endif %}</label>
