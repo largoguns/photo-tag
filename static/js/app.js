@@ -433,6 +433,28 @@
     zoomAt(Math.exp(-event.deltaY * 0.0015), point.x, point.y);
   }, { passive: false });
 
+  // --- Flash messages fade out by themselves; tapping one closes it sooner -------------
+  const MESSAGE_MS = { error: 10000, warning: 10000 };
+  function scheduleMessages() {
+    document.querySelectorAll(".messages .message:not([data-dismiss])").forEach((message) => {
+      message.dataset.dismiss = "scheduled";
+      const kind = [...message.classList].find((c) => c.startsWith("message-"));
+      const close = () => {
+        if (message.classList.contains("leaving")) return;
+        message.classList.add("leaving");
+        window.setTimeout(() => {
+          const box = message.parentElement;
+          message.remove();
+          if (box && !box.children.length) box.remove();
+        }, 250);
+      };
+      window.setTimeout(close, MESSAGE_MS[kind ? kind.slice(8) : ""] || 5000);
+      message.addEventListener("click", close);
+    });
+  }
+  ready(scheduleMessages);
+  document.addEventListener("htmx:afterSettle", scheduleMessages);
+
   // --- Date proposal form ----------------------------------------------------------
   document.addEventListener("change", (event) => {
     if (!event.target.matches("[data-date-precision]")) return;

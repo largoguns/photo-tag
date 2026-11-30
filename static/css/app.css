@@ -305,7 +305,16 @@ form > div { margin-bottom: .5rem; }
 .search { display: flex; gap: .5rem; margin-bottom: var(--space); }
 .search input { flex: 1; min-width: 0; border-radius: 28px; padding-left: 1.25rem; }
 
-.messages { margin-bottom: var(--space); }
+/* Flash messages float under the top bar and fade out by themselves (app.js); tapping
+   one closes it sooner. Floating, they never push the page when they come or go. */
+.messages {
+  position: fixed; z-index: 45; top: calc(var(--top-bar-h) + .5rem); left: 50%; transform: translateX(-50%);
+  width: min(36rem, calc(100% - 2rem)); display: flex; flex-direction: column; gap: .5rem; pointer-events: none;
+}
+body:not(.has-nav) .messages { top: 1rem; }
+.messages .message { margin: 0; pointer-events: auto; cursor: pointer; box-shadow: 0 4px 16px var(--md-shadow); transition: opacity .25s ease, transform .25s ease; }
+.messages .message.leaving { opacity: 0; transform: translateY(-.5rem); }
+@media (prefers-reduced-motion: reduce) { .messages .message { transition: none; } }
 .message { padding: .75rem 1rem; border-radius: 12px; background: var(--md-primary-container); color: var(--md-on-primary-container); margin: 0 0 .5rem; }
 .message-success { background: var(--md-success-container); color: var(--md-success); }
 .message-error { background: var(--md-error-container); color: var(--md-on-error-container); }
@@ -745,7 +754,7 @@ body.has-banner { padding-bottom: calc(var(--nav-h) + 12rem); }
 .avatar-sheet-body { padding: 0 1.5rem 1rem; }
 
 /* Crop editor: the scan around the photo on a canvas, with the controls below. */
-.crop-editor { display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
+.crop-editor, .crop-main { display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
 .crop-hint { margin: 0; }
 .crop-stage { background: #111; border-radius: var(--radius); overflow: hidden; }
 .crop-canvas { display: block; width: 100%; height: clamp(320px, calc(100dvh - 22rem), 900px); touch-action: none; }
@@ -753,9 +762,42 @@ body.has-banner { padding-bottom: calc(var(--nav-h) + 12rem); }
 .crop-angle input[type="range"] { flex: 1; min-width: 0; accent-color: var(--md-primary); }
 .crop-angle output { min-width: 3.5rem; text-align: right; font-variant-numeric: tabular-nums; }
 .crop-actions { justify-content: flex-end; }
-@media (max-width: 599px) {
-  .crop-angle label { flex-basis: 100%; }
+/* Phone and tablet (no rail): the editor fits the screen, since the canvas takes every
+   touch (no page scroll over it), and the controls stay at the bottom within thumb reach:
+   straighten on one line, then reset · cancel · save. */
+body.editor-page.has-nav { padding-bottom: 0; }
+@media (max-width: 839px) {
+  body.editor-page .nav-bar { display: none; }
+}
+@media (max-width: 1023px) {
+  .crop-editor, .crop-main { gap: .5rem; }
+  .crop-hint { font-size: .85rem; }
+  .crop-canvas { height: clamp(240px, calc(100dvh - var(--top-bar-h) - 22rem - env(safe-area-inset-bottom)), 900px); }
+  .crop-controls {
+    position: sticky; bottom: 0; z-index: 5; gap: .25rem;
+    margin: 0 calc(-1 * var(--space)) calc(-1 * var(--space));
+    padding: .25rem var(--space) calc(.75rem + env(safe-area-inset-bottom));
+    background: var(--md-surface); border-top: 1px solid var(--md-outline-variant);
+  }
+  .crop-angle { gap: .25rem; }
+  .crop-angle-label, .crop-reset-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .crop-actions { flex-wrap: nowrap; }
+  .crop-actions [data-crop-reset] { flex: none; width: var(--tap); padding: 0; justify-content: center; }
+  .crop-actions [data-crop-save] { flex: 1; min-width: 0; }
+}
+/* Desktop: the scan on the left and the controls in a column on the right, always in view
+   (the wheel over the canvas zooms, so the page is not scrolled to reach them). */
+@media (min-width: 1024px) {
+  .crop-editor { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: 1.5rem; align-items: start; }
+  .crop-canvas { height: clamp(320px, calc(100dvh - var(--top-bar-h) - 15rem), 900px); }
+  .crop-controls {
+    margin: 0; position: sticky; top: calc(var(--top-bar-h) + 1rem);
+    padding: 1rem; border-radius: var(--radius); background: var(--md-surface-container-low);
+  }
   .crop-angle { flex-wrap: wrap; }
+  .crop-angle-label { flex-basis: 100%; }
+  .crop-actions { flex-direction: column-reverse; align-items: stretch; }
+  .crop-actions .button { justify-content: center; }
 }
 .crop-modes { max-width: 360px; }
 .review-scan .photo-card form { display: inline-block; padding-right: 0; }
