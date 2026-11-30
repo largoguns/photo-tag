@@ -33,6 +33,8 @@ async function findIssues(page) {
     for (const el of document.querySelectorAll("body *")) {
       const style = getComputedStyle(el);
       if (style.display === "none" || style.visibility === "hidden" || el.closest("dialog:not([open]), [hidden], .filter-bar, .visually-hidden, .skip-link, .tree-stage, .leaflet-container")) continue;
+      // Visually hidden on purpose (an accessible label clipped to nothing).
+      if (style.clip === "rect(0px, 0px, 0px, 0px)") continue;
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
       if (r.right > vw + 1 || r.left < -1) found.push(`outside viewport: ${el.tagName.toLowerCase()}.${[...el.classList].join(".")} "${(el.textContent || "").trim().slice(0, 40)}"`);
@@ -102,7 +104,8 @@ for (const variant of variants) {
     const match = html.match(/href="(\/photos\/\d+\/)"/);
     return match ? match[1] : null;
   });
-  const urls = photoLink ? [...pages, photoLink] : pages;
+  // The photo and its crop editor (spec 3.6), which must fit the screen without scrolling.
+  const urls = photoLink ? [...pages, photoLink, `${photoLink}crop/`] : pages;
   // A photo whose event, date or location panel shows suggestions from similar photos.
   const suggestedPhoto = await page.evaluate(async () => {
     const gallery = await (await fetch("/gallery/")).text();
