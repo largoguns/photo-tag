@@ -225,6 +225,14 @@ FACE_MATCH_THRESHOLD = float(env("FACE_MATCH_THRESHOLD", "0.363"))
 FACE_MATCH_STRONG = float(env("FACE_MATCH_STRONG", "0.5"))
 EMBEDDING_POLL_SECONDS = int(env("EMBEDDING_POLL_SECONDS", "60"))
 
+# Event, year and location suggestions from similar photos (MobileNetV2 scene fingerprints,
+# print features, same scan and same people). Suggestions only: values are always voted.
+SCENE_MODEL_PATH = Path(env("SCENE_MODEL_PATH", str(BASE_DIR / "models" / "mobilenetv2-7.onnx")))
+SCENE_MATCH_THRESHOLD = float(env("SCENE_MATCH_THRESHOLD", "0.5"))
+SCENE_MATCH_STRONG = float(env("SCENE_MATCH_STRONG", "0.75"))
+# Tagging several photos at once from the gallery (administrators).
+BATCH_MAX_PHOTOS = int(env("BATCH_MAX_PHOTOS", "200"))
+
 # Accounts
 SUPERADMIN_USERNAME = env("SUPERADMIN_USERNAME", "admin")
 SUPERADMIN_PASSWORD = env("SUPERADMIN_PASSWORD")

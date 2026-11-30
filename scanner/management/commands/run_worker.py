@@ -11,7 +11,7 @@ from django.db import close_old_connections
 from exporter.services import backup, export
 from notifications.services import digest
 from scanner.management.commands.process_scans import watch_inbox
-from scanner.services import deletion, embeddings, recrop, rotation, scanning
+from scanner.services import deletion, embeddings, recrop, rotation, scanning, scene
 
 logger = logging.getLogger("worker")
 
@@ -98,6 +98,13 @@ def build_scheduler():
         "interval",
         seconds=settings.EMBEDDING_POLL_SECONDS,
         id="face_embeddings",
+        **common,
+    )
+    scheduler.add_job(
+        job(scene.compute_missing),
+        "interval",
+        seconds=settings.EMBEDDING_POLL_SECONDS,
+        id="scene_fingerprints",
         **common,
     )
     scheduler.add_job(

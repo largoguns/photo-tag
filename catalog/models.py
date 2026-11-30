@@ -63,6 +63,12 @@ class PhotoQuerySet(models.QuerySet):
         return self.filter(discarded=False)
 
 
+class PhotoManager(models.Manager.from_queryset(PhotoQuerySet)):
+    def get_queryset(self):
+        # The scene fingerprint is only read by the suggestions index, never by the pages.
+        return super().get_queryset().defer("scene_embedding")
+
+
 class Photo(models.Model):
     class Status(models.TextChoices):
         PENDING = "pending", _("Pendiente")
@@ -107,6 +113,10 @@ class Photo(models.Model):
         related_name="possible_duplicates",
         verbose_name=_("posible duplicado de"),
     )
+    # Scene fingerprint (MobileNetV2, 1280 float16, L2-normalized) and what the paper print
+    # looks like (colour, tone, shape, border, size). Only used for suggestions (spec 3.7).
+    scene_embedding = models.BinaryField(null=True, blank=True, editable=False)
+    print_features = models.JSONField(null=True, blank=True, editable=False)
 
     # Accepted cataloging values (set only by the voting service).
     event_type = models.ForeignKey(
@@ -124,7 +134,7 @@ class Photo(models.Model):
     exported_at = models.DateTimeField(_("exportada en"), null=True, blank=True)
     export_path = models.CharField(max_length=255, blank=True)
 
-    objects = PhotoQuerySet.as_manager()
+    objects = PhotoManager()
 
     class Meta:
         ordering = ["id"]

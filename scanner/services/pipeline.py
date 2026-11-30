@@ -16,7 +16,16 @@ from django.utils import timezone
 
 from catalog.models import Face, FileCleanup, Photo, Scan, Upload
 from catalog.services.voting import refresh_photo_status
-from scanner.services import cropping, dedupe, embeddings, faces, images, orientation, uploads
+from scanner.services import (
+    cropping,
+    dedupe,
+    embeddings,
+    faces,
+    images,
+    orientation,
+    scene,
+    uploads,
+)
 
 logger = logging.getLogger("scanner")
 
@@ -167,8 +176,12 @@ def _create_faces(photo, detected):
 
 
 def _embed_photos(pairs):
-    """Compute missing face embeddings with the crops still in memory (after commit)."""
+    """Compute face embeddings and the scene fingerprint with the crops still in memory.
+
+    Runs after commit; whatever fails here is filled later by the worker's periodic jobs.
+    """
     for image, photo in pairs:
+        scene.fingerprint(image, photo)
         missing = photo.faces.filter(
             embedding__isnull=True, status__in=[Face.Status.ACTIVE, Face.Status.PROPOSED]
         )

@@ -351,6 +351,7 @@ def _apply(photo, scan_image):
     photo.pending_crop, photo.crop_manual = None, True
     photo.image_version += 1
     photo.phash = dedupe.dhash(image)
+    photo.scene_embedding = photo.print_features = None  # recomputed by the worker
     photo.catalog_changed_at = timezone.now()  # re-export the new crop
     photo.save(
         update_fields=[
@@ -363,6 +364,8 @@ def _apply(photo, scan_image):
             "crop_manual",
             "image_version",
             "phash",
+            "scene_embedding",
+            "print_features",
             "catalog_changed_at",
         ]
     )
