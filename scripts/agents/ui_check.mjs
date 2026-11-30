@@ -103,6 +103,21 @@ for (const variant of variants) {
     return match ? match[1] : null;
   });
   const urls = photoLink ? [...pages, photoLink] : pages;
+  // A photo whose event, date or location panel shows suggestions from similar photos.
+  const suggestedPhoto = await page.evaluate(async () => {
+    const gallery = await (await fetch("/gallery/")).text();
+    const links = [...new Set([...gallery.matchAll(/href="(\/photos\/\d+\/)"/g)].map((m) => m[1]))];
+    for (const url of links.slice(0, 40)) {
+      const html = await (await fetch(url)).text();
+      const panel = ["event", "date", "location"].find((name) => {
+        const start = html.indexOf(`id="${name}-panel"`);
+        const end = html.indexOf("</details>", start);
+        return start > 0 && html.slice(start, end).includes("scene-suggestion");
+      });
+      if (panel) return { url, panel };
+    }
+    return null;
+  });
 
   for (const width of widths) {
     await page.setViewportSize({ width, height: width < 600 ? 800 : 900 });
@@ -115,7 +130,7 @@ for (const variant of variants) {
     }
   }
   // Overlays only render when opened: capture them on a phone and a desktop width.
-  for (const width of [360, 1440]) {
+  for (const width of [360, 390, 1440]) {
     await page.setViewportSize({ width, height: width < 600 ? 800 : 900 });
     const shot = (name) => page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-overlay-${name}.png`) });
     await page.goto(`${base}/`, { waitUntil: "networkidle" });
@@ -129,7 +144,25 @@ for (const variant of variants) {
     const items = page.locator(".jitem a");
     if (await items.count() > 1) { await items.nth(0).click(); await items.nth(1).click(); }
     await shot("gallery-selection");
+    // Batch tagging (administrators, spec 5.5): bottom sheet on a phone, side panel on desktop.
+    if (await page.locator('[data-selection="tag"]').count()) {
+      await page.click('[data-selection="tag"]');
+      await page.waitForSelector("#batch-sheet[open]");
+      await page.waitForTimeout(300);
+      await shot("batch-sheet");
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: "batch-sheet", issues });
+      await page.keyboard.press("Escape");
+    }
     await page.click('[data-selection="cancel"]');
+    // Event, date and location suggested from similar photos (spec 5.18), in an open panel.
+    if (suggestedPhoto) {
+      await page.goto(`${base}${suggestedPhoto.url}?panel=${suggestedPhoto.panel}`, { waitUntil: "networkidle" });
+      await page.locator(`#${suggestedPhoto.panel}-panel`).scrollIntoViewIfNeeded();
+      await shot("photo-suggestions");
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: "photo-suggestions", issues });
+    }
     if (photoLink) {
       await page.goto(base + photoLink, { waitUntil: "networkidle" });
       // Editing has an «Ampliar» button; view mode (complete photos) opens it with a tap.

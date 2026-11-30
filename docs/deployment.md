@@ -168,7 +168,7 @@ La clave solo se usa en el primer arranque: después, la identidad del NAS queda
    | `VAPID_*` | Déjalas vacías en el primer despliegue; se configuran en el paso 6.6. |
    | `HOST_*_DIR` | Las rutas del paso 1. |
 
-   Opcionales (tienen valor por defecto): `POLL_INTERVAL_SECONDS` (60), `MIN_PHOTO_AREA_RATIO` (0.03), `FACE_SCORE_THRESHOLD` (0.7), `FACE_MATCH_THRESHOLD` (0.363), `EMBEDDING_POLL_SECONDS` (60), `EXPORT_INTERVAL_HOURS` (0 = solo exportación manual).
+   Opcionales (tienen valor por defecto): `POLL_INTERVAL_SECONDS` (60), `MIN_PHOTO_AREA_RATIO` (0.03), `FACE_SCORE_THRESHOLD` (0.7), `FACE_MATCH_THRESHOLD` (0.363), `EMBEDDING_POLL_SECONDS` (60), `SCENE_MATCH_THRESHOLD` (0.5), `SCENE_MATCH_STRONG` (0.75), `BATCH_MAX_PHOTOS` (200), `EXPORT_INTERVAL_HOURS` (0 = solo exportación manual).
 
 6. **Deploy the stack**. La primera vez tarda varios minutos: Portainer clona el repositorio y construye la imagen (OpenCV y dependencias).
 

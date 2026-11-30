@@ -115,6 +115,15 @@ Cuando el recorte automático no acierta (bordes de anchura variable, esquinas r
 - El recorte queda marcado como manual (`Photo.crop_manual`) y **se respeta al reprocesar** el escaneo con `--force`.
 - Queda en la auditoría (`photo.crop`).
 
+### 3.7 Huella de escena y rasgos de la copia
+
+Para sugerir evento, año y ubicación por parecido entre fotos (5.18), el `worker` calcula de cada foto dos huellas. Solo sirven para sugerir; nunca asignan nada.
+
+- **Huella de escena**: modelo **MobileNetV2** de ONNX Model Zoo (`models/mobilenetv2-7.onnx`, Apache-2.0, ~14 MB, incluido en la imagen), ejecutado con `cv2.dnn` sobre la miniatura de 400 px reducida a 224 × 224 y normalizada como ImageNet. Se toma la salida del *global average pool* (1280 valores), normalizada y guardada en float16 (`Photo.scene_embedding`, 2,5 KB). Sin GPU ni dependencias nuevas. Ruta configurable (`SCENE_MODEL_PATH`).
+- **Rasgos de la copia** (`Photo.print_features`, solo OpenCV y numpy): colorido (blanco y negro o color), tono medio en Lab (dominante cálida, sepia o desvaído), luminosidad, contraste, proporción, fracción de marco blanco en el borde y tamaño físico del lado mayor en cm, calculado con los ppp del escaneo A4 (no en las subidas de foto suelta).
+- Se calculan al procesar o reprocesar un escaneo y al aplicar un recorte. Al girar una foto se borran y la tarea periódica de huellas (`EMBEDDING_POLL_SECONDS`) los recalcula, igual que los que falten. `python manage.py compute_embeddings [--all]` calcula también estas huellas.
+- La huella de escena no se carga en las consultas normales de fotos (campo diferido); solo la lee el índice de sugerencias.
+
 ## 4. Usuarios y autenticación (app `accounts`)
 
 ### 4.1 Autenticación
@@ -192,7 +201,7 @@ La web debe funcionar igual de bien en escritorio y en móvil. Es un requisito d
 | `Scan` | hash, fichero, fecha de procesado, needs_review, reviewed, subido_por (nullable), ancho y alto del original, reprocesado pedido |
 | `FileCleanup` | tipo (`photo`, `export`, `preview`, `original`), nombre o ruta, fecha. Tareas de ficheros pendientes tras un borrado |
 | `Upload` | usuario, nombre original, nombre guardado, tipo (`scan`/`single`), sha256, tamaño, estado (`pending`, `processed`, `duplicate`, `failed`), scan (nullable) |
-| `Photo` | scan, fichero, índice, ancho, alto, ángulo, estado (`pending`, `in_progress`, `cataloged`), exportada_en, giro aplicado, giro pendiente, rectángulo de recorte, cuadrilátero de perspectiva (nullable), recorte pendiente (nullable), recorte manual, versión de imagen, phash, posible_duplicado_de (nullable), ubicación aceptada (nullable) |
+| `Photo` | scan, fichero, índice, ancho, alto, ángulo, estado (`pending`, `in_progress`, `cataloged`), exportada_en, giro aplicado, giro pendiente, rectángulo de recorte, cuadrilátero de perspectiva (nullable), recorte pendiente (nullable), recorte manual, versión de imagen, phash, posible_duplicado_de (nullable), ubicación aceptada (nullable), huella de escena y rasgos de la copia (nullable, 3.7) |
 | `Person` | nombre a mostrar, honorífico (opcional), es_mascota (5.16), notas, creada_por, merged_into (nullable), user vinculado (nullable) |
 | `PersonNickname` | person, texto, texto normalizado, fecha. Único por (person, texto normalizado). Ver 5.13 |
 | `PersonDetailProposal` | person, campo (`honorific`/`nickname`), acción (`set`/`add`/`remove`), texto, nickname (nullable, para `remove`), autor, fecha, estado (`open`, `accepted`, `rejected`, `superseded`), decidida_en, decidida_por. Ver 5.13 |
@@ -253,6 +262,7 @@ Al proponer un nombre que no existe, se crea una `Person` provisional; si la pro
    - **Nombres de persona**: se normalizan al guardarlos (mayúscula inicial en cada palabra salvo las partículas de, del, la, las, los, y, e). **Los nombres pueden repetirse** (una abuela y una nieta, las dos «Ana»), así que el nombre no identifica a la persona. El campo de nombre sugiere personas existentes con su cara, y elegir una envía esa persona concreta. Si dos sugerencias se llamarían igual, se añade su número de fotos («Ana · 12 fotos»). Si el nombre se escribe a mano sin elegir de la lista, se compara sin tildes ni mayúsculas: con una sola coincidencia se usa esa, sin ninguna se crea una persona nueva y con varias se pide elegirla en la lista. Si el nombre escrito ya existe, la lista ofrece «Otra persona llamada «Ana»» para crear una nueva a propósito. En toda la interfaz se muestra el **nombre visible**: honorífico + nombre si hay honorífico («Tito Paco») y, si no, el nombre a mostrar (5.13).
    - **Subir**: elección del tipo, selección o arrastre de ficheros, progreso y lista «Mis subidas».
    - **Zoom de la galería**: pellizcar (o Ctrl + rueda en escritorio) cambia el tamaño de las filas, como en Google Photos; cada dispositivo recuerda el tamaño.
+   - **Etiquetar en lote** (solo administradores): en el modo selección, el botón «Etiquetar» abre una hoja con las fotos seleccionadas (hasta `BATCH_MAX_PHOTOS`, 200) para guardar a la vez **evento** (tipo, «Otro…» y descripción), **fecha** (año, década o exacta) y **ubicación** (con localidad). Solo se guarda lo que se rellena. Cada sección ofrece las sugerencias que mejor encajan con la selección (5.18): tocarlas rellena el campo, sin guardar. Las fotos que ya tienen otro valor aceptado se saltan salvo que se marque «Cambiarlo también en las que ya tienen uno». Pide confirmación y, como todo lo que guarda un administrador, se acepta al momento (una propuesta decidida por foto). Al volver a la galería se resume el resultado («Evento: guardado en 8, 3 ya lo tenían, 1 tienen otro»). En móvil es una hoja inferior con el botón «Guardar en N fotos» abajo; en escritorio, un panel lateral a la derecha. Queda en la auditoría (`photo.batch_tag`). Los administradores pueden seleccionar hasta `BATCH_MAX_PHOTOS` fotos; compartir y descargar siguen limitados a `SHARE_MAX_PHOTOS`.
    - **Compartir**: en la galería, el modo selección (botón «Seleccionar» o pulsación larga) muestra la barra «N seleccionadas · Compartir · Descargar». En la vista de foto, un botón «Compartir». Se usa la hoja de compartir del dispositivo con los ficheros originales (Web Share API); sin ella, se descarga el JPG o un ZIP (máximo `SHARE_MAX_PHOTOS`, 20). Compartir y descargar quedan en la auditoría.
    - **Escanear** (solo administradores, si `SCANNER_URL` está configurada): «¿Todo listo para escanear?», resolución 300/600 ppp (600 por defecto) y botón «Escanear». El `worker` escanea por red con SANE (`sane-airscan`, protocolo eSCL/AirScan, p. ej. HP DeskJet 2700), guarda un PNG sin pérdida en `inbox` y registra un `Upload` de tipo escaneo, de modo que el procesado habitual lo recorta y lo atribuye. La pantalla muestra el progreso, el resultado (miniaturas de los recortes) y vuelve a preguntar. Un solo escaneo a la vez (`ScanJob`); errores comprensibles (impresora apagada, ocupada, no encontrada). Diagnóstico: `python manage.py scanner_check`.
    - **Girar**: cualquier usuario puede girar una foto 90° desde su vista. El giro lo aplica el `worker` en unos segundos (fichero, miniaturas y recuadros de cara) y se mantiene al reprocesar el escaneo.
@@ -271,6 +281,7 @@ Al proponer un nombre que no existe, se crea una `Person` provisional; si la pro
    - Por cada cara: persona aceptada o propuestas abiertas con botones 👍 / 👎, y opción de proponer otro nombre (autocompletado de personas existentes). Una cara **consolidada** (persona aceptada y nada abierto) empieza siempre plegada, aunque esté seleccionada, y su número se ve en verde.
    - Panel de evento, fecha y ubicación con el mismo mecanismo. El campo de ubicación sugiere las del catálogo con la búsqueda laxa.
    - Botón para dibujar una cara nueva y para marcar una cara como falso positivo.
+   - En los paneles de Evento, Fecha y Ubicación sin valor aceptado: hasta 3 **sugerencias por fotos parecidas** (5.18), con la miniatura de la foto en que se basan.
    - Por cada cara sin persona aceptada: hasta 3 sugerencias automáticas («¿Es Abuela Carmen? · muy probable»). Pulsar una crea una propuesta normal con el voto del usuario.
    - Navegación anterior/siguiente y «siguiente foto sin catalogar».
 5. **Personas**: listado con miniatura de cara y número de fotos; ficha de persona con su número de fotos, las **10 más recientes** (por fecha, las que no tienen fecha al final) y, si tiene más, un botón «Ver todas las fotos (N)» que abre la galería filtrada por esa persona; y una sección «Puede que aparezca en» con las caras sin identificar más parecidas, cada una con un botón para proponerla. En la ficha, tocar el avatar cambia la foto principal; los administradores pueden **cambiar el nombre** (lápiz junto al nombre; se normaliza y sus fotos se reexportan; si otra persona ya se llama igual, se guarda y se avisa de que, si son la misma, use «Fusionar») y tienen «Fusionar» en el menú «⋮». La ficha incluye la sección «Familia y relaciones» y el botón «Ver árbol» (ver 5.12), y el honorífico y la sección «Apodos» (ver 5.13).
@@ -570,6 +581,24 @@ Durante la catalogación surgen dudas («¿quién es la cara 3?», «¿es del 92
 - **Avisos push (5.9):** preferencia «Preguntas y respuestas». Va en el resumen agrupado: «N preguntas nuevas para ti sobre las fotos», que abre la bandeja, y «N respuestas nuevas a tus preguntas», que abre «Mías».
 - **Implementación:** la lógica está en `catalog/services/questions.py` y las vistas en `catalog/question_views.py`. Sin dependencias nuevas.
 
+### 5.18 Sugerencias de evento, fecha y ubicación
+
+Igual que con las caras (3.5), el sistema **sugiere** el evento, el año y la ubicación de una foto a partir de las fotos ya catalogadas que más se le parecen, pero **nunca los asigna**: pulsar una sugerencia crea una propuesta normal con el voto del usuario, o la guarda al momento si es administrador.
+
+- **Señales**, entre la foto y cada foto con evento, fecha o ubicación aceptados:
+  - **parecido visual**: coseno de las huellas de escena (3.7). Por debajo de 0,55 no cuenta y desde 0,85 cuenta entero;
+  - **copia parecida**: distancia entre los rasgos de la copia (3.7), cada uno dividido por su escala;
+  - **mismo escaneo**: las fotos de una misma página del álbum suelen ser del mismo momento;
+  - **mismas personas**: proporción de personas aceptadas en común (Jaccard).
+- **Combinación** por campo con un «o» ruidoso, `1 − Π(1 − wᵢ·sᵢ)`: una señal fuerte basta y varias se refuerzan. Los pesos dependen del campo. En el evento cuentan sobre todo el parecido visual, el escaneo y las personas. En la fecha cuentan el escaneo, el parecido y la copia; la copia sola nunca basta, porque muchas fotos comparten tipo de copia. En la ubicación manda el parecido visual.
+- **Evento**: los pares (tipo, descripción) de las fotos de referencia, puntuados por la foto más parecida que lo tenga; así «Boda de Luis y Ana» pasa a sus hermanas de escaneo. **Ubicación**: igual, con las ubicaciones activas y aceptadas.
+- **Fecha**: se toman las 7 fotos fechadas más parecidas por encima del umbral y se calcula la mediana ponderada de sus años (las fechadas solo por década cuentan como su año central, con la mitad de peso). Si la dispersión media no pasa de 3 años y no dominan las fechadas por década, se sugiere el **año** y después su **década**. Si no, solo la **década**.
+- Se sugiere a partir de `SCENE_MATCH_THRESHOLD` (0,5) y es «muy probable» desde `SCENE_MATCH_STRONG` (0,75). Cada sugerencia muestra su motivo principal («Mismo escaneo», «Se parece», «Copia parecida», «Mismas personas») y la miniatura de la foto en que se basa.
+- Solo en los campos **sin valor aceptado**. No se sugieren valores con propuesta abierta en la foto ni tipos de evento o ubicaciones provisionales o inactivos. Una foto nunca se sugiere a sí misma y las descartadas no cuentan.
+- **En lote** (5.5): para la selección se promedia, por cada valor, lo bien que encaja con cada foto. Una foto seleccionada que ya lo tiene cuenta como encaje completo («Ya la tienen 2 de las seleccionadas»).
+- **Calibración**: `python manage.py evaluate_suggestions [--signals] [--limit N]` hace una validación *leave-one-out* sobre las fotos catalogadas. Da el acierto en primera posición y entre las tres primeras por campo, con todas las señales y con cada una sola, para ajustar pesos y umbrales con los datos reales.
+- **Implementación:** `scanner/services/scene.py` (huellas), `catalog/services/photo_suggestions.py` (índice cargado una vez por petición y puntuación) y `catalog/services/batch_tagging.py` (lote). Sin dependencias Python nuevas.
+
 ## 6. Exportación a Immich (app `exporter`)
 
 - Tarea manual (botón en administración) y opcionalmente periódica.
@@ -636,6 +665,8 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `MIN_PHOTO_AREA_RATIO` | worker | `0.03` |
 | `FACE_SCORE_THRESHOLD` | worker | `0.7` |
 | `FACE_MATCH_THRESHOLD` | web | `0.363` |
+| `SCENE_MATCH_THRESHOLD` / `SCENE_MATCH_STRONG` | web | `0.5` / `0.75` (sugerencias de 5.18) |
+| `BATCH_MAX_PHOTOS` | web | `200` (etiquetado en lote) |
 | `EMBEDDING_POLL_SECONDS` | worker | `60` |
 | `TZ` | todos | `Europe/Madrid` |
 | `PUID` / `PGID` | web, worker | `1000` / `100` (propietario de las carpetas del NAS) |
@@ -647,7 +678,7 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 ### 8.3 Requisitos del stack
 
 - `docker-compose.yml` compatible con Portainer como stack desde repositorio Git: `web` construye la imagen en cada despliegue (`pull_policy: build`) y `worker` la reutiliza. Guía completa en `docs/deployment.md`.
-- Dockerfile multi-stage; usuario no root; incluye `exiftool` y el modelo YuNet.
+- Dockerfile multi-stage; usuario no root; incluye `exiftool` y los modelos YuNet, SFace y MobileNetV2.
 - `healthcheck` en `db` y `web`; `web` y `worker` dependen de `db` sano.
 - `web` ejecuta migraciones, `collectstatic` y la creación del superadmin al arrancar.
 - Copia de seguridad: `pg_dump` diario a `/data/backups` con retención de 14 días, programado en `worker`.
@@ -669,6 +700,7 @@ phototag/
 ├── manage.py
 ├── models/face_detection_yunet_2023mar.onnx
 ├── models/face_recognition_sface_2021dec.onnx
+├── models/mobilenetv2-7.onnx
 ├── phototag/            (settings, urls, wsgi)
 ├── accounts/
 ├── catalog/

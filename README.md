@@ -69,6 +69,8 @@ Cada usuario puede activar avisos push en «Mi perfil»: fotos nuevas para catal
 - **Ver una foto en detalle**: toca la imagen para abrirla a pantalla completa y hacer zoom; el resto de la app no se puede ampliar con los dedos.
 - **Catalogar**: en la web, abre «Siguiente foto sin catalogar», pulsa cada recuadro de cara para proponer o votar un nombre y propone el evento y la fecha.
 - **Sugerencias**: en cuanto una persona está aceptada en alguna foto, las caras parecidas muestran «¿Es …?» en su panel, y la ficha de la persona lista «Puede que aparezca en». Pulsar una sugerencia crea una propuesta con tu voto. Si salen demasiadas sugerencias erróneas, sube `FACE_MATCH_THRESHOLD`; si salen pocas, bájalo.
+- **Evento, año y ubicación sugeridos**: los paneles de Evento, Fecha y Ubicación de una foto sin ese dato proponen los valores de las fotos más parecidas (misma página del escaneo, mismas personas, misma escena o mismo tipo de copia), con la miniatura de la foto en que se basan. Pulsar una sugerencia crea una propuesta con tu voto. Para ajustar `SCENE_MATCH_THRESHOLD` y `SCENE_MATCH_STRONG`, usa `evaluate_suggestions` cuando haya fotos catalogadas.
+- **Etiquetar en lote** (administradores): en la galería, **Seleccionar** varias fotos y pulsar el icono de etiqueta para guardar a la vez evento, fecha y ubicación, con sugerencias para la selección.
 - **Votación**: una propuesta se acepta con al menos 2 votos a favor y un 66 % de apoyo (configurable en *Administración → Umbrales*). Una foto queda catalogada cuando todas sus caras tienen persona y tiene evento.
 - **Exportar**: *Administración → Exportación a Immich → Exportar ahora*. Se exportan solo las fotos catalogadas que han cambiado desde la última exportación, en `export/<año>/` (o `export/sin-fecha/`) junto a su sidecar `.jpg.xmp`.
 
@@ -91,8 +93,11 @@ docker compose exec worker python manage.py process_scans
 # y votos de las fotos que siguen existiendo en el mismo sitio del escaneo.
 docker compose exec worker python manage.py process_scans --force scan01.tif
 
-# Calcular las huellas de caras que falten (o todas con --all) para las sugerencias
+# Calcular las huellas de caras y de escena que falten (o todas con --all) para las sugerencias
 docker compose exec worker python manage.py compute_embeddings
+
+# Medir el acierto de las sugerencias de evento, año y ubicación (y de cada señal por separado)
+docker compose exec web python manage.py evaluate_suggestions --signals
 
 # Exportar sin pasar por la web
 docker compose exec worker python manage.py export_photos
