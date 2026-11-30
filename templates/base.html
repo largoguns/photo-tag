@@ -22,7 +22,7 @@
   <script src="{% static 'js/app.js' %}" defer></script>
   {% block head %}{% endblock %}
 </head>
-<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' class="{% if nav_shell %}has-nav{% endif %}"{% if nav_shell and nav_push_key %} data-push-key="{{ nav_push_key }}" data-subscribe-url="{% url 'push_subscribe' %}"{% endif %}>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' class="{% if nav_shell %}has-nav{% endif %}{% block body_class %}{% endblock %}"{% if nav_shell and nav_push_key %} data-push-key="{{ nav_push_key }}" data-subscribe-url="{% url 'push_subscribe' %}"{% endif %}>
   <a class="skip-link" href="#main">{% translate "Saltar al contenido" %}</a>
   {% if nav_shell %}
   <header class="top-app-bar">

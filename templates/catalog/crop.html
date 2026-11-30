@@ -1,5 +1,7 @@
 {% extends "base.html" %}{% load i18n l10n catalog_tags %}
 {% block title %}{% translate "Recortar foto" %}{% endblock %}
+{# An editor: on a phone the navigation bar gives its room to the scan and the controls. #}
+{% block body_class %} editor-page{% endblock %}
 {% block content %}
 {% translate "Recortar foto" as page_title %}{% translate "Volver a la foto" as back_label %}{% url 'photo_detail' photo.pk as back_url %}
 {% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
@@ -13,6 +15,7 @@
 </section>
 {% else %}
 <div class="crop-editor" data-crop-editor data-mode="{% if perspective %}quad{% else %}box{% endif %}">
+  <div class="crop-main">
   <fieldset class="segmented crop-modes" aria-label="{% translate 'Modo de recorte' %}">
     <label><input type="radio" name="crop-mode" value="box" data-crop-mode {% if not perspective %}checked{% endif %} {% if perspective %}disabled{% endif %}><span><span>{% translate "Recuadro" %}</span></span></label>
     <label><input type="radio" name="crop-mode" value="quad" data-crop-mode {% if perspective %}checked{% endif %}><span><span>{% translate "Perspectiva" %}</span></span></label>
@@ -29,6 +32,7 @@
       <button type="button" class="button icon-only" data-crop-zoom="fit" aria-label="{% translate 'Ajustar a la pantalla' %}" title="{% translate 'Ajustar a la pantalla' %}">{% icon "fullscreen" %}</button>
     </div>
   </div>
+  </div>
   <form method="post" class="crop-controls stack">
     {% csrf_token %}
     <input type="hidden" name="x0" data-crop-field="x0">
@@ -43,7 +47,7 @@
       <p class="muted" data-crop-detect-none role="status" hidden>{% translate "No se han encontrado las esquinas; colócalas a mano." %}</p>
     </div>
     <div class="crop-angle" data-crop-for="box">
-      <label for="crop-angle">{% translate "Enderezar" %}</label>
+      <label for="crop-angle" class="crop-angle-label">{% translate "Enderezar" %}</label>
       <button type="button" class="button text icon-only" data-crop-step="-0.1" aria-label="{% translate 'Girar 0,1° a la izquierda' %}">−</button>
       <input type="range" id="crop-angle" data-crop-angle min="-{{ crop.maxAngle|unlocalize }}" max="{{ crop.maxAngle|unlocalize }}" step="0.1" value="0">
       <button type="button" class="button text icon-only" data-crop-step="0.1" aria-label="{% translate 'Girar 0,1° a la derecha' %}">+</button>
@@ -52,7 +56,7 @@
     <p class="message message-warning" data-crop-outside hidden>{% translate "El recuadro se sale del escaneo: ajústalo antes de guardar." %}</p>
     <p class="message message-warning" data-crop-bad-quad hidden>{% translate "Las esquinas no forman un cuadrilátero válido: colócalas en orden, sin cruzarse." %}</p>
     <div class="actions crop-actions">
-      <button type="button" class="button" data-crop-reset>{% icon "restart_alt" %}{% translate "Restablecer" %}</button>
+      <button type="button" class="button" data-crop-reset title="{% translate 'Restablecer' %}">{% icon "restart_alt" %}<span class="crop-reset-text">{% translate "Restablecer" %}</span></button>
       <a class="button text" href="{{ back_url }}">{% translate "Cancelar" %}</a>
       <button type="submit" class="button primary" data-crop-save>{% icon "check" %}{% translate "Guardar recorte" %}</button>
     </div>
