@@ -3,6 +3,7 @@
 from django.db.models import Count, OuterRef, Q, Subquery
 
 from catalog.models import Face, Photo, Proposal, Vote
+from catalog.services import photo_suggestions
 from catalog.services.similarity import IdentityIndex
 
 
@@ -45,6 +46,10 @@ def photo_context(photo, user, selected_face=None):
             p for p in face.open_proposals if p.kind != Proposal.Kind.FACE_IDENTITY
         ]
         face.suggestions = index.suggestions_for_face(face) if index else []
+    scene = {field: [] for field in photo_suggestions.FIELDS}
+    if not (photo.event_type_id and photo.date_value and photo.location_id):
+        scene = photo_suggestions.suggestions_for_photo(photo, photo_suggestions.SceneIndex())
+        photo_suggestions.attach_references(scene)
     return {
         "photo": photo,
         "faces": faces,
@@ -52,6 +57,9 @@ def photo_context(photo, user, selected_face=None):
         "event_proposals": [p for p in open_proposals if p.kind == Proposal.Kind.EVENT],
         "date_proposals": [p for p in open_proposals if p.kind == Proposal.Kind.DATE],
         "location_proposals": [p for p in open_proposals if p.kind == Proposal.Kind.LOCATION],
+        "event_suggestions": scene[photo_suggestions.EVENT],
+        "date_suggestions": scene[photo_suggestions.DATE],
+        "location_suggestions": scene[photo_suggestions.LOCATION],
         "prev_photo": Photo.objects.visible().filter(pk__lt=photo.pk).order_by("-pk").first(),
         "next_photo": Photo.objects.visible().filter(pk__gt=photo.pk).order_by("pk").first(),
         "has_open_proposals": bool(open_proposals),
