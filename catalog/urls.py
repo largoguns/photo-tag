@@ -12,6 +12,7 @@ urlpatterns = [
     path("questions/<int:pk>/resolve/", question_views.resolve, name="resolve_question"),
     path("photos/next/", views.next_uncataloged, name="next_uncataloged"),
     path("photos/download/", views.download_photos, name="download_photos"),
+    path("gallery/batch/", views.batch_tag, name="batch_tag"),
     path("photos/shared/", views.log_share, name="log_share"),
     path("photos/<int:pk>/", views.photo_detail, name="photo_detail"),
     path("photos/<int:pk>/image/<str:size>/", views.photo_image, name="photo_image"),

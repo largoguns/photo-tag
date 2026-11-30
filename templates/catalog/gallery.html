@@ -64,14 +64,23 @@
   {% include "catalog/_filter_sheet.html" with key="decade" title=t_decade all_label=t_all_f options=decade_options current=params.decade searchable=False %}
 </div>
 <div class="selection-bar" id="selection-bar" hidden
-     data-max="{{ share_max }}" data-download-url="{% url 'download_photos' %}" data-log-url="{% url 'log_share' %}"
+     data-max="{% if user.is_catalog_admin %}{{ batch_max }}{% else %}{{ share_max }}{% endif %}" data-share-max="{{ share_max }}"
+     data-download-url="{% url 'download_photos' %}" data-log-url="{% url 'log_share' %}"
      data-one="{% translate '1 seleccionada' %}" data-many="{% translate '%s seleccionadas' %}"
-     data-limit="{% blocktranslate %}Máximo {{ share_max }} fotos a la vez{% endblocktranslate %}"
+     data-limit="{% if user.is_catalog_admin %}{% blocktranslate %}Máximo {{ batch_max }} fotos a la vez{% endblocktranslate %}{% else %}{% blocktranslate %}Máximo {{ share_max }} fotos a la vez{% endblocktranslate %}{% endif %}"
+     data-share-limit="{% blocktranslate %}compartir: máximo {{ share_max }}{% endblocktranslate %}"
      data-ready-text="{% translate 'Compartir ahora' %}">
   <button type="button" class="button text icon-only" data-selection="cancel" aria-label="{% translate 'Cancelar selección' %}">{% icon "close" %}</button>
   <span class="selection-count" aria-live="polite" data-selection-count></span>
   <button type="button" class="button text icon-only" data-selection="share" disabled aria-label="{% translate 'Compartir' %}" title="{% translate 'Compartir' %}">{% icon "share" %}</button>
   <button type="button" class="button text icon-only" data-selection="download" disabled aria-label="{% translate 'Descargar' %}" title="{% translate 'Descargar' %}">{% icon "download" %}</button>
+  {% if user.is_catalog_admin %}
+  <button type="button" class="button text icon-only" data-selection="tag" disabled data-batch-url="{% url 'batch_tag' %}" aria-label="{% translate 'Etiquetar' %}" title="{% translate 'Etiquetar' %}">{% icon "sell" %}</button>
+  {% endif %}
 </div>
+{% if user.is_catalog_admin %}
+{# Batch tagging (spec 5.5): bottom sheet on mobile, side panel on desktop; filled on opening. #}
+<dialog class="sheet batch-sheet" id="batch-sheet" aria-labelledby="batch-sheet-title"><div id="batch-sheet-content"></div></dialog>
+{% endif %}
 {% endblock %}
 {% block fab %}<a class="fab" href="{% url 'upload' %}">{% icon "add_photo_alternate" %}<span>{% translate "Subir" %}</span></a>{% endblock %}

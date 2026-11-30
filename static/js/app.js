@@ -1133,9 +1133,13 @@
       item.classList.toggle("selected", selection.has(item.dataset.photoId));
     });
     const count = selection.size;
-    bar.querySelector("[data-selection-count]").textContent = message
-      || (count === 1 ? bar.dataset.one : bar.dataset.many.replace("%s", count));
-    bar.querySelectorAll('[data-selection="share"], [data-selection="download"]').forEach((b) => { b.disabled = count === 0; });
+    // Administrators can select more photos (batch tagging) than can be shared at once.
+    const shareMax = Number(bar.dataset.shareMax || bar.dataset.max);
+    let text = count === 1 ? bar.dataset.one : bar.dataset.many.replace("%s", count);
+    if (count > shareMax && bar.dataset.shareLimit) text += ` · ${bar.dataset.shareLimit}`;
+    bar.querySelector("[data-selection-count]").textContent = message || text;
+    bar.querySelectorAll('[data-selection="share"], [data-selection="download"]').forEach((b) => { b.disabled = count === 0 || count > shareMax; });
+    bar.querySelectorAll('[data-selection="tag"]').forEach((b) => { b.disabled = count === 0; });
   }
 
   function startSelection(firstId) {
@@ -1163,6 +1167,46 @@
     renderSelection();
   }
 
+  // Batch tagging (administrators): the sheet is loaded for the current selection.
+  function openBatchSheet(button) {
+    const sheet = document.getElementById("batch-sheet");
+    if (!sheet || !window.htmx || !selection.size) return;
+    const url = `${button.dataset.batchUrl}?ids=${[...selection].join(",")}`;
+    button.disabled = true;
+    window.htmx.ajax("GET", url, { target: "#batch-sheet-content", swap: "innerHTML" }).then(() => {
+      button.disabled = false;
+      const next = sheet.querySelector("[data-batch-next]");
+      if (next) next.value = window.location.pathname + window.location.search;
+      if (typeof sheet.showModal === "function" && !sheet.open) sheet.showModal();
+    }, () => { button.disabled = false; });
+  }
+
+  // A suggestion in the batch sheet fills its field; nothing is saved until «Guardar».
+  document.addEventListener("click", (event) => {
+    const chip = event.target.closest("[data-batch-fill]");
+    if (!chip) return;
+    const form = chip.closest("form");
+    const kind = chip.dataset.batchFill;
+    const set = (selector, value) => {
+      const field = form.querySelector(selector);
+      if (!field) return;
+      field.value = value;
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    if (kind === "event") {
+      set('[name="event_type"]', chip.dataset.eventType);
+      set('[name="description"]', chip.dataset.description || "");
+    } else if (kind === "date") {
+      set('[name="precision"]', chip.dataset.precision);
+      set('[name="year"]', chip.dataset.year);
+    } else {
+      set('[name="location"]', chip.dataset.location);
+    }
+    chip.closest("ul").querySelectorAll("[data-batch-fill]").forEach((other) => {
+      other.setAttribute("aria-pressed", String(other === chip));
+    });
+  });
+
   function selectionUrls() {
     const bar = selectionBar();
     const ids = [...selection];
@@ -1176,6 +1220,7 @@
       if (action === "start") startSelection();
       if (action === "cancel") endSelection();
       if (action === "download") window.location.href = selectionUrls().download;
+      if (action === "tag") openBatchSheet(control);
       if (action === "share") {
         const { ids, download, log } = selectionUrls();
         sharePhotos(control, ids, download, log);
@@ -1227,7 +1272,9 @@
     if (event.target.closest(".jitem")) event.preventDefault();
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && document.body.classList.contains("selecting")) endSelection();
+    // Escape in an open sheet (batch tagging) only closes the sheet: the selection stays.
+    if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+    if (document.body.classList.contains("selecting")) endSelection();
   });
   // New pages from infinite scroll keep the marks; a new filter starts over.
   document.addEventListener("htmx:afterSwap", (event) => {

@@ -1,0 +1,21 @@
+{% load i18n %}
+{# Values that fit the selection (spec 5.18): tapping one fills the field below, nothing is saved yet. #}
+{% if items %}
+<ul class="scene-suggestions" aria-label="{% translate 'Sugerencias por fotos parecidas' %}">
+  {% for suggestion in items %}
+  <li>
+    <button type="button" class="scene-suggestion{% if suggestion.strong %} strong{% endif %}" aria-pressed="false"
+            data-batch-fill="{{ field }}"
+            {% if field == "event" %}data-event-type="{{ suggestion.event_type.pk }}" data-description="{{ suggestion.description }}"
+            {% elif field == "date" %}data-precision="{{ suggestion.precision }}" data-year="{{ suggestion.year }}"
+            {% else %}data-location="{{ suggestion.location.name }}"{% endif %}>
+      {% if suggestion.reference %}<img src="{% url 'photo_image' suggestion.reference.pk 400 %}?v={{ suggestion.reference.image_version }}" alt="" loading="lazy">{% endif %}
+      <span class="scene-suggestion-text">
+        <span class="scene-suggestion-value">{{ suggestion.text }}</span>
+        <span class="muted">{{ suggestion.label }}{% if suggestion.reason_label %} · {{ suggestion.reason_label }}{% endif %}</span>
+      </span>
+    </button>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}

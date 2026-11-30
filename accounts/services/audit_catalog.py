@@ -44,6 +44,7 @@ EVENTS = {
     "photo.not_duplicate": ("photos", _("Marcada como no duplicada")),
     "photo.share": ("photos", _("Fotos compartidas")),
     "photo.download": ("photos", _("Fotos descargadas")),
+    "photo.batch_tag": ("catalog", _("Fotos etiquetadas en lote")),
     "upload.create": ("scans", _("Subida")),
     "scan.request": ("scans", _("Escaneo pedido")),
     "scan.reviewed": ("scans", _("Escaneo revisado")),

@@ -1,0 +1,93 @@
+{% load i18n catalog_tags %}
+{# Batch tagging (administrators, spec 5.5): what is filled in is saved in every selected photo. #}
+{{ locations_json|json_script:"locations-data" }}
+<div class="sheet-handle" aria-hidden="true"></div>
+<div class="sheet-header">
+  <h2 id="batch-sheet-title">{% blocktranslate count counter=photos|length %}Etiquetar {{ counter }} foto{% plural %}Etiquetar {{ counter }} fotos{% endblocktranslate %}</h2>
+  <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+</div>
+<form method="post" action="{% url 'batch_tag' %}" class="batch-form" data-batch-form
+      data-confirm="{% blocktranslate count counter=photos|length %}¿Guardar estos datos en {{ counter }} foto? Se aceptan al momento.{% plural %}¿Guardar estos datos en {{ counter }} fotos? Se aceptan al momento.{% endblocktranslate %}"
+      data-confirm-ok="{% translate 'Guardar' %}">
+  {% csrf_token %}
+  <input type="hidden" name="ids" value="{% for photo in photos %}{{ photo.pk }}{% if not forloop.last %},{% endif %}{% endfor %}">
+  <input type="hidden" name="next" value="" data-batch-next>
+  <div class="sheet-body batch-body">
+    <ul class="batch-strip" aria-label="{% translate 'Fotos seleccionadas' %}">
+      {% for photo in photos %}<li><img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" loading="lazy"></li>{% endfor %}
+    </ul>
+    <p class="hint muted">{% translate "Rellena solo lo que quieras guardar; lo que dejes vacío no se toca." %}</p>
+
+    <section class="batch-section stack" aria-labelledby="batch-event-title">
+      <h3 class="sheet-subtitle" id="batch-event-title">{% translate "Evento" %}</h3>
+      {% include "catalog/_batch_suggestions.html" with items=suggestions.event field="event" %}
+      <div class="field">
+        <label for="batch-event-type">{% translate "Tipo de evento" %}</label>
+        <select id="batch-event-type" name="event_type" data-event-type>
+          <option value="">{% translate "— Sin cambios —" %}</option>
+          {% for event in event_types %}<option value="{{ event.pk }}">{{ event }}</option>{% endfor %}
+          <option value="new">{% translate "Otro…" %}</option>
+        </select>
+      </div>
+      <div class="field" data-event-name>
+        <label for="batch-event-name">{% translate "¿Qué evento es?" %}</label>
+        <input type="text" id="batch-event-name" name="event_name" maxlength="100" autocomplete="off" placeholder="{% translate 'Graduación' %}">
+        <span class="helptext">{% translate "Se añadirá a la lista de eventos." %}</span>
+      </div>
+      <div class="field">
+        <label for="batch-event-description">{% translate "Descripción (opcional)" %}</label>
+        <input type="text" id="batch-event-description" name="description" maxlength="255" placeholder="{% translate 'Boda de Luis y Ana' %}">
+      </div>
+      {% if with_event %}<p class="hint muted">{% blocktranslate count counter=with_event %}{{ counter }} ya tiene evento.{% plural %}{{ counter }} ya tienen evento.{% endblocktranslate %}</p>{% endif %}
+    </section>
+
+    <section class="batch-section stack date-form" aria-labelledby="batch-date-title">
+      <h3 class="sheet-subtitle" id="batch-date-title">{% translate "Fecha" %}</h3>
+      {% include "catalog/_batch_suggestions.html" with items=suggestions.date field="date" %}
+      <div class="batch-date-row">
+        <div class="field">
+          <label for="batch-date-precision">{% translate "Precisión" %}</label>
+          <select id="batch-date-precision" name="precision" data-date-precision>
+            {% for value, label in date_precisions %}{% if value != "exact" %}<option value="{{ value }}" {% if value == "year" %}selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}
+            <option value="exact">{% translate "Fecha exacta" %}</option>
+          </select>
+        </div>
+        <div class="field" data-date-field="year">
+          <label for="batch-date-year">{% translate "Año" %}</label>
+          <input type="number" id="batch-date-year" name="year" min="1800" max="2100" inputmode="numeric" placeholder="1985">
+        </div>
+        <div class="field" data-date-field="exact" hidden>
+          <label for="batch-date-exact">{% translate "Fecha" %}</label>
+          <input type="date" id="batch-date-exact" name="date">
+        </div>
+      </div>
+      {% if with_date %}<p class="hint muted">{% blocktranslate count counter=with_date %}{{ counter }} ya tiene fecha.{% plural %}{{ counter }} ya tienen fecha.{% endblocktranslate %}</p>{% endif %}
+    </section>
+
+    <section class="batch-section stack" aria-labelledby="batch-location-title">
+      <h3 class="sheet-subtitle" id="batch-location-title">{% translate "Ubicación" %}</h3>
+      {% include "catalog/_batch_suggestions.html" with items=suggestions.location field="location" %}
+      <div class="field">
+        <label for="batch-location">{% translate "¿Dónde se hizo?" %}</label>
+        <div class="combobox">
+          <input type="text" id="batch-location" name="location" maxlength="150" autocomplete="off"
+                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="batch-location-list"
+                 data-combobox="locations" placeholder="{% translate 'Casa de los abuelos' %}">
+          <ul class="combobox-list" id="batch-location-list" role="listbox" hidden></ul>
+        </div>
+      </div>
+      <div class="field">
+        <label for="batch-locality">{% translate "Localidad (opcional)" %}</label>
+        <input type="text" id="batch-locality" name="locality" maxlength="150" autocomplete="off" placeholder="{% translate 'Localidad' %}">
+      </div>
+      {% if with_location %}<p class="hint muted">{% blocktranslate count counter=with_location %}{{ counter }} ya tiene ubicación.{% plural %}{{ counter }} ya tienen ubicación.{% endblocktranslate %}</p>{% endif %}
+    </section>
+
+    {% if with_event or with_date or with_location %}
+    <label class="checkbox"><input type="checkbox" name="overwrite" value="1"><span>{% translate "Cambiarlo también en las que ya tienen uno" %}</span></label>
+    {% endif %}
+  </div>
+  <div class="sheet-actions batch-actions">
+    <button type="submit" class="button primary">{% icon "sell" %}<span>{% blocktranslate count counter=photos|length %}Guardar en {{ counter }} foto{% plural %}Guardar en {{ counter }} fotos{% endblocktranslate %}</span></button>
+  </div>
+</form>

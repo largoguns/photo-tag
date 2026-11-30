@@ -9,6 +9,7 @@ from django.http import (
     FileResponse,
     Http404,
     HttpResponse,
+    HttpResponseBadRequest,
     JsonResponse,
     StreamingHttpResponse,
 )
@@ -16,6 +17,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 from PIL import Image
 
@@ -24,7 +26,16 @@ from accounts.permissions import admin_required
 from accounts.services import audit
 from catalog import presenters
 from catalog.models import EventType, Face, Person, Photo, Proposal, Question, Scan, Vote
-from catalog.services import avatars, person_details, questions, sharing, similarity, voting
+from catalog.services import (
+    avatars,
+    batch_tagging,
+    person_details,
+    photo_suggestions,
+    questions,
+    sharing,
+    similarity,
+    voting,
+)
 from scanner.services.images import photo_path, thumb_path
 
 QUESTIONS_STATUS = "questions"  # gallery «Estado»: photos with open questions (5.17)
@@ -132,6 +143,7 @@ def gallery(request):
             "location_param": str(location.pk) if location else "",
             "selected_decade": selected([(d, f"{d}s") for d in decades], "decade"),
             "share_max": settings.SHARE_MAX_PHOTOS,
+            "batch_max": settings.BATCH_MAX_PHOTOS,
             "has_filters": bool(chosen)
             or any(params.get(k) for k in ("status", "event", "location", "decade", "mine")),
         },
@@ -456,6 +468,106 @@ def propose_date(request, pk):
         voting.create_proposal(request.user, photo, Proposal.Kind.DATE, value=value)
 
     return _run(request, photo, action)
+
+
+@admin_required
+def batch_tag(request):
+    """Tag the photos selected in the gallery at once (administrators, spec 5.5)."""
+    if request.method == "POST":
+        return _batch_tag_save(request)
+    try:
+        ids = batch_tagging.parse_ids(request.GET.get("ids"))
+    except ValidationError as exc:
+        return HttpResponseBadRequest(" ".join(exc.messages))
+    photos = batch_tagging.photos_for(ids)
+    if not photos:
+        raise Http404
+    suggestions = photo_suggestions.suggestions_for_selection(
+        photos, photo_suggestions.SceneIndex()
+    )
+    photo_suggestions.attach_references(suggestions)
+    return render(
+        request,
+        "catalog/_batch_sheet.html",
+        {
+            "photos": photos,
+            "with_event": sum(1 for p in photos if p.event_type_id),
+            "with_date": sum(1 for p in photos if p.date_value),
+            "with_location": sum(1 for p in photos if p.location_id),
+            "suggestions": suggestions,
+            "event_types": voting.event_types(),
+            "date_precisions": Photo.DatePrecision.choices,
+            "locations_json": [
+                {"name": name} for name in voting.locations().values_list("name", flat=True)
+            ],
+        },
+    )
+
+
+def _batch_values(post):
+    """The event, date and location filled in the batch form (empty ones are left as they are)."""
+    event = date = location = None
+    selected = post.get("event_type", "")
+    if selected:
+        event = {
+            "event_type": voting.event_types().filter(pk=selected).first()
+            if selected.isdigit()
+            else None,
+            "event_name": post.get("event_name", "") if selected == "new" else "",
+            "description": post.get("description", ""),
+        }
+    precision = post.get("precision", "")
+    if precision == Photo.DatePrecision.EXACT and post.get("date"):
+        parts = post["date"].split("-")
+        if len(parts) != 3:
+            raise ValidationError(_("Indica la fecha completa."))
+        date = {"precision": precision, "year": parts[0], "month": parts[1], "day": parts[2]}
+    elif precision != Photo.DatePrecision.EXACT and post.get("year", "").strip():
+        date = {"precision": precision, "year": post["year"].strip()}
+    if post.get("location", "").strip():
+        location = {"name": post["location"], "locality": post.get("locality", "")}
+    return event, date, location
+
+
+def _batch_summary(results):
+    labels = {"event": _("Evento"), "date": _("Fecha"), "location": _("Ubicación")}
+    parts = []
+    for name, result in results.items():
+        bits = [_("guardado en %(count)s") % {"count": result.saved}]
+        if result.already:
+            text = ngettext("%(count)s ya lo tenía", "%(count)s ya lo tenían", result.already)
+            bits.append(text % {"count": result.already})
+        if result.other:
+            text = ngettext("%(count)s tiene otro", "%(count)s tienen otro", result.other)
+            bits.append(text % {"count": result.other})
+        if result.failed:
+            bits.append(_("%(count)s con error") % {"count": len(result.failed)})
+        parts.append(f"{labels[name]}: {', '.join(bits)}")
+    return ". ".join(parts) + "."
+
+
+def _batch_tag_save(request):
+    next_url = request.POST.get("next", "")
+    if not url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        next_url = reverse("gallery")
+    try:
+        ids = batch_tagging.parse_ids(request.POST.get("ids"))
+        event, date, location = _batch_values(request.POST)
+        results = batch_tagging.apply(
+            request.user,
+            ids,
+            event=event,
+            date=date,
+            location=location,
+            overwrite=bool(request.POST.get("overwrite")),
+        )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    else:
+        messages.success(request, _batch_summary(results))
+    return redirect(next_url)
 
 
 def download_photos(request):
