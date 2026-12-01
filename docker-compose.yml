@@ -47,6 +47,9 @@ services:
       VIDEO_MIN_FACE_PX: ${VIDEO_MIN_FACE_PX:-80}
       VIDEO_MAX_YAW_RATIO: ${VIDEO_MAX_YAW_RATIO:-0.35}
       VIDEO_MAX_FRAMES: ${VIDEO_MAX_FRAMES:-60}
+      # Event videos: minimum photos and pHash distance of near-identical copies.
+      VIDEO_EVENT_MIN_PHOTOS: ${VIDEO_EVENT_MIN_PHOTOS:-8}
+      VIDEO_DUPLICATE_HAMMING: ${VIDEO_DUPLICATE_HAMMING:-6}
     volumes:
       - ${HOST_PHOTOS_DIR:?HOST_PHOTOS_DIR is required}:/data/photos:ro
       # Web uploads go straight to the inbox; the rest of scans stays worker-only.
