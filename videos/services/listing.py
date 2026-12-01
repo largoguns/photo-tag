@@ -10,7 +10,15 @@ def _visible():
 
 
 def for_person(person):
-    return list(_visible().filter(source_type=VideoJob.SourceType.PERSON, person=person))
+    """Videos of a person, alone or combined with an event type."""
+    kinds = (VideoJob.SourceType.PERSON, VideoJob.SourceType.PERSON_EVENT_TYPE)
+    return list(_visible().filter(source_type__in=kinds, person=person))
+
+
+def for_event_type(event_type):
+    """Theme videos of an event type, and those combined with a person."""
+    kinds = (VideoJob.SourceType.EVENT_TYPE, VideoJob.SourceType.PERSON_EVENT_TYPE)
+    return list(_visible().filter(source_type__in=kinds, event_type=event_type))
 
 
 def for_event(event_type, description):

@@ -40,6 +40,7 @@ urlpatterns = [
     path("proposals/<int:pk>/vote/", views.vote, name="vote"),
     path("proposals/<int:pk>/decide/", views.decide, name="decide"),
     path("events/<int:type_pk>/", event_views.event_detail, name="event_detail"),
+    path("events/types/<int:pk>/", event_views.event_type_detail, name="event_type_detail"),
     path("persons/", views.persons, name="persons"),
     path("persons/<int:pk>/", views.person_detail, name="person_detail"),
     path("persons/<int:pk>/avatar/", views.person_avatar, name="person_avatar"),

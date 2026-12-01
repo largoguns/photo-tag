@@ -28,3 +28,33 @@ def event_detail(request, type_pk):
             "videos": listing.for_event(event_type, found.title),
         },
     )
+
+
+TYPE_PREVIEW_PHOTOS = 24  # the rest are in the gallery filtered by the type
+
+
+def event_type_detail(request, pk):
+    """Theme page: an event type over the years, its videos and its latest photos."""
+    from django.db.models import F, Max, Min
+
+    from catalog.models import Photo
+    from videos.services import listing
+
+    event_type = get_object_or_404(EventType, pk=pk)
+    photos = Photo.objects.visible().filter(event_type=event_type)
+    years = photos.exclude(date_value__isnull=True).aggregate(
+        first=Min("date_value"), last=Max("date_value")
+    )
+    preview = photos.order_by(F("date_value").desc(nulls_last=True), "-pk")
+    return render(
+        request,
+        "catalog/event_type_detail.html",
+        {
+            "event_type": event_type,
+            "photos": list(preview[:TYPE_PREVIEW_PHOTOS]),
+            "photo_count": photos.count(),
+            "year_from": years["first"].year if years["first"] else None,
+            "year_to": years["last"].year if years["last"] else None,
+            "videos": listing.for_event_type(event_type),
+        },
+    )

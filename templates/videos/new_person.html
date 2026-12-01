@@ -8,6 +8,7 @@
   {% csrf_token %}
   <div class="video-options stack">
     {% if form.non_field_errors %}<div class="message message-error" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    {% include "videos/_combine_chips.html" %}
     <section class="card stack" aria-labelledby="video-style-title">
       <h2 id="video-style-title">{% translate "Estilo" %}</h2>
       <input type="hidden" name="style" value="years">

@@ -3,7 +3,7 @@
 {% block content %}
 {% url 'gallery' as gallery_url %}{% translate "Volver a la galería" as back_label %}
 {% include "_page_title.html" with back_url=gallery_url back_label=back_label title=description %}
-<p class="muted event-facts">{% icon "event" %} {{ event_type }}{% if year_from %} · {% if year_from == year_to %}{{ year_from }}{% else %}{{ year_from }}–{{ year_to }}{% endif %}{% endif %} · {% blocktranslate count counter=photos|length %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</p>
+<p class="muted event-facts">{% icon "event" %} <a href="{% url 'event_type_detail' event_type.pk %}">{{ event_type }}</a>{% if year_from %} · {% if year_from == year_to %}{{ year_from }}{% else %}{{ year_from }}–{{ year_to }}{% endif %}{% endif %} · {% blocktranslate count counter=photos|length %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</p>
 <section class="stack event-videos" aria-labelledby="videos-title">
   <div class="section-header">
     <h2 id="videos-title">{% translate "Vídeos" %}</h2>

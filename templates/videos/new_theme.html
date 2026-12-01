@@ -1,0 +1,76 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "Crear vídeo" %}{% endblock %}
+{% block content %}
+{% blocktranslate with name=back_name asvar back_label %}Volver a {{ name }}{% endblocktranslate %}
+{% blocktranslate with name=found.title asvar page_title %}Vídeo de {{ name }}{% endblocktranslate %}
+{% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
+<form method="post" class="video-new" id="video-form">
+  {% csrf_token %}
+  <input type="hidden" name="photos-sent" value="1">
+  {% if person %}<input type="hidden" name="combine" value="{{ event_type.pk }}">{% endif %}
+  <div class="video-options stack">
+    {% if form.non_field_errors %}<div class="message message-error" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    {% include "videos/_combine_chips.html" %}
+    <section class="card stack" aria-labelledby="video-style-title">
+      <h2 id="video-style-title">{% translate "Estilo" %}</h2>
+      <input type="hidden" name="style" value="ken_burns">
+      <p><strong>{% translate "Ken Burns por capítulos" %}</strong><br>
+      <span class="muted">{% if person %}{% blocktranslate with name=person type=event_type %}Un capítulo por año con las fotos de «{{ type }}» en las que sale {{ name }}; el movimiento termina sobre su cara.{% endblocktranslate %}{% else %}{% blocktranslate with type=event_type %}Un capítulo por año con las mejores fotos de «{{ type }}»; el movimiento termina sobre las personas.{% endblocktranslate %}{% endif %}</span></p>
+    </section>
+    <section class="card stack" aria-labelledby="video-look-title">
+      <h2 id="video-look-title">{% translate "Aspecto" %}</h2>
+      <fieldset class="stack plain-fieldset">
+        <legend>{% translate "Formato" %}</legend>
+        <div class="segmented" role="radiogroup">
+          {% for choice in form.format %}<label><input type="radio" name="format" value="{{ choice.data.value }}" {% if choice.data.selected %}checked{% endif %}><span><span>{{ choice.choice_label }}</span></span></label>{% endfor %}
+        </div>
+      </fieldset>
+      <fieldset class="stack plain-fieldset">
+        <legend>{% translate "Color" %}</legend>
+        <div class="segmented" role="radiogroup">
+          {% for choice in form.color %}<label><input type="radio" name="color" value="{{ choice.data.value }}" {% if choice.data.selected %}checked{% endif %}><span><span>{{ choice.choice_label }}</span></span></label>{% endfor %}
+        </div>
+      </fieldset>
+      <label class="checkbox"><input type="checkbox" name="show_year" {% if form.show_year.value %}checked{% endif %}>{% translate "Mostrar el año en cada foto" %}</label>
+    </section>
+  </div>
+  <section class="video-preview stack" id="video-preview" aria-labelledby="video-preview-title">
+    <div class="video-preview-header">
+      <h2 id="video-preview-title">{% translate "Capítulos del vídeo" %}</h2>
+      <p class="muted">{% blocktranslate count counter=found.chapters|length with chosen=chosen_count %}{{ counter }} capítulo · fotos elegidas: {{ chosen }}{% plural %}{{ counter }} capítulos · fotos elegidas: {{ chosen }}{% endblocktranslate %}</p>
+    </div>
+    {% if not found.enough %}
+    <div class="card stack video-not-enough" role="status">
+      <p><strong>{% blocktranslate with min=found.min_chapters %}Hacen falta fotos de al menos {{ min }} años distintos.{% endblocktranslate %}</strong></p>
+      <p class="muted">{% if person %}{% translate "Una foto cuenta cuando su evento y su fecha están aceptados por votación y la cara de la persona está identificada." %}{% else %}{% translate "Una foto cuenta cuando su evento y su fecha están aceptados por votación." %}{% endif %}</p>
+    </div>
+    {% else %}
+    <p class="muted">{% blocktranslate with max=found.max_photos %}Marca o desmarca fotos (como máximo {{ max }}). Un capítulo sin fotos marcadas no sale.{% endblocktranslate %}</p>
+    {% for title, chapter in found.titled_chapters %}
+    <section class="video-chapter" aria-label="{{ title }}">
+      <h3 class="video-chapter-title">{{ title }}</h3>
+      <ul class="video-photo-grid">
+        {% for photo in chapter.photos %}
+        <li>
+          <label class="video-photo-option">
+            <input type="checkbox" name="photo" value="{{ photo.pk }}" {% if photo.pk in chosen %}checked{% endif %}>
+            <img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}">
+            <span class="video-photo-check" aria-hidden="true">{% icon "check" %}</span>
+          </label>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+    {% endif %}
+    {% if found.discarded %}
+    <ul class="muted video-reasons">
+      {% if found.discarded.no_date %}<li>{% blocktranslate count counter=found.discarded.no_date %}{{ counter }} foto sin fecha aceptada no se usa.{% plural %}{{ counter }} fotos sin fecha aceptada no se usan.{% endblocktranslate %}</li>{% endif %}
+      {% if found.discarded.duplicates %}<li>{% blocktranslate count counter=found.discarded.duplicates %}{{ counter }} copia casi idéntica no se usa.{% plural %}{{ counter }} copias casi idénticas no se usan.{% endblocktranslate %}</li>{% endif %}
+      {% if found.discarded.too_many_chapters %}<li>{% blocktranslate count counter=found.discarded.too_many_chapters %}{{ counter }} foto de años que no caben no se usa.{% plural %}{{ counter }} fotos de años que no caben no se usan.{% endblocktranslate %}</li>{% endif %}
+    </ul>
+    {% endif %}
+  </section>
+  {% include "videos/_submit.html" %}
+</form>
+{% endblock %}

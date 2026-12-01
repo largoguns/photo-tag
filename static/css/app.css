@@ -1420,3 +1420,7 @@ body.nav-hidden .video-submit { bottom: calc(var(--nav-gap) + env(safe-area-inse
 .video-photo-check { position: absolute; top: .4rem; right: .4rem; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--md-surface); color: transparent; border: 2px solid var(--md-outline); }
 .video-photo-option input:checked ~ .video-photo-check { background: var(--md-primary); border-color: var(--md-primary); color: var(--md-on-primary); }
 .video-photo-check .icon { width: 18px; height: 18px; }
+.video-combine .chips { list-style: none; padding: 0; margin: 0; }
+.video-combine .chip[aria-current="page"] { background: var(--md-secondary-container); color: var(--md-on-secondary-container); border-color: transparent; }
+.video-chapter { display: flex; flex-direction: column; gap: .5rem; }
+.video-chapter-title { margin: .5rem 0 0; font-size: 1rem; font-weight: 500; }

@@ -1,0 +1,12 @@
+{% load i18n %}
+{% if combine_choices %}
+<nav class="card stack video-combine" aria-labelledby="video-combine-title">
+  <h2 id="video-combine-title">{% translate "Combinar con" %}</h2>
+  <ul class="chips">
+    <li><a class="chip" href="{% url 'new_person_video' person.pk %}"{% if not event_type %} aria-current="page"{% endif %}>{% translate "Ninguno" %}</a></li>
+    {% for type, count in combine_choices %}
+    <li><a class="chip" href="{% url 'new_person_video' person.pk %}?combine={{ type.pk }}"{% if event_type and event_type.pk == type.pk %} aria-current="page"{% endif %}>{{ type }} <span class="muted">({{ count }})</span></a></li>
+    {% endfor %}
+  </ul>
+</nav>
+{% endif %}

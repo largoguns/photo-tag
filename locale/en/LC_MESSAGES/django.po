@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 13:02+0100\n"
+"POT-Creation-Date: 2026-12-01 14:04+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -107,6 +107,7 @@ msgid "Catalogación"
 msgstr "Cataloging"
 
 #: accounts/services/audit_catalog.py:21 templates/catalog/event_detail.html:15
+#: templates/catalog/event_type_detail.html:15
 #: templates/catalog/person_detail.html:90
 msgid "Fotos"
 msgstr "Photos"
@@ -137,6 +138,7 @@ msgid "Administración"
 msgstr "Administration"
 
 #: accounts/services/audit_catalog.py:27 templates/catalog/event_detail.html:9
+#: templates/catalog/event_type_detail.html:9
 #: templates/catalog/person_detail.html:83 videos/apps.py:8
 msgid "Vídeos"
 msgstr "Videos"
@@ -487,7 +489,7 @@ msgstr "%(name)s (no longer exists)"
 #: templates/catalog/_proposal_activity.html:16
 #: templates/catalog/admin/review_queue.html:37 templates/catalog/home.html:45
 #: templates/catalog/photo.html:2 templates/scanner/_scan_panel.html:24
-#: templates/videos/new_event.html:53
+#: templates/videos/new_event.html:53 templates/videos/new_theme.html:57
 #, python-format
 msgid "Foto %(id)s"
 msgstr "Photo %(id)s"
@@ -3335,6 +3337,11 @@ msgstr "Accepted:"
 msgid "Ver el evento"
 msgstr "See the event"
 
+#: templates/catalog/_photo_workspace.html:211
+#, python-format
+msgid "Todo «%(name)s»"
+msgstr "All “%(name)s”"
+
 #: templates/catalog/_photo_workspace.html:220
 #: templates/catalog/admin/location_form.html:90
 msgid "— Elige —"
@@ -3683,7 +3690,8 @@ msgstr "By %(user)s"
 #: templates/catalog/admin/_review_section.html:13
 #: templates/catalog/admin/location_form.html:11
 #: templates/catalog/admin/locations.html:19
-#: templates/catalog/event_detail.html:6 templates/catalog/gallery.html:29
+#: templates/catalog/event_detail.html:6
+#: templates/catalog/event_type_detail.html:6 templates/catalog/gallery.html:29
 #: templates/catalog/person_detail.html:58 templates/catalog/persons.html:27
 #, python-format
 msgid "%(counter)s foto"
@@ -4266,12 +4274,15 @@ msgid "Guardar recorte"
 msgstr "Save crop"
 
 #: templates/catalog/event_detail.html:4
+#: templates/catalog/event_type_detail.html:4
 msgid "Volver a la galería"
 msgstr "Back to the gallery"
 
 #: templates/catalog/event_detail.html:10
+#: templates/catalog/event_type_detail.html:10
 #: templates/catalog/person_detail.html:84 templates/videos/_submit.html:4
 #: templates/videos/new_event.html:2 templates/videos/new_person.html:2
+#: templates/videos/new_theme.html:2
 msgid "Crear vídeo"
 msgstr "Create video"
 
@@ -4279,6 +4290,24 @@ msgstr "Create video"
 msgid ""
 "Crea un pase de fotos con un movimiento suave que termina sobre las personas."
 msgstr "Create a slideshow with a gentle movement that ends on the people."
+
+#: templates/catalog/event_type_detail.html:13
+#, python-format
+msgid ""
+"Crea un vídeo con «%(name)s» a lo largo de los años, con un capítulo por año."
+msgstr ""
+"Create a video of “%(name)s” over the years, with a chapter for each year."
+
+#: templates/catalog/event_type_detail.html:17
+#: templates/catalog/person_detail.html:92
+msgid "Sin fotos."
+msgstr "No photos."
+
+#: templates/catalog/event_type_detail.html:20
+#: templates/catalog/person_detail.html:95
+#, python-format
+msgid "Ver todas las fotos (%(total)s)"
+msgstr "See all photos (%(total)s)"
 
 #: templates/catalog/gallery.html:23
 msgid "Pendientes de mi voto"
@@ -4545,15 +4574,6 @@ msgstr "It's %(person)s"
 #, python-format
 msgid "Crea un vídeo con una cara de %(person)s de cada año."
 msgstr "Create a video with one face of %(person)s from each year."
-
-#: templates/catalog/person_detail.html:92
-msgid "Sin fotos."
-msgstr "No photos."
-
-#: templates/catalog/person_detail.html:95
-#, python-format
-msgid "Ver todas las fotos (%(total)s)"
-msgstr "See all photos (%(total)s)"
 
 #: templates/catalog/person_detail.html:102
 msgid "Foto principal"
@@ -5220,6 +5240,14 @@ msgstr "You haven't uploaded anything yet."
 msgid "Las imágenes se procesan en uno o dos minutos."
 msgstr "Images are processed within a minute or two."
 
+#: templates/videos/_combine_chips.html:4
+msgid "Combinar con"
+msgstr "Combine with"
+
+#: templates/videos/_combine_chips.html:6
+msgid "Ninguno"
+msgstr "None"
+
 #: templates/videos/_person_preview.html:4
 msgid "Caras del vídeo"
 msgstr "Faces in the video"
@@ -5314,12 +5342,13 @@ msgid "No se ha podido crear el vídeo"
 msgstr "The video could not be made"
 
 #: templates/videos/_status.html:36 templates/videos/new_event.html:14
-#: templates/videos/new_person.html:12 videos/forms.py:15 videos/forms.py:75
+#: templates/videos/new_person.html:13 templates/videos/new_theme.html:15
+#: videos/forms.py:15 videos/forms.py:75
 msgid "Estilo"
 msgstr "Style"
 
-#: templates/videos/_status.html:37 templates/videos/new_person.html:20
-#: templates/videos/new_person.html:21
+#: templates/videos/_status.html:37 templates/videos/new_person.html:21
+#: templates/videos/new_person.html:22
 msgid "Años"
 msgstr "Years"
 
@@ -5352,12 +5381,13 @@ msgid "Automático"
 msgstr "Automatic"
 
 #: templates/videos/detail.html:4 templates/videos/new_event.html:4
-#: templates/videos/new_person.html:4
+#: templates/videos/new_person.html:4 templates/videos/new_theme.html:4
 #, python-format
 msgid "Volver a %(name)s"
 msgstr "Back to %(name)s"
 
 #: templates/videos/new_event.html:5 templates/videos/new_person.html:5
+#: templates/videos/new_theme.html:5
 #, python-format
 msgid "Vídeo de %(name)s"
 msgstr "Video of %(name)s"
@@ -5372,21 +5402,23 @@ msgid ""
 "personas."
 msgstr "The event's photos in order, with a slow zoom that ends on the people."
 
-#: templates/videos/new_event.html:20 templates/videos/new_person.html:38
+#: templates/videos/new_event.html:20 templates/videos/new_person.html:39
+#: templates/videos/new_theme.html:21
 msgid "Aspecto"
 msgstr "Look"
 
-#: templates/videos/new_event.html:22 templates/videos/new_person.html:40
-#: videos/forms.py:29 videos/forms.py:80
+#: templates/videos/new_event.html:22 templates/videos/new_person.html:41
+#: templates/videos/new_theme.html:23 videos/forms.py:29 videos/forms.py:80
 msgid "Formato"
 msgstr "Format"
 
-#: templates/videos/new_event.html:28 templates/videos/new_person.html:46
-#: videos/forms.py:35 videos/forms.py:86
+#: templates/videos/new_event.html:28 templates/videos/new_person.html:47
+#: templates/videos/new_theme.html:29 videos/forms.py:35 videos/forms.py:86
 msgid "Color"
 msgstr "Colour"
 
-#: templates/videos/new_event.html:33 videos/forms.py:95
+#: templates/videos/new_event.html:33 templates/videos/new_theme.html:34
+#: videos/forms.py:95
 msgid "Mostrar el año en cada foto"
 msgstr "Show the year on each photo"
 
@@ -5419,18 +5451,18 @@ msgstr ""
 "Tick or untick photos: between %(min)s and %(max)s. They are shown in this "
 "order."
 
-#: templates/videos/new_event.html:60
+#: templates/videos/new_event.html:60 templates/videos/new_theme.html:69
 #, python-format
 msgid "%(counter)s copia casi idéntica no se usa."
 msgid_plural "%(counter)s copias casi idénticas no se usan."
 msgstr[0] "%(counter)s near-identical copy is not used."
 msgstr[1] "%(counter)s near-identical copies are not used."
 
-#: templates/videos/new_person.html:14 videos/models.py:18
+#: templates/videos/new_person.html:15 videos/models.py:18
 msgid "Paso de los años"
 msgstr "Through the years"
 
-#: templates/videos/new_person.html:15
+#: templates/videos/new_person.html:16
 #, python-format
 msgid ""
 "Una cara de cada año, con los ojos siempre en el mismo sitio, para ver cómo "
@@ -5439,29 +5471,103 @@ msgstr ""
 "One face from each year, with the eyes always in the same place, to see how "
 "%(person)s changes over time."
 
-#: templates/videos/new_person.html:24 videos/forms.py:20
+#: templates/videos/new_person.html:25 videos/forms.py:20
 msgid "Desde"
 msgstr "From"
 
-#: templates/videos/new_person.html:29 videos/forms.py:23
+#: templates/videos/new_person.html:30 videos/forms.py:23
 msgid "Hasta"
 msgstr "To"
 
-#: templates/videos/new_person.html:35 videos/forms.py:26
+#: templates/videos/new_person.html:36 videos/forms.py:26
 msgid "Incluir fotos con fecha por década"
 msgstr "Include photos dated by decade"
 
-#: templates/videos/new_person.html:51 videos/forms.py:44
+#: templates/videos/new_person.html:52 videos/forms.py:44
 msgid "Destacar la cara"
 msgstr "Highlight the face"
 
-#: templates/videos/new_person.html:52 videos/forms.py:45
+#: templates/videos/new_person.html:53 videos/forms.py:45
 msgid "Movimiento suave"
 msgstr "Gentle motion"
 
-#: templates/videos/new_person.html:53 videos/forms.py:47
+#: templates/videos/new_person.html:54 videos/forms.py:47
 msgid "Mostrar el evento junto al año"
 msgstr "Show the event next to the year"
+
+#: templates/videos/new_theme.html:17
+msgid "Ken Burns por capítulos"
+msgstr "Ken Burns by chapters"
+
+#: templates/videos/new_theme.html:18
+#, python-format
+msgid ""
+"Un capítulo por año con las fotos de «%(type)s» en las que sale %(name)s; el "
+"movimiento termina sobre su cara."
+msgstr ""
+"A chapter for each year with the “%(type)s” photos where %(name)s appears; "
+"the movement ends on their face."
+
+#: templates/videos/new_theme.html:18
+#, python-format
+msgid ""
+"Un capítulo por año con las mejores fotos de «%(type)s»; el movimiento "
+"termina sobre las personas."
+msgstr ""
+"A chapter for each year with the best “%(type)s” photos; the movement ends "
+"on the people."
+
+#: templates/videos/new_theme.html:39
+msgid "Capítulos del vídeo"
+msgstr "Chapters of the video"
+
+#: templates/videos/new_theme.html:40
+#, python-format
+msgid "%(counter)s capítulo · fotos elegidas: %(chosen)s"
+msgid_plural "%(counter)s capítulos · fotos elegidas: %(chosen)s"
+msgstr[0] "%(counter)s chapter · photos chosen: %(chosen)s"
+msgstr[1] "%(counter)s chapters · photos chosen: %(chosen)s"
+
+#: templates/videos/new_theme.html:44
+#, python-format
+msgid "Hacen falta fotos de al menos %(min)s años distintos."
+msgstr "Photos from at least %(min)s different years are needed."
+
+#: templates/videos/new_theme.html:45
+msgid ""
+"Una foto cuenta cuando su evento y su fecha están aceptados por votación y "
+"la cara de la persona está identificada."
+msgstr ""
+"A photo counts when its event and date have been accepted by vote and the "
+"person's face is identified."
+
+#: templates/videos/new_theme.html:45
+msgid ""
+"Una foto cuenta cuando su evento y su fecha están aceptados por votación."
+msgstr "A photo counts when its event and date have been accepted by vote."
+
+#: templates/videos/new_theme.html:48
+#, python-format
+msgid ""
+"Marca o desmarca fotos (como máximo %(max)s). Un capítulo sin fotos marcadas "
+"no sale."
+msgstr ""
+"Tick or untick photos (at most %(max)s). A chapter with no ticked photos is "
+"left out."
+
+#: templates/videos/new_theme.html:68
+#, python-format
+msgid "%(counter)s foto sin fecha aceptada no se usa."
+msgid_plural "%(counter)s fotos sin fecha aceptada no se usan."
+msgstr[0] "%(counter)s photo without an accepted date is not used."
+msgstr[1] "%(counter)s photos without an accepted date are not used."
+
+#: templates/videos/new_theme.html:70
+#, python-format
+msgid "%(counter)s foto de años que no caben no se usa."
+msgid_plural "%(counter)s fotos de años que no caben no se usan."
+msgstr[0] "%(counter)s photo from years that do not fit is not used."
+msgstr[1] "%(counter)s photos from years that do not fit are not used."
 
 #: videos/forms.py:30 videos/forms.py:81
 msgid "Cuadrado"
@@ -5536,20 +5642,27 @@ msgstr "status"
 msgid "Vídeo %(id)s (%(status)s)"
 msgstr "Video %(id)s (%(status)s)"
 
-#: videos/services/creation.py:36
+#: videos/services/creation.py:39
 #, python-format
 msgid "Hacen falta caras de al menos %(min)d años distintos."
 msgstr "Faces from at least %(min)d different years are needed."
 
-#: videos/services/creation.py:64
+#: videos/services/creation.py:67
 #, python-format
 msgid "Hacen falta al menos %(min)d fotos del evento (hay %(count)d elegidas)."
 msgstr "At least %(min)d photos of the event are needed (%(count)d chosen)."
 
-#: videos/services/creation.py:69
+#: videos/services/creation.py:72 videos/services/creation.py:109
 #, python-format
 msgid "Como máximo caben %(max)d fotos (hay %(count)d elegidas)."
 msgstr "At most %(max)d photos fit (%(count)d chosen)."
+
+#: videos/services/creation.py:100
+#, python-format
+msgid "Hacen falta fotos de al menos %(min)d años distintos (hay %(count)d)."
+msgstr ""
+"Photos from at least %(min)d different years are needed (there are "
+"%(count)d)."
 
 #: videos/services/montage.py:52
 msgid "Creado con PhotoTag"
@@ -5574,12 +5687,12 @@ msgstr ""
 msgid "Interrumpido al reiniciar el servicio."
 msgstr "Interrupted when the service restarted."
 
-#: videos/services/runner.py:170
+#: videos/services/runner.py:177
 #, python-format
 msgid "Se superó el tiempo máximo de %(seconds)d s."
 msgstr "The maximum time of %(seconds)d s was exceeded."
 
-#: videos/services/runner.py:176
+#: videos/services/runner.py:183
 #, python-format
 msgid "No se pudo generar el vídeo: %(error)s"
 msgstr "The video could not be generated: %(error)s"
@@ -5617,14 +5730,19 @@ msgstr "in profile or turned"
 msgid "años %(decade)02d"
 msgstr "the %(decade)02ds"
 
-#: videos/views.py:48 videos/views.py:83
+#: videos/services/sources/theme.py:41
+#, python-format
+msgid "%(type)s · %(decade)s"
+msgstr "%(type)s · %(decade)s"
+
+#: videos/views.py:67 videos/views.py:118 videos/views.py:157
 msgid "Vídeo en preparación. Puedes seguir usando la app."
 msgstr "Video being made. You can keep using the app."
 
-#: videos/views.py:140
+#: videos/views.py:214
 msgid "Vídeo cancelado."
 msgstr "Video cancelled."
 
-#: videos/views.py:149
+#: videos/views.py:223
 msgid "Vídeo borrado."
 msgstr "Video deleted."

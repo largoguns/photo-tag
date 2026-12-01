@@ -1,19 +1,21 @@
 """Memory video pages. Thin views: selection lives in services/sources, jobs in queue."""
 
 from django.contrib import messages
+from django.db.models import Count
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from catalog.models import EventType, Person
+from catalog.models import EventType, Face, Person
 from videos.forms import EventVideoForm, PersonVideoForm, parse_photo_picks, parse_picks
 from videos.http import ranged_file_response
 from videos.models import VideoJob
 from videos.services import creation, queue, storage
 from videos.services.sources import event as event_source
 from videos.services.sources import person as person_source
+from videos.services.sources import theme as theme_source
 
 
 def _person(pk):
@@ -32,9 +34,77 @@ def _preview_context(person, form):
     }
 
 
+def _combine_choices(person):
+    """[(event type, photos)] with photos of the person, for «Combinar con»."""
+    rows = (
+        Face.objects.filter(
+            person=person,
+            status=Face.Status.ACTIVE,
+            photo__discarded=False,
+            photo__event_type__isnull=False,
+        )
+        .values("photo__event_type")
+        .annotate(photos=Count("photo", distinct=True))
+    )
+    counts = {row["photo__event_type"]: row["photos"] for row in rows}
+    return [(t, counts[t.pk]) for t in EventType.objects.filter(pk__in=counts)]
+
+
+def _theme_view(request, event_type, person=None):
+    """Theme or person + theme: Ken Burns options and the photos by chapter."""
+    picks = None
+    if request.method == "POST":
+        form = EventVideoForm(request.POST)
+        picks = parse_photo_picks(request.POST)
+        if form.is_valid():
+            try:
+                job = creation.create_theme_video(
+                    request.user, event_type, form.cleaned_data, picks, person=person
+                )
+            except queue.VideoQueueError as exc:
+                messages.error(request, str(exc))
+            else:
+                messages.success(request, _("Vídeo en preparación. Puedes seguir usando la app."))
+                return redirect("video_detail", pk=job.pk)
+    else:
+        form = EventVideoForm()
+    found = theme_source.select(event_type, person)
+    chosen = picks if picks is not None else {pk for c in found.chapters for pk in c.chosen}
+    if person is None:
+        back_url, back_name = reverse("event_type_detail", args=[event_type.pk]), event_type
+    else:
+        back_url, back_name = reverse("person_detail", args=[person.pk]), person
+    return render(
+        request,
+        "videos/new_theme.html",
+        {
+            "form": form,
+            "event_type": event_type,
+            "person": person,
+            "found": found,
+            "chosen": chosen,
+            "chosen_count": len(chosen),
+            "back_url": back_url,
+            "back_name": back_name,
+            "combine_choices": _combine_choices(person) if person else None,
+        },
+    )
+
+
+def new_theme_video(request, pk):
+    """«Crear vídeo» from an event type page: the type over the years, by chapters."""
+    return _theme_view(request, get_object_or_404(EventType, pk=pk))
+
+
 def new_person_video(request, pk):
-    """«Crear vídeo» from a person page: options, live preview of the faces, submit."""
+    """«Crear vídeo» from a person page: options, live preview of the faces, submit.
+
+    With «Combinar con» (?combine=<event type>) it becomes a person + theme video.
+    """
     person = _person(pk)
+    combine = request.POST.get("combine") or request.GET.get("combine")
+    if combine and combine.isdigit():
+        return _theme_view(request, get_object_or_404(EventType, pk=combine), person)
     if request.method == "POST":
         form = PersonVideoForm(request.POST)
         if form.is_valid():
@@ -49,7 +119,11 @@ def new_person_video(request, pk):
                 return redirect("video_detail", pk=job.pk)
     else:
         form = PersonVideoForm()
-    context = {"form": form, **_preview_context(person, form)}
+    context = {
+        "form": form,
+        "combine_choices": _combine_choices(person),
+        **_preview_context(person, form),
+    }
     return render(request, "videos/new_person.html", context)
 
 
@@ -118,7 +192,7 @@ def _detail_context(request, job):
         "can_cancel": job.is_active and queue.can_cancel(request.user, job),
         "can_delete": queue.can_delete(request.user, job),
         "back_url": creation.source_url(job),
-        "back_name": job.person if job.person_id else job.event_description,
+        "back_name": job.person or job.event_description or job.event_type,
     }
 
 
