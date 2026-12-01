@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 14:04+0100\n"
+"POT-Creation-Date: 2026-12-01 14:25+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -489,7 +489,7 @@ msgstr "%(name)s (no longer exists)"
 #: templates/catalog/_proposal_activity.html:16
 #: templates/catalog/admin/review_queue.html:37 templates/catalog/home.html:45
 #: templates/catalog/photo.html:2 templates/scanner/_scan_panel.html:24
-#: templates/videos/new_event.html:53 templates/videos/new_theme.html:57
+#: templates/videos/new_event.html:54 templates/videos/new_theme.html:58
 #, python-format
 msgid "Foto %(id)s"
 msgstr "Photo %(id)s"
@@ -804,7 +804,7 @@ msgstr "pet"
 msgid "notas"
 msgstr "notes"
 
-#: catalog/models.py:233
+#: catalog/models.py:233 templates/videos/_music_options.html:9
 msgid "Automática"
 msgstr "Automatic"
 
@@ -2589,7 +2589,7 @@ msgstr ""
 #: templates/catalog/admin/event_type_form.html:12
 #: templates/catalog/admin/merge.html:15
 #: templates/catalog/admin/thresholds.html:13 templates/catalog/crop.html:60
-#: templates/videos/_status.html:49
+#: templates/videos/_status.html:51
 msgid "Cancelar"
 msgstr "Cancel"
 
@@ -3194,7 +3194,7 @@ msgstr ""
 #: templates/catalog/_photo_workspace.html:129
 #: templates/catalog/admin/review_queue.html:49
 #: templates/catalog/admin/review_queue.html:51
-#: templates/videos/_status.html:53 templates/videos/_status.html:54
+#: templates/videos/_status.html:55 templates/videos/_status.html:56
 msgid "Borrar"
 msgstr "Delete"
 
@@ -4353,7 +4353,7 @@ msgstr "sharing: at most %(share_max)s"
 msgid "Cancelar selección"
 msgstr "Cancel selection"
 
-#: templates/catalog/gallery.html:76 templates/videos/_status.html:45
+#: templates/catalog/gallery.html:76 templates/videos/_status.html:47
 msgid "Descargar"
 msgstr "Download"
 
@@ -5248,6 +5248,40 @@ msgstr "Combine with"
 msgid "Ninguno"
 msgstr "None"
 
+#: templates/videos/_music_options.html:3 templates/videos/_status.html:40
+#: videos/forms.py:14
+msgid "Música"
+msgstr "Music"
+
+#: templates/videos/_music_options.html:7
+msgid "Sin música"
+msgstr "No music"
+
+#: templates/videos/_music_options.html:9
+msgid "una canción de duración parecida"
+msgstr "a song of a similar length"
+
+#: templates/videos/_music_options.html:13
+msgid "La música de Navidrome no está disponible ahora."
+msgstr "Music from Navidrome is not available right now."
+
+#: templates/videos/_music_options.html:15
+msgid "Aún no hay canciones en las playlists de PhotoTag en Navidrome."
+msgstr "There are no songs in PhotoTag's Navidrome playlists yet."
+
+#: templates/videos/_music_options.html:18
+msgid "Elegir una canción"
+msgstr "Choose a song"
+
+#: templates/videos/_music_options.html:29
+#, python-format
+msgid "Escuchar 15 s de %(title)s"
+msgstr "Listen to 15 s of %(title)s"
+
+#: templates/videos/_music_options.html:36
+msgid "Ajustar el vídeo a la duración de la canción"
+msgstr "Fit the video to the length of the song"
+
 #: templates/videos/_person_preview.html:4
 msgid "Caras del vídeo"
 msgstr "Faces in the video"
@@ -5341,38 +5375,38 @@ msgstr ""
 msgid "No se ha podido crear el vídeo"
 msgstr "The video could not be made"
 
-#: templates/videos/_status.html:36 templates/videos/new_event.html:14
+#: templates/videos/_status.html:37 templates/videos/new_event.html:14
 #: templates/videos/new_person.html:13 templates/videos/new_theme.html:15
-#: videos/forms.py:15 videos/forms.py:75
+#: videos/forms.py:35 videos/forms.py:95
 msgid "Estilo"
 msgstr "Style"
 
-#: templates/videos/_status.html:37 templates/videos/new_person.html:21
+#: templates/videos/_status.html:38 templates/videos/new_person.html:21
 #: templates/videos/new_person.html:22
 msgid "Años"
 msgstr "Years"
 
-#: templates/videos/_status.html:38
+#: templates/videos/_status.html:39
 msgid "Duración"
 msgstr "Length"
 
-#: templates/videos/_status.html:39
+#: templates/videos/_status.html:41
 msgid "Origen"
 msgstr "Origin"
 
-#: templates/videos/_status.html:40
+#: templates/videos/_status.html:42
 msgid "Creado"
 msgstr "Created"
 
-#: templates/videos/_status.html:48
+#: templates/videos/_status.html:50
 msgid "¿Cancelar este vídeo?"
 msgstr "Cancel this video?"
 
-#: templates/videos/_status.html:48
+#: templates/videos/_status.html:50
 msgid "Cancelar vídeo"
 msgstr "Cancel video"
 
-#: templates/videos/_status.html:53
+#: templates/videos/_status.html:55
 msgid "¿Borrar este vídeo? Se podrá volver a crear cuando quieras."
 msgstr "Delete this video? You can make it again whenever you like."
 
@@ -5408,35 +5442,35 @@ msgid "Aspecto"
 msgstr "Look"
 
 #: templates/videos/new_event.html:22 templates/videos/new_person.html:41
-#: templates/videos/new_theme.html:23 videos/forms.py:29 videos/forms.py:80
+#: templates/videos/new_theme.html:23 videos/forms.py:49 videos/forms.py:100
 msgid "Formato"
 msgstr "Format"
 
 #: templates/videos/new_event.html:28 templates/videos/new_person.html:47
-#: templates/videos/new_theme.html:29 videos/forms.py:35 videos/forms.py:86
+#: templates/videos/new_theme.html:29 videos/forms.py:55 videos/forms.py:106
 msgid "Color"
 msgstr "Colour"
 
 #: templates/videos/new_event.html:33 templates/videos/new_theme.html:34
-#: videos/forms.py:95
+#: videos/forms.py:115
 msgid "Mostrar el año en cada foto"
 msgstr "Show the year on each photo"
 
-#: templates/videos/new_event.html:38
+#: templates/videos/new_event.html:39
 msgid "Fotos del vídeo"
 msgstr "Photos in the video"
 
-#: templates/videos/new_event.html:39
+#: templates/videos/new_event.html:40
 #, python-format
 msgid "Fotos elegidas: %(chosen)s de %(total)s"
 msgstr "Photos chosen: %(chosen)s of %(total)s"
 
-#: templates/videos/new_event.html:43
+#: templates/videos/new_event.html:44
 #, python-format
 msgid "Hacen falta al menos %(min)s fotos del evento."
 msgstr "At least %(min)s photos of the event are needed."
 
-#: templates/videos/new_event.html:44
+#: templates/videos/new_event.html:45
 msgid ""
 "Una foto cuenta cuando su evento y su descripción están aceptados por "
 "votación. Las copias casi idénticas solo cuentan una vez."
@@ -5444,14 +5478,14 @@ msgstr ""
 "A photo counts when its event and description have been accepted by vote. "
 "Near-identical copies count only once."
 
-#: templates/videos/new_event.html:47
+#: templates/videos/new_event.html:48
 #, python-format
 msgid "Marca o desmarca fotos: entre %(min)s y %(max)s. Se ven en este orden."
 msgstr ""
 "Tick or untick photos: between %(min)s and %(max)s. They are shown in this "
 "order."
 
-#: templates/videos/new_event.html:60 templates/videos/new_theme.html:69
+#: templates/videos/new_event.html:61 templates/videos/new_theme.html:70
 #, python-format
 msgid "%(counter)s copia casi idéntica no se usa."
 msgid_plural "%(counter)s copias casi idénticas no se usan."
@@ -5471,27 +5505,27 @@ msgstr ""
 "One face from each year, with the eyes always in the same place, to see how "
 "%(person)s changes over time."
 
-#: templates/videos/new_person.html:25 videos/forms.py:20
+#: templates/videos/new_person.html:25 videos/forms.py:40
 msgid "Desde"
 msgstr "From"
 
-#: templates/videos/new_person.html:30 videos/forms.py:23
+#: templates/videos/new_person.html:30 videos/forms.py:43
 msgid "Hasta"
 msgstr "To"
 
-#: templates/videos/new_person.html:36 videos/forms.py:26
+#: templates/videos/new_person.html:36 videos/forms.py:46
 msgid "Incluir fotos con fecha por década"
 msgstr "Include photos dated by decade"
 
-#: templates/videos/new_person.html:52 videos/forms.py:44
+#: templates/videos/new_person.html:52 videos/forms.py:64
 msgid "Destacar la cara"
 msgstr "Highlight the face"
 
-#: templates/videos/new_person.html:53 videos/forms.py:45
+#: templates/videos/new_person.html:53 videos/forms.py:65
 msgid "Movimiento suave"
 msgstr "Gentle motion"
 
-#: templates/videos/new_person.html:54 videos/forms.py:47
+#: templates/videos/new_person.html:54 videos/forms.py:67
 msgid "Mostrar el evento junto al año"
 msgstr "Show the event next to the year"
 
@@ -5517,23 +5551,23 @@ msgstr ""
 "A chapter for each year with the best “%(type)s” photos; the movement ends "
 "on the people."
 
-#: templates/videos/new_theme.html:39
+#: templates/videos/new_theme.html:40
 msgid "Capítulos del vídeo"
 msgstr "Chapters of the video"
 
-#: templates/videos/new_theme.html:40
+#: templates/videos/new_theme.html:41
 #, python-format
 msgid "%(counter)s capítulo · fotos elegidas: %(chosen)s"
 msgid_plural "%(counter)s capítulos · fotos elegidas: %(chosen)s"
 msgstr[0] "%(counter)s chapter · photos chosen: %(chosen)s"
 msgstr[1] "%(counter)s chapters · photos chosen: %(chosen)s"
 
-#: templates/videos/new_theme.html:44
+#: templates/videos/new_theme.html:45
 #, python-format
 msgid "Hacen falta fotos de al menos %(min)s años distintos."
 msgstr "Photos from at least %(min)s different years are needed."
 
-#: templates/videos/new_theme.html:45
+#: templates/videos/new_theme.html:46
 msgid ""
 "Una foto cuenta cuando su evento y su fecha están aceptados por votación y "
 "la cara de la persona está identificada."
@@ -5541,12 +5575,12 @@ msgstr ""
 "A photo counts when its event and date have been accepted by vote and the "
 "person's face is identified."
 
-#: templates/videos/new_theme.html:45
+#: templates/videos/new_theme.html:46
 msgid ""
 "Una foto cuenta cuando su evento y su fecha están aceptados por votación."
 msgstr "A photo counts when its event and date have been accepted by vote."
 
-#: templates/videos/new_theme.html:48
+#: templates/videos/new_theme.html:49
 #, python-format
 msgid ""
 "Marca o desmarca fotos (como máximo %(max)s). Un capítulo sin fotos marcadas "
@@ -5555,41 +5589,53 @@ msgstr ""
 "Tick or untick photos (at most %(max)s). A chapter with no ticked photos is "
 "left out."
 
-#: templates/videos/new_theme.html:68
+#: templates/videos/new_theme.html:69
 #, python-format
 msgid "%(counter)s foto sin fecha aceptada no se usa."
 msgid_plural "%(counter)s fotos sin fecha aceptada no se usan."
 msgstr[0] "%(counter)s photo without an accepted date is not used."
 msgstr[1] "%(counter)s photos without an accepted date are not used."
 
-#: templates/videos/new_theme.html:70
+#: templates/videos/new_theme.html:71
 #, python-format
 msgid "%(counter)s foto de años que no caben no se usa."
 msgid_plural "%(counter)s fotos de años que no caben no se usan."
 msgstr[0] "%(counter)s photo from years that do not fit is not used."
 msgstr[1] "%(counter)s photos from years that do not fit are not used."
 
-#: videos/forms.py:30 videos/forms.py:81
+#: videos/forms.py:15
+msgid "Ajustar a la música"
+msgstr "Fit to the music"
+
+#: videos/forms.py:25
+msgid "La música no está disponible ahora. Elige «Sin música»."
+msgstr "Music is not available right now. Choose “No music”."
+
+#: videos/forms.py:27
+msgid "Esa canción ya no está en las playlists de PhotoTag."
+msgstr "That song is no longer in PhotoTag's playlists."
+
+#: videos/forms.py:50 videos/forms.py:101
 msgid "Cuadrado"
 msgstr "Square"
 
-#: videos/forms.py:30 videos/forms.py:81
+#: videos/forms.py:50 videos/forms.py:101
 msgid "Horizontal"
 msgstr "Landscape"
 
-#: videos/forms.py:37 videos/forms.py:88
+#: videos/forms.py:57 videos/forms.py:108
 msgid "Natural"
 msgstr "Natural"
 
-#: videos/forms.py:38 videos/forms.py:89
+#: videos/forms.py:58 videos/forms.py:109
 msgid "Blanco y negro"
 msgstr "Black and white"
 
-#: videos/forms.py:39 videos/forms.py:90
+#: videos/forms.py:59 videos/forms.py:110
 msgid "Sepia"
 msgstr "Sepia"
 
-#: videos/forms.py:54
+#: videos/forms.py:74
 msgid "El año «desde» no puede ser posterior a «hasta»."
 msgstr "The “from” year cannot be after the “to” year."
 
@@ -5637,27 +5683,27 @@ msgstr "origin"
 msgid "estado"
 msgstr "status"
 
-#: videos/models.py:87
+#: videos/models.py:91
 #, python-format
 msgid "Vídeo %(id)s (%(status)s)"
 msgstr "Video %(id)s (%(status)s)"
 
-#: videos/services/creation.py:39
+#: videos/services/creation.py:41
 #, python-format
 msgid "Hacen falta caras de al menos %(min)d años distintos."
 msgstr "Faces from at least %(min)d different years are needed."
 
-#: videos/services/creation.py:67
+#: videos/services/creation.py:69
 #, python-format
 msgid "Hacen falta al menos %(min)d fotos del evento (hay %(count)d elegidas)."
 msgstr "At least %(min)d photos of the event are needed (%(count)d chosen)."
 
-#: videos/services/creation.py:72 videos/services/creation.py:109
+#: videos/services/creation.py:74 videos/services/creation.py:111
 #, python-format
 msgid "Como máximo caben %(max)d fotos (hay %(count)d elegidas)."
 msgstr "At most %(max)d photos fit (%(count)d chosen)."
 
-#: videos/services/creation.py:100
+#: videos/services/creation.py:102
 #, python-format
 msgid "Hacen falta fotos de al menos %(min)d años distintos (hay %(count)d)."
 msgstr ""
@@ -5678,6 +5724,19 @@ msgstr "Music: %(title)s — %(artist)s"
 msgid "El vídeo duraría %(duration)d s y el máximo es %(max)d s."
 msgstr "The video would last %(duration)d s and the maximum is %(max)d s."
 
+#: videos/services/music.py:110
+#, python-format
+msgid "Para «%(type)s»"
+msgstr "For “%(type)s”"
+
+#: videos/services/music.py:112
+msgid "Biblioteca"
+msgstr "Library"
+
+#: videos/services/music.py:114
+msgid "Música para compartir"
+msgstr "Music for sharing"
+
 #: videos/services/queue.py:44
 msgid "Ya tienes un vídeo en preparación. Espera a que termine o cancélalo."
 msgstr ""
@@ -5687,12 +5746,29 @@ msgstr ""
 msgid "Interrumpido al reiniciar el servicio."
 msgstr "Interrupted when the service restarted."
 
-#: videos/services/runner.py:177
+#: videos/services/runner.py:83
+msgid "Navidrome no respondió: el vídeo se generó sin música."
+msgstr "Navidrome did not answer: the video was made without music."
+
+#: videos/services/runner.py:89
+msgid "No hay canciones en las playlists: el vídeo se generó sin música."
+msgstr "There are no songs in the playlists: the video was made without music."
+
+#: videos/services/runner.py:96
+msgid "La canción ya no está en las playlists: el vídeo se generó sin música."
+msgstr ""
+"The song is no longer in the playlists: the video was made without music."
+
+#: videos/services/runner.py:107
+msgid "No se pudo descargar la canción: el vídeo se generó sin música."
+msgstr "The song could not be downloaded: the video was made without music."
+
+#: videos/services/runner.py:252
 #, python-format
 msgid "Se superó el tiempo máximo de %(seconds)d s."
 msgstr "The maximum time of %(seconds)d s was exceeded."
 
-#: videos/services/runner.py:183
+#: videos/services/runner.py:258
 #, python-format
 msgid "No se pudo generar el vídeo: %(error)s"
 msgstr "The video could not be generated: %(error)s"
@@ -5735,14 +5811,14 @@ msgstr "the %(decade)02ds"
 msgid "%(type)s · %(decade)s"
 msgstr "%(type)s · %(decade)s"
 
-#: videos/views.py:67 videos/views.py:118 videos/views.py:157
+#: videos/views.py:103 videos/views.py:155 videos/views.py:195
 msgid "Vídeo en preparación. Puedes seguir usando la app."
 msgstr "Video being made. You can keep using the app."
 
-#: videos/views.py:214
+#: videos/views.py:253
 msgid "Vídeo cancelado."
 msgstr "Video cancelled."
 
-#: videos/views.py:223
+#: videos/views.py:262
 msgid "Vídeo borrado."
 msgstr "Video deleted."

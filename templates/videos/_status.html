@@ -32,10 +32,12 @@
   </section>
   {% endif %}
 
+  {% if job.notice %}<p class="message message-warning video-notice" role="status">{{ job.notice }}</p>{% endif %}
   <dl class="video-facts">
     <div><dt>{% translate "Estilo" %}</dt><dd>{{ job.get_style_display }}</dd></div>
     {% if job.year_from %}<div><dt>{% translate "Años" %}</dt><dd>{% if job.year_from == job.year_to %}{{ job.year_from }}{% else %}{{ job.year_from }}–{{ job.year_to }}{% endif %}</dd></div>{% endif %}
     {% if job.duration_seconds %}<div><dt>{% translate "Duración" %}</dt><dd>{{ job.duration_seconds|video_duration }}</dd></div>{% endif %}
+    {% if job.music %}<div><dt>{% translate "Música" %}</dt><dd>{{ job.music.title }}{% if job.music.artist %} — {{ job.music.artist }}{% endif %}</dd></div>{% endif %}
     <div><dt>{% translate "Origen" %}</dt><dd>{{ job.get_origin_display }}{% if job.requested_by %} · {{ job.requested_by }}{% endif %}</dd></div>
     <div><dt>{% translate "Creado" %}</dt><dd>{{ job.created_at|date:"SHORT_DATETIME_FORMAT" }}</dd></div>
   </dl>

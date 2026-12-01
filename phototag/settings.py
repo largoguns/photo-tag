@@ -260,6 +260,9 @@ VIDEO_MAX_FRAMES = int(env("VIDEO_MAX_FRAMES", "60"))
 # Person videos: minimum face height in photo pixels and maximum eye-nose asymmetry.
 VIDEO_MIN_FACE_PX = int(env("VIDEO_MIN_FACE_PX", "80"))
 VIDEO_MAX_YAW_RATIO = float(env("VIDEO_MAX_YAW_RATIO", "0.35"))
+# How close faces are in person videos: distance between the eyes, as a share of the
+# canvas width (0.28 = only the face, 0.18 = head and shoulders).
+VIDEO_FACE_EYE_DISTANCE = float(env("VIDEO_FACE_EYE_DISTANCE", "0.18"))
 # Event videos: minimum photos, and pHash distance for two photos to count as the same.
 VIDEO_EVENT_MIN_PHOTOS = int(env("VIDEO_EVENT_MIN_PHOTOS", "8"))
 VIDEO_DUPLICATE_HAMMING = int(env("VIDEO_DUPLICATE_HAMMING", "6"))
@@ -268,6 +271,15 @@ VIDEO_THEME_MIN_YEARS = int(env("VIDEO_THEME_MIN_YEARS", "3"))
 VIDEO_THEME_MIN_PER_CHAPTER = int(env("VIDEO_THEME_MIN_PER_CHAPTER", "1"))
 VIDEO_THEME_MAX_PER_CHAPTER = int(env("VIDEO_THEME_MAX_PER_CHAPTER", "5"))
 VIDEO_THEME_MAX_CHAPTERS = int(env("VIDEO_THEME_MAX_CHAPTERS", "30"))
+# Music from Navidrome (Subsonic API, read only). Without NAVIDROME_URL videos have no music.
+NAVIDROME_URL = env("NAVIDROME_URL", "").rstrip("/")
+NAVIDROME_USER = env("NAVIDROME_USER", "")
+NAVIDROME_PASSWORD = env("NAVIDROME_PASSWORD", "")
+NAVIDROME_PLAYLIST = env("NAVIDROME_PLAYLIST", "PhotoTag")
+NAVIDROME_PLAYLIST_SHAREABLE = env("NAVIDROME_PLAYLIST_SHAREABLE", "")
+NAVIDROME_TIMEOUT_SECONDS = 10
+NAVIDROME_CACHE_SECONDS = 600
+NAVIDROME_MAX_SONG_MB = int(env("NAVIDROME_MAX_SONG_MB", "200"))
 # Roboto from the Debian package fonts-roboto; Pillow's default font is used if missing.
 VIDEO_FONT_PATH = Path(
     env("VIDEO_FONT_PATH", "/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF/Roboto-Regular.ttf")

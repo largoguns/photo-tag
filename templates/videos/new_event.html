@@ -32,6 +32,7 @@
       </fieldset>
       <label class="checkbox"><input type="checkbox" name="show_year" {% if form.show_year.value %}checked{% endif %}>{% translate "Mostrar el año en cada foto" %}</label>
     </section>
+    {% include "videos/_music_options.html" %}
   </div>
   <section class="video-preview stack" id="video-preview" aria-labelledby="video-preview-title">
     <div class="video-preview-header">

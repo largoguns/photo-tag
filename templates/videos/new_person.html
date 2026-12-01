@@ -53,6 +53,7 @@
       <label class="checkbox"><input type="checkbox" name="smooth_motion" {% if form.smooth_motion.value %}checked{% endif %}>{% translate "Movimiento suave" %}</label>
       <label class="checkbox"><input type="checkbox" name="show_event" {% if form.show_event.value %}checked{% endif %}>{% translate "Mostrar el evento junto al año" %}</label>
     </section>
+    {% include "videos/_music_options.html" %}
   </div>
   {% include "videos/_person_preview.html" %}
   {% include "videos/_submit.html" %}

@@ -8,7 +8,27 @@ from videos.services import canvas, color
 YEAR_MIN, YEAR_MAX = 1850, 2100
 
 
-class PersonVideoForm(forms.Form):
+class MusicFields(forms.Form):
+    """«Música» and «Ajustar a la música» (docs/videos.md, 8.1 and 10.2)."""
+
+    music = forms.CharField(label=_("Música"), required=False, initial="none")
+    fit_to_music = forms.BooleanField(label=_("Ajustar a la música"), required=False, initial=True)
+
+    def clean_music(self):
+        from videos.services import music
+
+        value = (self.cleaned_data.get("music") or "none").strip()
+        if value == "none":
+            return value
+        library = music.library()
+        if not library.available:
+            raise ValidationError(_("La música no está disponible ahora. Elige «Sin música»."))
+        if value != "auto" and library.find(value) is None:
+            raise ValidationError(_("Esa canción ya no está en las playlists de PhotoTag."))
+        return value
+
+
+class PersonVideoForm(MusicFields):
     """Options of a person video (docs/videos.md, 8.1); only those already available."""
 
     style = forms.ChoiceField(
@@ -68,7 +88,7 @@ class PersonVideoForm(forms.Form):
         }
 
 
-class EventVideoForm(forms.Form):
+class EventVideoForm(MusicFields):
     """Options of an event video (docs/videos.md, 8.1); only those already available."""
 
     style = forms.ChoiceField(

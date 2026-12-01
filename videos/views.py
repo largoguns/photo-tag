@@ -1,8 +1,12 @@
 """Memory video pages. Thin views: selection lives in services/sources, jobs in queue."""
 
+import logging
+
+from django.conf import settings
 from django.contrib import messages
+from django.core.cache import cache
 from django.db.models import Count
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
@@ -12,10 +16,14 @@ from catalog.models import EventType, Face, Person
 from videos.forms import EventVideoForm, PersonVideoForm, parse_photo_picks, parse_picks
 from videos.http import ranged_file_response
 from videos.models import VideoJob
-from videos.services import creation, queue, storage
+from videos.services import creation, music, queue, storage
 from videos.services.sources import event as event_source
 from videos.services.sources import person as person_source
 from videos.services.sources import theme as theme_source
+from videos.services.subsonic import Client, SubsonicError
+
+logger = logging.getLogger("videos")
+PREVIEW_SECONDS = 15
 
 
 def _person(pk):
@@ -32,6 +40,34 @@ def _preview_context(person, form):
         "first_year": found.first_year,
         "last_year": found.last_year,
     }
+
+
+def _music_context(event_type):
+    """Songs offered in the form, grouped; only «Sin música» without Navidrome (10.5)."""
+    found = music.library()
+    return {
+        "music_available": found.available,
+        "music_groups": music.choices_for(found, event_type) if found.available else [],
+    }
+
+
+def music_preview(request, song_id):
+    """First 15 s of a library song, through PhotoTag (never a link to Navidrome)."""
+    found = music.library()
+    if not found.available or found.find(song_id) is None:
+        raise Http404
+    key = f"videos:music-preview:{song_id}"
+    data = cache.get(key)
+    if data is None:
+        try:
+            data = Client.from_settings().preview(song_id, seconds=PREVIEW_SECONDS)
+        except SubsonicError as exc:
+            logger.warning("event=music_preview_failed error=%s", exc)
+            raise Http404 from None
+        cache.set(key, data, settings.NAVIDROME_CACHE_SECONDS)
+    response = HttpResponse(data, content_type="audio/mpeg")
+    response["Cache-Control"] = "private, max-age=600"
+    return response
 
 
 def _combine_choices(person):
@@ -79,6 +115,7 @@ def _theme_view(request, event_type, person=None):
         "videos/new_theme.html",
         {
             "form": form,
+            **_music_context(event_type),
             "event_type": event_type,
             "person": person,
             "found": found,
@@ -121,6 +158,7 @@ def new_person_video(request, pk):
         form = PersonVideoForm()
     context = {
         "form": form,
+        **_music_context(None),
         "combine_choices": _combine_choices(person),
         **_preview_context(person, form),
     }
@@ -164,6 +202,7 @@ def new_event_video(request, type_pk):
         "videos/new_event.html",
         {
             "form": form,
+            **_music_context(event_type),
             "event_type": event_type,
             "found": found,
             "chosen": chosen,
