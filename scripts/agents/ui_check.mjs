@@ -105,7 +105,19 @@ for (const variant of variants) {
     return match ? match[1] : null;
   });
   // The photo and its crop editor (spec 3.6), which must fit the screen without scrolling.
-  const urls = photoLink ? [...pages, photoLink, `${photoLink}crop/`] : pages;
+  // Memory videos: a person with a video, its «Crear vídeo» form and the video page.
+  const videoUrls = await page.evaluate(async () => {
+    const html = await (await fetch("/persons/")).text();
+    const persons = [...new Set([...html.matchAll(/href="(\/persons\/\d+\/)"/g)].map((m) => m[1]))];
+    for (const url of persons.slice(0, 60)) {
+      const person = await (await fetch(url)).text();
+      const video = person.match(/href="(\/videos\/\d+\/)"/);
+      const create = person.match(/href="(\/videos\/new\/person\/\d+\/)"/);
+      if (video && create) return [url, create[1], video[1]];
+    }
+    return [];
+  });
+  const urls = [...(photoLink ? [...pages, photoLink, `${photoLink}crop/`] : pages), ...videoUrls];
   // A photo whose event, date or location panel shows suggestions from similar photos.
   const suggestedPhoto = await page.evaluate(async () => {
     const gallery = await (await fetch("/gallery/")).text();

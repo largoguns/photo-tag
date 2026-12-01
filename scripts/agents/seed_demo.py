@@ -61,6 +61,84 @@ def synthetic_scan(seed):
     return page
 
 
+def drawn_face_photo(seed, size=(700, 900)):
+    """A photo with a drawn face at a random place, size and tilt, and its 5 landmarks.
+
+    YuNet would not find a drawing, so the landmarks are given (as the worker stores
+    them for real faces): enough to see «Paso de los años» keep the eyes still.
+    """
+    rng = np.random.default_rng(seed)
+    height, width = size
+    image = np.zeros((height, width, 3), np.uint8)
+    top, bottom = rng.integers(60, 200, 3), rng.integers(60, 200, 3)
+    for row in range(height):
+        image[row] = top + (bottom - top) * row / height
+    scale = rng.uniform(0.8, 1.4)
+    angle = np.radians(rng.uniform(-15, 15))
+    center = np.array([rng.uniform(0.35, 0.65) * width, rng.uniform(0.35, 0.6) * height])
+    rotation = scale * np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+
+    def at(x, y):
+        return rotation @ np.array([x, y], float) + center
+
+    def pt(x, y):
+        return tuple(int(v) for v in at(x, y))
+
+    hair = [int(c) for c in rng.integers(20, 120, 3)]
+    axes = (int(95 * scale), int(125 * scale))
+    tilt = float(np.degrees(angle))
+    cv2.ellipse(image, pt(0, -25), (int(105 * scale), int(130 * scale)), tilt, 0, 360, hair, -1)
+    cv2.ellipse(image, pt(0, 10), axes, tilt, 0, 360, (150, 180, 225), -1)
+    eyes = [(-35, -15), (35, -15)]
+    for x, y in eyes:
+        cv2.circle(image, pt(x, y), int(9 * scale), (255, 255, 255), -1)
+        cv2.circle(image, pt(x, y), int(5 * scale), (60, 40, 20), -1)
+    cv2.line(image, pt(0, -5), pt(0, 25), (110, 130, 180), max(2, int(4 * scale)))
+    cv2.ellipse(
+        image, pt(0, 50), (int(28 * scale), int(10 * scale)), tilt, 0, 180, (70, 70, 170), 3
+    )
+    landmarks = [at(x, y).round(1).tolist() for x, y in [*eyes, (0, 25), (-25, 50), (25, 50)]]
+    corners = np.array([at(x, y) for x in (-95, 95) for y in (-115, 135)])
+    (x0, y0), (x1, y1) = corners.min(axis=0), corners.max(axis=0)
+    box = (int(x0), int(y0), int(x1 - x0), int(y1 - y0))
+    return image, landmarks, box
+
+
+def seed_person_video(demo):
+    """«Abuela Rosa»: accepted faces in six years, ready for «Crear vídeo» (videos)."""
+    from catalog.models import Person, Scan
+    from scanner.services import images
+
+    rosa = Person.objects.create(display_name="Rosa", honorific="Abuela", created_by=demo)
+    for index, year in enumerate((1956, 1968, 1975, 1983, 1994, 2006)):
+        image, landmarks, (x, y, w, h) = drawn_face_photo(100 + index)
+        scan = Scan.objects.create(sha256=f"{9000 + index:064d}", file_name=f"rosa-{year}.png")
+        file_name = f"rosa{year}_00.jpg"
+        images.save_photo(image, file_name)
+        images.make_thumbnails(file_name)
+        photo = Photo.objects.create(
+            scan=scan,
+            file_name=file_name,
+            index=0,
+            width=image.shape[1],
+            height=image.shape[0],
+            date_value=datetime.date(year, 1, 1),
+            date_precision="year",
+        )
+        Face.objects.create(
+            photo=photo,
+            x=x,
+            y=y,
+            w=w,
+            h=h,
+            score=0.95,
+            person=rosa,
+            landmarks=landmarks,
+            sharpness=40.0 + index,
+        )
+    return rosa
+
+
 def main():
     if not settings.DEBUG:
         sys.exit("Refusing to seed: set DJANGO_DEBUG=1 and a throw-away DATABASE_URL/DATA_DIR.")
@@ -107,6 +185,7 @@ def main():
     seed_family(maria)
     seed_players(maria)
     seed_questions(maria, demo)
+    seed_person_video(demo)
     print(
         f"Seeded {Photo.objects.count()} photos. Users: demo / maria / pablo / lucia, "
         f"password {PASSWORD}"

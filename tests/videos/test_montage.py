@@ -131,8 +131,18 @@ def test_gray_world_removes_a_colour_cast():
     neutral = color.black_and_white(synthetic_image(3))  # a scene with no dominant colour
     image = neutral.astype(np.float32)
     cast = np.clip(image * [0.85, 1.0, 1.25], 0, 255).astype(np.uint8)  # warm cast (BGR)
-    means = color.gray_world(cast).reshape(-1, 3).mean(axis=0)
-    assert means.max() - means.min() < 3
+    before = cast.reshape(-1, 3).mean(axis=0)
+    after = color.gray_world(cast).reshape(-1, 3).mean(axis=0)
+    assert after.max() - after.min() < 0.5 * (before.max() - before.min())
+
+
+def test_gray_world_does_not_turn_skin_or_coloured_backgrounds_grey():
+    skin = np.full((50, 50, 3), (120, 160, 220), np.uint8)  # BGR, a close-up of a face
+    assert np.array_equal(color.gray_world(skin), skin)
+    # A face on a purple wall: neither of them is a neutral reference.
+    portrait = np.full((60, 60, 3), (170, 70, 160), np.uint8)
+    portrait[15:45, 15:45] = (120, 160, 220)
+    assert np.array_equal(color.gray_world(portrait), portrait)
 
 
 def test_luminance_moves_towards_the_mean_of_the_video():

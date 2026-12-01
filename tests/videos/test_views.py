@@ -1,0 +1,252 @@
+import pytest
+from django.urls import reverse
+
+from accounts.models import AuditLog
+from catalog.models import FileCleanup, Person
+from tests.videos.conftest import make_face, make_job
+from videos.http import RANGE_CHUNK, parse_range
+from videos.models import VideoJob
+from videos.services import storage
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def carmen(db):
+    return Person.objects.create(display_name="Carmen", honorific="Abuela")
+
+
+@pytest.fixture
+def carmen_faces(carmen):
+    return [make_face(carmen, year) for year in (1950, 1970, 1990, 2010)]
+
+
+def _login(client, user):
+    client.force_login(user)
+    return client
+
+
+def _done_job(user, videos_dir, tmp_path, size=10_000, **fields):
+    source = tmp_path / "video.mp4"
+    source.write_bytes(bytes(range(256)) * (size // 256) + b"x" * (size % 256))
+    video_key, thumbnail_key = storage.new_keys()
+    storage.store(source, video_key)
+    storage.store(source, thumbnail_key)
+    defaults = {
+        "status": VideoJob.Status.DONE,
+        "video_key": video_key,
+        "thumbnail_key": thumbnail_key,
+        "video_size": size,
+        "duration_seconds": 142.3,
+    }
+    defaults.update(fields)
+    return make_job(user, **defaults)
+
+
+# ---------------------------------------------------------------------------
+# Creating a video
+# ---------------------------------------------------------------------------
+
+
+def test_person_page_offers_to_create_a_video(client, alice, carmen):
+    response = _login(client, alice).get(reverse("person_detail", args=[carmen.pk]))
+    assert reverse("new_person_video", args=[carmen.pk]) in response.content.decode()
+
+
+def test_form_explains_why_there_are_not_enough_faces(client, alice, carmen):
+    make_face(carmen, 1980)
+    make_face(carmen, 1981, h=30)
+    make_face(carmen)  # no date
+    response = _login(client, alice).get(reverse("new_person_video", args=[carmen.pk]))
+    html = response.content.decode()
+    assert "al menos 3 años distintos" in html
+    assert "demasiado pequeñas" in html and "sin fecha aceptada" in html
+    assert 'type="submit" class="button primary big" disabled' in html
+
+
+def test_preview_never_sends_the_csrf_token_in_the_url(client, alice, carmen):
+    html = _login(client, alice).get(reverse("new_person_video", args=[carmen.pk])).content.decode()
+    assert 'hx-params="not csrfmiddlewaretoken"' in html
+
+
+def test_form_previews_one_face_per_year(client, alice, carmen_faces):
+    response = _login(client, alice).get(
+        reverse("new_person_video", args=[carmen_faces[0].person_id])
+    )
+    html = response.content.decode()
+    for face in carmen_faces:
+        assert f'name="year-{face.photo.date_value.year}" value="{face.pk}"' in html
+    assert 'class="button primary big" disabled' not in html
+
+
+def test_preview_follows_the_year_range(client, alice, carmen, carmen_faces):
+    url = reverse("person_video_preview", args=[carmen.pk])
+    response = _login(client, alice).get(url, {"year_from": 1960, "year_to": 2020})
+    html = response.content.decode()
+    assert 'id="video-preview"' in html and "<html" not in html
+    assert "year-1970" in html and "year-1990" in html and "year-2010" in html
+    assert "year-1950" not in html
+    assert "fuera del rango de años" in html
+    assert "1 cara no se usa" in html
+    assert 'id="video-submit" hx-swap-oob="true"' in html
+
+
+def test_create_queues_a_job_with_the_picks(client, alice, carmen, carmen_faces):
+    data = {
+        "style": "years",
+        "format": "square",
+        "color": "sepia",
+        "highlight_face": "on",
+        "year-1950": "",  # «Ninguna»
+        "year-1970": str(carmen_faces[1].pk),
+    }
+    response = _login(client, alice).post(reverse("new_person_video", args=[carmen.pk]), data)
+    job = VideoJob.objects.get()
+    assert response.status_code == 302 and response.url == reverse("video_detail", args=[job.pk])
+    assert job.requested_by == alice and job.person == carmen
+    assert job.status == VideoJob.Status.QUEUED and job.style == "years"
+    assert [item["pk"] for item in job.items] == [f.pk for f in carmen_faces[1:]]
+    assert (job.year_from, job.year_to) == (1970, 2010)
+    assert job.options["color"] == "sepia" and job.options["highlight_face"] is True
+    assert job.options["smooth_motion"] is False  # unchecked box
+    assert job.title == "Abuela Carmen" and job.source_fingerprint
+    assert AuditLog.objects.filter(action="video.create", user=alice).exists()
+
+
+def test_create_refuses_too_few_years_and_a_second_manual_job(client, alice, carmen, carmen_faces):
+    client = _login(client, alice)
+    url = reverse("new_person_video", args=[carmen.pk])
+    base = {"style": "years", "format": "square", "color": "natural"}
+    picks = {"year-1950": "", "year-1970": ""}
+    response = client.post(url, {**base, **picks}, follow=True)
+    assert "al menos 3 años" in response.content.decode()
+    assert not VideoJob.objects.exists()
+
+    client.post(url, base)
+    response = client.post(url, base, follow=True)
+    assert "Ya tienes un vídeo en preparación" in response.content.decode()
+    assert VideoJob.objects.count() == 1
+
+
+def test_invalid_year_range(client, alice, carmen, carmen_faces):
+    data = {"style": "years", "format": "square", "color": "natural"}
+    data.update(year_from=2000, year_to=1990)
+    response = _login(client, alice).post(reverse("new_person_video", args=[carmen.pk]), data)
+    assert response.status_code == 200
+    assert "no puede ser posterior" in response.content.decode()
+    assert not VideoJob.objects.exists()
+
+
+# ---------------------------------------------------------------------------
+# Following, playing, downloading
+# ---------------------------------------------------------------------------
+
+
+def test_queued_video_page_polls_and_can_be_cancelled(client, alice, carmen):
+    job = make_job(alice, person=carmen)
+    client = _login(client, alice)
+    html = client.get(reverse("video_detail", args=[job.pk])).content.decode()
+    assert f'hx-get="{reverse("video_status", args=[job.pk])}"' in html
+    assert reverse("video_cancel", args=[job.pk]) in html
+    assert reverse("video_delete", args=[job.pk]) not in html  # active: cancel first
+
+    client.post(reverse("video_cancel", args=[job.pk]))
+    job.refresh_from_db()
+    assert job.status == VideoJob.Status.CANCELLED
+    assert AuditLog.objects.filter(action="video.cancel").exists()
+
+
+def test_others_cannot_cancel(client, alice, bob, carmen):
+    job = make_job(alice, person=carmen)
+    response = _login(client, bob).post(reverse("video_cancel", args=[job.pk]))
+    assert response.status_code == 403
+    html = client.get(reverse("video_detail", args=[job.pk])).content.decode()
+    assert reverse("video_cancel", args=[job.pk]) not in html
+
+
+def test_finished_video_page_has_player_and_download(client, alice, carmen, videos_dir, tmp_path):
+    job = _done_job(alice, videos_dir, tmp_path, person=carmen)
+    html = _login(client, alice).get(reverse("video_detail", args=[job.pk])).content.decode()
+    assert "<video" in html and "playsinline" in html
+    assert f'src="{reverse("video_file", args=[job.pk])}"' in html
+    assert reverse("video_download", args=[job.pk]) in html
+    assert "hx-trigger" not in html
+    assert "2:22" in html  # duration
+
+    person_page = client.get(reverse("person_detail", args=[carmen.pk])).content.decode()
+    assert reverse("video_detail", args=[job.pk]) in person_page
+
+
+def test_video_file_supports_ranges(client, alice, videos_dir, tmp_path):
+    job = _done_job(alice, videos_dir, tmp_path, size=10_000)
+    client = _login(client, alice)
+    url = reverse("video_file", args=[job.pk])
+
+    whole = client.get(url)
+    assert whole.status_code == 200 and whole["Accept-Ranges"] == "bytes"
+    assert len(b"".join(whole.streaming_content)) == 10_000
+
+    part = client.get(url, HTTP_RANGE="bytes=100-199")
+    assert part.status_code == 206
+    assert part["Content-Range"] == "bytes 100-199/10000"
+    assert b"".join(part.streaming_content) == storage.path(job.video_key).read_bytes()[100:200]
+
+    assert client.get(url, HTTP_RANGE="bytes=20000-").status_code == 416
+
+
+def test_parse_range():
+    assert parse_range("bytes=0-", 100) == (0, 99)
+    assert parse_range("bytes=0-", RANGE_CHUNK * 3) == (0, RANGE_CHUNK - 1)  # capped
+    assert parse_range("bytes=-10", 100) == (90, 99)
+    assert parse_range("bytes=5-500", 100) == (5, 99)
+    assert parse_range("bytes=200-", 100) == "invalid"
+    assert parse_range("bytes=0-1,5-6", 100) is None  # multiple ranges: whole file
+    assert parse_range(None, 100) is None
+
+
+def test_download_has_a_readable_name(client, alice, videos_dir, tmp_path):
+    job = _done_job(alice, videos_dir, tmp_path, title="Navidades", year_from=1970, year_to=2005)
+    response = _login(client, alice).get(reverse("video_download", args=[job.pk]))
+    assert response.status_code == 200
+    assert response["Content-Disposition"] == 'attachment; filename="navidades-1970-2005.mp4"'
+
+
+def test_files_of_unfinished_videos_do_not_exist(client, alice):
+    job = make_job(alice)
+    client = _login(client, alice)
+    for name in ("video_file", "video_download", "video_thumbnail"):
+        assert client.get(reverse(name, args=[job.pk])).status_code == 404
+
+
+def test_videos_require_a_session(client, alice, videos_dir, tmp_path):
+    job = _done_job(alice, videos_dir, tmp_path)
+    for name in ("video_detail", "video_file", "video_download", "video_thumbnail"):
+        response = client.get(reverse(name, args=[job.pk]))
+        assert response.status_code == 302 and "login" in response.url
+
+
+# ---------------------------------------------------------------------------
+# Deleting
+# ---------------------------------------------------------------------------
+
+
+def test_creator_deletes_a_manual_video(client, alice, carmen, videos_dir, tmp_path):
+    job = _done_job(alice, videos_dir, tmp_path, person=carmen)
+    response = _login(client, alice).post(reverse("video_delete", args=[job.pk]))
+    assert response.url == reverse("person_detail", args=[carmen.pk])
+    assert not VideoJob.objects.exists()
+    assert FileCleanup.objects.filter(kind=FileCleanup.Kind.VIDEO).count() == 2
+    assert AuditLog.objects.filter(action="video.delete", details__name=job.title).exists()
+
+
+def test_delete_permissions(client, alice, bob, admin_user, videos_dir, tmp_path):
+    manual = _done_job(alice, videos_dir, tmp_path)
+    auto = _done_job(None, videos_dir, tmp_path, origin=VideoJob.Origin.AUTO)
+    client = _login(client, bob)
+    assert client.post(reverse("video_delete", args=[manual.pk])).status_code == 403
+    client = _login(client, alice)
+    assert client.post(reverse("video_delete", args=[auto.pk])).status_code == 403
+    client = _login(client, admin_user)
+    client.post(reverse("video_delete", args=[auto.pk]))
+    client.post(reverse("video_delete", args=[manual.pk]))
+    assert not VideoJob.objects.exists()

@@ -61,7 +61,62 @@ def make_job(user=None, origin=VideoJob.Origin.MANUAL, items=3, **fields):
         "title": "La abuela Carmen",
         "year_from": 1950,
         "year_to": 2010,
-        "items": [{"kind": "face", "pk": pk, "year": 1950 + pk} for pk in range(items)],
+        "items": (
+            [{"kind": "face", "pk": pk, "year": 1950 + pk} for pk in range(items)]
+            if isinstance(items, int)
+            else items
+        ),
     }
     defaults.update(fields)
     return VideoJob.objects.create(requested_by=user, origin=origin, **defaults)
+
+
+# ---------------------------------------------------------------------------
+# Faces of a person with dates and landmarks (no image files needed)
+# ---------------------------------------------------------------------------
+
+_scan_counter = iter(range(1, 10**6))
+
+
+def frontal_landmarks(x, y, w, h, turn=0.0):
+    """5 plausible points inside a face box; `turn` moves the nose sideways (0..1)."""
+    nose_x = x + w * (0.5 + 0.3 * turn)
+    return [
+        [x + 0.3 * w, y + 0.4 * h],
+        [x + 0.7 * w, y + 0.4 * h],
+        [nose_x, y + 0.58 * h],
+        [x + 0.35 * w, y + 0.78 * h],
+        [x + 0.65 * w, y + 0.78 * h],
+    ]
+
+
+def make_face(person, year=None, precision="year", h=120, turn=0.0, sharpness=50.0, **photo):
+    import datetime
+
+    from catalog.models import Face, Photo, Scan
+
+    n = next(_scan_counter)
+    scan = Scan.objects.create(sha256=f"{n:064d}", file_name=f"scan{n}.jpg")
+    picture = Photo.objects.create(
+        scan=scan,
+        file_name=f"{n:012d}_00.jpg",
+        index=0,
+        width=800,
+        height=600,
+        date_value=datetime.date(year, 1, 1) if year else None,
+        date_precision=precision if year else "",
+        **photo,
+    )
+    x, y, w = 100, 100, h
+    landmarks = frontal_landmarks(x, y, w, h, turn)
+    return Face.objects.create(
+        photo=picture,
+        x=x,
+        y=y,
+        w=w,
+        h=h,
+        score=0.9,
+        person=person,
+        landmarks=landmarks,
+        sharpness=sharpness,
+    )
