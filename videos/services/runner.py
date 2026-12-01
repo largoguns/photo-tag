@@ -7,6 +7,7 @@ successfully or not; only the finished MP4 and its thumbnail reach the videos st
 import logging
 import tempfile
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
@@ -16,7 +17,9 @@ from django.utils.translation import gettext as _
 
 from videos.models import VideoJob
 from videos.services import canvas as canvases
-from videos.services import encoder, engine, montage, storage
+from videos.services import encoder, engine, montage, storage, timing
+from videos.services import music as music_library
+from videos.services.subsonic import Client, SubsonicError
 
 logger = logging.getLogger("videos")
 
@@ -36,12 +39,79 @@ def _canvas(job):
     return canvases.for_format(job.options.get("format", canvases.SQUARE))
 
 
-def _music(job, workdir):
-    """Local audio file and its credits for the job, or (None, None).
+@dataclass
+class Music:
+    """The song of a video, downloaded to the temporary folder, or why there is none."""
 
-    Music from Navidrome arrives in a later phase; until then videos have no music.
-    """
-    return None, None
+    path: Path | None = None
+    credits: dict | None = None  # title, artist and licence for the final credits
+    hold: float | None = None  # seconds per element with «Ajustar a la música»
+    notice: str = ""
+
+    @property
+    def info(self):
+        return {**self.credits, "id": self.song_id} if self.credits else None
+
+    song_id: str = ""
+
+
+def _previous_song(job):
+    """Song of the last video of the same source, to avoid repeating it."""
+    previous = (
+        VideoJob.objects.filter(
+            source_type=job.source_type,
+            person_id=job.person_id,
+            event_type_id=job.event_type_id,
+            event_description=job.event_description,
+            music__isnull=False,
+        )
+        .exclude(pk=job.pk)
+        .order_by("-finished_at", "-pk")
+        .first()
+    )
+    return (previous.music or {}).get("id") if previous else None
+
+
+def _music(job, workdir, style, selection):
+    """Choose and download the song of the job (10.2–10.5). Never fails the video."""
+    options = job.options or {}
+    choice = str(options.get("music") or "none")
+    if choice == "none":
+        return Music()
+    found = music_library.library()
+    if not found.available:
+        return Music(notice=_("Navidrome no respondió: el vídeo se generó sin música."))
+    if choice == "auto":
+        natural = timing.natural_seconds(style, selection)
+        song = music_library.automatic_song(found, job.event_type, natural, _previous_song(job))
+        if song is None:
+            return Music(
+                notice=_("No hay canciones en las playlists: el vídeo se generó sin música.")
+            )
+        kind = found.find(song.id)[1]
+    else:
+        hit = found.find(choice)
+        if hit is None:
+            return Music(
+                notice=_("La canción ya no está en las playlists: el vídeo se generó sin música.")
+            )
+        song, kind = hit
+
+    path = Path(workdir) / f"song.{song.suffix or 'audio'}"
+    try:
+        Client.from_settings().download(song.id, path, settings.NAVIDROME_MAX_SONG_MB * 1024 * 1024)
+        probed = encoder.probe(path)
+    except (SubsonicError, encoder.EncoderError) as exc:
+        logger.warning("event=video_music_failed job=%s error=%s", job.pk, exc)
+        path.unlink(missing_ok=True)
+        return Music(notice=_("No se pudo descargar la canción: el vídeo se generó sin música."))
+    seconds = probed["duration"] or song.duration
+    licence = probed["comment"][:120] if kind == music_library.SHAREABLE else ""
+    hold = None
+    if options.get("fit_to_music", True) and seconds:
+        hold = timing.fit_hold(style, selection, seconds)
+    credits = {"title": song.title, "artist": song.artist, "license": licence}
+    return Music(path=path, credits=credits, hold=hold, song_id=song.id)
 
 
 class _Watch:
@@ -88,21 +158,24 @@ def thumbnail_frame(timeline):
 
 
 def render(job, workdir, load_image=None):
-    """Render the job into workdir. Returns (video path, thumbnail path)."""
+    """Render the job into workdir. Returns (video path, thumbnail path, Music)."""
     style = engine.STYLES.get(job.style)
     if style is None:
         raise ValueError(f"Unknown video style: {job.style}")
     selection = engine.Selection.from_job(job)
-    ctx = engine.RenderContext(canvas=_canvas(job), options=job.options or {})
+    song = _music(job, workdir, style, selection)
+    options = dict(job.options or {})
+    if song.hold:
+        options["hold_seconds"] = song.hold
+    ctx = engine.RenderContext(canvas=_canvas(job), options=options)
     if load_image is not None:
         ctx.load_image = load_image
-    audio, music = _music(job, workdir)
 
     timeline = montage.build(
         selection,
         style.clips(selection, ctx),
         ctx,
-        music=music,
+        music=song.credits,
         max_duration=settings.VIDEO_MAX_DURATION_SECONDS,
     )
     video_path, thumbnail_path = Path(workdir) / "video.mp4", Path(workdir) / "video.jpg"
@@ -112,7 +185,7 @@ def render(job, workdir, load_image=None):
     watch = _Watch(job, timeline.frame_count, timeline.fps)
     watch.check()
     with encoder.Encoder(
-        video_path, ctx.canvas, timeline.fps, timeline.duration, audio=audio
+        video_path, ctx.canvas, timeline.fps, timeline.duration, audio=song.path
     ) as output:
         for index, frame in enumerate(timeline.frames()):
             watch.check(index)
@@ -120,7 +193,7 @@ def render(job, workdir, load_image=None):
                 _save_thumbnail(frame, thumbnail_path)
             output.write(frame)
         output.finish(timeout=watch.remaining())
-    return video_path, thumbnail_path
+    return video_path, thumbnail_path, song
 
 
 def _finish(job, status, **fields):
@@ -145,7 +218,7 @@ def _run(job, load_image):
     video_key = thumbnail_key = ""
     try:
         with tempfile.TemporaryDirectory(prefix="phototag-video-") as workdir:
-            video_path, thumbnail_path = render(job, workdir, load_image)
+            video_path, thumbnail_path, song = render(job, workdir, load_image)
             duration = encoder.probe(video_path)["duration"]
             video_key, thumbnail_key = storage.new_keys()
             size = storage.store(video_path, video_key)
@@ -159,6 +232,8 @@ def _run(job, load_image):
             video_key=video_key,
             video_size=size,
             thumbnail_key=thumbnail_key,
+            music=song.info,
+            notice=song.notice[:255],
         )
         logger.info(
             "event=video_done job=%s seconds=%.1f duration=%.1f bytes=%s",

@@ -78,6 +78,10 @@ class VideoJob(models.Model):
     video_key = models.CharField(max_length=255, blank=True)
     video_size = models.PositiveBigIntegerField(default=0)
     thumbnail_key = models.CharField(max_length=255, blank=True)
+    # Song used (id, title, artist, licence) or null; and a notice about the result, e.g.
+    # «Navidrome did not answer: the video has no music» (docs/videos.md, 10.5).
+    music = models.JSONField(null=True, blank=True)
+    notice = models.CharField(max_length=255, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-id"]

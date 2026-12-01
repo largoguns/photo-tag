@@ -226,7 +226,23 @@ def _chapter_clip(item, type_name, ctx, transition):
     )
 
 
+def _chapter_starts(items):
+    return sum(
+        1
+        for index, item in enumerate(items)
+        if item.chapter and (index == 0 or items[index - 1].chapter != item.chapter)
+    )
+
+
 class KenBurnsStyle:
+    HOLD_SECONDS = HOLD_SECONDS
+    HOLD_LIMITS = (2.0, 6.0)  # «Ajustar a la música» (10.3)
+
+    def estimate(self, selection, hold, transition=TRANSITION_SECONDS):
+        """Length of the video with `hold` seconds per photo (cards and credits included)."""
+        items = selection.items
+        return duration(len(items), _chapter_starts(items), hold, transition)
+
     def clips(self, selection, ctx):
         hold = float(ctx.option("hold_seconds", HOLD_SECONDS))
         transition = float(ctx.option("transition_seconds", TRANSITION_SECONDS))

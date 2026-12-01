@@ -36,7 +36,8 @@ def probe(path):
             "-v",
             "error",
             "-show_entries",
-            "format=duration:stream=codec_type,codec_name,width,height,pix_fmt,r_frame_rate",
+            "format=duration:format_tags=comment:"
+            "stream=codec_type,codec_name,width,height,pix_fmt,r_frame_rate:stream_tags=comment",
             "-of",
             "json",
             str(path),
@@ -49,9 +50,18 @@ def probe(path):
     if result.returncode != 0:
         raise EncoderError(result.stderr.strip() or "ffprobe failed")
     data = json.loads(result.stdout or "{}")
+    fmt = data.get("format", {})
+    streams = data.get("streams", [])
+    # The comment tag (a song's licence) is in the container or, for Ogg, in the stream.
+    tags = [fmt.get("tags") or {}] + [stream.get("tags") or {} for stream in streams]
+    comment = next(
+        (str(value).strip() for t in tags for key, value in t.items() if key.lower() == "comment"),
+        "",
+    )
     return {
-        "duration": float(data.get("format", {}).get("duration") or 0),
-        "streams": data.get("streams", []),
+        "duration": float(fmt.get("duration") or 0),
+        "streams": streams,
+        "comment": comment,
     }
 
 

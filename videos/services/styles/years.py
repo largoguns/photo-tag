@@ -68,6 +68,21 @@ def _caption(face, item, show_event):
 
 
 class YearsStyle:
+    HOLD_SECONDS = HOLD_SECONDS
+    HOLD_LIMITS = (0.8, 4.0)  # «Ajustar a la música» (10.3)
+
+    def estimate(self, selection, hold, transition=TRANSITION_SECONDS):
+        """Length of the video with `hold` seconds per face (cover and credits included)."""
+        from videos.services import montage
+
+        count = len(selection.items)
+        return (
+            montage.COVER_SECONDS
+            + count * (hold + 2 * transition)
+            + montage.CREDITS_SECONDS
+            - (count + 1) * transition
+        )
+
     def clips(self, selection, ctx):
         hold = float(ctx.option("hold_seconds", HOLD_SECONDS))
         transition = float(ctx.option("transition_seconds", TRANSITION_SECONDS))

@@ -23,6 +23,8 @@ RENDER_OPTIONS = (
     "year_from",
     "year_to",
     "include_decade_dates",
+    "music",
+    "fit_to_music",
 )
 
 
