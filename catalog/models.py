@@ -117,6 +117,8 @@ class Photo(models.Model):
     # looks like (colour, tone, shape, border, size). Only used for suggestions (spec 3.7).
     scene_embedding = models.BinaryField(null=True, blank=True, editable=False)
     print_features = models.JSONField(null=True, blank=True, editable=False)
+    # Variance of the Laplacian on a 400 px wide copy (higher = sharper). Memory videos.
+    sharpness = models.FloatField(null=True, blank=True, editable=False)
 
     # Accepted cataloging values (set only by the voting service).
     event_type = models.ForeignKey(

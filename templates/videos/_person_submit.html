@@ -1,5 +1,0 @@
-{% load i18n catalog_tags %}
-{# At the end of the form, always within thumb reach; the preview refreshes it out of band. #}
-<div class="video-submit" id="video-submit"{% if oob %} hx-swap-oob="true"{% endif %}>
-  <button type="submit" class="button primary big" {% if not found.enough %}disabled{% endif %}>{% icon "movie" %}<span>{% translate "Crear vídeo" %}</span></button>
-</div>

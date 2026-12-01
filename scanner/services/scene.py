@@ -9,6 +9,7 @@ from functools import lru_cache
 import cv2
 import numpy as np
 from django.conf import settings
+from django.db.models import Q
 
 from catalog.models import Photo, Upload
 from scanner.services.images import photo_path, thumb_path
@@ -101,17 +102,29 @@ def compute_print_features(image, photo):
     return features
 
 
+def compute_sharpness(image):
+    """Variance of the Laplacian on a FEATURE_WIDTH copy: comparable between photos."""
+    if image.shape[1] != FEATURE_WIDTH:
+        height = max(1, round(image.shape[0] * FEATURE_WIDTH / image.shape[1]))
+        interpolation = cv2.INTER_AREA if image.shape[1] > FEATURE_WIDTH else cv2.INTER_LINEAR
+        image = cv2.resize(image, (FEATURE_WIDTH, height), interpolation=interpolation)
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
+    return float(cv2.Laplacian(gray, cv2.CV_64F).var())
+
+
 def fingerprint(image, photo):
-    """Compute and store both fingerprints of one photo. Returns True on success."""
+    """Compute and store both fingerprints and the sharpness of one photo."""
     try:
         vector = compute_scene_embedding(image)
         features = compute_print_features(image, photo)
+        sharpness = compute_sharpness(image)
     except Exception:
         logger.exception("event=scene_failed photo=%s", photo.pk)
         return False
     photo.scene_embedding, photo.print_features = to_bytes(vector), features
+    photo.sharpness = sharpness
     Photo.objects.filter(pk=photo.pk).update(
-        scene_embedding=photo.scene_embedding, print_features=features
+        scene_embedding=photo.scene_embedding, print_features=features, sharpness=sharpness
     )
     return True
 
@@ -130,7 +143,8 @@ def compute_missing(limit=200):
     """Worker job: fill the missing fingerprints (new, rotated, recropped). Returns how many."""
     pending = (
         Photo.objects.visible()
-        .filter(scene_embedding__isnull=True, pending_crop__isnull=True, pending_rotation=0)
+        .filter(Q(scene_embedding__isnull=True) | Q(sharpness__isnull=True))
+        .filter(pending_crop__isnull=True, pending_rotation=0)
         .select_related("scan")
         .order_by("id")[:limit]
     )

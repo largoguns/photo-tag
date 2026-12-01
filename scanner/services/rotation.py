@@ -58,7 +58,7 @@ def _apply(photo):
     photo.pending_rotation = 0
     photo.image_version += 1
     photo.phash = dedupe.dhash(rotated)
-    photo.scene_embedding = photo.print_features = None  # recomputed by the worker
+    photo.scene_embedding = photo.print_features = photo.sharpness = None  # worker
     photo.catalog_changed_at = timezone.now()  # re-export with the new orientation
     photo.save(
         update_fields=[
@@ -70,6 +70,7 @@ def _apply(photo):
             "phash",
             "scene_embedding",
             "print_features",
+            "sharpness",
             "catalog_changed_at",
         ]
     )
