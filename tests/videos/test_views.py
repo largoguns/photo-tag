@@ -250,3 +250,107 @@ def test_delete_permissions(client, alice, bob, admin_user, videos_dir, tmp_path
     client.post(reverse("video_delete", args=[auto.pk]))
     client.post(reverse("video_delete", args=[manual.pk]))
     assert not VideoJob.objects.exists()
+
+
+# ---------------------------------------------------------------------------
+# Event videos
+# ---------------------------------------------------------------------------
+
+WEDDING = "Boda de Luis y Ana"
+
+
+@pytest.fixture
+def wedding(db):
+    from catalog.models import EventType
+    from tests.videos.conftest import make_photo
+
+    boda = EventType.objects.get(name="Boda")
+    return boda, [make_photo(boda, WEDDING, year=1985) for _ in range(9)]
+
+
+def _event_url(name, boda):
+    from urllib.parse import quote
+
+    return f"{reverse(name, args=[boda.pk])}?d={quote(WEDDING)}"
+
+
+def test_photo_links_to_its_event_page(client, alice, wedding, photo):
+    boda, rows = wedding
+    from catalog.models import Photo
+
+    Photo.objects.filter(pk=photo.pk).update(event_type=boda, event_description=WEDDING)
+    html = _login(client, alice).get(reverse("photo_detail", args=[photo.pk])).content.decode()
+    assert reverse("event_detail", args=[boda.pk]) + "?d=Boda%20de%20Luis%20y%20Ana" in html
+
+
+def test_event_page_lists_photos_videos_and_offers_a_video(client, alice, wedding):
+    boda, rows = wedding
+    job = make_job(
+        alice,
+        source_type=VideoJob.SourceType.EVENT,
+        event_type=boda,
+        event_description=WEDDING,
+        title=WEDDING,
+    )
+    html = _login(client, alice).get(_event_url("event_detail", boda)).content.decode()
+    assert WEDDING in html and "1985" in html
+    assert all(reverse("photo_detail", args=[r.pk]) in html for r in rows)
+    assert reverse("video_detail", args=[job.pk]) in html
+    assert reverse("new_event_video", args=[boda.pk]) in html
+
+
+def test_unknown_event_is_not_found(client, alice, boda):
+    response = _login(client, alice).get(reverse("event_detail", args=[boda.pk]) + "?d=Nada")
+    assert response.status_code == 404
+
+
+def test_event_form_explains_too_few_photos(client, alice, boda):
+    from tests.videos.conftest import make_photo
+
+    for _ in range(3):
+        make_photo(boda, WEDDING, year=1985)
+    html = _login(client, alice).get(_event_url("new_event_video", boda)).content.decode()
+    assert "Hacen falta al menos 8 fotos" in html
+    assert 'class="button primary big" disabled' in html
+
+
+def test_create_event_video_with_the_ticked_photos(client, alice, wedding):
+    boda, rows = wedding
+    client = _login(client, alice)
+    data = {
+        "d": WEDDING,
+        "style": "ken_burns",
+        "format": "landscape",
+        "color": "natural",
+        "show_year": "on",
+        "photos-sent": "1",
+        "photo": [str(r.pk) for r in rows[1:]],
+    }
+    response = client.post(_event_url("new_event_video", boda), data)
+    job = VideoJob.objects.get()
+    assert response.url == reverse("video_detail", args=[job.pk])
+    assert job.source_type == VideoJob.SourceType.EVENT and job.style == "ken_burns"
+    assert (job.event_type, job.event_description, job.title) == (boda, WEDDING, WEDDING)
+    assert [item["pk"] for item in job.items] == [r.pk for r in rows[1:]]
+    assert job.options["format"] == "landscape" and job.options["show_year"] is True
+
+    page = client.get(reverse("video_detail", args=[job.pk])).content.decode()
+    assert f"Volver a {WEDDING}" in page
+    assert reverse("event_detail", args=[boda.pk]) in page
+
+
+def test_event_video_needs_enough_ticked_photos(client, alice, wedding):
+    boda, rows = wedding
+    data = {
+        "d": WEDDING,
+        "style": "ken_burns",
+        "format": "landscape",
+        "color": "natural",
+        "photos-sent": "1",
+        "photo": [str(r.pk) for r in rows[:3]],
+    }
+    response = _login(client, alice).post(_event_url("new_event_video", boda), data)
+    html = response.content.decode()
+    assert response.status_code == 200 and "Hacen falta al menos 8 fotos" in html
+    assert html.count("checked") >= 3
+    assert not VideoJob.objects.exists()

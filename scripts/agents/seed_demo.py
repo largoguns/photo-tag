@@ -61,7 +61,7 @@ def synthetic_scan(seed):
     return page
 
 
-def drawn_face_photo(seed, size=(700, 900)):
+def drawn_face_photo(seed, size=(700, 900), scale_range=(0.8, 1.4), scenery=False):
     """A photo with a drawn face at a random place, size and tilt, and its 5 landmarks.
 
     YuNet would not find a drawing, so the landmarks are given (as the worker stores
@@ -73,7 +73,12 @@ def drawn_face_photo(seed, size=(700, 900)):
     top, bottom = rng.integers(60, 200, 3), rng.integers(60, 200, 3)
     for row in range(height):
         image[row] = top + (bottom - top) * row / height
-    scale = rng.uniform(0.8, 1.4)
+    for _ in range(12 if scenery else 0):  # a different scene for each photo
+        x0, y0 = int(rng.integers(0, width)), int(rng.integers(0, height))
+        x1, y1 = x0 + int(rng.integers(60, 400)), y0 + int(rng.integers(60, 400))
+        colour = [int(c) for c in rng.integers(30, 230, 3)]
+        cv2.rectangle(image, (x0, y0), (x1, y1), colour, -1)
+    scale = rng.uniform(*scale_range)
     angle = np.radians(rng.uniform(-15, 15))
     center = np.array([rng.uniform(0.35, 0.65) * width, rng.uniform(0.35, 0.6) * height])
     rotation = scale * np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
@@ -139,6 +144,35 @@ def seed_person_video(demo):
     return rosa
 
 
+def seed_event_video(demo):
+    """«Boda de Rosa y Antonio»: 10 photos with small faces and a near-identical copy."""
+    from catalog.models import Scan
+    from scanner.services import dedupe, images, scene
+
+    boda = EventType.objects.get(name="Boda")
+    scan = Scan.objects.create(sha256=f"{9100:064d}", file_name="boda-rosa.png")
+    for index in range(11):
+        seed = 200 + min(index, 9)  # the last one repeats the previous photo
+        image, landmarks, (x, y, w, h) = drawn_face_photo(seed, (720, 1080), (0.35, 0.6), True)
+        file_name = f"boda{index:02d}_00.jpg"
+        images.save_photo(image, file_name)
+        images.make_thumbnails(file_name)
+        photo = Photo.objects.create(
+            scan=scan,
+            file_name=file_name,
+            index=index,
+            width=image.shape[1],
+            height=image.shape[0],
+            date_value=datetime.date(1975, 6, 14),
+            date_precision="exact",
+            event_type=boda,
+            event_description="Boda de Rosa y Antonio",
+            phash=dedupe.dhash(image),
+            sharpness=scene.compute_sharpness(image),
+        )
+        Face.objects.create(photo=photo, x=x, y=y, w=w, h=h, score=0.95, landmarks=landmarks)
+
+
 def main():
     if not settings.DEBUG:
         sys.exit("Refusing to seed: set DJANGO_DEBUG=1 and a throw-away DATABASE_URL/DATA_DIR.")
@@ -186,6 +220,7 @@ def main():
     seed_players(maria)
     seed_questions(maria, demo)
     seed_person_video(demo)
+    seed_event_video(demo)
     print(
         f"Seeded {Photo.objects.count()} photos. Users: demo / maria / pablo / lucia, "
         f"password {PASSWORD}"

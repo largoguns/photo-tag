@@ -160,3 +160,32 @@ def test_compute_embeddings_command_also_fingerprints_photos(photo):
     Face.objects.update(embedding=b"\0" * 512)
     call_command("compute_embeddings", "--all")
     assert not Photo.objects.filter(scene_embedding__isnull=True).exists()
+
+
+def test_sharpness_is_stored_and_comparable_at_any_size(photo):
+    assert scene.compute_missing() == 1
+    assert Photo.objects.get(pk=photo.pk).sharpness is not None
+
+    rng = np.random.default_rng(1)
+    detailed = rng.integers(0, 255, (300, 400, 3), dtype=np.uint8)
+    blurred = cv2.GaussianBlur(detailed, (0, 0), 3)
+    assert scene.compute_sharpness(detailed) > 10 * scene.compute_sharpness(blurred)
+    big = cv2.resize(detailed, (1600, 1200), interpolation=cv2.INTER_NEAREST)
+    assert scene.compute_sharpness(big) == pytest.approx(scene.compute_sharpness(detailed), rel=0.5)
+
+
+def test_photos_without_sharpness_are_backfilled(photo):
+    scene.compute_missing()
+    Photo.objects.filter(pk=photo.pk).update(sharpness=None)
+    assert scene.compute_missing() == 1
+    assert Photo.objects.get(pk=photo.pk).sharpness is not None
+
+
+def test_rotating_clears_the_sharpness(data_dirs, settings, fake_faces):
+    put_scan(settings.SCANS_INBOX_DIR, specs=ONE_PHOTO)
+    (scan,) = pipeline.process_inbox()
+    photo = scan.photos.get()
+    assert Photo.objects.get(pk=photo.pk).sharpness is not None
+    rotation.request_rotation(None, photo)
+    rotation.apply_pending_rotations()
+    assert Photo.objects.get(pk=photo.pk).sharpness is None

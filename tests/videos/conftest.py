@@ -120,3 +120,46 @@ def make_face(person, year=None, precision="year", h=120, turn=0.0, sharpness=50
         landmarks=landmarks,
         sharpness=sharpness,
     )
+
+
+def make_photo(
+    event_type=None,
+    description="",
+    year=None,
+    precision="year",
+    date=None,
+    scan=None,
+    index=0,
+    phash="",
+    sharpness=10.0,
+    size=(800, 600),
+    faces=(),
+    **fields,
+):
+    """A photo row (no file) with an accepted event/date and faces [(x, y, w, h, person)]."""
+    import datetime
+
+    from catalog.models import Face, Photo, Scan
+
+    if scan is None:
+        n = next(_scan_counter)
+        scan = Scan.objects.create(sha256=f"{n:064d}", file_name=f"scan{n}.jpg")
+    if date is None and year:
+        date = datetime.date(year, 1, 1)
+    photo = Photo.objects.create(
+        scan=scan,
+        file_name=f"{scan.pk:08d}_{index:02d}.jpg",
+        index=index,
+        width=size[0],
+        height=size[1],
+        event_type=event_type,
+        event_description=description,
+        date_value=date,
+        date_precision=precision if date else "",
+        phash=phash,
+        sharpness=sharpness,
+        **fields,
+    )
+    for x, y, w, h, person in faces:
+        Face.objects.create(photo=photo, x=x, y=y, w=w, h=h, score=0.9, person=person)
+    return photo

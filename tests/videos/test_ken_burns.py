@@ -1,0 +1,129 @@
+import shutil
+
+import numpy as np
+import pytest
+
+from catalog.models import EventType, Person
+from tests.videos.conftest import load_synthetic, make_job, make_photo
+from videos.models import VideoJob
+from videos.services import canvas, encoder, engine, montage, queue, runner, storage
+from videos.services.styles import ken_burns as kb
+
+LANDSCAPE = canvas.Canvas(1920, 1080)
+
+
+def _contains(outer, inner, tolerance=0.5):
+    ox, oy, ow, oh = outer
+    ix, iy, iw, ih = inner
+    return (
+        ix >= ox - tolerance
+        and iy >= oy - tolerance
+        and ix + iw <= ox + ow + tolerance
+        and iy + ih <= oy + oh + tolerance
+    )
+
+
+def _inside_canvas(rect, c=LANDSCAPE):
+    return _contains((0, 0, c.width, c.height), rect)
+
+
+@pytest.mark.parametrize("index", [0, 1, 2, 3])
+@pytest.mark.parametrize(
+    "boxes",
+    [
+        [(100, 120, 60, 80)],  # one small face near a corner
+        [(300, 200, 50, 60), (420, 210, 55, 65)],  # two people
+        [(20, 20, 760, 560)],  # a face as big as the photo
+    ],
+)
+def test_the_movement_ends_on_the_faces(index, boxes):
+    target = kb.faces_rect(boxes, (800, 600), LANDSCAPE)
+    movement = kb.plan(LANDSCAPE, target, index, seed=1)
+    for s in (0.0, 0.5, 1.0):
+        zoom, center = movement.at(s)
+        assert 1.0 <= zoom <= kb.MAX_ZOOM + 1e-9
+        assert _inside_canvas(kb.viewport(LANDSCAPE, zoom, center))
+    end = kb.viewport(LANDSCAPE, movement.end_zoom, movement.end_center)
+    assert _contains(end, target)  # spec 14: the final framing contains the faces
+
+
+def test_it_alternates_closer_and_farther():
+    target = kb.faces_rect([(300, 200, 80, 100)], (800, 600), LANDSCAPE)
+    closer, farther = kb.plan(LANDSCAPE, target, 0, 1), kb.plan(LANDSCAPE, target, 1, 1)
+    assert closer.start_zoom == 1.0 and closer.end_zoom == pytest.approx(kb.MAX_ZOOM)
+    assert (
+        farther.start_zoom == pytest.approx(kb.MAX_ZOOM) and farther.end_zoom < farther.start_zoom
+    )
+
+
+def test_small_faces_are_centred_at_the_end():
+    target = kb.faces_rect([(380, 280, 40, 40)], (800, 600), LANDSCAPE)  # centre of the photo
+    movement = kb.plan(LANDSCAPE, target, 0, 1)
+    tx, ty, tw, th = target
+    assert movement.end_center == pytest.approx((tx + tw / 2, ty + th / 2))
+
+
+def test_photos_without_faces_pick_a_reproducible_point():
+    first = kb.plan(LANDSCAPE, None, 0, seed=42)
+    assert first == kb.plan(LANDSCAPE, None, 0, seed=42)
+    ends = {kb.plan(LANDSCAPE, None, 0, seed=s).end_center for s in range(30)}
+    assert len(ends) > 1
+    for s in range(30):
+        movement = kb.plan(LANDSCAPE, None, s % 2, seed=s)
+        assert _inside_canvas(kb.viewport(LANDSCAPE, movement.end_zoom, movement.end_center))
+
+
+def test_whole_photo_over_its_blurred_copy_never_black_bars():
+    portrait = np.full((900, 600, 3), 150, np.uint8)
+    prepared = kb.prepare(portrait, LANDSCAPE)
+    for zoom, center in [(1.0, (960, 540)), (kb.MAX_ZOOM, (700, 400))]:
+        frame = kb.compose(prepared, LANDSCAPE, zoom, center)
+        assert frame.shape == (1080, 1920, 3)
+        assert frame.min() > 60
+    # At zoom 1 the photo is whole and centred.
+    frame = kb.compose(prepared, LANDSCAPE, 1.0, (960, 540))
+    x, y, w, h = canvas.contain_rect((600, 900), LANDSCAPE)
+    assert frame[540, round(x + w / 2)].tolist() == [150, 150, 150]
+
+
+@pytest.mark.django_db
+def test_clips_aim_at_the_focus_face_and_render():
+    ana, luis = (
+        Person.objects.create(display_name="Ana"),
+        Person.objects.create(display_name="Luis"),
+    )
+    photo = make_photo(faces=[(20, 20, 60, 60, ana), (500, 400, 60, 60, luis)])
+    luis_face = photo.faces.get(person=luis)
+    focused = engine.Item(engine.PHOTO, photo.pk, 1985, focus=luis_face.pk)
+    selection = engine.Selection("Boda", [focused, engine.Item(engine.PHOTO, photo.pk, 1985)])
+    ctx = engine.RenderContext(
+        canvas=canvas.Canvas(480, 270), options={"show_year": True}, load_image=load_synthetic
+    )
+    clips = kb.KenBurnsStyle().clips(selection, ctx)
+    assert [clip.duration for clip in clips] == [pytest.approx(3.0 + 1.6)] * 2
+    assert clips[0].render(0.0).shape == (270, 480, 3)
+    assert not np.array_equal(clips[0].render(0.0), clips[0].render(4.0))
+    timeline = montage.build(selection, clips, ctx)
+    assert timeline.duration == pytest.approx(2 + 2 * 4.6 + 3 - 3 * 0.8)
+
+
+@pytest.mark.django_db
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not installed")
+def test_full_ken_burns_video(alice, videos_dir):
+    boda = EventType.objects.get(name="Boda")
+    rows = [make_photo(boda, "Boda", year=1985, faces=[(100, 100, 80, 80, None)]) for _ in range(3)]
+    job = make_job(
+        alice,
+        source_type=VideoJob.SourceType.EVENT,
+        event_type=boda,
+        event_description="Boda",
+        style=VideoJob.Style.KEN_BURNS,
+        items=[{"kind": "photo", "pk": r.pk, "year": 1985} for r in rows],
+        options={"format": "landscape"},
+    )
+    queue.claim_next()
+    runner.run(job, load_image=load_synthetic)
+    assert job.status == VideoJob.Status.DONE, job.error
+    assert job.duration_seconds == pytest.approx(2 + 3 * 4.6 + 3 - 4 * 0.8, abs=0.1)
+    video = encoder.probe(storage.path(job.video_key))["streams"][0]
+    assert (video["width"], video["height"]) == (1920, 1080)

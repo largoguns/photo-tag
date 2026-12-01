@@ -117,7 +117,26 @@ for (const variant of variants) {
     }
     return [];
   });
-  const urls = [...(photoLink ? [...pages, photoLink, `${photoLink}crop/`] : pages), ...videoUrls];
+  // An event page (from a photo's event link), its «Crear vídeo» form and one of its
+  // videos. The gallery loads photos lazily, so photo pages are tried by id.
+  // Every event found is checked (a small one shows «not enough photos»), plus one video.
+  const eventUrls = await page.evaluate(async () => {
+    const events = new Set();
+    for (let id = 1; id <= 120; id++) {
+      const response = await fetch(`/photos/${id}/`);
+      if (!response.ok) continue;
+      const match = (await response.text()).match(/href="(\/events\/\d+\/\?d=[^"]+)"/);
+      if (match) events.add(match[1].replace(/&amp;/g, "&"));
+    }
+    const urls = [];
+    let video = null;
+    for (const eventUrl of events) {
+      urls.push(eventUrl, eventUrl.replace("/events/", "/videos/new/event/"));
+      video = video || (await (await fetch(eventUrl)).text()).match(/href="(\/videos\/\d+\/)"/)?.[1];
+    }
+    return video ? [...urls, video] : urls;
+  });
+  const urls = [...(photoLink ? [...pages, photoLink, `${photoLink}crop/`] : pages), ...videoUrls, ...eventUrls];
   // A photo whose event, date or location panel shows suggestions from similar photos.
   const suggestedPhoto = await page.evaluate(async () => {
     const gallery = await (await fetch("/gallery/")).text();
