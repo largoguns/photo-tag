@@ -43,7 +43,8 @@ def _apply(photo):
             face.x, face.y, face.w, face.h, width, height, degrees
         )
         face.embedding = None  # recomputed by the worker on the new orientation
-        face.save(update_fields=["x", "y", "w", "h", "embedding"])
+        face.landmarks = face.sharpness = None
+        face.save(update_fields=["x", "y", "w", "h", "embedding", "landmarks", "sharpness"])
     for proposal in Proposal.objects.filter(photo=photo, kind=Proposal.Kind.ADD_FACE):
         box = proposal.value
         if all(k in box for k in ("x", "y", "w", "h")):

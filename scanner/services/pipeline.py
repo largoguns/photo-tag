@@ -384,7 +384,8 @@ def _refresh_faces(photo, old_size, detected):
         face.w = max(1, min(round(face.w * sx), photo.width - face.x))
         face.h = max(1, min(round(face.h * sy), photo.height - face.y))
         face.embedding = None  # the crop changed: recompute
-        face.save(update_fields=["x", "y", "w", "h", "embedding"])
+        face.landmarks = face.sharpness = None
+        face.save(update_fields=["x", "y", "w", "h", "embedding", "landmarks", "sharpness"])
         kept.append((face.x, face.y, face.w, face.h))
     fresh = [
         f for f in detected if all(_iou((f.x, f.y, f.w, f.h), k) < FACE_DUPLICATE_IOU for k in kept)

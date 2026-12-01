@@ -315,7 +315,8 @@ def _apply(photo, scan_image):
             moved = (min(face.x, new_size[0] - 1), min(face.y, new_size[1] - 1), 1, 1)
         face.x, face.y, face.w, face.h = moved
         face.embedding = None
-        face.save(update_fields=["x", "y", "w", "h", "embedding"])
+        face.landmarks = face.sharpness = None
+        face.save(update_fields=["x", "y", "w", "h", "embedding", "landmarks", "sharpness"])
         kept.append(moved)
     for proposal in Proposal.objects.filter(photo=photo, kind=Proposal.Kind.ADD_FACE):
         box = proposal.value

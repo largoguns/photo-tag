@@ -7,6 +7,7 @@ from itertools import groupby
 import cv2
 import numpy as np
 from django.conf import settings
+from django.db.models import Q
 
 from catalog.models import Face
 from scanner.services import faces
@@ -52,7 +53,11 @@ def _iou(a, b):
 
 
 def _aligned_face(image, box):
-    """112x112 face aligned with YuNet landmarks, or a plain resize if none are found."""
+    """(112x112 face, landmarks) aligned with YuNet's 5 points.
+
+    landmarks are [[x, y], ...] in `image` pixels, or None when YuNet does not find the
+    face again (then the face is a plain resize of the box).
+    """
     height, width = image.shape[:2]
     x, y, w, h = box
     margin = CROP_MARGIN * max(w, h)
@@ -73,37 +78,63 @@ def _aligned_face(image, box):
         best = max(detections, key=lambda row: _iou(row[:4], target))
         if _iou(best[:4], target) >= MIN_LANDMARK_IOU:
             recognizer = _recognizer(str(settings.SFACE_MODEL_PATH))
-            return recognizer.alignCrop(scaled, best)
+            points = np.asarray(best[4:14], np.float64).reshape(5, 2) / scale + (x0, y0)
+            landmarks = [[round(float(px), 1), round(float(py), 1)] for px, py in points]
+            return recognizer.alignCrop(scaled, best), landmarks
 
     fx, fy = int(x - x0), int(y - y0)
-    return cv2.resize(crop[fy : fy + h, fx : fx + w], (SFACE_INPUT, SFACE_INPUT))
+    return cv2.resize(crop[fy : fy + h, fx : fx + w], (SFACE_INPUT, SFACE_INPUT)), None
+
+
+def sharpness(aligned):
+    """Variance of the Laplacian of an aligned face: higher means sharper."""
+    gray = cv2.cvtColor(aligned, cv2.COLOR_BGR2GRAY)
+    return float(cv2.Laplacian(gray, cv2.CV_64F).var())
+
+
+def analyse_face(image, box):
+    """(embedding, landmarks, sharpness) of the face at `box` (x, y, w, h).
+
+    landmarks is [] and sharpness None when YuNet cannot find the face's points.
+    """
+    aligned, landmarks = _aligned_face(image, box)
+    recognizer = _recognizer(str(settings.SFACE_MODEL_PATH))
+    vector = _normalize(recognizer.feature(aligned))
+    if landmarks is None:
+        return vector, [], None
+    return vector, landmarks, sharpness(aligned)
 
 
 def compute_embedding(image, box):
     """Normalized 128-d feature vector of the face at `box` (x, y, w, h) in a BGR image."""
-    recognizer = _recognizer(str(settings.SFACE_MODEL_PATH))
-    return _normalize(recognizer.feature(_aligned_face(image, box)))
+    return analyse_face(image, box)[0]
 
 
 def embed_faces(image, face_objects):
-    """Compute and store the embedding of each face of one photo. Returns how many."""
+    """Compute and store embedding, landmarks and sharpness of the faces of one photo."""
     done = 0
     for face in face_objects:
         try:
-            face.embedding = to_bytes(compute_embedding(image, (face.x, face.y, face.w, face.h)))
+            vector, landmarks, face_sharpness = analyse_face(
+                image, (face.x, face.y, face.w, face.h)
+            )
         except Exception:
             logger.exception("event=embedding_failed face=%s", face.pk)
             continue
-        Face.objects.filter(pk=face.pk).update(embedding=face.embedding)
+        face.embedding = to_bytes(vector)
+        face.landmarks, face.sharpness = landmarks, face_sharpness
+        Face.objects.filter(pk=face.pk).update(
+            embedding=face.embedding, landmarks=landmarks, sharpness=face_sharpness
+        )
         done += 1
     return done
 
 
 def compute_missing(limit=500):
-    """Fill the embeddings that are still missing (manual faces, backfill). Returns how many."""
+    """Fill missing embeddings and landmarks (manual faces, backfill). Returns how many."""
     pending = list(
         Face.objects.filter(
-            embedding__isnull=True,
+            Q(embedding__isnull=True) | Q(landmarks__isnull=True),
             status__in=[Face.Status.ACTIVE, Face.Status.PROPOSED],
             photo__discarded=False,
         )

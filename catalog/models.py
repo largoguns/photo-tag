@@ -259,6 +259,11 @@ class Face(models.Model):
     )
     # SFace feature vector (128 float32, L2-normalized); computed by the worker.
     embedding = models.BinaryField(null=True, blank=True, editable=False)
+    # YuNet's 5 points (eyes, nose tip, mouth corners) as [[x, y], ...] in photo pixels,
+    # computed with the embedding: null = not computed yet, [] = not found. Memory videos.
+    landmarks = models.JSONField(null=True, blank=True, editable=False)
+    # Variance of the Laplacian of the aligned 112x112 face (higher = sharper).
+    sharpness = models.FloatField(null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["photo", "x", "id"]

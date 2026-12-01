@@ -15,7 +15,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         if options["all"]:
-            Face.objects.update(embedding=None)
+            Face.objects.update(embedding=None, landmarks=None, sharpness=None)
             Photo.objects.update(scene_embedding=None, print_features=None)
         faces = photos = 0
         while done := embeddings.compute_missing():
