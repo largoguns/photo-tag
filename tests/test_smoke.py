@@ -38,4 +38,8 @@ def test_migrations_are_complete():
 
 def test_worker_schedules_jobs():
     scheduler = build_scheduler()
-    assert {job.id for job in scheduler.get_jobs()} >= {"export_requests", "daily_backup"}
+    assert {job.id for job in scheduler.get_jobs()} >= {
+        "export_requests",
+        "daily_backup",
+        "video_jobs",
+    }
