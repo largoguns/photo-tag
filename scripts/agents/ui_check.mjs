@@ -113,7 +113,12 @@ for (const variant of variants) {
       const person = await (await fetch(url)).text();
       const video = person.match(/href="(\/videos\/\d+\/)"/);
       const create = person.match(/href="(\/videos\/new\/person\/\d+\/)"/);
-      if (video && create) return [url, create[1], video[1]];
+      if (video && create) {
+        // «Combinar con» turns the person form into a person + theme one.
+        const form = await (await fetch(create[1])).text();
+        const combine = form.match(/href="(\/videos\/new\/person\/\d+\/\?combine=\d+)"/);
+        return combine ? [url, create[1], combine[1], video[1]] : [url, create[1], video[1]];
+      }
     }
     return [];
   });
@@ -122,13 +127,18 @@ for (const variant of variants) {
   // Every event found is checked (a small one shows «not enough photos»), plus one video.
   const eventUrls = await page.evaluate(async () => {
     const events = new Set();
+    const types = new Set();
     for (let id = 1; id <= 120; id++) {
       const response = await fetch(`/photos/${id}/`);
       if (!response.ok) continue;
-      const match = (await response.text()).match(/href="(\/events\/\d+\/\?d=[^"]+)"/);
+      const html = await response.text();
+      const match = html.match(/href="(\/events\/\d+\/\?d=[^"]+)"/);
       if (match) events.add(match[1].replace(/&amp;/g, "&"));
+      const type = html.match(/href="\/events\/types\/(\d+)\/"/);
+      if (type) types.add(type[1]);
     }
-    const urls = [];
+    // Event type pages (themes) and their «Crear vídeo» form by chapters.
+    const urls = [...types].flatMap((pk) => [`/events/types/${pk}/`, `/videos/new/event-type/${pk}/`]);
     let video = null;
     for (const eventUrl of events) {
       urls.push(eventUrl, eventUrl.replace("/events/", "/videos/new/event/"));

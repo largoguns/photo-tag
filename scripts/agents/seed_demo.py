@@ -173,6 +173,45 @@ def seed_event_video(demo):
         Face.objects.create(photo=photo, x=x, y=y, w=w, h=h, score=0.95, landmarks=landmarks)
 
 
+def seed_theme_videos(rosa):
+    """Christmases over the years (two a year, one by decade, a copy); Rosa in some."""
+    from catalog.models import Scan
+    from scanner.services import dedupe, images, scene
+
+    navidad = EventType.objects.get(name="Navidad")
+    years = [(1968, "year"), (1970, "decade"), (1975, "year"), (1982, "year"), (1990, "year")]
+    for number, (year, precision) in enumerate(years):
+        scan = Scan.objects.create(sha256=f"{9200 + number:064d}", file_name=f"navidad-{year}.png")
+        for index in range(3 if number == 2 else 2):  # 1975 has a copy of its first photo
+            seed = 300 + number * 2 + min(index, 1)
+            image, landmarks, (x, y, w, h) = drawn_face_photo(seed, (720, 1080), (0.4, 0.7), True)
+            file_name = f"navidad{year}{index}_00.jpg"
+            images.save_photo(image, file_name)
+            images.make_thumbnails(file_name)
+            photo = Photo.objects.create(
+                scan=scan,
+                file_name=file_name,
+                index=index,
+                width=image.shape[1],
+                height=image.shape[0],
+                date_value=datetime.date(year, 12, 24),
+                date_precision=precision,
+                event_type=navidad,
+                phash=dedupe.dhash(image),
+                sharpness=scene.compute_sharpness(image),
+            )
+            Face.objects.create(
+                photo=photo,
+                x=x,
+                y=y,
+                w=w,
+                h=h,
+                score=0.95,
+                landmarks=landmarks,
+                person=rosa if index == 0 else None,
+            )
+
+
 def main():
     if not settings.DEBUG:
         sys.exit("Refusing to seed: set DJANGO_DEBUG=1 and a throw-away DATABASE_URL/DATA_DIR.")
@@ -219,8 +258,9 @@ def main():
     seed_family(maria)
     seed_players(maria)
     seed_questions(maria, demo)
-    seed_person_video(demo)
+    rosa = seed_person_video(demo)
     seed_event_video(demo)
+    seed_theme_videos(rosa)
     print(
         f"Seeded {Photo.objects.count()} photos. Users: demo / maria / pablo / lucia, "
         f"password {PASSWORD}"

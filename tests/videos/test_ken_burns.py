@@ -127,3 +127,68 @@ def test_full_ken_burns_video(alice, videos_dir):
     assert job.duration_seconds == pytest.approx(2 + 3 * 4.6 + 3 - 4 * 0.8, abs=0.1)
     video = encoder.probe(storage.path(job.video_key))["streams"][0]
     assert (video["width"], video["height"]) == (1920, 1080)
+
+
+@pytest.mark.django_db
+def test_a_card_before_each_chapter_in_the_site_language(monkeypatch):
+    from django.utils import translation
+
+    from videos.services import montage as montage_module
+
+    navidad = EventType.objects.get(name="Navidad")
+    EventType.objects.filter(pk=navidad.pk).update(name_en="Christmas")
+    rows = [make_photo(navidad, year=1975) for _ in range(3)]
+    items = [
+        engine.Item(engine.PHOTO, rows[0].pk, 1975, decade=1970, chapter="1970s"),
+        engine.Item(engine.PHOTO, rows[1].pk, 1985, chapter="1985"),
+        engine.Item(engine.PHOTO, rows[2].pk, 1985, chapter="1985"),
+    ]
+    titles = []
+    original = montage_module.chapter_card
+    monkeypatch.setattr(
+        montage_module,
+        "chapter_card",
+        lambda title, *args, **kwargs: titles.append(title) or original(title, *args, **kwargs),
+    )
+    ctx = engine.RenderContext(
+        canvas=canvas.Canvas(480, 270),
+        options={"chapter_type": navidad.pk},
+        load_image=load_synthetic,
+    )
+    with translation.override("es"):
+        clips = kb.KenBurnsStyle().clips(engine.Selection("Navidad", items), ctx)
+    assert [c.name.split("-")[0] for c in clips] == [
+        "chapter",
+        "photo",
+        "chapter",
+        "photo",
+        "photo",
+    ]
+    assert titles == ["Navidad · años 70", "Navidad 1985"]
+    assert clips[0].duration == pytest.approx(1.5 + 1.6)
+
+    timeline = montage.build(engine.Selection("Navidad", items), clips, ctx)
+    assert timeline.duration == pytest.approx(kb.duration(3, 2))
+
+    with translation.override("en"):
+        titles.clear()
+        kb.KenBurnsStyle().clips(engine.Selection("Navidad", items), ctx)
+    assert titles == ["Christmas · the 70s", "Christmas 1985"]
+
+
+def test_duration_budget():
+    assert kb.duration(60, 30) > 300
+    assert kb.duration(kb.max_photos(30, 300), 30) <= 300
+    assert kb.duration(kb.max_photos(30, 300) + 1, 30) > 300
+
+
+def test_thumbnail_is_a_photo_not_a_chapter_card():
+    from videos.services.timeline import Timeline, still
+
+    blank = canvas.Canvas(16, 16).blank()
+    timeline = Timeline()
+    timeline.add(still(blank, 2.0, name="cover"))
+    timeline.add(still(blank, 3.1, fade_in=0.8, name="chapter"))
+    timeline.add(still(blank, 4.6, fade_in=0.8, name="photo-1"))
+    photo_start = timeline.start_of(2)
+    assert runner.thumbnail_frame(timeline) == round((photo_start + 0.8) * 30)

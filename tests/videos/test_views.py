@@ -354,3 +354,109 @@ def test_event_video_needs_enough_ticked_photos(client, alice, wedding):
     assert response.status_code == 200 and "Hacen falta al menos 8 fotos" in html
     assert html.count("checked") >= 3
     assert not VideoJob.objects.exists()
+
+
+# ---------------------------------------------------------------------------
+# Theme and person + theme videos
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def christmases(db):
+    from catalog.models import EventType
+    from tests.videos.conftest import make_photo
+
+    navidad = EventType.objects.get(name="Navidad")
+    rosa = Person.objects.create(display_name="Rosa", honorific="Abuela")
+    rows = [
+        make_photo(navidad, year=year, faces=[(100, 100, 80, 80, rosa)] if year % 2 else [])
+        for year in (1971, 1972, 1973, 1975, 1977)
+    ]
+    return navidad, rosa, rows
+
+
+def _theme_data(rows, **extra):
+    return {
+        "style": "ken_burns",
+        "format": "landscape",
+        "color": "natural",
+        "photos-sent": "1",
+        "photo": [str(r.pk) for r in rows],
+        **extra,
+    }
+
+
+def test_event_type_page_and_links(client, alice, christmases, photo):
+    navidad, rosa, rows = christmases
+    from catalog.models import Photo
+
+    client = _login(client, alice)
+    html = client.get(reverse("event_type_detail", args=[navidad.pk])).content.decode()
+    assert "Navidad" in html and "1971–1977" in html
+    assert reverse("new_theme_video", args=[navidad.pk]) in html
+    assert all(reverse("photo_detail", args=[r.pk]) in html for r in rows)
+
+    Photo.objects.filter(pk=photo.pk).update(event_type=navidad, event_description="Cena")
+    photo_page = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
+    assert reverse("event_type_detail", args=[navidad.pk]) in photo_page
+    event_page = client.get(reverse("event_detail", args=[navidad.pk]) + "?d=Cena").content.decode()
+    assert reverse("event_type_detail", args=[navidad.pk]) in event_page
+
+
+def test_theme_form_by_chapters_and_too_few_years(client, alice, christmases):
+    navidad, rosa, rows = christmases
+    client = _login(client, alice)
+    html = client.get(reverse("new_theme_video", args=[navidad.pk])).content.decode()
+    assert "Navidad 1971" in html and "Navidad 1977" in html
+    assert html.count('name="photo"') == 5
+
+    data = _theme_data(rows[:2])
+    response = client.post(reverse("new_theme_video", args=[navidad.pk]), data)
+    assert "al menos 3 años distintos (hay 2)" in response.content.decode()
+    assert not VideoJob.objects.exists()
+
+
+def test_create_theme_video(client, alice, christmases):
+    navidad, rosa, rows = christmases
+    client = _login(client, alice)
+    response = client.post(reverse("new_theme_video", args=[navidad.pk]), _theme_data(rows[1:]))
+    job = VideoJob.objects.get()
+    assert response.url == reverse("video_detail", args=[job.pk])
+    assert job.source_type == VideoJob.SourceType.EVENT_TYPE and job.style == "ken_burns"
+    assert job.title == "Navidad" and job.event_type == navidad and job.person is None
+    assert [i["chapter"] for i in job.items] == ["1972", "1973", "1975", "1977"]
+    assert job.options["chapter_type"] == navidad.pk
+    assert "Volver a Navidad" in client.get(response.url).content.decode()
+    type_page = client.get(reverse("event_type_detail", args=[navidad.pk])).content.decode()
+    assert reverse("video_detail", args=[job.pk]) in type_page
+
+
+def test_person_form_offers_to_combine(client, alice, christmases):
+    navidad, rosa, rows = christmases
+    client = _login(client, alice)
+    url = reverse("new_person_video", args=[rosa.pk])
+    html = client.get(url).content.decode()
+    assert f"?combine={navidad.pk}" in html and "Navidad" in html
+
+    combined = client.get(f"{url}?combine={navidad.pk}").content.decode()
+    assert "Navidad 1971" in combined and "Navidad 1972" not in combined  # Rosa is not there
+    assert f'name="combine" value="{navidad.pk}"' in combined
+
+
+def test_create_person_theme_video(client, alice, christmases):
+    navidad, rosa, rows = christmases
+    client = _login(client, alice)
+    with_rosa = [r for r in rows if r.faces.exists()]
+    data = _theme_data(with_rosa, combine=str(navidad.pk))
+    response = client.post(reverse("new_person_video", args=[rosa.pk]), data)
+    job = VideoJob.objects.get()
+    assert response.url == reverse("video_detail", args=[job.pk])
+    assert job.source_type == VideoJob.SourceType.PERSON_EVENT_TYPE
+    assert (job.person, job.event_type, job.title) == (rosa, navidad, "Abuela Rosa · Navidad")
+    assert [i["focus"] for i in job.items] == [r.faces.get().pk for r in with_rosa]
+    for page in (
+        reverse("person_detail", args=[rosa.pk]),
+        reverse("event_type_detail", args=[navidad.pk]),
+    ):
+        assert reverse("video_detail", args=[job.pk]) in client.get(page).content.decode()
+    assert "Volver a Abuela Rosa" in client.get(response.url).content.decode()
