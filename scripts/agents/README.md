@@ -7,6 +7,7 @@ Utilidades de desarrollo que usan los agentes (y cualquiera) para tareas repetit
 | `po_untranslated.py` | Lista en JSON las entradas del `.po` vacías o *fuzzy*. |
 | `po_fill.py` | Aplica un JSON de traducciones a esas entradas, sin tocar las existentes. |
 | `seed_demo.py` | Rellena una base de datos local desechable con usuarios, escaneos, fechas y propuestas de ejemplo. |
+| `fake_navidrome.py` | Navidrome falso (API de Subsonic) que sirve las canciones de una carpeta, para probar la música de los vídeos sin el servidor real. |
 | `ui_check.mjs` | Recorre las pantallas con Playwright a 320–1440 px, en claro/oscuro y es/en: hace capturas y detecta scroll horizontal y textos cortados. |
 
 ## Flujo de traducciones

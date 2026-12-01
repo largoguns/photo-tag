@@ -64,7 +64,11 @@ def test_landscape_job_with_music(alice, synthetic_style, videos_dir, monkeypatc
         check=True,
     )
     monkeypatch.setattr(
-        runner, "_music", lambda job, workdir: (song, {"title": "La", "artist": "Seno"})
+        runner,
+        "_music",
+        lambda job, workdir, style, selection: runner.Music(
+            path=song, credits={"title": "La", "artist": "Seno"}, song_id="s1"
+        ),
     )
     job = make_job(alice, options={"format": "landscape"})
     queue.claim_next()
@@ -127,3 +131,140 @@ def test_run_next_runs_one_job(alice, bob, synthetic_style, videos_dir, monkeypa
     second.refresh_from_db()
     assert first.status == Status.DONE, first.error
     assert second.status == Status.QUEUED
+
+
+# ---------------------------------------------------------------------------
+# Music from Navidrome (fake server, real ffmpeg)
+# ---------------------------------------------------------------------------
+
+
+def _tone(seconds, comment=""):
+    """An MP3 tone of `seconds`, optionally with a comment tag (a licence)."""
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "tone.mp3"
+        command = [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            f"sine=frequency=330:duration={seconds}",
+        ]
+        if comment:
+            command += ["-metadata", f"comment={comment}"]
+        subprocess.run([*command, "-c:a", "libmp3lame", str(path)], check=True)
+        return path.read_bytes()
+
+
+def _music_job(user, music, fit=True, items=6, **fields):
+    return make_job(
+        user,
+        options={"format": "square", "music": music, "fit_to_music": fit},
+        items=items,
+        **fields,
+    )
+
+
+def test_a_chosen_song_sets_the_length_and_the_credits(
+    alice, synthetic_style, videos_dir, navidrome, monkeypatch, isolated_tmp
+):
+    from tests.videos.fake_navidrome import song
+
+    navidrome.playlists = {"PhotoTag": [song("s1", "Vals", "Orquesta", duration=24)]}
+    navidrome.files = {"s1": _tone(24)}
+    credits = []
+    original = runner.montage.credits
+    monkeypatch.setattr(
+        runner.montage,
+        "credits",
+        lambda selection, ctx, music=None, background=None: (
+            credits.append(music) or original(selection, ctx, music, background)
+        ),
+    )
+    synthetic_style.estimate = lambda selection, hold: 5 + len(selection.items) * hold
+    synthetic_style.HOLD_SECONDS, synthetic_style.HOLD_LIMITS = 2.0, (0.8, 4.0)
+
+    job = _music_job(alice, "s1")
+    queue.claim_next()
+    runner.run(job, load_image=load_synthetic)
+
+    assert job.status == Status.DONE, job.error
+    assert job.music == {"id": "s1", "title": "Vals", "artist": "Orquesta", "license": ""}
+    assert credits == [{"title": "Vals", "artist": "Orquesta", "license": ""}]
+    assert _streams(storage.path(job.video_key), "audio")
+    assert not job.notice
+    # The song is never stored: only the video and its thumbnail, and no temporary files.
+    stored = sorted(p.suffix for p in Path(videos_dir).rglob("*.*"))
+    assert stored == [".jpg", ".mp4"]
+    assert not any(isolated_tmp.iterdir())
+
+
+def test_fit_to_music_changes_how_long_each_element_is_shown(
+    alice, synthetic_style, videos_dir, navidrome
+):
+    from tests.videos.fake_navidrome import song
+
+    navidrome.playlists = {"PhotoTag": [song("s1", duration=20)]}
+    navidrome.files = {"s1": _tone(20)}
+    seen = []
+    original = synthetic_style.clips
+
+    def clips(selection, ctx):
+        seen.append(ctx.option("hold_seconds"))
+        return original(selection, ctx)
+
+    synthetic_style.clips = clips
+    synthetic_style.estimate = lambda selection, hold: 5 + len(selection.items) * hold
+    synthetic_style.HOLD_SECONDS, synthetic_style.HOLD_LIMITS = 2.0, (0.8, 4.0)
+    job = _music_job(alice, "s1")
+    queue.claim_next()
+    runner.run(job, load_image=load_synthetic)
+    assert job.status == Status.DONE, job.error
+    assert seen == [pytest.approx((20 - 5) / 6, rel=0.02)]  # 2.5 s, within 0.8–4 s
+
+    seen.clear()
+    job = _music_job(alice, "s1", fit=False)
+    queue.claim_next()
+    runner.run(job, load_image=load_synthetic)
+    assert seen == [None]
+
+
+def test_automatic_music_and_shareable_licence(
+    alice, synthetic_style, videos_dir, navidrome, settings
+):
+    from tests.videos.fake_navidrome import song
+
+    settings.NAVIDROME_PLAYLIST_SHAREABLE = "PhotoTag CC"
+    navidrome.playlists = {"PhotoTag CC": [song("cc", "Libre", "Autora", duration=20)]}
+    navidrome.files = {"cc": _tone(20, comment="CC BY 4.0")}
+    synthetic_style.estimate = lambda selection, hold: 5 + len(selection.items) * hold
+    synthetic_style.HOLD_SECONDS, synthetic_style.HOLD_LIMITS = 2.0, (0.8, 4.0)
+    job = _music_job(alice, "auto")
+    queue.claim_next()
+    runner.run(job, load_image=load_synthetic)
+    assert job.status == Status.DONE, job.error
+    assert job.music["id"] == "cc" and job.music["license"] == "CC BY 4.0"
+
+
+def test_navidrome_down_or_a_failed_download_gives_a_video_without_music(
+    alice, synthetic_style, videos_dir, navidrome
+):
+    from tests.videos.fake_navidrome import song
+
+    navidrome.playlists = {"PhotoTag": [song("s1")]}  # listed, but its file is missing
+    job = _music_job(alice, "s1")
+    queue.claim_next()
+    runner.run(job, load_image=load_synthetic)
+    assert job.status == Status.DONE, job.error
+    assert job.music is None and "sin música" in job.notice
+    assert not _streams(storage.path(job.video_key), "audio")
+
+    from django.core.cache import cache
+
+    cache.clear()
+    navidrome.down = True
+    job = _music_job(alice, "auto")
+    queue.claim_next()
+    runner.run(job, load_image=load_synthetic)
+    assert job.status == Status.DONE and "Navidrome" in job.notice

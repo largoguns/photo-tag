@@ -460,3 +460,90 @@ def test_create_person_theme_video(client, alice, christmases):
     ):
         assert reverse("video_detail", args=[job.pk]) in client.get(page).content.decode()
     assert "Volver a Abuela Rosa" in client.get(response.url).content.decode()
+
+
+# ---------------------------------------------------------------------------
+# Music
+# ---------------------------------------------------------------------------
+
+
+def test_without_navidrome_only_no_music_is_offered(client, alice, carmen_faces):
+    url = reverse("new_person_video", args=[carmen_faces[0].person_id])
+    html = _login(client, alice).get(url).content.decode()
+    assert 'name="music" value="none"' in html
+    assert 'value="auto"' not in html
+    assert "no está disponible" in html
+
+
+def test_songs_grouped_with_a_preview(client, alice, wedding, navidrome):
+    from tests.videos.fake_navidrome import song
+
+    boda, rows = wedding
+    navidrome.playlists = {
+        "PhotoTag": [song("g1", "Vals", "Orquesta", 125)],
+        "PhotoTag – Boda": [song("b1", "Marcha nupcial", "Mendelssohn", 300)],
+    }
+    html = _login(client, alice).get(_event_url("new_event_video", boda)).content.decode()
+    assert 'value="auto"' in html
+    assert html.index("Marcha nupcial") < html.index("Vals")  # the type's playlist first
+    assert "Para «Boda»" in html and "2:05" in html
+    assert reverse("music_preview", args=["g1"]) in html
+    assert 'name="fit_to_music" checked' in html
+
+
+def test_create_a_video_with_a_song(client, alice, wedding, navidrome):
+    from tests.videos.fake_navidrome import song
+
+    boda, rows = wedding
+    navidrome.playlists = {"PhotoTag": [song("g1", "Vals")]}
+    data = {
+        "d": WEDDING,
+        "style": "ken_burns",
+        "format": "landscape",
+        "color": "natural",
+        "music": "g1",
+        "photos-sent": "1",
+        "photo": [str(r.pk) for r in rows],
+    }
+    client = _login(client, alice)
+    client.post(_event_url("new_event_video", boda), data)
+    job = VideoJob.objects.get()
+    assert job.options["music"] == "g1" and job.options["fit_to_music"] is False
+
+    VideoJob.objects.all().delete()
+    response = client.post(_event_url("new_event_video", boda), {**data, "music": "nope"})
+    assert "ya no está en las playlists" in response.content.decode()
+    assert not VideoJob.objects.exists()
+
+
+def test_music_preview(client, alice, navidrome):
+    from tests.videos.fake_navidrome import song
+
+    navidrome.playlists = {"PhotoTag": [song("g1")]}
+    navidrome.files = {"g1": b"\xff\xfb" * 300_000, "other": b"x" * 10}
+    url = reverse("music_preview", args=["g1"])
+    assert client.get(url).status_code == 302  # login first
+
+    client = _login(client, alice)
+    response = client.get(url)
+    assert response.status_code == 200 and response["Content-Type"] == "audio/mpeg"
+    assert len(response.content) == 15 * 128 * 1000 // 8
+    calls = len(navidrome.requests)
+    client.get(url)
+    assert len(navidrome.requests) == calls  # cached
+    assert client.get(reverse("music_preview", args=["other"])).status_code == 404
+
+
+def test_video_page_shows_the_song_and_the_notice(client, alice, videos_dir, tmp_path):
+    job = _done_job(
+        alice,
+        videos_dir,
+        tmp_path,
+        music={"id": "g1", "title": "Vals", "artist": "Orquesta", "license": ""},
+        notice="",
+    )
+    html = _login(client, alice).get(reverse("video_detail", args=[job.pk])).content.decode()
+    assert "Vals — Orquesta" in html
+    other = _done_job(alice, videos_dir, tmp_path, notice="Navidrome no respondió: sin música.")
+    html = client.get(reverse("video_detail", args=[other.pk])).content.decode()
+    assert "Navidrome no respondió" in html

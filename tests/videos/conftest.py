@@ -163,3 +163,23 @@ def make_photo(
     for x, y, w, h, person in faces:
         Face.objects.create(photo=photo, x=x, y=y, w=w, h=h, score=0.9, person=person)
     return photo
+
+
+@pytest.fixture
+def navidrome(settings, monkeypatch):
+    """Navidrome configured and answered by a fake server; the music cache is empty."""
+    from django.core.cache import cache
+
+    from tests.videos.fake_navidrome import FakeNavidrome
+    from videos.services import subsonic
+
+    settings.NAVIDROME_URL = "http://192.0.2.10:4533"
+    settings.NAVIDROME_USER = "phototag"
+    settings.NAVIDROME_PASSWORD = "test-password"
+    settings.NAVIDROME_PLAYLIST = "PhotoTag"
+    settings.NAVIDROME_PLAYLIST_SHAREABLE = ""
+    fake = FakeNavidrome()
+    monkeypatch.setattr(subsonic.urllib.request, "urlopen", fake.urlopen)
+    cache.clear()
+    yield fake
+    cache.clear()

@@ -18,12 +18,29 @@ def _similarity(points, angle_degrees, scale, offset):
     return np.asarray(points) @ rotation.T + offset
 
 
-def test_template_puts_the_eyes_where_the_spec_says():
+@pytest.mark.parametrize("ratio", [0.18, 0.28])
+def test_template_puts_the_eyes_at_the_configured_distance(settings, ratio):
+    settings.VIDEO_FACE_EYE_DISTANCE = ratio
     points = faces.template(CANVAS)
     left, right = points[0], points[1]
     assert left[1] == pytest.approx(0.38 * 1080) and right[1] == pytest.approx(0.38 * 1080)
-    assert right[0] - left[0] == pytest.approx(0.28 * 1080)
+    assert right[0] - left[0] == pytest.approx(ratio * 1080)
     assert (left[0] + right[0]) / 2 == pytest.approx(540)
+
+
+def test_the_default_framing_shows_head_and_shoulders(settings):
+    assert settings.VIDEO_FACE_EYE_DISTANCE == pytest.approx(0.18)
+
+
+def test_highlight_follows_the_framing(settings):
+    """A closer framing protects more of the frame; the rest is clearly softened."""
+    frame = np.full((1080, 1080, 3), 200, np.uint8)
+    settings.VIDEO_FACE_EYE_DISTANCE = 0.18
+    far = faces.highlight(frame, CANVAS)
+    settings.VIDEO_FACE_EYE_DISTANCE = 0.28
+    near = faces.highlight(frame, CANVAS)
+    assert (far < 150).mean() > (near < 150).mean()
+    assert (far < 150).mean() > 0.4  # most of the background is darkened
 
 
 @pytest.mark.parametrize("angle,scale", [(0, 0.3), (17, 0.25), (-25, 0.5)])
