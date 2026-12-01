@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{{ job.title }}{% endblock %}
+{% block content %}
+{% if back_url %}{% blocktranslate with name=job.person asvar back_label %}Volver a {{ name }}{% endblocktranslate %}{% else %}{% url 'home' as back_url %}{% translate "Volver al inicio" as back_label %}{% endif %}
+{% include "_page_title.html" with back_url=back_url back_label=back_label title=job.title %}
+{% include "videos/_status.html" %}
+{% endblock %}

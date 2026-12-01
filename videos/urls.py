@@ -1,0 +1,15 @@
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("new/person/<int:pk>/", views.new_person_video, name="new_person_video"),
+    path("new/person/<int:pk>/preview/", views.person_video_preview, name="person_video_preview"),
+    path("<int:pk>/", views.video_detail, name="video_detail"),
+    path("<int:pk>/status/", views.video_status, name="video_status"),
+    path("<int:pk>/cancel/", views.video_cancel, name="video_cancel"),
+    path("<int:pk>/delete/", views.video_delete, name="video_delete"),
+    path("<int:pk>/file/", views.video_file, name="video_file"),
+    path("<int:pk>/download/", views.video_download, name="video_download"),
+    path("<int:pk>/thumbnail/", views.video_thumbnail, name="video_thumbnail"),
+]

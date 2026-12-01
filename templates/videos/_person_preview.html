@@ -1,0 +1,47 @@
+{% load i18n catalog_tags %}
+<section class="video-preview stack" id="video-preview" aria-labelledby="video-preview-title" aria-live="polite">
+  <div class="video-preview-header">
+    <h2 id="video-preview-title">{% translate "Caras del vídeo" %}</h2>
+    <p class="muted">{% blocktranslate count counter=found.years|length %}{{ counter }} año con cara válida{% plural %}{{ counter }} años con cara válida{% endblocktranslate %}{% if found.total_years > found.years|length %} · {% blocktranslate with total=found.total_years %}se reparten {{ total }} años{% endblocktranslate %}{% endif %}</p>
+  </div>
+  {% if not found.enough %}
+  <div class="card stack video-not-enough" role="status">
+    <p><strong>{% blocktranslate %}Hacen falta caras de al menos {{ min_years }} años distintos.{% endblocktranslate %}</strong></p>
+    {% if found.discarded %}
+    <p class="muted">{% translate "Caras que no se pueden usar:" %}</p>
+    <ul class="video-reasons">{% for count, reason in found.discarded_reasons %}<li>{{ count }} {{ reason }}</li>{% endfor %}</ul>
+    {% endif %}
+    <p class="muted">{% translate "Las caras sirven cuando su persona está aceptada por votación, la foto tiene fecha aceptada y la cara se ve de frente y con buen tamaño." %}</p>
+  </div>
+  {% else %}
+  <p class="muted">{% translate "Toca otra cara para cambiarla o «Ninguna» para quitar ese año." %}</p>
+  <ol class="video-years-list">
+    {% for choice in found.years %}
+    <li class="video-year">
+      <fieldset class="plain-fieldset">
+        <legend class="video-year-label">{{ choice.best.label }}</legend>
+        <div class="video-face-strip">
+          {% for candidate in choice.candidates %}
+          <label class="video-face-option">
+            <input type="radio" name="year-{{ choice.year }}" value="{{ candidate.face.pk }}" {% if forloop.first %}checked{% endif %}>
+            <img src="{% url 'face_image' candidate.face.pk %}" alt="{% blocktranslate with year=candidate.label %}Cara de {{ year }}{% endblocktranslate %}" loading="lazy" width="72" height="72">
+          </label>
+          {% endfor %}
+          <label class="video-face-option video-face-none">
+            <input type="radio" name="year-{{ choice.year }}" value="">
+            <span>{% icon "close" %}<span>{% translate "Ninguna" %}</span></span>
+          </label>
+        </div>
+      </fieldset>
+    </li>
+    {% endfor %}
+  </ol>
+  {% if found.discarded %}
+  <details class="video-discarded">
+    <summary class="muted">{% blocktranslate count counter=found.discarded_count %}{{ counter }} cara no se usa{% plural %}{{ counter }} caras no se usan{% endblocktranslate %}</summary>
+    <ul class="video-reasons">{% for count, reason in found.discarded_reasons %}<li>{{ count }} {{ reason }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+  {% endif %}
+</section>
+{% if oob %}{% include "videos/_person_submit.html" %}{% endif %}

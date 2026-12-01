@@ -1,0 +1,20 @@
+{% load i18n catalog_tags video_tags %}
+<ul class="video-grid">
+  {% for video in videos %}
+  <li class="video-card">
+    <a href="{% url 'video_detail' video.pk %}">
+      <span class="video-thumb">
+        {% if video.status == "done" %}<img src="{% url 'video_thumbnail' video.pk %}" alt="" loading="lazy" width="640" height="{% if video.options.format == 'landscape' %}360{% else %}640{% endif %}">
+        <span class="video-play" aria-hidden="true">{% icon "play_circle" %}</span>
+        {% else %}<span class="video-thumb-status">{% icon "movie" %}<span>{{ video.get_status_display }}{% if video.status == "running" %} · {{ video.progress }} %{% endif %}</span></span>{% endif %}
+        {% if video.duration_seconds %}<span class="video-duration">{{ video.duration_seconds|video_duration }}</span>{% endif %}
+      </span>
+      <span class="video-card-text">
+        <strong>{{ video.title }}</strong>
+        <span class="muted">{{ video.get_style_display }}{% if video.year_from %} · {% if video.year_from == video.year_to %}{{ video.year_from }}{% else %}{{ video.year_from }}–{{ video.year_to }}{% endif %}{% endif %}</span>
+        <span class="muted">{% if video.origin == "auto" %}{% translate "Automático" %}{% else %}{{ video.requested_by|default:"—" }}{% endif %} · {{ video.created_at|date:"SHORT_DATE_FORMAT" }}</span>
+      </span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>

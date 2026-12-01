@@ -1,0 +1,58 @@
+{% load i18n catalog_tags video_tags %}
+<div id="video-status" class="video-page"
+     {% if job.is_active %}hx-get="{% url 'video_status' job.pk %}" hx-trigger="every 2s" hx-target="this" hx-swap="outerHTML"{% endif %}>
+  {% if job.status == "done" %}
+  <div class="video-player">
+    <video controls playsinline preload="metadata" poster="{% url 'video_thumbnail' job.pk %}"
+           src="{% url 'video_file' job.pk %}" width="{% if job.options.format == 'landscape' %}1920{% else %}1080{% endif %}" height="1080">
+      <a href="{% url 'video_download' job.pk %}">{% translate "Descargar el vídeo" %}</a>
+    </video>
+  </div>
+  {% elif job.is_active %}
+  <section class="card stack video-progress-card" aria-live="polite">
+    {% if job.status == "queued" %}
+    <h2>{% icon "pending" %} {% translate "En cola" %}</h2>
+    <p class="muted">{% if position and position > 1 %}{% blocktranslate count ahead=position|add:"-1" %}Hay {{ ahead }} vídeo antes. Se prepara uno cada vez para no ralentizar el servidor.{% plural %}Hay {{ ahead }} vídeos antes. Se prepara uno cada vez para no ralentizar el servidor.{% endblocktranslate %}{% else %}{% translate "Empezará en unos segundos." %}{% endif %}</p>
+    {% else %}
+    <h2>{% icon "movie" %} {% translate "Preparando el vídeo…" %}</h2>
+    <div class="video-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ job.progress }}" aria-label="{% translate 'Progreso' %}">
+      <span style="width: {{ job.progress }}%"></span>
+    </div>
+    <p class="muted">{% blocktranslate with progress=job.progress %}{{ progress }} % · Puedes cerrar esta página: el vídeo aparecerá en la ficha cuando esté listo.{% endblocktranslate %}</p>
+    {% endif %}
+  </section>
+  {% elif job.status == "failed" %}
+  <section class="card stack" role="alert">
+    <h2>{% icon "close" %} {% translate "No se ha podido crear el vídeo" %}</h2>
+    <p>{{ job.error }}</p>
+  </section>
+  {% else %}
+  <section class="card stack">
+    <h2>{% translate "Vídeo cancelado" %}</h2>
+  </section>
+  {% endif %}
+
+  <dl class="video-facts">
+    <div><dt>{% translate "Estilo" %}</dt><dd>{{ job.get_style_display }}</dd></div>
+    {% if job.year_from %}<div><dt>{% translate "Años" %}</dt><dd>{% if job.year_from == job.year_to %}{{ job.year_from }}{% else %}{{ job.year_from }}–{{ job.year_to }}{% endif %}</dd></div>{% endif %}
+    {% if job.duration_seconds %}<div><dt>{% translate "Duración" %}</dt><dd>{{ job.duration_seconds|video_duration }}</dd></div>{% endif %}
+    <div><dt>{% translate "Origen" %}</dt><dd>{{ job.get_origin_display }}{% if job.requested_by %} · {{ job.requested_by }}{% endif %}</dd></div>
+    <div><dt>{% translate "Creado" %}</dt><dd>{{ job.created_at|date:"SHORT_DATETIME_FORMAT" }}</dd></div>
+  </dl>
+
+  <div class="actions video-actions">
+    {% if job.status == "done" %}
+    <a class="button primary" href="{% url 'video_download' job.pk %}" download>{% icon "download" %}<span>{% translate "Descargar" %}</span></a>
+    {% endif %}
+    {% if can_cancel %}
+    <form method="post" action="{% url 'video_cancel' job.pk %}" data-confirm="{% translate '¿Cancelar este vídeo?' %}" data-confirm-ok="{% translate 'Cancelar vídeo' %}" data-confirm-variant="danger">
+      {% csrf_token %}<button type="submit" class="button danger">{% icon "close" %}<span>{% translate "Cancelar" %}</span></button>
+    </form>
+    {% endif %}
+    {% if can_delete %}
+    <form method="post" action="{% url 'video_delete' job.pk %}" data-confirm="{% translate '¿Borrar este vídeo? Se podrá volver a crear cuando quieras.' %}" data-confirm-ok="{% translate 'Borrar' %}" data-confirm-variant="danger">
+      {% csrf_token %}<button type="submit" class="button danger">{% icon "delete" %}<span>{% translate "Borrar" %}</span></button>
+    </form>
+    {% endif %}
+  </div>
+</div>

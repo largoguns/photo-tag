@@ -7,12 +7,14 @@ while another is running. Manual jobs go before automatic ones; FIFO otherwise.
 
 import logging
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Case, IntegerField, Value, When
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from accounts.services import audit
 from videos.models import VideoJob
 
 logger = logging.getLogger("videos")
@@ -30,7 +32,8 @@ def enqueue(*, user=None, origin=VideoJob.Origin.MANUAL, **fields):
         if origin == VideoJob.Origin.MANUAL:
             if user is None:
                 raise ValueError("Manual video jobs need a user")
-            type(user).objects.select_for_update().filter(pk=user.pk).first()
+            # Lock the user's row: two quick submissions cannot both pass the check.
+            get_user_model().objects.select_for_update().filter(pk=user.pk).first()
             busy = VideoJob.objects.filter(
                 requested_by=user,
                 origin=VideoJob.Origin.MANUAL,
@@ -97,6 +100,8 @@ def cancel(job, user):
     """
     if not can_cancel(user, job):
         raise PermissionDenied
+    if job.is_active:
+        audit.log(user, "video.cancel", job, name=job.title)
     now = timezone.now()
     if VideoJob.objects.filter(pk=job.pk, status=Status.QUEUED).update(
         status=Status.CANCELLED, finished_at=now
@@ -106,6 +111,35 @@ def cancel(job, user):
         logger.info("event=video_cancel_requested job=%s", job.pk)
     job.refresh_from_db()
     return job
+
+
+def position(job):
+    """1-based place of a queued job in the queue (None if it is not queued)."""
+    if job.status != Status.QUEUED:
+        return None
+    for index, pk in enumerate(queued().values_list("pk", flat=True), start=1):
+        if pk == job.pk:
+            return index
+    return None
+
+
+def can_delete(user, job):
+    """Manual videos: their creator or an administrator. Automatic ones: administrators."""
+    if not user or not user.is_authenticated or job.is_active:
+        return False
+    if user.is_catalog_admin:
+        return True
+    return job.origin == VideoJob.Origin.MANUAL and job.requested_by_id == user.pk
+
+
+def delete(job, user):
+    """Delete a finished, failed or cancelled video; the worker removes its files."""
+    if not can_delete(user, job):
+        raise PermissionDenied
+    pk = job.pk
+    audit.log(user, "video.delete", job, name=job.title)
+    job.delete()
+    logger.info("event=video_deleted job=%s", pk)
 
 
 def recover_interrupted():

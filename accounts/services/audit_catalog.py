@@ -24,6 +24,7 @@ CATEGORIES = {
     "users": (_("Usuarios y accesos"), "manage_accounts"),
     "notifications": (_("Avisos"), "notifications"),
     "admin": (_("Administración"), "admin_panel_settings"),
+    "videos": (_("Vídeos"), "movie"),
 }
 
 # action: (category, label)
@@ -92,6 +93,9 @@ EVENTS = {
     "location.unplace": ("admin", _("Ubicación quitada del mapa")),
     "settings.thresholds": ("admin", _("Umbrales cambiados")),
     "export.request": ("admin", _("Exportación pedida")),
+    "video.create": ("videos", _("Vídeo pedido")),
+    "video.cancel": ("videos", _("Vídeo cancelado")),
+    "video.delete": ("videos", _("Vídeo borrado")),
 }
 
 TARGET_NAMES = {
@@ -104,6 +108,7 @@ TARGET_NAMES = {
     "catalog.eventtype": _("Tipo de evento"),
     "catalog.location": _("Ubicación"),
     "accounts.user": _("Usuario"),
+    "videos.videojob": _("Vídeo"),
 }
 
 PERIODS = {
@@ -240,6 +245,8 @@ def _target_text_and_url(entry, targets):
             return obj.name, reverse("admin_location_edit", args=[obj.pk])
         if kind == "catalog.eventtype":
             return str(obj), reverse("admin_event_type_edit", args=[obj.pk])
+        if kind == "videos.videojob":
+            return obj.title, reverse("video_detail", args=[obj.pk])
     except NoReverseMatch:
         pass
     return str(obj), ""

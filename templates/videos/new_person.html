@@ -1,0 +1,59 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "Crear vídeo" %}{% endblock %}
+{% block content %}
+{% url 'person_detail' person.pk as back_url %}{% blocktranslate with name=person asvar back_label %}Volver a {{ name }}{% endblocktranslate %}
+{% blocktranslate with name=person asvar page_title %}Vídeo de {{ name }}{% endblocktranslate %}
+{% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
+<form method="post" class="video-new" id="video-form">
+  {% csrf_token %}
+  <div class="video-options stack">
+    {% if form.non_field_errors %}<div class="message message-error" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    <section class="card stack" aria-labelledby="video-style-title">
+      <h2 id="video-style-title">{% translate "Estilo" %}</h2>
+      <input type="hidden" name="style" value="years">
+      <p><strong>{% translate "Paso de los años" %}</strong><br>
+      <span class="muted">{% blocktranslate %}Una cara de cada año, con los ojos siempre en el mismo sitio, para ver cómo cambia {{ person }} con el tiempo.{% endblocktranslate %}</span></p>
+    </section>
+    <fieldset class="card stack video-years"
+              hx-get="{% url 'person_video_preview' person.pk %}" hx-trigger="change" hx-include="closest form" hx-params="not csrfmiddlewaretoken"
+              hx-target="#video-preview" hx-swap="outerHTML" hx-sync="this:replace">
+      <legend class="visually-hidden">{% translate "Años" %}</legend>
+      <h2>{% translate "Años" %}</h2>
+      <div class="video-year-range">
+        <div>
+          <label for="id_year_from">{% translate "Desde" %}</label>
+          <input type="number" name="year_from" id="id_year_from" inputmode="numeric" min="1850" max="2100"
+                 value="{{ form.year_from.value|default_if_none:'' }}" placeholder="{{ first_year|default_if_none:'' }}">
+        </div>
+        <div>
+          <label for="id_year_to">{% translate "Hasta" %}</label>
+          <input type="number" name="year_to" id="id_year_to" inputmode="numeric" min="1850" max="2100"
+                 value="{{ form.year_to.value|default_if_none:'' }}" placeholder="{{ last_year|default_if_none:'' }}">
+        </div>
+      </div>
+      {{ form.year_from.errors }}{{ form.year_to.errors }}
+      <label class="checkbox"><input type="checkbox" name="include_decade_dates" {% if form.include_decade_dates.value %}checked{% endif %}>{% translate "Incluir fotos con fecha por década" %}</label>
+    </fieldset>
+    <section class="card stack" aria-labelledby="video-look-title">
+      <h2 id="video-look-title">{% translate "Aspecto" %}</h2>
+      <fieldset class="stack plain-fieldset">
+        <legend>{% translate "Formato" %}</legend>
+        <div class="segmented" role="radiogroup">
+          {% for choice in form.format %}<label><input type="radio" name="format" value="{{ choice.data.value }}" {% if choice.data.selected %}checked{% endif %}><span><span>{{ choice.choice_label }}</span></span></label>{% endfor %}
+        </div>
+      </fieldset>
+      <fieldset class="stack plain-fieldset">
+        <legend>{% translate "Color" %}</legend>
+        <div class="segmented" role="radiogroup">
+          {% for choice in form.color %}<label><input type="radio" name="color" value="{{ choice.data.value }}" {% if choice.data.selected %}checked{% endif %}><span><span>{{ choice.choice_label }}</span></span></label>{% endfor %}
+        </div>
+      </fieldset>
+      <label class="checkbox"><input type="checkbox" name="highlight_face" {% if form.highlight_face.value %}checked{% endif %}>{% translate "Destacar la cara" %}</label>
+      <label class="checkbox"><input type="checkbox" name="smooth_motion" {% if form.smooth_motion.value %}checked{% endif %}>{% translate "Movimiento suave" %}</label>
+      <label class="checkbox"><input type="checkbox" name="show_event" {% if form.show_event.value %}checked{% endif %}>{% translate "Mostrar el evento junto al año" %}</label>
+    </section>
+  </div>
+  {% include "videos/_person_preview.html" %}
+  {% include "videos/_person_submit.html" %}
+</form>
+{% endblock %}
