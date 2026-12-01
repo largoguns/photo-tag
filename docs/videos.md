@@ -1,0 +1,364 @@
+# PhotoTag — Vídeos de recuerdos
+
+> Especificación de funcionalidad para implementación por un agente de IA.
+> Complementa a `docs/specification.md` y a `docs/storage-federation.md`.
+> La forma de trabajar (comandos, convenciones, commits) está en `AGENTS.md`.
+> Las adaptaciones a lo que existe hoy en el repositorio están en la sección 18, que manda sobre el resto en caso de conflicto.
+
+## 1. Contexto y objetivo
+
+PhotoTag ya dispone de caras detectadas (YuNet), personas aceptadas por votación para cada cara, eventos y tipos de evento aceptados, y una fecha aproximada aceptada para cada foto. Con esos datos se quiere generar **vídeos de recuerdos** a partir de distintas colecciones de fotos:
+
+| Fuente | Ejemplo | Estilo por defecto |
+|---|---|---|
+| **Persona** | La abuela Carmen, 1950–2010 | Paso de los años (caras alineadas) o morphing |
+| **Evento** | Boda de Luis y Ana | Pase de fotos con Ken Burns |
+| **Temática** (tipo de evento a lo largo de los años) | Todas nuestras Navidades | Pase por capítulos con Ken Burns |
+| **Combinada** (persona + tipo de evento) | Las Navidades de la abuela | Pase por capítulos con Ken Burns |
+
+Los vídeos se pueden crear a mano o **generarse automáticamente** cuando una colección reúne suficientes fotos. Opcionalmente llevan **música** del servidor **Navidrome** que ya funciona en el NAS.
+
+Restricciones:
+
+- **Sin IA generativa.** No se inventa ni se reconstruye ningún rasgo. Solo se permiten modelos ligeros de *localización* (YuNet, ya en uso, y en la fase de morphing MediaPipe Face Landmarker), que se limitan a encontrar puntos en la cara real.
+- Todo se ejecuta en **CPU**, en el servicio `worker`.
+- Solo se usan datos **aceptados** por votación: personas, eventos, tipos de evento y fechas.
+
+## 2. Arquitectura del motor
+
+Un único motor de vídeo con tres etapas intercambiables:
+
+1. **Selección**: a partir de una fuente (persona, evento, temática o combinada) obtiene una lista ordenada de elementos (caras o fotos), opcionalmente agrupada en capítulos.
+2. **Estilo**: convierte esa lista en fotogramas (paso de los años, morphing o Ken Burns).
+3. **Montaje**: portada, rótulos, música, créditos y codificación. Común a todos los estilos.
+
+Añadir en el futuro una fuente o un estilo nuevo no debe requerir cambios en las otras etapas.
+
+## 3. Flujo de usuario
+
+### 3.1 Vídeos manuales
+
+1. Botón **«Crear vídeo»** en la ficha de una persona, en la página de un evento y en la página de un tipo de evento (temática). En la ficha de una persona, el formulario permite además combinarla con un tipo de evento.
+2. Formulario (ver 8.1): estilo, rango de años, música y opciones visuales. Muestra cuántos elementos válidos hay y una previsualización de los que se usarán, con la posibilidad de desmarcar o cambiar alguno.
+3. Al confirmar, se crea una tarea en segundo plano. La página muestra el progreso (HTMX con sondeo periódico).
+4. Al terminar, el vídeo aparece en la sección **«Vídeos»** de la persona, evento o temática correspondiente, con reproductor integrado y opción de descarga.
+
+### 3.2 Vídeos automáticos
+
+Se generan de noche sin intervención (ver 9) y aparecen en la sección **«Vídeos nuevos»** de la página de inicio y en la página de su fuente.
+
+## 4. Selección
+
+### 4.1 Persona (caras)
+
+Caras de la persona que cumplan:
+
+- `Face.person` aceptada para esa persona.
+- La foto tiene fecha aceptada con precisión de año o mejor. Las fotos con precisión de década se incluyen solo si el usuario lo activa (`include_decade_dates`), colocadas a mitad de la década.
+- Tamaño mínimo de la cara en la foto original: `VIDEO_MIN_FACE_PX` (por defecto 80 px de alto).
+- Pose aproximadamente frontal: a partir de los 5 puntos de YuNet, la asimetría entre las distancias ojo–nariz no debe superar `VIDEO_MAX_YAW_RATIO` (por defecto 0.35) y la línea de los ojos no debe girar más de 30° tras la alineación.
+
+Si hay varias caras del mismo año, se elige la de mayor puntuación:
+
+```
+puntuación_cara = tamaño_normalizado × 0.5 + frontalidad × 0.3 + nitidez × 0.2
+```
+
+donde la nitidez es la varianza del laplaciano sobre la cara alineada, normalizada entre las candidatas.
+
+Mínimo **3 caras** en años distintos; máximo `VIDEO_MAX_FRAMES` (por defecto 60), repartidas de forma uniforme a lo largo del rango de años si hay más.
+
+### 4.2 Evento (fotos)
+
+- Fotos con ese evento aceptado.
+- Orden: por fecha si las fotos tienen fechas exactas distintas; si no, por orden de escaneo (escaneo y posición dentro del escaneo), que suele reflejar el orden del álbum.
+- Mínimo `VIDEO_EVENT_MIN_PHOTOS` (por defecto 8); máximo `VIDEO_MAX_FRAMES`, eligiendo las de mayor puntuación de foto (4.5) y manteniendo el orden original.
+
+### 4.3 Temática (tipo de evento a lo largo de los años)
+
+- Fotos cuyo evento aceptado sea de ese tipo (por ejemplo, Navidad) y tengan fecha aceptada.
+- Se agrupan en **capítulos por año** (o por década, si la fecha es de década).
+- En cada capítulo, entre `VIDEO_THEME_MIN_PER_CHAPTER` y `VIDEO_THEME_MAX_PER_CHAPTER` fotos (por defecto 1 y 5), las de mayor puntuación.
+- Mínimo `VIDEO_THEME_MIN_YEARS` (por defecto 3) años distintos.
+
+### 4.4 Combinada (persona + tipo de evento)
+
+Como la temática, pero solo con fotos en las que la persona aparezca con cara aceptada. El movimiento de Ken Burns termina sobre la cara de esa persona (ver 6.3).
+
+### 4.5 Puntuación de fotos y duplicados
+
+Para fuentes de fotos (evento, temática, combinada):
+
+```
+puntuación_foto = nitidez × 0.4 + caras_identificadas_normalizado × 0.4 + resolución_normalizada × 0.2
+```
+
+- Se descartan las fotos casi idénticas mediante **hash perceptual** (librería `imagehash`, pHash; distancia de Hamming ≤ `VIDEO_DUPLICATE_HAMMING`, por defecto 6), conservando la de mayor puntuación. El hash se calcula una vez al procesar el escaneo y se guarda en `Photo.phash`.
+- Dentro de un capítulo se favorece la variedad: no se eligen dos fotos consecutivas del mismo escaneo si hay alternativas.
+
+## 5. Procesado de caras (estilos de persona)
+
+### 5.1 Alineación
+
+Con los 5 puntos de YuNet (ojos, punta de la nariz y comisuras de la boca):
+
+1. Calcular una transformación de similitud (rotación, escala y traslación; `cv2.estimateAffinePartial2D`) que lleve los puntos de cada cara a una plantilla fija en el lienzo de salida.
+2. Plantilla de referencia: ojos a la misma altura, en el 38 % de la altura del lienzo y separados un 28 % de su anchura.
+3. Aplicar la transformación sobre la **foto completa** (no sobre el recorte), para que el entorno de la cara rellene el lienzo de forma natural. Las zonas que queden fuera de la foto se rellenan con un desenfoque de la propia imagen, nunca con negro.
+
+### 5.2 Destacar la cara
+
+Opción activada por defecto: máscara elíptica difuminada alrededor de la cara y un ligero desenfoque y oscurecimiento del fondo, para que el ojo se centre en la persona y no en los fondos cambiantes.
+
+## 6. Estilos de vídeo
+
+### 6.1 Paso de los años (persona)
+
+- Cada cara alineada se muestra `hold_seconds` (por defecto 1.5 s) y pasa a la siguiente con un fundido cruzado de `transition_seconds` (por defecto 0.8 s).
+- Opción **«Movimiento suave»**: zoom lento del 100 % al 104 % durante cada fotograma.
+
+### 6.2 Morphing (persona, fase posterior)
+
+- Puntos faciales con **MediaPipe Face Landmarker** (478 puntos, licencia Apache 2.0). El modelo `.task` se incluye en la imagen Docker; no se descarga en tiempo de ejecución.
+- Se añaden 8 puntos fijos en el borde del lienzo (esquinas y puntos medios) para que el fondo también se deforme de forma continua.
+- Triangulación de Delaunay sobre la media de los puntos de cada par de caras (`cv2.Subdiv2D`).
+- Para cada fotograma intermedio con factor `t` de 0 a 1: deformar ambas caras hacia los puntos interpolados (transformación afín por triángulo) y mezclarlas con peso `t`.
+- Duración de cada transición: `morph_seconds` (por defecto 1.2 s), con una pausa en cada cara de `hold_seconds` (por defecto 0.6 s).
+- Si MediaPipe no detecta la cara en alguna foto, esa transición se hace con un fundido cruzado, sin fallar el vídeo entero.
+
+### 6.3 Ken Burns (evento, temática y combinada)
+
+- Cada foto se muestra completa sobre un fondo desenfocado de sí misma cuando su proporción no coincide con la del lienzo (nunca bandas negras ni recortes que corten caras).
+- Durante `hold_seconds` (por defecto 3 s) se aplica un movimiento lento de zoom (entre el 100 % y el 115 %) y desplazamiento.
+- **El movimiento se dirige a las personas**: el encuadre final se centra en el rectángulo que engloba las caras de la foto (o en la cara de la persona, en la fuente combinada). Se alterna entre acercarse y alejarse de una foto a la siguiente para que no resulte repetitivo. Si la foto no tiene caras, el encuadre final se elige al azar entre el centro y los tercios.
+- Transiciones con fundido cruzado de 0.8 s.
+- Los desplazamientos se calculan con interpolación suavizada (*ease-in-out*) y a resolución de subpíxel, para evitar temblores.
+
+### 6.4 Capítulos (temática y combinada)
+
+- Antes de cada capítulo, un rótulo de 1.5 s con el año o la década («Navidad 1985», «Navidades de los 70») sobre una versión muy desenfocada y oscurecida de la primera foto del capítulo.
+- Si una temática tiene muchos años, se puede limitar el número de capítulos (`VIDEO_THEME_MAX_CHAPTERS`, por defecto 30), repartidos de forma uniforme.
+
+## 7. Elementos comunes de montaje
+
+### 7.1 Lienzo y color
+
+- Lienzo configurable: 1080 × 1080 (cuadrado) o 1920 × 1080 (horizontal). Por defecto, cuadrado para personas y horizontal para eventos y temáticas.
+- Homogeneización de color (elige el usuario): **Natural** (balance de blancos *gray world* y ajuste de luminancia de cada fotograma hacia la media), **Blanco y negro** o **Sepia**.
+
+### 7.2 Rótulos
+
+- Portada de 2 s: nombre de la persona, evento o temática, y rango de años.
+- En los estilos de persona, año en la esquina inferior de cada fotograma («años 80» si la fecha es de década). Opcionalmente, el nombre del evento.
+- En los estilos de fotos, el año aparece en los rótulos de capítulo; opcionalmente, también en cada foto.
+- Créditos finales de 3 s (ver 10.4).
+
+## 8. Generación
+
+### 8.1 Opciones del formulario
+
+| Opción | Valores | Defecto |
+|---|---|---|
+| Estilo | Paso de los años / Morphing / Ken Burns (según la fuente) | Según la fuente (tabla de la sección 1) |
+| Combinar con tipo de evento | Ninguno / tipo de evento (solo en fuente persona) | Ninguno |
+| Rango de años | desde – hasta | Todo |
+| Incluir fechas por década | sí / no | no |
+| Formato | Cuadrado / Horizontal | Según la fuente |
+| Color | Natural / Blanco y negro / Sepia | Natural |
+| Destacar la cara | sí / no (solo estilos de persona) | sí |
+| Mostrar evento o año en cada fotograma | sí / no | no |
+| Movimiento suave | sí / no (solo paso de los años) | sí |
+| Música | Sin música / Automática / canción concreta (ver 10) | Sin música |
+| Ajustar a la música | sí / no | sí |
+
+### 8.2 Tarea en segundo plano
+
+- Modelo `VideoJob`:
+  - `source_type` (`person`, `event`, `event_type`, `person_event_type`) y referencias a la fuente.
+  - `style`, opciones (JSON) y elementos seleccionados (lista ordenada de caras o fotos con capítulos).
+  - `origin` (`manual` o `auto`) y usuario que lo pidió (nulo en los automáticos).
+  - Estado (`queued`, `running`, `done`, `failed`, `cancelled`), progreso (0–100), mensaje de error, fechas.
+  - `source_fingerprint`: hash de los elementos que componen la colección en el momento de generarse (ver 9.3).
+  - Vídeo resultante y miniatura (FK a `StoredObject`).
+- Se ejecuta en el `worker` con el mismo planificador que el resto de tareas.
+- **Una sola tarea de vídeo a la vez** en todo el sistema (cola FIFO), para no saturar la CPU del NAS. Las tareas manuales tienen prioridad sobre las automáticas. Cada usuario puede tener como máximo una tarea manual en cola o en ejecución.
+- El usuario puede cancelar su tarea; un administrador puede cancelar cualquiera.
+- Tiempo máximo por tarea: `VIDEO_JOB_TIMEOUT_SECONDS` (por defecto 900).
+- Los fotogramas se generan en una carpeta temporal local y se borran al terminar, salga bien o mal.
+
+### 8.3 Codificación
+
+- ffmpeg (incluido en la imagen Docker).
+- Vídeo H.264 (`libx264`, `-preset medium`, `-crf 22`), 30 fps, `yuv420p`, `-movflags +faststart`.
+- Audio AAC 192 kbps cuando haya música.
+- Duración máxima: `VIDEO_MAX_DURATION_SECONDS` (por defecto 300).
+
+### 8.4 Almacenamiento
+
+- El MP4 se guarda en el almacenamiento federado como `StoredObject` de tipo `video` (clave `videos/<uuid>.mp4`), con su miniatura (`videos/<uuid>.jpg`). Cuenta para las cuotas.
+- Los vídeos son **derivados regenerables**.
+- Los vídeos automáticos tienen un límite de espacio propio: `VIDEO_AUTO_MAX_BYTES` (por defecto 2 GB). Si generar uno nuevo lo superaría, se borra antes el vídeo automático **menos visto** (o, a igualdad, el más antiguo). Los vídeos manuales nunca se borran automáticamente.
+- Si el espacio libre total de la federación baja de `VIDEO_CLEANUP_FREE_RATIO` (por defecto 10 %), se suspende la generación automática y se avisa al administrador, que puede borrar vídeos desde la pantalla de almacenamiento.
+
+## 9. Generación automática
+
+### 9.1 Candidatos
+
+Una tarea nocturna (ventana configurable, por defecto de 02:00 a 06:00, `VIDEO_AUTO_WINDOW`) busca colecciones que cumplan los mínimos y no tengan vídeo automático vigente:
+
+- **Eventos** con al menos `VIDEO_EVENT_MIN_PHOTOS` fotos aceptadas.
+- **Temáticas** (tipos de evento) con fotos en al menos `VIDEO_THEME_MIN_YEARS` años distintos.
+- **Personas** con al menos `VIDEO_AUTO_PERSON_MIN_YEARS` años distintos con cara válida (por defecto 5). Las combinadas (persona + tipo de evento) no se generan automáticamente.
+
+### 9.2 Límites
+
+- Como máximo `VIDEO_AUTO_MAX_PER_NIGHT` vídeos por noche (por defecto 3), priorizando las colecciones con más fotos nuevas desde la última vez.
+- La tarea se detiene al salir de la ventana horaria, aunque queden candidatos.
+- Se puede desactivar por completo (`VIDEO_AUTO_ENABLED`) o por tipo de fuente desde la administración.
+
+### 9.3 Vídeos desactualizados
+
+- Cada vídeo guarda la huella (`source_fingerprint`) de la colección con la que se generó.
+- Si la colección cambia (fotos nuevas, fotos que dejan de pertenecer al evento, cambios de fecha o de persona aceptada), el vídeo automático se marca como **desactualizado** y se regenera en una noche posterior, sustituyendo al anterior.
+- Los vídeos manuales desactualizados solo muestran un aviso («Hay fotos nuevas desde que se creó este vídeo») con un botón para regenerarlo con las mismas opciones.
+
+### 9.4 Opciones por defecto
+
+Los vídeos automáticos usan los estilos por defecto de su fuente, color natural, música automática (10.2) y «Ajustar a la música».
+
+## 10. Música desde Navidrome
+
+### 10.1 Integración
+
+Navidrome implementa la API de Subsonic (OpenSubsonic). PhotoTag la usa como cliente de solo lectura:
+
+- Autenticación por token: en cada petición se envían `u` (usuario), `s` (sal aleatoria), `t` = md5(contraseña + sal), `v` (versión de la API), `c=phototag` y `f=json`.
+- `getPlaylists` y `getPlaylist?id=…` para listar las canciones de una playlist.
+- `download?id=…` para descargar el fichero original de la canción elegida.
+- Cliente en un módulo propio, con tiempo de espera de 10 s y tests con respuestas simuladas.
+
+### 10.2 Biblioteca y música automática
+
+- La biblioteca de música de PhotoTag es **una playlist de Navidrome** (`NAVIDROME_PLAYLIST`, por defecto «PhotoTag»). Las canciones se gestionan desde Navidrome.
+- **Playlists por tipo de evento** (opcional): si existe en Navidrome una playlist llamada `<NAVIDROME_PLAYLIST> – <tipo de evento>` (por ejemplo, «PhotoTag – Navidad»), se usa para los vídeos de ese tipo de evento.
+- **Música automática**: se elige al azar una canción de la playlist del tipo de evento si existe, o de la playlist general en caso contrario, priorizando las de duración más cercana a la duración natural del vídeo y evitando repetir la canción usada en el vídeo anterior de la misma fuente.
+- Playlist opcional de música para compartir (`NAVIDROME_PLAYLIST_SHAREABLE`), solo con música Creative Commons compatible (CC0, CC BY, CC BY-SA o CC BY-NC; nunca ND), mostrada como grupo separado en el formulario. Nunca se usa para la música automática salvo que sea la única configurada.
+- El formulario muestra título, artista y duración de cada canción, con previsualización de audio de 15 segundos servida a través de PhotoTag (que exige sesión), nunca enlazando directamente a Navidrome.
+- Las listas se cachean 10 minutos.
+
+### 10.3 Mezcla
+
+- El `worker` descarga la canción a la carpeta temporal y la borra al terminar. **Las canciones nunca se guardan en el almacenamiento federado.**
+- Normalización de volumen con el filtro `loudnorm` de ffmpeg; fundido de entrada de 1 s y de salida de 3 s.
+- Con «Ajustar a la música»: la duración de cada elemento se recalcula para que el vídeo, con portada, capítulos y créditos, dure lo mismo que la canción, dentro de estos límites por elemento: 0.8–4 s en estilos de persona y 2–6 s en Ken Burns. Si no es posible, se recorta la canción con el fundido de salida.
+- Sin «Ajustar a la música»: se recorta la canción a la duración del vídeo con fundido de salida.
+
+### 10.4 Créditos
+
+Incluyen el título del vídeo, el rango de años, «Creado con PhotoTag» y, si hay música, «Música: *Título* — Artista». Si la canción viene de la playlist de música para compartir, se añade su licencia si figura en la etiqueta de comentario del fichero.
+
+### 10.5 Robustez y conexión
+
+- Si Navidrome no responde o no hay credenciales, el formulario solo ofrece «Sin música» con un aviso discreto, y los vídeos automáticos se generan sin música.
+- Si la descarga de la canción falla durante la tarea, el vídeo se genera sin música y se indica en el resultado.
+- Navidrome está en otro stack de Portainer: conexión por red Docker compartida o por la IP del NAS, según `NAVIDROME_URL`. Se usa un **usuario de Navidrome propio para PhotoTag, sin permisos de administración**.
+
+## 11. Vídeos en la interfaz
+
+- Sección **«Vídeos»** en la ficha de la persona, la página del evento y la página del tipo de evento: miniatura, título, estilo, rango de años, origen (manual o automático), creador, fecha, duración y aviso de desactualizado si procede.
+- Sección **«Vídeos nuevos»** en la página de inicio con los vídeos generados en los últimos 14 días, marcando como «nuevo» los que el usuario aún no ha visto.
+- Pantalla **«Vídeos»** con todos los vídeos y filtros por fuente, persona, tipo de evento y origen.
+- Reproductor HTML5 (`<video>` con URL prefirmada del almacenamiento federado). Se registra cada reproducción (usuario y fecha) para el criterio de borrado de 8.4 y la marca de «nuevo».
+- Descarga con URL prefirmada, `Content-Disposition: attachment` y nombre legible (por ejemplo, `navidades-1970-2005.mp4`).
+- Envío a Chromecast, si esa funcionalidad está disponible, con la misma URL prefirmada.
+- Borrado: el creador de un vídeo manual o un administrador; los automáticos, solo un administrador.
+- Administración: estado de la cola, historial de tareas, configuración de la generación automática y espacio ocupado por vídeos.
+- Diseño responsive según la especificación general.
+
+## 12. Variables de entorno
+
+| Variable | Defecto | Descripción |
+|---|---|---|
+| `NAVIDROME_URL` | — | URL base de Navidrome (sin música si no se define) |
+| `NAVIDROME_USER` | — | Usuario de Navidrome para PhotoTag |
+| `NAVIDROME_PASSWORD` | — | Contraseña de ese usuario |
+| `NAVIDROME_PLAYLIST` | `PhotoTag` | Playlist general y prefijo de las playlists por tipo de evento |
+| `NAVIDROME_PLAYLIST_SHAREABLE` | — | Playlist opcional de música Creative Commons |
+| `VIDEO_MIN_FACE_PX` | `80` | Alto mínimo de cara en la foto original |
+| `VIDEO_MAX_YAW_RATIO` | `0.35` | Asimetría máxima para considerar una cara frontal |
+| `VIDEO_MAX_FRAMES` | `60` | Número máximo de elementos por vídeo |
+| `VIDEO_EVENT_MIN_PHOTOS` | `8` | Fotos mínimas para un vídeo de evento |
+| `VIDEO_THEME_MIN_YEARS` | `3` | Años distintos mínimos para un vídeo temático |
+| `VIDEO_THEME_MIN_PER_CHAPTER` | `1` | Fotos mínimas por capítulo |
+| `VIDEO_THEME_MAX_PER_CHAPTER` | `5` | Fotos máximas por capítulo |
+| `VIDEO_THEME_MAX_CHAPTERS` | `30` | Capítulos máximos por vídeo temático |
+| `VIDEO_DUPLICATE_HAMMING` | `6` | Distancia máxima de pHash para considerar dos fotos duplicadas |
+| `VIDEO_MAX_DURATION_SECONDS` | `300` | Duración máxima del vídeo |
+| `VIDEO_JOB_TIMEOUT_SECONDS` | `900` | Tiempo máximo de una tarea |
+| `VIDEO_AUTO_ENABLED` | `true` | Activa la generación automática |
+| `VIDEO_AUTO_WINDOW` | `02:00-06:00` | Ventana horaria de la generación automática |
+| `VIDEO_AUTO_MAX_PER_NIGHT` | `3` | Vídeos automáticos máximos por noche |
+| `VIDEO_AUTO_PERSON_MIN_YEARS` | `5` | Años distintos mínimos para un vídeo automático de persona |
+| `VIDEO_AUTO_MAX_BYTES` | `2147483648` | Espacio máximo para vídeos automáticos (2 GB) |
+| `VIDEO_CLEANUP_FREE_RATIO` | `0.10` | Espacio libre por debajo del cual se suspenden los vídeos automáticos |
+
+## 13. Dependencias nuevas
+
+- `ffmpeg` (paquete del sistema en la imagen Docker).
+- `imagehash` (hash perceptual para duplicados).
+- `mediapipe` y el modelo Face Landmarker `.task` (solo para el morphing).
+- Para el cliente de Subsonic basta con la librería HTTP que ya use el proyecto.
+
+## 14. Tests
+
+- Selección por fuente: filtrado por datos aceptados, mínimos, una cara por año, capítulos por año, límites por capítulo y orden en eventos (fecha o escaneo).
+- Duplicados: dos fotos con pHash cercano solo aportan una al vídeo.
+- Alineación: con caras sintéticas, los ojos quedan en la posición de la plantilla con una tolerancia de ±2 px.
+- Ken Burns: el encuadre final contiene el rectángulo de las caras; las fotos sin caras no fallan.
+- Cálculo de tiempos con «Ajustar a la música» para varias duraciones, respetando los límites de cada estilo.
+- Cliente de Subsonic con respuestas simuladas: token, playlists (incluidas las de tipo de evento), descarga y errores.
+- Generación automática: detección de candidatos, límite por noche, respeto de la ventana horaria, prioridad de las tareas manuales, marcado de desactualizados por cambio de huella y borrado del vídeo automático menos visto al superar el límite de espacio.
+- Tarea completa con elementos sintéticos para cada estilo: genera un MP4 válido (comprobado con `ffprobe`) con la duración esperada, con y sin audio.
+- Permisos: solo usuarios con sesión ven y descargan vídeos; reglas de borrado de 11.
+
+## 15. Criterios de aceptación
+
+1. Desde la ficha de una persona con al menos 3 caras aceptadas en años distintos se genera un vídeo de paso de los años con los ojos estables de un fotograma a otro.
+2. Desde la página de un evento con suficientes fotos se genera un vídeo Ken Burns en el que el movimiento termina sobre las personas.
+3. Desde la página del tipo de evento «Navidad» se genera un vídeo con un capítulo por año y sin fotos repetidas.
+4. Con menos elementos de los necesarios, la interfaz explica por qué no se puede generar el vídeo.
+5. Al alcanzar un evento el mínimo de fotos, a la mañana siguiente su vídeo aparece en «Vídeos nuevos»; al añadirle fotos, se regenera en una noche posterior.
+6. Si existe la playlist «PhotoTag – Navidad», los vídeos navideños automáticos usan su música.
+7. Nunca se ejecuta más de una tarea de vídeo a la vez, las manuales pasan por delante de las automáticas y la web sigue respondiendo con normalidad mientras se genera un vídeo.
+8. Los vídeos automáticos nunca superan su límite de espacio y los manuales nunca se borran solos.
+9. Con Navidrome apagado, se siguen generando vídeos sin música.
+10. Ninguna canción queda guardada en el almacenamiento federado ni en el disco del NAS después de generar un vídeo.
+
+## 16. Fuera de alcance
+
+- Cualquier modelo de IA generativa (restauración de caras, envejecimiento sintético, interpolación de fotogramas con IA).
+- Edición manual de los puntos faciales o de los encuadres de Ken Burns.
+- Editor de vídeo (reordenar a mano dentro del vídeo, textos personalizados por fotograma).
+- Gestión de música dentro de PhotoTag (se gestiona en Navidrome).
+- Publicación directa en redes sociales.
+- Generación automática de vídeos combinados (persona + tipo de evento).
+
+## 17. Plan de implementación sugerido
+
+1. Motor común: modelo `VideoJob`, cola en el `worker`, montaje y codificación con ffmpeg, almacenamiento del resultado.
+2. Fuente persona con estilo paso de los años (selección, alineación, color, destacado de cara) y sección «Vídeos» con reproducción, descarga y borrado.
+3. Cálculo de pHash al procesar escaneos (y comando para calcularlo en las fotos existentes), puntuación de fotos y estilo Ken Burns dirigido a caras.
+4. Fuentes evento, temática (con capítulos) y combinada.
+5. Cliente de Subsonic, selector de música, playlists por tipo de evento y «Ajustar a la música».
+6. Generación automática: candidatos, ventana nocturna, huellas y desactualizados, límite de espacio y sección «Vídeos nuevos».
+7. Morphing con MediaPipe y caída a fundido cruzado cuando no haya puntos.
+
+## 18. Adaptaciones al repositorio
+
+El repositorio no tiene todavía algunas piezas que este documento presupone. Mientras no existan, se aplica lo siguiente:
+
+- **Almacenamiento** (8.4 y 11): no hay almacenamiento federado ni `StoredObject`. Los vídeos y sus miniaturas se guardan en un volumen local `/data/videos` (`HOST_VIDEOS_DIR`; `worker` lectura y escritura, `web` solo lectura) con las mismas claves (`videos/<uuid>.mp4`, `videos/<uuid>.jpg`), a través del servicio `videos/services/storage.py`, que es lo único que habrá que cambiar al migrar. `VideoJob` guarda la clave y el tamaño en lugar de una FK. Se sirven con una vista Django que exige sesión y admite peticiones `Range` en lugar de URLs prefirmadas. El borrado lo hace el `worker` mediante `FileCleanup` de tipo `video`, porque `web` no puede escribir en el volumen.
+- **Evento** (4.2, 9.1): no hay una entidad «Evento». Un evento es la combinación del tipo de evento y la descripción libre aceptados en la foto (`Photo.event_type` + `Photo.event_description`, por ejemplo Boda — «Boda de Luis y Ana»). `VideoJob` guarda ambos.
+- **Hash perceptual** (4.5): se reutiliza el dHash de 64 bits que ya se calcula al procesar cada escaneo y se guarda en `Photo.phash` (`scanner/services/dedupe.py`). No se añade la dependencia `imagehash`; `VIDEO_DUPLICATE_HAMMING` se aplica sobre ese hash.
+- **Rótulos** (7.2): se dibujan con Pillow usando Roboto, la fuente de la interfaz, instalada en la imagen con el paquete `fonts-roboto` (ruta en `VIDEO_FONT_PATH`).
+- **Fotogramas** (8.2): no se escriben en disco; se envían sin comprimir a ffmpeg por una tubería. La carpeta temporal local contiene el MP4 en curso, la miniatura y la canción descargada, y se borra siempre al terminar.
