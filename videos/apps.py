@@ -10,5 +10,5 @@ class VideosConfig(AppConfig):
     def ready(self):
         # Sources and styles register themselves in the engine when imported.
         from videos import signals  # noqa: F401
-        from videos.services.sources import event, person  # noqa: F401
+        from videos.services.sources import event, person, theme  # noqa: F401
         from videos.services.styles import ken_burns, years  # noqa: F401

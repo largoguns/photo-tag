@@ -263,6 +263,11 @@ VIDEO_MAX_YAW_RATIO = float(env("VIDEO_MAX_YAW_RATIO", "0.35"))
 # Event videos: minimum photos, and pHash distance for two photos to count as the same.
 VIDEO_EVENT_MIN_PHOTOS = int(env("VIDEO_EVENT_MIN_PHOTOS", "8"))
 VIDEO_DUPLICATE_HAMMING = int(env("VIDEO_DUPLICATE_HAMMING", "6"))
+# Theme videos (an event type over the years), by chapters of a year or a decade.
+VIDEO_THEME_MIN_YEARS = int(env("VIDEO_THEME_MIN_YEARS", "3"))
+VIDEO_THEME_MIN_PER_CHAPTER = int(env("VIDEO_THEME_MIN_PER_CHAPTER", "1"))
+VIDEO_THEME_MAX_PER_CHAPTER = int(env("VIDEO_THEME_MAX_PER_CHAPTER", "5"))
+VIDEO_THEME_MAX_CHAPTERS = int(env("VIDEO_THEME_MAX_CHAPTERS", "30"))
 # Roboto from the Debian package fonts-roboto; Pillow's default font is used if missing.
 VIDEO_FONT_PATH = Path(
     env("VIDEO_FONT_PATH", "/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF/Roboto-Regular.ttf")

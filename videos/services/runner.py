@@ -79,6 +79,14 @@ def _save_thumbnail(frame, path):
     cv2.imwrite(str(path), thumbnail, [cv2.IMWRITE_JPEG_QUALITY, 85])
 
 
+def thumbnail_frame(timeline):
+    """First frame where a photo or face is fully visible (not the cover or a card)."""
+    for start, clip in timeline.entries:
+        if clip.name not in ("cover", "chapter", "credits"):
+            return round((start + clip.fade_in) * timeline.fps)
+    return round(timeline.entries[0][1].duration * timeline.fps)
+
+
 def render(job, workdir, load_image=None):
     """Render the job into workdir. Returns (video path, thumbnail path)."""
     style = engine.STYLES.get(job.style)
@@ -98,9 +106,8 @@ def render(job, workdir, load_image=None):
         max_duration=settings.VIDEO_MAX_DURATION_SECONDS,
     )
     video_path, thumbnail_path = Path(workdir) / "video.mp4", Path(workdir) / "video.jpg"
-    # Thumbnail: the first frame where the first item is fully visible (after the cover).
-    content_frame = round(timeline.entries[0][1].duration * timeline.fps)
-    content_frame = min(content_frame, timeline.frame_count - 1)
+    # Thumbnail: the first photo or face fully visible (not the cover or a chapter card).
+    content_frame = min(thumbnail_frame(timeline), timeline.frame_count - 1)
 
     watch = _Watch(job, timeline.frame_count, timeline.fps)
     watch.check()

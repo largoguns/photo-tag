@@ -28,6 +28,29 @@ CACHE_SIZE = 3
 GRADE_SIDE = 480
 
 
+def duration(photos, chapters=0, hold=HOLD_SECONDS, transition=TRANSITION_SECONDS):
+    """Length of a Ken Burns video: cover + photos + chapter cards + credits."""
+    from videos.services import montage
+
+    photo_clip = hold + 2 * transition
+    card_clip = montage.CHAPTER_SECONDS + 2 * transition
+    clips = photos + chapters + 1  # every clip after the cover fades in
+    return (
+        montage.COVER_SECONDS
+        + photos * photo_clip
+        + chapters * card_clip
+        + montage.CREDITS_SECONDS
+        - clips * transition
+    )
+
+
+def max_photos(chapters, limit):
+    """How many photos fit in `limit` seconds with `chapters` chapter cards."""
+    base = duration(0, chapters)
+    per_photo = duration(1, 0) - duration(0, 0)
+    return max(0, int((limit - base) // per_photo))
+
+
 @dataclass(frozen=True)
 class Movement:
     start_zoom: float
@@ -181,6 +204,28 @@ class _Cache:
         return value
 
 
+def _chapter_type_name(pk):
+    """Event type name for chapter titles, in the active (site) language."""
+    from catalog.models import EventType
+
+    event_type = EventType.objects.filter(pk=pk).first() if pk else None
+    return str(event_type) if event_type else ""
+
+
+def _chapter_clip(item, type_name, ctx, transition):
+    """Card «Navidad 1985» over the chapter's first photo, visible 1.5 s (6.4)."""
+    from videos.services import montage
+    from videos.services.sources.theme import chapter_title
+
+    title = chapter_title(item.chapter, type_name).strip()
+    return montage.chapter_card(
+        title,
+        ctx,
+        ctx.load_image(item),
+        duration=montage.CHAPTER_SECONDS + 2 * transition,
+    )
+
+
 class KenBurnsStyle:
     def clips(self, selection, ctx):
         hold = float(ctx.option("hold_seconds", HOLD_SECONDS))
@@ -204,8 +249,11 @@ class KenBurnsStyle:
 
         cache = _Cache(build)
         duration = hold + 2 * transition
+        chapter_name = _chapter_type_name(ctx.option("chapter_type"))
         clips = []
         for index, item in enumerate(items):
+            if item.chapter and (index == 0 or items[index - 1].chapter != item.chapter):
+                clips.append(_chapter_clip(item, chapter_name, ctx, transition))
             faces = boxes.get(item.pk, [])
             if item.focus:
                 faces = [face for face in faces if face.pk == item.focus] or faces

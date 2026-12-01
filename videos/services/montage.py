@@ -32,11 +32,11 @@ def cover(selection, ctx, background=None):
     return still(_card(background, lines, ctx), COVER_SECONDS, name="cover")
 
 
-def chapter_card(title, ctx, background=None):
-    """1.5 s card before a chapter («Navidad 1985») over its first photo (6.4)."""
+def chapter_card(title, ctx, background=None, duration=CHAPTER_SECONDS):
+    """Card before a chapter («Navidad 1985») over its first photo (6.4)."""
     lines = [text.Line(title, ctx.canvas.height // 14, bold=True)]
     return still(
-        _card(background, lines, ctx), CHAPTER_SECONDS, fade_in=DEFAULT_TRANSITION, name="chapter"
+        _card(background, lines, ctx), duration, fade_in=DEFAULT_TRANSITION, name="chapter"
     )
 
 
