@@ -12,9 +12,15 @@ BW = "bw"
 SEPIA = "sepia"
 MODES = (NATURAL, BW, SEPIA)
 
-# Limits of the per-channel gray-world gain, so photos dominated by one colour
-# (a red dress, the sea) are not turned grey.
-GAIN_LIMITS = (0.7, 1.4)
+# Gray world is applied partially and with limited gains: close-up portraits are mostly
+# skin, and a full correction would turn them grey (as it would a red dress or the sea).
+GRAY_WORLD_STRENGTH = 0.6
+GAIN_LIMITS = (0.8, 1.25)
+# Pixels whose (max - min) / max is below this count as nearly neutral (a faded print's
+# cast still does; skin, around 0.45, does not). Below MIN_NEUTRAL_FRACTION of them, the
+# photo has no reference and is not corrected.
+NEUTRAL_CHROMA = 0.35
+MIN_NEUTRAL_FRACTION = 0.05
 # How far each image's mean luminance moves towards the mean of all of them (0..1).
 LUMINANCE_STRENGTH = 0.6
 # Classic sepia matrix written for BGR pixels (rows give the output B, G, R channels).
@@ -29,12 +35,23 @@ SEPIA_MATRIX = np.array(
 
 
 def gray_world(image):
-    """White balance: scale each channel so that their means are equal."""
+    """White balance with the gray-world assumption, made robust for family photos.
+
+    The cast is measured only on nearly neutral pixels (walls, clothes, sky, paper), so
+    skin and strongly coloured backgrounds do not count; if there are too few of them
+    the photo is left as it is. The correction is partial and its gains are limited.
+    """
     pixels = image.reshape(-1, 3).astype(np.float32)
-    means = pixels.mean(axis=0)
+    brightest = pixels.max(axis=1)
+    chroma = (brightest - pixels.min(axis=1)) / np.maximum(brightest, 1.0)
+    neutral = (chroma < NEUTRAL_CHROMA) & (brightest > 25) & (brightest < 245)
+    if neutral.mean() < MIN_NEUTRAL_FRACTION:
+        return image
+    means = pixels[neutral].mean(axis=0)
     if means.min() < 1:
         return image
-    gains = np.clip(means.mean() / means, *GAIN_LIMITS)
+    gains = 1.0 + GRAY_WORLD_STRENGTH * (means.mean() / means - 1.0)
+    gains = np.clip(gains, *GAIN_LIMITS)
     return np.clip(image.astype(np.float32) * gains, 0, 255).astype(np.uint8)
 
 

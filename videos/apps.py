@@ -9,3 +9,5 @@ class VideosConfig(AppConfig):
 
     def ready(self):
         from videos import signals  # noqa: F401
+        from videos.services.sources import person  # noqa: F401  (registers the source)
+        from videos.services.styles import years  # noqa: F401  (registers the style)

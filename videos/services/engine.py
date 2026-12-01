@@ -31,8 +31,9 @@ class Item:
     kind: str
     pk: int
     year: int | None = None
-    label: str = ""  # caption for the item: "1985", "años 80", an event name...
+    label: str = ""  # fixed caption for the item, if any
     chapter: str = ""  # title of the chapter the item belongs to, if any
+    decade: int | None = None  # dated only by decade (1980): captioned «años 80» when rendered
 
     def to_json(self):
         return {key: value for key, value in asdict(self).items() if value not in (None, "")}
@@ -45,6 +46,7 @@ class Item:
             year=data.get("year"),
             label=data.get("label", ""),
             chapter=data.get("chapter", ""),
+            decade=data.get("decade"),
         )
 
 

@@ -256,6 +256,10 @@ FFPROBE_PATH = env("FFPROBE_PATH", "ffprobe")
 VIDEO_POLL_SECONDS = int(env("VIDEO_POLL_SECONDS", "10"))
 VIDEO_JOB_TIMEOUT_SECONDS = int(env("VIDEO_JOB_TIMEOUT_SECONDS", "900"))
 VIDEO_MAX_DURATION_SECONDS = int(env("VIDEO_MAX_DURATION_SECONDS", "300"))
+VIDEO_MAX_FRAMES = int(env("VIDEO_MAX_FRAMES", "60"))
+# Person videos: minimum face height in photo pixels and maximum eye-nose asymmetry.
+VIDEO_MIN_FACE_PX = int(env("VIDEO_MIN_FACE_PX", "80"))
+VIDEO_MAX_YAW_RATIO = float(env("VIDEO_MAX_YAW_RATIO", "0.35"))
 # Roboto from the Debian package fonts-roboto; Pillow's default font is used if missing.
 VIDEO_FONT_PATH = Path(
     env("VIDEO_FONT_PATH", "/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF/Roboto-Regular.ttf")
