@@ -194,17 +194,9 @@ def persons(request):
     )
 
 
-def _person_videos(person):
-    from videos.models import VideoJob
-
-    return list(
-        VideoJob.objects.filter(person=person)
-        .exclude(status=VideoJob.Status.CANCELLED)
-        .select_related("requested_by")
-    )
-
-
 def person_detail(request, pk):
+    from videos.services import listing
+
     person = get_object_or_404(Person, pk=pk)
     if person.merged_into_id:
         return redirect("person_detail", pk=person.resolved().pk)
@@ -226,7 +218,7 @@ def person_detail(request, pk):
             "avatar_id": avatars.avatar_face_id(person),
             "avatar_choices": avatars.selectable_faces(person),
             "people_json": presenters.people_json(exclude=person.pk),
-            "videos": _person_videos(person),
+            "videos": listing.for_person(person),
             **presenters.person_sheet_context(person),
         },
     )

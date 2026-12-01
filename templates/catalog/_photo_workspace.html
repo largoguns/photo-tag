@@ -208,7 +208,7 @@
         {% if event_proposals %}<span class="badge">{{ event_proposals|length }}</span>{% endif %}
       </summary>
       <div class="panel-body stack">
-        {% if photo.event_type %}<p>{% translate "Aceptado:" %} <strong>{{ photo.event_type }}</strong>{% if photo.event_description %} — {{ photo.event_description }}{% endif %}</p>{% endif %}
+        {% if photo.event_type %}<p>{% translate "Aceptado:" %} <strong>{{ photo.event_type }}</strong>{% if photo.event_description %} — {{ photo.event_description }}{% endif %}{% if photo.event_description.strip %} · <a href="{% url 'event_detail' photo.event_type_id %}?d={{ photo.event_description.strip|urlencode }}">{% translate "Ver el evento" %}</a>{% endif %}</p>{% endif %}
         {% if event_proposals %}<ul class="proposals">{% for proposal in event_proposals %}{% include "catalog/_proposal.html" with face=None panel="event" %}{% endfor %}</ul>{% endif %}
         {% url 'propose_event' photo.pk as propose_event_url %}
         {% include "catalog/_field_suggestions.html" with suggestions=event_suggestions field="event" action=propose_event_url %}

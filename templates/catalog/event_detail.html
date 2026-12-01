@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{{ description }}{% endblock %}
+{% block content %}
+{% url 'gallery' as gallery_url %}{% translate "Volver a la galería" as back_label %}
+{% include "_page_title.html" with back_url=gallery_url back_label=back_label title=description %}
+<p class="muted event-facts">{% icon "event" %} {{ event_type }}{% if year_from %} · {% if year_from == year_to %}{{ year_from }}{% else %}{{ year_from }}–{{ year_to }}{% endif %}{% endif %} · {% blocktranslate count counter=photos|length %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</p>
+<section class="stack event-videos" aria-labelledby="videos-title">
+  <div class="section-header">
+    <h2 id="videos-title">{% translate "Vídeos" %}</h2>
+    <a class="button tonal small" href="{% url 'new_event_video' event_type.pk %}?d={{ description|urlencode }}">{% icon "movie" %}<span>{% translate "Crear vídeo" %}</span></a>
+  </div>
+  {% if videos %}{% include "videos/_video_cards.html" %}
+  {% else %}<p class="muted">{% translate "Crea un pase de fotos con un movimiento suave que termina sobre las personas." %}</p>{% endif %}
+</section>
+<h2>{% translate "Fotos" %}</h2>
+<ul class="photo-grid">
+  {% for photo in photos %}{% include "catalog/_photo_card.html" %}{% endfor %}
+</ul>
+{% endblock %}

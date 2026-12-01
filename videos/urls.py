@@ -5,6 +5,7 @@ from . import views
 urlpatterns = [
     path("new/person/<int:pk>/", views.new_person_video, name="new_person_video"),
     path("new/person/<int:pk>/preview/", views.person_video_preview, name="person_video_preview"),
+    path("new/event/<int:type_pk>/", views.new_event_video, name="new_event_video"),
     path("<int:pk>/", views.video_detail, name="video_detail"),
     path("<int:pk>/status/", views.video_status, name="video_status"),
     path("<int:pk>/cancel/", views.video_cancel, name="video_cancel"),

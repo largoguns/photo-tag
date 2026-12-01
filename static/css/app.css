@@ -176,7 +176,7 @@ code { background: var(--md-surface-container-high); padding: 0 .25em; border-ra
 main > .card + section, main > section + section, main > section + .card { margin-top: 1.5rem; }
 /* Page header with a back arrow (Material 3 small top app bar style). */
 .page-title { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; margin: 0 0 var(--space) -.75rem; min-width: 0; }
-.page-title h1 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.page-title h1 { margin: 0; min-width: 0; overflow-wrap: anywhere; flex: 1 1 0; } /* long titles wrap beside the arrow */
 .page-title .back-button { color: var(--md-on-surface); flex: none; }
 .page-title-actions { margin-left: auto; }
 .card { background: var(--md-surface-container-low); border: 1px solid var(--md-outline-variant); border-radius: var(--radius); padding: var(--space); min-width: 0; }
@@ -1408,3 +1408,15 @@ body.nav-hidden .video-submit { bottom: calc(var(--nav-gap) + env(safe-area-inse
   .video-submit .button { width: auto; min-width: 16rem; }
   .video-page { max-width: 60rem; }
 }
+.event-facts { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; margin-top: -.5rem; }
+.event-videos { margin: 1rem 0 1.5rem; }
+.video-photo-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); }
+.video-photo-option { position: relative; display: block; margin: 0; cursor: pointer; border-radius: 12px; overflow: hidden; }
+.video-photo-option input { position: absolute; opacity: 0; pointer-events: none; }
+.video-photo-option img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; border: 3px solid transparent; }
+.video-photo-option input:checked + img { border-color: var(--md-primary); }
+.video-photo-option input:not(:checked) + img { opacity: .45; }
+.video-photo-option input:focus-visible + img { outline: 3px solid var(--md-primary); outline-offset: 2px; }
+.video-photo-check { position: absolute; top: .4rem; right: .4rem; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--md-surface); color: transparent; border: 2px solid var(--md-outline); }
+.video-photo-option input:checked ~ .video-photo-check { background: var(--md-primary); border-color: var(--md-primary); color: var(--md-on-primary); }
+.video-photo-check .icon { width: 18px; height: 18px; }

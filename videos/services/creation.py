@@ -6,6 +6,7 @@ from django.utils.translation import gettext as _
 from accounts.services import audit
 from videos.models import VideoJob
 from videos.services import engine, queue
+from videos.services.sources import event as event_source
 from videos.services.sources import person as person_source
 
 # Options stored with the job and read by the montage and the styles.
@@ -14,6 +15,7 @@ RENDER_OPTIONS = (
     "color",
     "highlight_face",
     "show_event",
+    "show_year",
     "smooth_motion",
     "year_from",
     "year_to",
@@ -50,6 +52,51 @@ def create_person_video(user, person, options, picks=None):
         user, "video.create", job, name=job.title, person=person.pk, faces=len(selection.items)
     )
     return job
+
+
+def create_event_video(user, event_type, description, options, picks=None):
+    """Queue a Ken Burns video of an event; picks: photo pks ticked in the preview."""
+    found = event_source.select(event_type, description)
+    selection = found.selection(picks)
+    count = len(selection.items)
+    if count < found.min_photos:
+        raise queue.VideoQueueError(
+            _("Hacen falta al menos %(min)d fotos del evento (hay %(count)d elegidas).")
+            % {"min": found.min_photos, "count": count}
+        )
+    if count > found.max_photos:
+        raise queue.VideoQueueError(
+            _("Como máximo caben %(max)d fotos (hay %(count)d elegidas).")
+            % {"max": found.max_photos, "count": count}
+        )
+    job = queue.enqueue(
+        user=user,
+        source_type=VideoJob.SourceType.EVENT,
+        event_type=event_type,
+        event_description=found.title,
+        style=options.get("style") or VideoJob.Style.KEN_BURNS,
+        options={key: options.get(key) for key in RENDER_OPTIONS if key in options},
+        items=engine.items_to_json(selection.items),
+        title=selection.title,
+        year_from=selection.year_from,
+        year_to=selection.year_to,
+        source_fingerprint=found.fingerprint(),
+    )
+    audit.log(user, "video.create", job, name=job.title, event_type=event_type.pk, photos=count)
+    return job
+
+
+def source_url(job):
+    """Page of the video's source (person or event), or None."""
+    from django.urls import reverse
+    from django.utils.http import urlencode
+
+    if job.source_type == VideoJob.SourceType.PERSON and job.person_id:
+        return reverse("person_detail", args=[job.person_id])
+    if job.source_type == VideoJob.SourceType.EVENT and job.event_type_id:
+        url = reverse("event_detail", args=[job.event_type_id])
+        return f"{url}?{urlencode({'d': job.event_description})}"
+    return None
 
 
 def download_name(job):

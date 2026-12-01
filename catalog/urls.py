@@ -1,6 +1,14 @@
 from django.urls import path
 
-from catalog import admin_views, map_views, person_views, question_views, tree_views, views
+from catalog import (
+    admin_views,
+    event_views,
+    map_views,
+    person_views,
+    question_views,
+    tree_views,
+    views,
+)
 
 urlpatterns = [
     path("", views.home, name="home"),
@@ -31,6 +39,7 @@ urlpatterns = [
     path("faces/<int:pk>/image/", views.face_image, name="face_image"),
     path("proposals/<int:pk>/vote/", views.vote, name="vote"),
     path("proposals/<int:pk>/decide/", views.decide, name="decide"),
+    path("events/<int:type_pk>/", event_views.event_detail, name="event_detail"),
     path("persons/", views.persons, name="persons"),
     path("persons/<int:pk>/", views.person_detail, name="person_detail"),
     path("persons/<int:pk>/avatar/", views.person_avatar, name="person_avatar"),

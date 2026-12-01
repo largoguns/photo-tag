@@ -68,6 +68,40 @@ class PersonVideoForm(forms.Form):
         }
 
 
+class EventVideoForm(forms.Form):
+    """Options of an event video (docs/videos.md, 8.1); only those already available."""
+
+    style = forms.ChoiceField(
+        label=_("Estilo"),
+        choices=[(VideoJob.Style.KEN_BURNS, VideoJob.Style.KEN_BURNS.label)],
+        initial=VideoJob.Style.KEN_BURNS,
+    )
+    format = forms.ChoiceField(
+        label=_("Formato"),
+        choices=[(canvas.LANDSCAPE, _("Horizontal")), (canvas.SQUARE, _("Cuadrado"))],
+        initial=canvas.LANDSCAPE,
+        widget=forms.RadioSelect,
+    )
+    color = forms.ChoiceField(
+        label=_("Color"),
+        choices=[
+            (color.NATURAL, _("Natural")),
+            (color.BW, _("Blanco y negro")),
+            (color.SEPIA, _("Sepia")),
+        ],
+        initial=color.NATURAL,
+        widget=forms.RadioSelect,
+    )
+    show_year = forms.BooleanField(label=_("Mostrar el año en cada foto"), required=False)
+
+
+def parse_photo_picks(data):
+    """Set of photo pks ticked in the preview, or None if the preview was not sent."""
+    if "photos-sent" not in data:
+        return None
+    return {int(value) for value in data.getlist("photo") if value.isdigit()}
+
+
 def parse_picks(data, selection):
     """{year: face pk or None} from the preview radios («year-1985» = pk or "")."""
     picks = {}
