@@ -27,7 +27,7 @@ La dirección pública será `https://<TS_HOSTNAME>.<tu-tailnet>.ts.net`; en est
 
 ## 1. Preparar las carpetas en OMV
 
-PhotoTag necesita cuatro carpetas en el NAS:
+PhotoTag necesita cinco carpetas en el NAS:
 
 | Carpeta | Contenido |
 |---|---|
@@ -35,6 +35,7 @@ PhotoTag necesita cuatro carpetas en el NAS:
 | `photos` | Fotos recortadas y miniaturas |
 | `export` | Fotos catalogadas con su XMP, para Immich |
 | `backups` | Copias diarias de la base de datos |
+| `videos` | Vídeos de recuerdos y sus miniaturas |
 
 En esta guía las carpetas viven en un pool **mergerfs** de OMV (varios discos unidos), en `/srv/mergerfs/storage/phototag`. Si usas un solo disco, la ruta será del estilo `/srv/dev-disk-by-uuid-1234abcd-…/phototag`; sustitúyela en todos los pasos.
 
@@ -42,7 +43,7 @@ En esta guía las carpetas viven en un pool **mergerfs** de OMV (varios discos u
 2. Por SSH, crea las subcarpetas:
 
    ```bash
-   mkdir -p /srv/mergerfs/storage/phototag/{scans/inbox,scans/processed,photos,export,backups}
+   mkdir -p /srv/mergerfs/storage/phototag/{scans/inbox,scans/processed,photos,export,backups,videos}
    ```
 
 3. Averigua qué usuario de OMV será el propietario (el que usarás para copiar escaneos por SMB). Lista los usuarios reales del NAS:
@@ -145,6 +146,7 @@ La clave solo se usa en el primer arranque: después, la identidad del NAS queda
    HOST_PHOTOS_DIR=/srv/mergerfs/storage/phototag/photos
    HOST_EXPORT_DIR=/srv/mergerfs/storage/phototag/export
    HOST_BACKUPS_DIR=/srv/mergerfs/storage/phototag/backups
+   HOST_VIDEOS_DIR=/srv/mergerfs/storage/phototag/videos
    ```
 
    Para los secretos, genera valores aleatorios en el NAS por SSH:
@@ -168,7 +170,7 @@ La clave solo se usa en el primer arranque: después, la identidad del NAS queda
    | `VAPID_*` | Déjalas vacías en el primer despliegue; se configuran en el paso 6.6. |
    | `HOST_*_DIR` | Las rutas del paso 1. |
 
-   Opcionales (tienen valor por defecto): `POLL_INTERVAL_SECONDS` (60), `MIN_PHOTO_AREA_RATIO` (0.03), `FACE_SCORE_THRESHOLD` (0.7), `FACE_MATCH_THRESHOLD` (0.363), `EMBEDDING_POLL_SECONDS` (60), `SCENE_MATCH_THRESHOLD` (0.5), `SCENE_MATCH_STRONG` (0.75), `BATCH_MAX_PHOTOS` (200), `EXPORT_INTERVAL_HOURS` (0 = solo exportación manual).
+   Opcionales (tienen valor por defecto): `POLL_INTERVAL_SECONDS` (60), `MIN_PHOTO_AREA_RATIO` (0.03), `FACE_SCORE_THRESHOLD` (0.7), `FACE_MATCH_THRESHOLD` (0.363), `EMBEDDING_POLL_SECONDS` (60), `SCENE_MATCH_THRESHOLD` (0.5), `SCENE_MATCH_STRONG` (0.75), `BATCH_MAX_PHOTOS` (200), `EXPORT_INTERVAL_HOURS` (0 = solo exportación manual), `VIDEO_JOB_TIMEOUT_SECONDS` (900) y `VIDEO_MAX_DURATION_SECONDS` (300) para los vídeos de recuerdos.
 
 6. **Deploy the stack**. La primera vez tarda varios minutos: Portainer clona el repositorio y construye la imagen (OpenCV y dependencias).
 
@@ -282,6 +284,8 @@ docker build --target runtime -t phototag:latest \
 ```
 
 y después, en Portainer, **Stacks → phototag → Stop** y **Start** (o *Update the stack*).
+
+**Al estrenar los vídeos de recuerdos**, antes de actualizar crea la carpeta `videos` (paso 1, con el mismo propietario) y añade `HOST_VIDEOS_DIR` a las variables del stack; sin ella el despliegue se detiene con «HOST_VIDEOS_DIR is required».
 
 Las variables de entorno se cambian en la misma pantalla del stack (**Environment variables**) y se aplican con **Update the stack**.
 

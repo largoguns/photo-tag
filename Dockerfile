@@ -26,6 +26,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         libimage-exiftool-perl postgresql-client tzdata libgl1 libglib2.0-0 \
         sane-utils sane-airscan \
+        ffmpeg fonts-roboto \
     && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd --system --gid 1000 phototag \
@@ -36,6 +37,7 @@ WORKDIR /app
 COPY --chown=phototag:phototag . .
 
 RUN mkdir -p /data/scans/inbox /data/scans/processed /data/photos/thumbs /data/export /data/backups \
+        /data/videos \
     && chown -R phototag:phototag /data \
     && chmod +x docker/entrypoint.sh \
     && DJANGO_SECRET_KEY=build-only python manage.py collectstatic --noinput \

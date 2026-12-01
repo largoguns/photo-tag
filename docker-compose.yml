@@ -47,6 +47,8 @@ services:
       - ${HOST_PHOTOS_DIR:?HOST_PHOTOS_DIR is required}:/data/photos:ro
       # Web uploads go straight to the inbox; the rest of scans stays worker-only.
       - ${HOST_SCANS_DIR:?HOST_SCANS_DIR is required}/inbox:/data/scans/inbox
+      # Memory videos are written by the worker; the web only serves them.
+      - ${HOST_VIDEOS_DIR:?HOST_VIDEOS_DIR is required}:/data/videos:ro
     networks: [internal, edge]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz', timeout=5)"]
@@ -70,11 +72,14 @@ services:
       NOTIFY_POLL_MINUTES: ${NOTIFY_POLL_MINUTES:-10}
       NOTIFY_MIN_INTERVAL_MINUTES: ${NOTIFY_MIN_INTERVAL_MINUTES:-60}
       NOTIFY_QUIET_HOURS: ${NOTIFY_QUIET_HOURS:-22-9}
+      VIDEO_JOB_TIMEOUT_SECONDS: ${VIDEO_JOB_TIMEOUT_SECONDS:-900}
+      VIDEO_MAX_DURATION_SECONDS: ${VIDEO_MAX_DURATION_SECONDS:-300}
     volumes:
       - ${HOST_SCANS_DIR:?HOST_SCANS_DIR is required}:/data/scans
       - ${HOST_PHOTOS_DIR}:/data/photos
       - ${HOST_EXPORT_DIR:?HOST_EXPORT_DIR is required}:/data/export
       - ${HOST_BACKUPS_DIR:?HOST_BACKUPS_DIR is required}:/data/backups
+      - ${HOST_VIDEOS_DIR}:/data/videos
     depends_on:
       db:
         condition: service_healthy

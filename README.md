@@ -14,7 +14,7 @@ La especificación completa está en [docs/specification.md](docs/specification.
 | Servicio | Función |
 |---|---|
 | `web` | Django + Gunicorn. Aplica migraciones y crea el superadmin al arrancar. |
-| `worker` | Misma imagen. Vigila `/data/scans/inbox`, ejecuta exportaciones y la copia diaria de la BD (APScheduler). |
+| `worker` | Misma imagen. Vigila `/data/scans/inbox`, ejecuta exportaciones, genera los vídeos de recuerdos con ffmpeg (uno a la vez, en `/data/videos`; ver `docs/videos.md`) y la copia diaria de la BD (APScheduler). |
 | `db` | PostgreSQL 16. |
 | `tailscale` | Publica `web` en internet por HTTPS con Tailscale Funnel. |
 
