@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 17:48+0100\n"
+"POT-Creation-Date: 2026-12-01 11:53+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -403,7 +403,7 @@ msgstr "Proposed"
 
 #: accounts/services/audit_catalog.py:100
 #: templates/catalog/_person_sheets.html:92 templates/catalog/gallery.html:11
-#: templates/catalog/gallery.html:55
+#: templates/catalog/gallery.html:55 videos/models.py:12
 msgid "Persona"
 msgstr "Person"
 
@@ -422,7 +422,7 @@ msgid "Tipo de evento"
 msgstr "Event type"
 
 #: accounts/services/audit_catalog.py:105 catalog/models.py:380
-#: catalog/models.py:728 catalog/views.py:533
+#: catalog/models.py:729 catalog/views.py:533
 #: templates/catalog/_batch_sheet.html:68
 #: templates/catalog/_photo_facts.html:20
 #: templates/catalog/_photo_workspace.html:272
@@ -784,7 +784,7 @@ msgstr "notes"
 msgid "Automática"
 msgstr "Automatic"
 
-#: catalog/models.py:232
+#: catalog/models.py:232 videos/models.py:23
 msgid "Manual"
 msgstr "Manual"
 
@@ -853,16 +853,17 @@ msgstr "longitude"
 msgid "Identidad de cara"
 msgstr "Face identity"
 
-#: catalog/models.py:378 catalog/models.py:726 catalog/views.py:533
+#: catalog/models.py:378 catalog/models.py:727 catalog/views.py:533
 #: templates/accounts/audit.html:13 templates/accounts/audit.html:113
 #: templates/catalog/_batch_sheet.html:22
 #: templates/catalog/_photo_facts.html:18
 #: templates/catalog/_photo_workspace.html:206
 #: templates/catalog/gallery.html:14 templates/catalog/gallery.html:55
+#: videos/models.py:13
 msgid "Evento"
 msgstr "Event"
 
-#: catalog/models.py:379 catalog/models.py:727 catalog/views.py:533
+#: catalog/models.py:379 catalog/models.py:728 catalog/views.py:533
 #: templates/catalog/_batch_sheet.html:45
 #: templates/catalog/_batch_sheet.html:60
 #: templates/catalog/_photo_facts.html:19
@@ -875,7 +876,7 @@ msgstr "Date"
 msgid "Nueva cara"
 msgstr "New face"
 
-#: catalog/models.py:385 catalog/models.py:732
+#: catalog/models.py:385 catalog/models.py:733
 msgid "Abierta"
 msgstr "Open"
 
@@ -935,7 +936,7 @@ msgstr "Scan with several photos"
 msgid "Foto suelta"
 msgstr "Single photo"
 
-#: catalog/models.py:526 scanner/models.py:13
+#: catalog/models.py:526 scanner/models.py:13 videos/models.py:27
 msgid "En cola"
 msgstr "Queued"
 
@@ -951,116 +952,116 @@ msgstr "Already uploaded"
 msgid "Error al procesar"
 msgstr "Processing failed"
 
-#: catalog/models.py:586 catalog/services/kinship.py:62
+#: catalog/models.py:587 catalog/services/kinship.py:62
 msgid "Progenitor"
 msgstr "Parent"
 
-#: catalog/models.py:587 catalog/services/kinship.py:64
+#: catalog/models.py:588 catalog/services/kinship.py:64
 msgid "Abuelo"
 msgstr "Grandparent"
 
-#: catalog/models.py:588 catalog/services/kinship.py:66
+#: catalog/models.py:589 catalog/services/kinship.py:66
 msgid "Tío"
 msgstr "Uncle or aunt"
 
-#: catalog/models.py:589 catalog/services/kinship.py:68
+#: catalog/models.py:590 catalog/services/kinship.py:68
 msgid "Suegro"
 msgstr "Parent-in-law"
 
-#: catalog/models.py:590
+#: catalog/models.py:591
 msgid "Hermano"
 msgstr "Sibling"
 
-#: catalog/models.py:591
+#: catalog/models.py:592
 msgid "Primo"
 msgstr "Cousin"
 
-#: catalog/models.py:592
+#: catalog/models.py:593
 msgid "Cuñado"
 msgstr "Sibling-in-law"
 
-#: catalog/models.py:593
+#: catalog/models.py:594
 msgid "Pareja"
 msgstr "Partner"
 
-#: catalog/models.py:594
+#: catalog/models.py:595
 msgid "Expareja"
 msgstr "Ex-partner"
 
-#: catalog/models.py:595 catalog/services/kinship.py:70
+#: catalog/models.py:596 catalog/services/kinship.py:70
 msgid "Padrino"
 msgstr "Godparent"
 
-#: catalog/models.py:596
+#: catalog/models.py:597
 msgid "Amigo"
 msgstr "Friend"
 
-#: catalog/models.py:597
+#: catalog/models.py:598
 msgid "Compadre"
 msgstr "Compadre"
 
-#: catalog/models.py:598
+#: catalog/models.py:599
 msgid "Vecino"
 msgstr "Neighbour"
 
-#: catalog/models.py:599
+#: catalog/models.py:600
 msgid "Compañero de trabajo"
 msgstr "Coworker"
 
-#: catalog/models.py:600
+#: catalog/models.py:601
 msgid "Compañero de clase"
 msgstr "Classmate"
 
-#: catalog/models.py:601
+#: catalog/models.py:602
 msgid "Compañero de actividad"
 msgstr "Activity mate"
 
-#: catalog/models.py:603 catalog/services/kinship.py:72
+#: catalog/models.py:604 catalog/services/kinship.py:72
 msgid "Dueño"
 msgstr "Owner"
 
-#: catalog/models.py:673
+#: catalog/models.py:674
 #, python-format
 msgid "%(from)s, %(role)s de %(to)s"
 msgstr "%(from)s, %(role)s of %(to)s"
 
-#: catalog/models.py:675
+#: catalog/models.py:676
 #, python-format
 msgid "%(from)s y %(to)s: %(role)s"
 msgstr "%(from)s and %(to)s: %(role)s"
 
-#: catalog/models.py:686
+#: catalog/models.py:687
 msgid "apodo"
 msgstr "nickname"
 
-#: catalog/models.py:690
+#: catalog/models.py:691
 msgid "emoji"
 msgstr "emoji"
 
-#: catalog/models.py:725
+#: catalog/models.py:726
 msgid "Cara"
 msgstr "Face"
 
-#: catalog/models.py:729
+#: catalog/models.py:730
 msgid "General"
 msgstr "General"
 
-#: catalog/models.py:733
+#: catalog/models.py:734
 msgid "Resuelta"
 msgstr "Resolved"
 
-#: catalog/models.py:740
+#: catalog/models.py:741
 msgid "pregunta"
 msgstr "question"
 
-#: catalog/models.py:775 templates/catalog/_photo_workspace.html:38
+#: catalog/models.py:776 templates/catalog/_photo_workspace.html:38
 #: templates/catalog/_photo_workspace.html:53
 #: templates/catalog/_questions_panel.html:60
 #, python-format
 msgid "Cara %(number)s"
 msgstr "Face %(number)s"
 
-#: catalog/models.py:797
+#: catalog/models.py:798
 msgid "respuesta"
 msgstr "answer"
 
@@ -2096,7 +2097,7 @@ msgstr "Scanning"
 msgid "Enviado al procesado"
 msgstr "Sent for processing"
 
-#: scanner/models.py:16
+#: scanner/models.py:16 videos/models.py:30
 msgid "Error"
 msgstr "Error"
 
@@ -2562,7 +2563,7 @@ msgstr ""
 #: templates/catalog/_photo_workspace.html:98
 #: templates/catalog/admin/event_type_form.html:12
 #: templates/catalog/admin/merge.html:15
-#: templates/catalog/admin/thresholds.html:13 templates/catalog/crop.html:56
+#: templates/catalog/admin/thresholds.html:13 templates/catalog/crop.html:60
 msgid "Cancelar"
 msgstr "Cancel"
 
@@ -2611,7 +2612,7 @@ msgstr ""
 "Reset the password of %(username)s to the generic one? They will have to "
 "change it next time they sign in."
 
-#: templates/accounts/user_list.html:31 templates/catalog/crop.html:55
+#: templates/accounts/user_list.html:31 templates/catalog/crop.html:59
 msgid "Restablecer"
 msgstr "Reset"
 
@@ -3119,12 +3120,12 @@ msgid "Mostrar caras"
 msgstr "Show faces"
 
 #: templates/catalog/_photo_workspace.html:66
-#: templates/catalog/_tree_svg.html:31 templates/catalog/crop.html:27
+#: templates/catalog/_tree_svg.html:31 templates/catalog/crop.html:30
 msgid "Acercar"
 msgstr "Zoom in"
 
 #: templates/catalog/_photo_workspace.html:67
-#: templates/catalog/_tree_svg.html:32 templates/catalog/crop.html:28
+#: templates/catalog/_tree_svg.html:32 templates/catalog/crop.html:31
 msgid "Alejar"
 msgstr "Zoom out"
 
@@ -4128,19 +4129,19 @@ msgstr ""
 "in favour. It is rejected with N votes against that outnumber the votes in "
 "favour."
 
-#: templates/catalog/crop.html:2 templates/catalog/crop.html:4
+#: templates/catalog/crop.html:2 templates/catalog/crop.html:6
 msgid "Recortar foto"
 msgstr "Crop photo"
 
-#: templates/catalog/crop.html:4
+#: templates/catalog/crop.html:6
 msgid "Volver a la foto"
 msgstr "Back to the photo"
 
-#: templates/catalog/crop.html:7
+#: templates/catalog/crop.html:9
 msgid "Hay un recorte pendiente de aplicar. Si guardas otro, lo sustituye."
 msgstr "A crop is waiting to be applied. Saving another one replaces it."
 
-#: templates/catalog/crop.html:11
+#: templates/catalog/crop.html:13
 msgid ""
 "Se está preparando la vista del escaneo original para poder recortar. Vuelve "
 "a intentarlo en un minuto."
@@ -4148,29 +4149,29 @@ msgstr ""
 "The view of the original scan is being prepared for cropping. Try again in a "
 "minute."
 
-#: templates/catalog/crop.html:12 templates/pwa/offline.html:18
+#: templates/catalog/crop.html:14 templates/pwa/offline.html:18
 #: templates/scanner/_scan_panel.html:47
 msgid "Reintentar"
 msgstr "Try again"
 
-#: templates/catalog/crop.html:16
+#: templates/catalog/crop.html:19
 msgid "Modo de recorte"
 msgstr "Crop mode"
 
-#: templates/catalog/crop.html:17
+#: templates/catalog/crop.html:20
 msgid "Recuadro"
 msgstr "Box"
 
-#: templates/catalog/crop.html:18
+#: templates/catalog/crop.html:21
 msgid "Perspectiva"
 msgstr "Perspective"
 
-#: templates/catalog/crop.html:20
+#: templates/catalog/crop.html:23
 msgid ""
 "Esta foto tiene un recorte en perspectiva: se ajusta moviendo sus esquinas."
 msgstr "This photo has a perspective crop: adjust it by moving its corners."
 
-#: templates/catalog/crop.html:21
+#: templates/catalog/crop.html:24
 msgid ""
 "Arrastra los bordes o las esquinas del recuadro. Puedes ampliarlo para "
 "recuperar lo que se cortó. Acerca con la rueda, pellizcando o con los "
@@ -4179,7 +4180,7 @@ msgstr ""
 "Drag the edges or corners of the box. You can enlarge it to recover what was "
 "cut off. Zoom with the wheel, by pinching or with the buttons."
 
-#: templates/catalog/crop.html:22
+#: templates/catalog/crop.html:25
 msgid ""
 "Lleva cada esquina a la de la foto en papel; al guardar se endereza y se "
 "aplana."
@@ -4187,50 +4188,50 @@ msgstr ""
 "Move each corner to the corner of the paper print; saving straightens and "
 "flattens it."
 
-#: templates/catalog/crop.html:24
+#: templates/catalog/crop.html:27
 msgid "Recorte sobre el escaneo original"
 msgstr "Crop over the original scan"
 
-#: templates/catalog/crop.html:26
+#: templates/catalog/crop.html:29
 msgid "Zoom"
 msgstr "Zoom"
 
-#: templates/catalog/crop.html:29
+#: templates/catalog/crop.html:32
 msgid "Ajustar a la pantalla"
 msgstr "Fit to screen"
 
-#: templates/catalog/crop.html:42
+#: templates/catalog/crop.html:46
 msgid "Detectar esquinas"
 msgstr "Detect corners"
 
-#: templates/catalog/crop.html:43
+#: templates/catalog/crop.html:47
 msgid "No se han encontrado las esquinas; colócalas a mano."
 msgstr "No corners found; place them by hand."
 
-#: templates/catalog/crop.html:46
+#: templates/catalog/crop.html:50
 msgid "Enderezar"
 msgstr "Straighten"
 
-#: templates/catalog/crop.html:47
+#: templates/catalog/crop.html:51
 msgid "Girar 0,1° a la izquierda"
 msgstr "Rotate 0.1° to the left"
 
-#: templates/catalog/crop.html:49
+#: templates/catalog/crop.html:53
 msgid "Girar 0,1° a la derecha"
 msgstr "Rotate 0.1° to the right"
 
-#: templates/catalog/crop.html:52
+#: templates/catalog/crop.html:56
 msgid "El recuadro se sale del escaneo: ajústalo antes de guardar."
 msgstr "The box goes outside the scan: adjust it before saving."
 
-#: templates/catalog/crop.html:53
+#: templates/catalog/crop.html:57
 msgid ""
 "Las esquinas no forman un cuadrilátero válido: colócalas en orden, sin "
 "cruzarse."
 msgstr ""
 "The corners do not form a valid shape: place them in order, without crossing."
 
-#: templates/catalog/crop.html:57
+#: templates/catalog/crop.html:61
 msgid "Guardar recorte"
 msgstr "Save crop"
 
@@ -5168,3 +5169,100 @@ msgstr "You haven't uploaded anything yet."
 #: templates/scanner/upload.html:57
 msgid "Las imágenes se procesan en uno o dos minutos."
 msgstr "Images are processed within a minute or two."
+
+#: videos/apps.py:8
+msgid "Vídeos"
+msgstr "Videos"
+
+#: videos/models.py:14
+msgid "Temática"
+msgstr "Theme"
+
+#: videos/models.py:15
+msgid "Persona y temática"
+msgstr "Person and theme"
+
+#: videos/models.py:18
+msgid "Paso de los años"
+msgstr "Through the years"
+
+#: videos/models.py:19
+msgid "Morphing"
+msgstr "Morphing"
+
+#: videos/models.py:20
+msgid "Ken Burns"
+msgstr "Ken Burns"
+
+#: videos/models.py:24
+msgid "Automático"
+msgstr "Automatic"
+
+#: videos/models.py:28
+msgid "Generándose"
+msgstr "Generating"
+
+#: videos/models.py:29
+msgid "Listo"
+msgstr "Ready"
+
+#: videos/models.py:31
+msgid "Cancelado"
+msgstr "Cancelled"
+
+#: videos/models.py:37
+msgid "fuente"
+msgstr "source"
+
+#: videos/models.py:47
+msgid "estilo"
+msgstr "style"
+
+#: videos/models.py:50
+msgid "título"
+msgstr "title"
+
+#: videos/models.py:56
+msgid "origen"
+msgstr "origin"
+
+#: videos/models.py:67
+msgid "estado"
+msgstr "status"
+
+#: videos/models.py:87
+#, python-format
+msgid "Vídeo %(id)s (%(status)s)"
+msgstr "Video %(id)s (%(status)s)"
+
+#: videos/services/montage.py:52
+msgid "Creado con PhotoTag"
+msgstr "Made with PhotoTag"
+
+#: videos/services/montage.py:54
+#, python-format
+msgid "Música: %(title)s — %(artist)s"
+msgstr "Music: %(title)s — %(artist)s"
+
+#: videos/services/montage.py:86
+#, python-format
+msgid "El vídeo duraría %(duration)d s y el máximo es %(max)d s."
+msgstr "The video would last %(duration)d s and the maximum is %(max)d s."
+
+#: videos/services/queue.py:41
+msgid "Ya tienes un vídeo en preparación. Espera a que termine o cancélalo."
+msgstr "You already have a video being prepared. Wait for it to finish or cancel it."
+
+#: videos/services/queue.py:116
+msgid "Interrumpido al reiniciar el servicio."
+msgstr "Interrupted when the service restarted."
+
+#: videos/services/runner.py:162
+#, python-format
+msgid "Se superó el tiempo máximo de %(seconds)d s."
+msgstr "The maximum time of %(seconds)d s was exceeded."
+
+#: videos/services/runner.py:168
+#, python-format
+msgid "No se pudo generar el vídeo: %(error)s"
+msgstr "The video could not be generated: %(error)s"

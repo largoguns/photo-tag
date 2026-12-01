@@ -563,6 +563,7 @@ class FileCleanup(models.Model):
         EXPORT = "export", "export"  # exported JPG and .xmp, path relative to EXPORT_DIR
         PREVIEW = "preview", "preview"  # scan preview, by sha256
         ORIGINAL = "original", "original"  # scans/processed/<name> → scans/deleted/
+        VIDEO = "video", "video"  # memory video or thumbnail, by storage key
 
     kind = models.CharField(max_length=10, choices=Kind.choices)
     name = models.CharField(max_length=500)

@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     "exporter",
     "notifications",
     "gamification",
+    "videos",
 ]
 
 MIDDLEWARE = [
@@ -184,6 +185,7 @@ PHOTOS_DIR = DATA_DIR / "photos"
 THUMBS_DIR = PHOTOS_DIR / "thumbs"
 EXPORT_DIR = DATA_DIR / "export"
 BACKUPS_DIR = DATA_DIR / "backups"
+VIDEOS_DIR = DATA_DIR / "videos"  # memory videos and their thumbnails (docs/videos.md)
 
 # Scanner
 POLL_INTERVAL_SECONDS = int(env("POLL_INTERVAL_SECONDS", "60"))
@@ -247,6 +249,23 @@ EXIFTOOL_PATH = env("EXIFTOOL_PATH", "exiftool")
 # Periodic automatic export every N hours (0 disables it; the admin button always works).
 EXPORT_INTERVAL_HOURS = int(env("EXPORT_INTERVAL_HOURS", "0"))
 EXPORT_REQUEST_POLL_SECONDS = int(env("EXPORT_REQUEST_POLL_SECONDS", "15"))
+
+# Memory videos (docs/videos.md). One job at a time, rendered by the worker with ffmpeg.
+FFMPEG_PATH = env("FFMPEG_PATH", "ffmpeg")
+FFPROBE_PATH = env("FFPROBE_PATH", "ffprobe")
+VIDEO_POLL_SECONDS = int(env("VIDEO_POLL_SECONDS", "10"))
+VIDEO_JOB_TIMEOUT_SECONDS = int(env("VIDEO_JOB_TIMEOUT_SECONDS", "900"))
+VIDEO_MAX_DURATION_SECONDS = int(env("VIDEO_MAX_DURATION_SECONDS", "300"))
+# Roboto from the Debian package fonts-roboto; Pillow's default font is used if missing.
+VIDEO_FONT_PATH = Path(
+    env("VIDEO_FONT_PATH", "/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF/Roboto-Regular.ttf")
+)
+VIDEO_FONT_BOLD_PATH = Path(
+    env(
+        "VIDEO_FONT_BOLD_PATH",
+        "/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF/Roboto-Bold.ttf",
+    )
+)
 
 # Push notifications (Web Push / VAPID). Without keys the feature is disabled.
 VAPID_PUBLIC_KEY = env("VAPID_PUBLIC_KEY", "")

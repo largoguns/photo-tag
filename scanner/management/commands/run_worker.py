@@ -12,6 +12,7 @@ from exporter.services import backup, export
 from notifications.services import digest
 from scanner.management.commands.process_scans import watch_inbox
 from scanner.services import deletion, embeddings, recrop, rotation, scanning, scene
+from videos.services import queue as video_queue
 
 logger = logging.getLogger("worker")
 
@@ -122,6 +123,14 @@ def build_scheduler():
         id="daily_backup",
         **common,
     )
+    # Memory videos: one job at a time in the whole system (max_instances=1).
+    scheduler.add_job(
+        job(video_queue.run_next),
+        "interval",
+        seconds=settings.VIDEO_POLL_SECONDS,
+        id="video_jobs",
+        **common,
+    )
     return scheduler
 
 
@@ -129,6 +138,7 @@ class Command(BaseCommand):
     help = "Run the background worker: scheduled jobs plus `process_scans --watch`."
 
     def handle(self, *args, **options):
+        video_queue.recover_interrupted()
         scheduler = build_scheduler()
         scheduler.start()
         logger.info("event=worker_started jobs=%s", [j.id for j in scheduler.get_jobs()])

@@ -99,6 +99,10 @@ def _run(task):
             if target.exists():  # the same name deleted twice: keep both
                 target = target_dir / f"{target.stem}-{task.pk}{target.suffix}"
             shutil.move(str(source), target)
+    elif task.kind == FileCleanup.Kind.VIDEO:
+        from videos.services import storage
+
+        storage.delete(task.name)
 
 
 def run_cleanups(limit=50):
