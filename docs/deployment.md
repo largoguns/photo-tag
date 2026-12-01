@@ -170,7 +170,7 @@ La clave solo se usa en el primer arranque: después, la identidad del NAS queda
    | `VAPID_*` | Déjalas vacías en el primer despliegue; se configuran en el paso 6.6. |
    | `HOST_*_DIR` | Las rutas del paso 1. |
 
-   Opcionales (tienen valor por defecto): `POLL_INTERVAL_SECONDS` (60), `MIN_PHOTO_AREA_RATIO` (0.03), `FACE_SCORE_THRESHOLD` (0.7), `FACE_MATCH_THRESHOLD` (0.363), `EMBEDDING_POLL_SECONDS` (60), `SCENE_MATCH_THRESHOLD` (0.5), `SCENE_MATCH_STRONG` (0.75), `BATCH_MAX_PHOTOS` (200), `EXPORT_INTERVAL_HOURS` (0 = solo exportación manual), `VIDEO_JOB_TIMEOUT_SECONDS` (900), `VIDEO_MAX_DURATION_SECONDS` (300), `VIDEO_MIN_FACE_PX` (80), `VIDEO_MAX_YAW_RATIO` (0.35), `VIDEO_MAX_FRAMES` (60), `VIDEO_EVENT_MIN_PHOTOS` (8), `VIDEO_DUPLICATE_HAMMING` (6), `VIDEO_THEME_MIN_YEARS` (3), `VIDEO_THEME_MIN_PER_CHAPTER` (1), `VIDEO_THEME_MAX_PER_CHAPTER` (5) y `VIDEO_THEME_MAX_CHAPTERS` (30) para los vídeos de recuerdos. Si la base de datos tiene fotos de antes de la detección de duplicados, `python manage.py find_duplicates` en el `worker` calcula sus hashes (y marca las copias para revisión).
+   Opcionales (tienen valor por defecto): `POLL_INTERVAL_SECONDS` (60), `MIN_PHOTO_AREA_RATIO` (0.03), `FACE_SCORE_THRESHOLD` (0.7), `FACE_MATCH_THRESHOLD` (0.363), `EMBEDDING_POLL_SECONDS` (60), `SCENE_MATCH_THRESHOLD` (0.5), `SCENE_MATCH_STRONG` (0.75), `BATCH_MAX_PHOTOS` (200), `EXPORT_INTERVAL_HOURS` (0 = solo exportación manual), `VIDEO_JOB_TIMEOUT_SECONDS` (900), `VIDEO_MAX_DURATION_SECONDS` (300), `VIDEO_MIN_FACE_PX` (80), `VIDEO_MAX_YAW_RATIO` (0.35), `VIDEO_MAX_FRAMES` (60), `VIDEO_FACE_EYE_DISTANCE` (0.18; más alto, caras más cerca), `VIDEO_EVENT_MIN_PHOTOS` (8), `VIDEO_DUPLICATE_HAMMING` (6), `VIDEO_THEME_MIN_YEARS` (3), `VIDEO_THEME_MIN_PER_CHAPTER` (1), `VIDEO_THEME_MAX_PER_CHAPTER` (5) y `VIDEO_THEME_MAX_CHAPTERS` (30) para los vídeos de recuerdos. Si la base de datos tiene fotos de antes de la detección de duplicados, `python manage.py find_duplicates` en el `worker` calcula sus hashes (y marca las copias para revisión).
 
 6. **Deploy the stack**. La primera vez tarda varios minutos: Portainer clona el repositorio y construye la imagen (OpenCV y dependencias).
 
@@ -265,6 +265,20 @@ Si tu impresora multifunción escanea por red con **eSCL/AirScan** (la HP DeskJe
 5. Ya aparece **Escanear** en Administración y en el menú del avatar de los administradores.
 
 Los escaneos se guardan en PNG sin pérdida (unos 25–45 MB por A4 a 600 ppp) en `scans/processed`, como cualquier escaneo.
+
+## 7c. Música de Navidrome para los vídeos
+
+Los vídeos de recuerdos pueden llevar música del **Navidrome** que ya tienes en el NAS (otro stack). PhotoTag solo lee: lista unas playlists y descarga la canción elegida a una carpeta temporal mientras genera el vídeo; nunca la guarda.
+
+1. **Usuario para PhotoTag**: en Navidrome, **Usuarios → Nuevo**, por ejemplo `phototag`, **sin** permisos de administrador. Las descargas deben estar permitidas (`ND_ENABLEDOWNLOADS`, activo por defecto).
+2. **Playlists** (como ese usuario o compartidas con él):
+   - `PhotoTag`: la biblioteca general.
+   - `PhotoTag – Navidad`, `PhotoTag - Cumpleaños`…: música para un tipo de evento (raya o guion, sin distinguir mayúsculas; vale el nombre del tipo en español o en inglés). Los vídeos automáticos de ese tipo la usan.
+   - Opcional: una playlist de música Creative Commons (CC0, CC BY, CC BY-SA o CC BY-NC; nunca ND) para vídeos que vayas a compartir, con la licencia en la etiqueta de comentario de cada fichero. Su nombre va en `NAVIDROME_PLAYLIST_SHAREABLE`.
+3. **Variables en Portainer**: `NAVIDROME_URL` (por ejemplo `http://<IP del NAS>:4533`; `web` y `worker` llegan a la IP del NAS por sus redes con salida), `NAVIDROME_USER`, `NAVIDROME_PASSWORD` y, si cambias el nombre, `NAVIDROME_PLAYLIST` → **Update the stack**.
+4. **Diagnóstico**: Portainer → `phototag-worker-1` (y `phototag-web-1`) → **Console** → `python manage.py navidrome_check`. Debe decir `Navidrome reachable` y cuántas canciones tiene cada playlist de PhotoTag.
+
+Si Navidrome no responde o faltan las variables, el formulario solo ofrece «Sin música» y los vídeos se generan sin ella.
 
 ---
 
