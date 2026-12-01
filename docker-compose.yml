@@ -43,6 +43,10 @@ services:
       SCENE_MATCH_STRONG: ${SCENE_MATCH_STRONG:-0.75}
       BATCH_MAX_PHOTOS: ${BATCH_MAX_PHOTOS:-200}
       UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-50}
+      # Person videos: faces used (smaller or more turned ones are left out) and their number.
+      VIDEO_MIN_FACE_PX: ${VIDEO_MIN_FACE_PX:-80}
+      VIDEO_MAX_YAW_RATIO: ${VIDEO_MAX_YAW_RATIO:-0.35}
+      VIDEO_MAX_FRAMES: ${VIDEO_MAX_FRAMES:-60}
     volumes:
       - ${HOST_PHOTOS_DIR:?HOST_PHOTOS_DIR is required}:/data/photos:ro
       # Web uploads go straight to the inbox; the rest of scans stays worker-only.
