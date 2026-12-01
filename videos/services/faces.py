@@ -23,20 +23,29 @@ _REFERENCE = np.array(
     np.float64,
 )
 EYE_HEIGHT = 0.38  # eyes at 38 % of the canvas height...
-EYE_DISTANCE = 0.28  # ...and 28 % of its width apart (5.1)
+# ...and VIDEO_FACE_EYE_DISTANCE of its width apart. The spec's 28 % (5.1) filled the
+# frame with the face; 18 % shows the head and shoulders (docs/videos.md, section 18).
 MAX_EYE_ROLL_DEGREES = 30.0
 
 # Highlight (5.2): soft ellipse around the face; the rest slightly blurred and darkened.
-HIGHLIGHT_DARKEN = 0.25
-HIGHLIGHT_BLUR = 0.006  # sigma relative to the canvas width
+HIGHLIGHT_DARKEN = 0.4
+# A light blur: a strong one drags the face's light into the background (a bright halo).
+HIGHLIGHT_BLUR = 0.005  # sigma relative to the canvas width
 FILL_BLUR = 0.05  # blur of the area outside the photo, relative to the canvas width
+
+
+def eye_distance_ratio():
+    """Distance between the eyes as a share of the canvas width (how close the face is)."""
+    from django.conf import settings
+
+    return min(0.4, max(0.08, settings.VIDEO_FACE_EYE_DISTANCE))
 
 
 def template(canvas):
     """The 5 points every face is moved to, in canvas pixels."""
     eyes_mid = _REFERENCE[:2].mean(axis=0)
     eye_distance = _REFERENCE[1, 0] - _REFERENCE[0, 0]
-    scale = EYE_DISTANCE * canvas.width / eye_distance
+    scale = eye_distance_ratio() * canvas.width / eye_distance
     target = np.array([canvas.width / 2, EYE_HEIGHT * canvas.height])
     return (_REFERENCE - eyes_mid) * scale + target
 
@@ -121,14 +130,20 @@ def align(image, landmarks, canvas, matrix=None):
     return (frame * mask + fill * (1.0 - mask)).astype(np.uint8)
 
 
-@lru_cache(maxsize=4)
 def _highlight_mask(width, height):
+    return _cached_highlight_mask(width, height, eye_distance_ratio())
+
+
+@lru_cache(maxsize=4)
+def _cached_highlight_mask(width, height, ratio):
     from videos.services.canvas import Canvas
 
     points = template(Canvas(width, height))
     eye_distance = points[1, 0] - points[0, 0]
-    center = (points[:2, 0].mean(), (points[:2, 1].mean() + points[3:, 1].mean()) / 2)
-    axes = (1.25 * eye_distance, 1.75 * eye_distance)
+    # The whole head: from the hair (about 1.6 eye distances above the eyes) to the chin
+    # (about 1.9 below), so the ellipse is centred a little under the eyes.
+    center = (points[:2, 0].mean(), points[:2, 1].mean() + 0.15 * eye_distance)
+    axes = (1.5 * eye_distance, 2.1 * eye_distance)
     mask = np.zeros((height, width), np.float32)
     cv2.ellipse(
         mask,
@@ -140,7 +155,7 @@ def _highlight_mask(width, height):
         1.0,
         -1,
     )
-    mask = cv2.GaussianBlur(mask, (0, 0), 0.35 * eye_distance)
+    mask = cv2.GaussianBlur(mask, (0, 0), 0.5 * eye_distance)  # a soft, wide transition
     return mask[..., None]
 
 
