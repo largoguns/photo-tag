@@ -1,0 +1,123 @@
+"""Photos of one event (docs/videos.md, 4.2).
+
+An event is the accepted event type plus the accepted free description of its photos
+(«Boda» + «Boda de Luis y Ana»); there is no Event entity (docs/videos.md, section 18).
+"""
+
+from collections import Counter
+from dataclasses import dataclass, field
+
+from django.conf import settings
+from django.db.models import Count, Q
+from django.db.models.functions import Trim
+
+from catalog.models import Face, Photo
+from videos.services import engine, photos
+
+
+def event_photos(event_type, description):
+    """Visible photos whose accepted event is this type and description (any case)."""
+    description = (description or "").strip()
+    if not description:
+        return Photo.objects.none()
+    return (
+        Photo.objects.visible()
+        .filter(event_type=event_type)
+        .alias(description_key=Trim("event_description"))
+        .filter(description_key__iexact=description)
+    )
+
+
+def in_order(rows):
+    """By date when every photo has a distinct-enough exact date, else in album order."""
+    album = sorted(rows, key=lambda p: (p.scan.processed_at, p.scan_id, p.index, p.pk))
+    exact = all(p.date_precision == Photo.DatePrecision.EXACT and p.date_value for p in rows)
+    if exact and len({p.date_value for p in rows}) > 1:
+        position = {p.pk: index for index, p in enumerate(album)}
+        return sorted(rows, key=lambda p: (p.date_value, position[p.pk]))
+    return album
+
+
+@dataclass
+class EventSelection:
+    event_type: object
+    title: str
+    photos: list  # every usable photo (duplicates removed), in video order
+    chosen: set  # pks used by default
+    duplicates: list = field(default_factory=list)
+    scores: dict = field(default_factory=dict)
+
+    @property
+    def min_photos(self):
+        return settings.VIDEO_EVENT_MIN_PHOTOS
+
+    @property
+    def max_photos(self):
+        return settings.VIDEO_MAX_FRAMES
+
+    @property
+    def enough(self):
+        return len(self.photos) >= self.min_photos
+
+    @property
+    def years(self):
+        return sorted({item.year for item in self.items(all_photos=True) if item.year})
+
+    def items(self, picks=None, all_photos=False):
+        """Items in video order; picks: pks chosen in the form (None = the default)."""
+        wanted = None if all_photos else set(picks) if picks is not None else self.chosen
+        return [
+            photos.photo_item(photo)
+            for photo in self.photos
+            if wanted is None or photo.pk in wanted
+        ]
+
+    def selection(self, picks=None):
+        items = self.items(picks)
+        years = [item.year for item in items if item.year]
+        return engine.Selection(
+            title=self.title,
+            items=items,
+            year_from=min(years, default=None),
+            year_to=max(years, default=None),
+        )
+
+    def fingerprint(self):
+        """Every photo of the event (duplicates too): changes when the event changes."""
+        everything = sorted([*(p.pk for p in self.photos), *(p.pk for p in self.duplicates)])
+        return engine.fingerprint([{"photo": pk} for pk in everything])
+
+
+def select(event_type, description):
+    rows = list(
+        event_photos(event_type, description)
+        .select_related("scan")
+        .annotate(
+            identified_faces=Count(
+                "faces",
+                filter=Q(faces__status=Face.Status.ACTIVE, faces__person__isnull=False),
+            )
+        )
+    )
+    titles = Counter(p.event_description.strip() for p in rows)
+    title = titles.most_common(1)[0][0] if titles else (description or "").strip()
+    ordered = in_order(rows)
+    scores = photos.score(ordered)
+    kept, duplicates = photos.without_duplicates(ordered, scores)
+    chosen = photos.best_in_order(kept, scores, settings.VIDEO_MAX_FRAMES)
+    return EventSelection(
+        event_type=event_type,
+        title=title,
+        photos=kept,
+        chosen={photo.pk for photo in chosen},
+        duplicates=duplicates,
+        scores=scores,
+    )
+
+
+class EventSource:
+    def select(self, event_type, description):
+        return select(event_type, description).selection()
+
+
+engine.register_source("event", EventSource())

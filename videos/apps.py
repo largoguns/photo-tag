@@ -8,6 +8,7 @@ class VideosConfig(AppConfig):
     verbose_name = _("Vídeos")
 
     def ready(self):
+        # Sources and styles register themselves in the engine when imported.
         from videos import signals  # noqa: F401
-        from videos.services.sources import person  # noqa: F401  (registers the source)
-        from videos.services.styles import years  # noqa: F401  (registers the style)
+        from videos.services.sources import event, person  # noqa: F401
+        from videos.services.styles import ken_burns, years  # noqa: F401

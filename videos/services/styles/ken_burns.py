@@ -1,0 +1,227 @@
+"""Ken Burns: slow zoom and pan over each photo, ending on its people (docs/videos.md, 6.3).
+
+Coordinates: the photo sits whole on the canvas (contain) over a blurred copy of itself.
+A viewport (centre c, zoom z >= 1) of that canvas is shown on each frame. Frames are
+composed with one affine warp from a copy of the photo reduced once to its largest size
+on screen, with float matrices, so the movement is smooth at sub-pixel precision.
+"""
+
+import random
+from collections import OrderedDict
+from dataclasses import dataclass
+
+import cv2
+import numpy as np
+
+from catalog.models import Face
+from videos.services import canvas as canvases
+from videos.services import color, engine, text
+from videos.services.styles.years import _caption
+from videos.services.timeline import Clip, ease_in_out
+
+HOLD_SECONDS = 3.0
+TRANSITION_SECONDS = 0.8
+MAX_ZOOM = 1.15  # 100 %–115 % (6.3)
+ZOOM_OUT_END = 1.05  # zooming out ends slightly closer than the whole photo
+FACE_MARGIN = 0.25  # room around the faces rectangle, relative to its size
+CACHE_SIZE = 3
+GRADE_SIDE = 480
+
+
+@dataclass(frozen=True)
+class Movement:
+    start_zoom: float
+    start_center: tuple
+    end_zoom: float
+    end_center: tuple
+
+    def at(self, s):
+        """(zoom, centre) at progress s in [0, 1] (already eased)."""
+        zoom = self.start_zoom + (self.end_zoom - self.start_zoom) * s
+        cx = self.start_center[0] + (self.end_center[0] - self.start_center[0]) * s
+        cy = self.start_center[1] + (self.end_center[1] - self.start_center[1]) * s
+        return zoom, (cx, cy)
+
+
+def viewport(canvas, zoom, center):
+    """(x, y, w, h) of the canvas area shown at `zoom` around `center`."""
+    w, h = canvas.width / zoom, canvas.height / zoom
+    return center[0] - w / 2, center[1] - h / 2, w, h
+
+
+def clamp_center(canvas, zoom, center):
+    """Move `center` so the viewport stays inside the canvas."""
+    half_w, half_h = canvas.width / (2 * zoom), canvas.height / (2 * zoom)
+    cx = min(max(center[0], half_w), canvas.width - half_w)
+    cy = min(max(center[1], half_h), canvas.height - half_h)
+    return cx, cy
+
+
+def faces_rect(boxes, photo_size, canvas):
+    """Rectangle around the face boxes (photo pixels), in canvas pixels, with margin."""
+    if not boxes:
+        return None
+    x, y, w, h = canvases.contain_rect(photo_size, canvas)
+    scale = w / photo_size[0]
+    x0 = min(b[0] for b in boxes)
+    y0 = min(b[1] for b in boxes)
+    x1 = max(b[0] + b[2] for b in boxes)
+    y1 = max(b[1] + b[3] for b in boxes)
+    margin_x, margin_y = FACE_MARGIN * (x1 - x0), FACE_MARGIN * (y1 - y0)
+    left = x + (x0 - margin_x) * scale
+    top = y + (y0 - margin_y) * scale
+    right = x + (x1 + margin_x) * scale
+    bottom = y + (y1 + margin_y) * scale
+    # Never beyond the photo itself.
+    left, top = max(left, x), max(top, y)
+    right, bottom = min(right, x + w), min(bottom, y + h)
+    return left, top, right - left, bottom - top
+
+
+def plan(canvas, target_rect, index, seed):
+    """Movement of one photo. Even positions zoom in, odd ones zoom out.
+
+    Both end centred on target_rect (the faces), as close as the rectangle allows while
+    fitting whole. Without faces, the end point is the centre or a third, at random.
+    """
+    middle = (canvas.width / 2, canvas.height / 2)
+    if target_rect:
+        x, y, w, h = target_rect
+        target = (x + w / 2, y + h / 2)
+        fit = min(canvas.width / max(w, 1), canvas.height / max(h, 1))
+    else:
+        thirds = [middle] + [
+            (canvas.width * fx, canvas.height * fy)
+            for fx in (1 / 3, 2 / 3)
+            for fy in (1 / 3, 2 / 3)
+        ]
+        target = random.Random(seed).choice(thirds)
+        fit = MAX_ZOOM
+    fit = max(1.0, fit)
+
+    if index % 2 == 0:  # closer
+        end_zoom = min(MAX_ZOOM, fit)
+        return Movement(1.0, middle, end_zoom, clamp_center(canvas, end_zoom, target))
+    # farther: from the opposite side, slightly zoomed in, to the people
+    end_zoom = min(ZOOM_OUT_END, fit)
+    opposite = (2 * middle[0] - target[0], 2 * middle[1] - target[1])
+    start = clamp_center(canvas, MAX_ZOOM, opposite)
+    return Movement(MAX_ZOOM, start, end_zoom, clamp_center(canvas, end_zoom, target))
+
+
+def _view_matrix(canvas, zoom, center):
+    """Affine canvas → frame for a viewport."""
+    return np.array(
+        [
+            [zoom, 0.0, canvas.width / 2 - zoom * center[0]],
+            [0.0, zoom, canvas.height / 2 - zoom * center[1]],
+        ]
+    )
+
+
+@dataclass
+class Prepared:
+    photo: np.ndarray  # the photo reduced to its size on screen at MAX_ZOOM
+    rect: tuple  # where the whole photo sits on the canvas
+    background: np.ndarray
+
+
+def prepare(image, canvas):
+    rect = canvases.contain_rect((image.shape[1], image.shape[0]), canvas)
+    width = max(1, round(rect[2] * MAX_ZOOM))
+    height = max(1, round(rect[3] * MAX_ZOOM))
+    interpolation = cv2.INTER_AREA if width < image.shape[1] else cv2.INTER_LINEAR
+    photo = cv2.resize(image, (width, height), interpolation=interpolation)
+    background = canvases.blurred(image, canvas, darken=0.15)
+    return Prepared(photo, rect, background)
+
+
+def compose(prepared, canvas, zoom, center):
+    view = _view_matrix(canvas, zoom, center)
+    frame = cv2.warpAffine(
+        prepared.background,
+        view,
+        canvas.size,
+        flags=cv2.INTER_LINEAR,
+        borderMode=cv2.BORDER_REFLECT,
+    )
+    x, y, w, _ = prepared.rect
+    k = w / prepared.photo.shape[1]  # reduced photo → canvas
+    placement = np.array([[k, 0.0, x], [0.0, k, y], [0.0, 0.0, 1.0]])
+    matrix = view @ placement
+    cv2.warpAffine(
+        prepared.photo,
+        matrix,
+        canvas.size,
+        dst=frame,
+        flags=cv2.INTER_LINEAR,
+        borderMode=cv2.BORDER_TRANSPARENT,
+    )
+    return frame
+
+
+def _reduced(image):
+    scale = min(1.0, GRADE_SIDE / max(image.shape[:2]))
+    if scale == 1.0:
+        return image
+    return cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+
+
+class _Cache:
+    def __init__(self, build, size=CACHE_SIZE):
+        self.build, self.size, self.items = build, size, OrderedDict()
+
+    def get(self, index):
+        if index in self.items:
+            self.items.move_to_end(index)
+            return self.items[index]
+        value = self.items[index] = self.build(index)
+        if len(self.items) > self.size:
+            self.items.popitem(last=False)
+        return value
+
+
+class KenBurnsStyle:
+    def clips(self, selection, ctx):
+        hold = float(ctx.option("hold_seconds", HOLD_SECONDS))
+        transition = float(ctx.option("transition_seconds", TRANSITION_SECONDS))
+        show_year = bool(ctx.option("show_year", False))
+        canvas = ctx.canvas
+        items = selection.items
+
+        boxes = {}
+        for face in Face.objects.filter(
+            photo_id__in=[item.pk for item in items], status=Face.Status.ACTIVE
+        ).only("pk", "photo_id", "x", "y", "w", "h"):
+            boxes.setdefault(face.photo_id, []).append(face)
+        grader = color.Grader.fit(
+            ctx.option("color", color.NATURAL), [_reduced(ctx.load_image(item)) for item in items]
+        )
+
+        def build(index):
+            image = grader.apply(ctx.load_image(items[index]))
+            return prepare(image, canvas), (image.shape[1], image.shape[0])
+
+        cache = _Cache(build)
+        duration = hold + 2 * transition
+        clips = []
+        for index, item in enumerate(items):
+            faces = boxes.get(item.pk, [])
+            if item.focus:
+                faces = [face for face in faces if face.pk == item.focus] or faces
+            face_boxes = [(f.x, f.y, f.w, f.h) for f in faces]
+            label = _caption(None, item, show_event=False) if show_year else ""
+            overlay = text.caption(label, canvas) if label else None
+
+            def render(t, index=index, item=item, face_boxes=face_boxes, overlay=overlay):
+                prepared, size = cache.get(index)
+                movement = plan(canvas, faces_rect(face_boxes, size, canvas), index, item.pk)
+                zoom, center = movement.at(ease_in_out(t / duration))
+                frame = compose(prepared, canvas, zoom, center)
+                return overlay.apply(frame) if overlay else frame
+
+            clips.append(Clip(duration, render, fade_in=transition, name=f"photo-{item.pk}"))
+        return clips
+
+
+engine.register_style("ken_burns", KenBurnsStyle())

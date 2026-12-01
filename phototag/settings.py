@@ -260,6 +260,9 @@ VIDEO_MAX_FRAMES = int(env("VIDEO_MAX_FRAMES", "60"))
 # Person videos: minimum face height in photo pixels and maximum eye-nose asymmetry.
 VIDEO_MIN_FACE_PX = int(env("VIDEO_MIN_FACE_PX", "80"))
 VIDEO_MAX_YAW_RATIO = float(env("VIDEO_MAX_YAW_RATIO", "0.35"))
+# Event videos: minimum photos, and pHash distance for two photos to count as the same.
+VIDEO_EVENT_MIN_PHOTOS = int(env("VIDEO_EVENT_MIN_PHOTOS", "8"))
+VIDEO_DUPLICATE_HAMMING = int(env("VIDEO_DUPLICATE_HAMMING", "6"))
 # Roboto from the Debian package fonts-roboto; Pillow's default font is used if missing.
 VIDEO_FONT_PATH = Path(
     env("VIDEO_FONT_PATH", "/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF/Roboto-Regular.ttf")

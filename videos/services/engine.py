@@ -34,6 +34,7 @@ class Item:
     label: str = ""  # fixed caption for the item, if any
     chapter: str = ""  # title of the chapter the item belongs to, if any
     decade: int | None = None  # dated only by decade (1980): captioned «años 80» when rendered
+    focus: int | None = None  # face the movement ends on (Ken Burns), instead of all faces
 
     def to_json(self):
         return {key: value for key, value in asdict(self).items() if value not in (None, "")}
@@ -47,6 +48,7 @@ class Item:
             label=data.get("label", ""),
             chapter=data.get("chapter", ""),
             decade=data.get("decade"),
+            focus=data.get("focus"),
         )
 
 
