@@ -46,6 +46,7 @@ EVENTS = {
     "photo.share": ("photos", _("Fotos compartidas")),
     "photo.download": ("photos", _("Fotos descargadas")),
     "photo.batch_tag": ("catalog", _("Fotos etiquetadas en lote")),
+    "event.rename": ("catalog", _("Evento renombrado")),
     "upload.create": ("scans", _("Subida")),
     "scan.request": ("scans", _("Escaneo pedido")),
     "scan.reviewed": ("scans", _("Escaneo revisado")),

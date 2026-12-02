@@ -9,10 +9,15 @@ photos at most, and SQLite and PostgreSQL disagree on accent-insensitive matchin
 from collections import Counter
 from dataclasses import dataclass, field
 
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models.functions import Trim
 from django.urls import reverse
 from django.utils.http import urlencode
+from django.utils.translation import gettext as _
 
+from accounts.services import audit
 from catalog.models import EventType, Photo
+from catalog.services import batch_tagging
 from catalog.services.names import matches
 
 
@@ -155,3 +160,71 @@ def screen(query="", event_type=None):
     """(events, types) for the «Eventos» screen, in one pass over the photos."""
     events, types = collect()
     return filter_events(events, query, event_type), filter_types(types, query)
+
+
+# ---------------------------------------------------------------------------
+# Renaming an event (administrators)
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Renamed:
+    event_type: EventType
+    description: str
+    photos: int  # photos of the event that now have the new name
+    merged: int = 0  # photos that already had the new name (another event, now joined)
+
+    @property
+    def url(self):
+        base = reverse("event_detail", args=[self.event_type.pk])
+        return f"{base}?{urlencode({'d': self.description})}"
+
+
+def rename(user, event_type, description, new_type, new_description):
+    """Give every photo of an event another type and description (docs/spec/events.md).
+
+    Each photo gets a proposal decided by the administrator (as in batch tagging), so
+    the change is accepted at once and the photos are exported again. The event's videos
+    move with it. If an event already had the new name, both become one (`merged`).
+    """
+    from videos.models import VideoJob
+    from videos.services.sources.event import event_photos
+
+    if not user.is_catalog_admin:
+        raise PermissionDenied
+    new_description = " ".join((new_description or "").split())[:255]
+    if not new_description:
+        raise ValidationError(_("Escribe el nombre del evento."))
+    ids = list(event_photos(event_type, description).values_list("pk", flat=True))
+    if not ids:
+        raise ValidationError(_("Este evento ya no tiene fotos."))
+    merged = (
+        event_photos(new_type, new_description).exclude(pk__in=ids).count()
+        if (new_type.pk, _key(new_description)) != (event_type.pk, _key(description))
+        else 0
+    )
+    batch_tagging.apply(
+        user,
+        ids,
+        event={"event_type": new_type, "description": new_description},
+        overwrite=True,
+    )
+    moved = (
+        VideoJob.objects.filter(source_type=VideoJob.SourceType.EVENT, event_type=event_type)
+        .alias(description_key=Trim("event_description"))
+        .filter(description_key__iexact=description.strip())
+        .update(event_type=new_type, event_description=new_description)
+    )
+    audit.log(
+        user,
+        "event.rename",
+        None,
+        old_type=event_type.pk,
+        old=description.strip(),
+        new_type=new_type.pk,
+        new=new_description,
+        photos=len(ids),
+        merged=merged,
+        videos=moved,
+    )
+    return Renamed(new_type, new_description, len(ids), merged)

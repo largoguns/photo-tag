@@ -41,6 +41,7 @@ urlpatterns = [
     path("proposals/<int:pk>/decide/", views.decide, name="decide"),
     path("events/", event_views.events, name="events"),
     path("events/<int:type_pk>/", event_views.event_detail, name="event_detail"),
+    path("events/<int:type_pk>/rename/", event_views.event_rename, name="event_rename"),
     path("events/types/<int:pk>/", event_views.event_type_detail, name="event_type_detail"),
     path("persons/", views.persons, name="persons"),
     path("persons/<int:pk>/", views.person_detail, name="person_detail"),

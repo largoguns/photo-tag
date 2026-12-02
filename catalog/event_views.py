@@ -1,9 +1,15 @@
 """Event page: the photos of one event (accepted type + description) and its videos."""
 
+from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.http import Http404
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
+from django.views.decorators.http import require_POST
 
+from accounts.permissions import admin_required
 from catalog.models import EventType
 
 EVENTS_PER_PAGE = 60
@@ -54,8 +60,52 @@ def event_detail(request, type_pk):
             "year_from": years[0] if years else None,
             "year_to": years[-1] if years else None,
             "videos": listing.for_event(event_type, found.title),
+            "rename_types": _rename_types(event_type) if request.user.is_catalog_admin else None,
         },
     )
+
+
+def _rename_types(current):
+    """Event types offered when renaming: the accepted ones, and always the current one."""
+    from catalog.services import voting
+
+    return list(voting.event_types() | EventType.objects.filter(pk=current.pk))
+
+
+@require_POST
+@admin_required
+def event_rename(request, type_pk):
+    """«Cambiar nombre»: another description (and type) for every photo of the event."""
+    from catalog.services import events as events_service
+
+    event_type = get_object_or_404(EventType, pk=type_pk)
+    description = (request.POST.get("d") or "").strip()
+    new_type_id = request.POST.get("event_type", "")
+    new_type = get_object_or_404(EventType, pk=new_type_id) if new_type_id.isdigit() else event_type
+    back = events_service.EventRow(event_type, description).url
+    try:
+        renamed = events_service.rename(
+            request.user, event_type, description, new_type, request.POST.get("description", "")
+        )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return redirect(back)
+    if renamed.merged:
+        total = renamed.photos + renamed.merged
+        messages.success(
+            request,
+            ngettext(
+                "Evento renombrado. Ya había otro con ese nombre y ahora son uno solo, "
+                "con %(count)d foto.",
+                "Evento renombrado. Ya había otro con ese nombre y ahora son uno solo, "
+                "con %(count)d fotos.",
+                total,
+            )
+            % {"count": total},
+        )
+    else:
+        messages.success(request, _("Evento renombrado."))
+    return redirect(renamed.url)
 
 
 TYPE_PREVIEW_PHOTOS = 24  # the rest are in the gallery filtered by the type

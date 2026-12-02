@@ -3,7 +3,7 @@
 {% block content %}
 {% url 'events' as gallery_url %}{% translate "Volver a Eventos" as back_label %}
 {% include "_page_title.html" with back_url=gallery_url back_label=back_label title=description %}
-<p class="muted event-facts">{% icon "event" %} <a href="{% url 'event_type_detail' event_type.pk %}">{{ event_type }}</a>{% if year_from %} · {% if year_from == year_to %}{{ year_from }}{% else %}{{ year_from }}–{{ year_to }}{% endif %}{% endif %} · {% blocktranslate count counter=photos|length %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</p>
+<p class="muted event-facts">{% icon "event" %} <a href="{% url 'event_type_detail' event_type.pk %}">{{ event_type }}</a>{% if year_from %} · {% if year_from == year_to %}{{ year_from }}{% else %}{{ year_from }}–{{ year_to }}{% endif %}{% endif %} · {% blocktranslate count counter=photos|length %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}{% if rename_types %}<button type="button" class="button text small event-rename" data-open-sheet="sheet-rename" aria-haspopup="dialog">{% icon "edit" %}<span>{% translate "Cambiar nombre" %}</span></button>{% endif %}</p>
 <section class="stack event-videos" aria-labelledby="videos-title">
   <div class="section-header">
     <h2 id="videos-title">{% translate "Vídeos" %}</h2>
@@ -16,4 +16,30 @@
 <ul class="photo-grid">
   {% for photo in photos %}{% include "catalog/_photo_card.html" %}{% endfor %}
 </ul>
+{% if rename_types %}
+<dialog class="sheet" id="sheet-rename" aria-labelledby="sheet-rename-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="sheet-rename-title">{% translate "Cambiar nombre del evento" %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <div class="sheet-body sheet-form stack">
+    <form method="post" class="stack" action="{% url 'event_rename' event_type.pk %}">
+      {% csrf_token %}<input type="hidden" name="d" value="{{ description }}">
+      <div class="field">
+        <label for="rename-description">{% translate "Nombre del evento" %}</label>
+        <input type="text" id="rename-description" name="description" value="{{ description }}" maxlength="255" required autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="rename-type">{% translate "Tipo de evento" %}</label>
+        <select id="rename-type" name="event_type">
+          {% for type in rename_types %}<option value="{{ type.pk }}"{% if type.pk == event_type.pk %} selected{% endif %}>{{ type }}</option>{% endfor %}
+        </select>
+      </div>
+      <p class="helptext">{% blocktranslate count counter=photos|length %}Se cambia en su foto, que se volverá a exportar, y sus vídeos pasan al nombre nuevo. Si ya hay un evento con ese nombre, los dos se unen.{% plural %}Se cambia en sus {{ counter }} fotos, que se volverán a exportar, y sus vídeos pasan al nombre nuevo. Si ya hay un evento con ese nombre, los dos se unen.{% endblocktranslate %}</p>
+      <div class="actions"><button type="submit" class="button primary">{% translate "Guardar" %}</button></div>
+    </form>
+  </div>
+</dialog>
+{% endif %}
 {% endblock %}
