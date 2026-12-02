@@ -2,6 +2,9 @@ from django.conf import settings
 
 from accounts.services.users import avatar_face_id
 
+# Pages under the «Galería» destination: photos and the «Eventos» screen with its pages.
+GALLERY_NAMES = ("gallery", "photo_detail", "events", "event_detail", "event_type_detail")
+
 
 def navigation(request):
     """Values the app shell (top bar, avatar, push prompt) needs on every page."""
@@ -28,4 +31,5 @@ def navigation(request):
         "nav_initial": (user.get_display_name()[:1] or "?").upper(),
         "nav_push_key": push_key,
         "nav_scanner": bool(settings.SCANNER_URL),
+        "gallery_names": GALLERY_NAMES,
     }

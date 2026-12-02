@@ -1,0 +1,5 @@
+{% load i18n %}
+<nav class="segmented audit-tabs gallery-tabs" aria-label="{% translate 'Fotos o eventos' %}">
+  <a href="{% url 'gallery' %}" {% if tab == "photos" %}aria-current="page"{% endif %}><span><span>{% translate "Fotos" %}</span></span></a>
+  <a href="{% url 'events' %}" {% if tab == "events" %}aria-current="page"{% endif %}><span><span>{% translate "Eventos" %}</span></span></a>
+</nav>

@@ -3,6 +3,7 @@
 {% block content %}
 <div id="gallery-body" hx-boost="true" hx-target="#gallery-body" hx-select="#gallery-body" hx-swap="outerHTML">
   <h1 class="visually-hidden">{% translate "Galería" %}</h1>
+  {% include "catalog/_gallery_tabs.html" with tab="photos" %}
   <nav class="filter-bar" aria-label="{% translate 'Filtros' %}">
     <button type="button" class="chip{% if selected_status %} selected{% endif %}" data-open-sheet="sheet-status" aria-haspopup="dialog">
       {% if selected_status %}{% icon "check" %}{{ selected_status }}{% else %}{% translate "Estado" %}{% endif %}{% icon "keyboard_arrow_down" %}

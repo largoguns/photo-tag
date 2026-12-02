@@ -65,8 +65,8 @@
       <span class="nav-indicator">{% if name == 'home' %}{% icon "home-fill" %}{% else %}{% icon "home" %}{% endif %}</span>
       <span class="nav-label">{% translate "Inicio" %}</span>
     </a>
-    <a class="nav-item" href="{% url 'gallery' %}" {% if name == 'gallery' or name == 'photo_detail' %}aria-current="page"{% endif %}>
-      <span class="nav-indicator">{% if name == 'gallery' or name == 'photo_detail' %}{% icon "photo_library-fill" %}{% else %}{% icon "photo_library" %}{% endif %}</span>
+    <a class="nav-item" href="{% url 'gallery' %}" {% if name in gallery_names %}aria-current="page"{% endif %}>
+      <span class="nav-indicator">{% if name in gallery_names %}{% icon "photo_library-fill" %}{% else %}{% icon "photo_library" %}{% endif %}</span>
       <span class="nav-label">{% translate "Galería" %}</span>
     </a>
     <a class="nav-item" href="{% url 'persons' %}" {% if name == 'persons' or name == 'person_detail' %}aria-current="page"{% endif %}>

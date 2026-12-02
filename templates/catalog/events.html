@@ -1,0 +1,63 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "Eventos" %}{% endblock %}
+{% block content %}
+<h1 class="visually-hidden">{% translate "Eventos" %}</h1>
+{% include "catalog/_gallery_tabs.html" with tab="events" %}
+<form method="get" class="search" role="search">
+  {% if chosen_type %}<input type="hidden" name="type" value="{{ chosen_type.pk }}">{% endif %}
+  <label for="q" class="visually-hidden">{% translate "Buscar eventos" %}</label>
+  <input type="search" id="q" name="q" value="{{ query }}" placeholder="{% translate 'Buscar eventos' %}">
+  <button type="submit" class="button">{% translate "Buscar" %}</button>
+</form>
+
+{% if types %}
+<section class="stack" aria-labelledby="types-title">
+  <h2 id="types-title">{% translate "Tipos de evento" %}</h2>
+  <ul class="event-type-strip">
+    {% for row in types %}
+    <li>
+      <a class="event-type-card" href="{{ row.url }}">
+        {% if row.cover %}<img src="{% url 'photo_image' row.cover.pk 400 %}?v={{ row.cover.image_version }}" alt="" loading="lazy" width="160" height="120">{% endif %}
+        <span class="event-card-text">
+          <strong>{{ row.event_type }}</strong>
+          <span class="muted">{% blocktranslate count counter=row.photo_count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</span>
+          {% if row.year_from %}<span class="muted">{% if row.year_from == row.year_to %}{{ row.year_from }}{% else %}{{ row.year_from }}–{{ row.year_to }}{% endif %}</span>{% endif %}
+        </span>
+        {% if row.has_video %}<span class="badge ok event-video-badge">{% icon "movie" %}{% translate "Con vídeo" %}</span>{% endif %}
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="stack" aria-labelledby="events-title">
+  <h2 id="events-title">{% translate "Eventos" %}</h2>
+  {% if type_chips|length > 1 %}
+  <ul class="chips event-type-chips" aria-label="{% translate 'Filtrar por tipo' %}">
+    <li><a class="chip" href="?{% if query %}q={{ query|urlencode }}{% endif %}"{% if not chosen_type %} aria-current="true"{% endif %}>{% translate "Todos" %}</a></li>
+    {% for event_type in type_chips %}<li><a class="chip" href="?type={{ event_type.pk }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if chosen_type.pk == event_type.pk %} aria-current="true"{% endif %}>{{ event_type }}</a></li>{% endfor %}
+  </ul>
+  {% endif %}
+  <ul class="event-grid">
+    {% for row in page %}
+    <li>
+      <a class="event-card" href="{{ row.url }}">
+        <span class="event-cover">
+          {% if row.cover %}<img src="{% url 'photo_image' row.cover.pk 400 %}?v={{ row.cover.image_version }}" alt="" loading="lazy" width="400" height="300">{% endif %}
+          {% if row.has_video %}<span class="badge ok event-video-badge">{% icon "movie" %}{% translate "Con vídeo" %}</span>{% endif %}
+        </span>
+        <span class="event-card-text">
+          <strong class="event-title">{{ row.description }}</strong>
+          <span class="muted">{{ row.event_type }}{% if row.year_from %} · {% if row.year_from == row.year_to %}{{ row.year_from }}{% else %}{{ row.year_from }}–{{ row.year_to }}{% endif %}{% endif %}</span>
+          <span class="muted">{% blocktranslate count counter=row.photo_count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</span>
+        </span>
+      </a>
+    </li>
+    {% empty %}
+    <li class="empty">{% if query or chosen_type %}{% translate "Ningún evento coincide con la búsqueda." %}{% elif not has_events %}{% translate "Todavía no hay eventos. Un evento aparece cuando sus fotos tienen aceptados un tipo y una descripción (por ejemplo, Boda — «Boda de Luis y Ana»)." %}{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% include "_pagination.html" %}
+</section>
+{% endblock %}

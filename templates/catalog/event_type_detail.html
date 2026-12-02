@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% load i18n catalog_tags %}
 {% block title %}{{ event_type }}{% endblock %}
 {% block content %}
-{% url 'gallery' as gallery_url %}{% translate "Volver a la galería" as back_label %}
+{% url 'events' as gallery_url %}{% translate "Volver a Eventos" as back_label %}
 {% include "_page_title.html" with back_url=gallery_url back_label=back_label title=event_type %}
 <p class="muted event-facts">{% icon "event" %}{% if year_from %} {% if year_from == year_to %}{{ year_from }}{% else %}{{ year_from }}–{{ year_to }}{% endif %} ·{% endif %} {% blocktranslate count counter=photo_count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</p>
 <section class="stack event-videos" aria-labelledby="videos-title">

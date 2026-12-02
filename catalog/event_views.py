@@ -1,9 +1,37 @@
 """Event page: the photos of one event (accepted type + description) and its videos."""
 
+from django.core.paginator import Paginator
 from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 
 from catalog.models import EventType
+
+EVENTS_PER_PAGE = 60
+
+
+def events(request):
+    """«Eventos»: every event and event type, to reach their pages and videos."""
+    from catalog.services import events as events_service
+
+    query = request.GET.get("q", "").strip()
+    type_id = request.GET.get("type", "")
+    chosen_type = EventType.objects.filter(pk=type_id).first() if type_id.isdigit() else None
+    all_events, all_types = events_service.collect()
+    rows = events_service.filter_events(all_events, query, chosen_type)
+    types = events_service.filter_types(all_types, query)
+    return render(
+        request,
+        "catalog/events.html",
+        {
+            "page": Paginator(rows, EVENTS_PER_PAGE).get_page(request.GET.get("page")),
+            "types": types,
+            "type_chips": [row.event_type for row in all_types if row.event_count],
+            "chosen_type": chosen_type,
+            "query": query,
+            "has_events": bool(all_events),
+            "params": request.GET,
+        },
+    )
 
 
 def event_detail(request, type_pk):

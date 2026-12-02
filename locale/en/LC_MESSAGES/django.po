@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 14:10+0100\n"
+"POT-Creation-Date: 2026-12-02 15:10+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -106,7 +106,8 @@ msgstr "There must be at least one active superadmin."
 msgid "Catalogación"
 msgstr "Cataloging"
 
-#: accounts/services/audit_catalog.py:21 templates/catalog/event_detail.html:15
+#: accounts/services/audit_catalog.py:21 templates/catalog/_gallery_tabs.html:3
+#: templates/catalog/event_detail.html:15
 #: templates/catalog/event_type_detail.html:15
 #: templates/catalog/person_detail.html:90
 msgid "Fotos"
@@ -429,8 +430,8 @@ msgid "Propuesta"
 msgstr "Proposed"
 
 #: accounts/services/audit_catalog.py:105
-#: templates/catalog/_person_sheets.html:92 templates/catalog/gallery.html:11
-#: templates/catalog/gallery.html:55 videos/models.py:12
+#: templates/catalog/_person_sheets.html:92 templates/catalog/gallery.html:12
+#: templates/catalog/gallery.html:56 videos/models.py:12
 msgid "Persona"
 msgstr "Person"
 
@@ -453,7 +454,7 @@ msgstr "Event type"
 #: templates/catalog/_batch_sheet.html:68
 #: templates/catalog/_photo_facts.html:20
 #: templates/catalog/_photo_workspace.html:272
-#: templates/catalog/gallery.html:17 templates/catalog/gallery.html:55
+#: templates/catalog/gallery.html:18 templates/catalog/gallery.html:56
 msgid "Ubicación"
 msgstr "Location"
 
@@ -757,8 +758,8 @@ msgstr "Exact date"
 msgid "Año"
 msgstr "Year"
 
-#: catalog/models.py:81 templates/catalog/gallery.html:20
-#: templates/catalog/gallery.html:55
+#: catalog/models.py:81 templates/catalog/gallery.html:21
+#: templates/catalog/gallery.html:56
 msgid "Década"
 msgstr "Decade"
 
@@ -890,7 +891,7 @@ msgstr "Face identity"
 #: templates/catalog/_batch_sheet.html:22
 #: templates/catalog/_photo_facts.html:18
 #: templates/catalog/_photo_workspace.html:206
-#: templates/catalog/gallery.html:14 templates/catalog/gallery.html:55
+#: templates/catalog/gallery.html:15 templates/catalog/gallery.html:56
 #: videos/models.py:13
 msgid "Evento"
 msgstr "Event"
@@ -2252,7 +2253,7 @@ msgid "Volver a Usuarios"
 msgstr "Back to Users"
 
 #: templates/accounts/audit.html:7 templates/catalog/_proposal_activity.html:2
-#: templates/catalog/gallery.html:6 templates/catalog/tree.html:31
+#: templates/catalog/gallery.html:7 templates/catalog/tree.html:31
 msgid "Filtros"
 msgstr "Filters"
 
@@ -2262,7 +2263,7 @@ msgid "Periodo"
 msgstr "Period"
 
 #: templates/accounts/audit.html:19 templates/catalog/_proposal_activity.html:9
-#: templates/catalog/gallery.html:25
+#: templates/catalog/gallery.html:26
 msgid "Borrar filtros"
 msgstr "Clear filters"
 
@@ -2391,7 +2392,8 @@ msgstr "No records match these filters."
 
 #: templates/accounts/audit.html:105 templates/accounts/audit.html:118
 #: templates/catalog/_proposal_activity.html:31
-#: templates/catalog/gallery.html:54 videos/views.py:266 videos/views.py:272
+#: templates/catalog/events.html:37 templates/catalog/gallery.html:55
+#: videos/views.py:266 videos/views.py:272
 msgid "Todos"
 msgstr "All"
 
@@ -2624,7 +2626,8 @@ msgstr "Search by username or name"
 #: templates/accounts/user_list.html:12 templates/catalog/_filter_sheet.html:8
 #: templates/catalog/_person_sheet.html:17
 #: templates/catalog/admin/location_form.html:22
-#: templates/catalog/persons.html:15 templates/catalog/tree.html:16
+#: templates/catalog/events.html:10 templates/catalog/persons.html:15
+#: templates/catalog/tree.html:16
 msgid "Buscar"
 msgstr "Search"
 
@@ -2950,6 +2953,16 @@ msgid ""
 "Pulsar una sugerencia crea una propuesta con tu voto; la deciden los votos."
 msgstr "Tapping a suggestion creates a proposal with your vote; votes decide."
 
+#: templates/catalog/_gallery_tabs.html:2
+msgid "Fotos o eventos"
+msgstr "Photos or events"
+
+#: templates/catalog/_gallery_tabs.html:4 templates/catalog/events.html:2
+#: templates/catalog/events.html:4 templates/catalog/events.html:34
+#: templates/videos/admin.html:25 videos/views.py:268
+msgid "Eventos"
+msgstr "Events"
+
 #: templates/catalog/_justified_item.html:12
 msgid "Pendiente de mi voto"
 msgstr "Waiting for my vote"
@@ -3171,7 +3184,7 @@ msgstr "Previous photo"
 
 #: templates/catalog/_photo_workspace.html:76
 #: templates/catalog/_photo_workspace.html:119
-#: templates/catalog/gallery.html:72
+#: templates/catalog/gallery.html:73
 msgid "Compartir ahora"
 msgstr "Share now"
 
@@ -3180,7 +3193,7 @@ msgstr "Share now"
 msgid "Compartir o descargar la foto"
 msgstr "Share or download the photo"
 
-#: templates/catalog/_photo_workspace.html:77 templates/catalog/gallery.html:75
+#: templates/catalog/_photo_workspace.html:77 templates/catalog/gallery.html:76
 msgid "Compartir"
 msgstr "Share"
 
@@ -3510,7 +3523,7 @@ msgstr "Reject (admin)"
 
 #: templates/catalog/_proposal_activity.html:4
 #: templates/catalog/_proposal_activity.html:31
-#: templates/catalog/gallery.html:8 templates/catalog/gallery.html:54
+#: templates/catalog/gallery.html:9 templates/catalog/gallery.html:55
 #: templates/catalog/questions.html:11
 msgid "Estado"
 msgstr "Status"
@@ -3700,7 +3713,8 @@ msgstr "By %(user)s"
 #: templates/catalog/admin/location_form.html:11
 #: templates/catalog/admin/locations.html:19
 #: templates/catalog/event_detail.html:6
-#: templates/catalog/event_type_detail.html:6 templates/catalog/gallery.html:29
+#: templates/catalog/event_type_detail.html:6 templates/catalog/events.html:23
+#: templates/catalog/events.html:52 templates/catalog/gallery.html:30
 #: templates/catalog/person_detail.html:58 templates/catalog/persons.html:27
 #, python-format
 msgid "%(counter)s foto"
@@ -3757,7 +3771,7 @@ msgstr "Back to Event types"
 
 #: templates/catalog/admin/event_types.html:2
 #: templates/catalog/admin/event_types.html:4
-#: templates/catalog/admin/home.html:8
+#: templates/catalog/admin/home.html:8 templates/catalog/events.html:15
 msgid "Tipos de evento"
 msgstr "Event types"
 
@@ -4059,7 +4073,7 @@ msgstr ""
 msgid "Filtro"
 msgstr "Filter"
 
-#: templates/catalog/admin/locations.html:9 templates/catalog/gallery.html:54
+#: templates/catalog/admin/locations.html:9 templates/catalog/gallery.html:55
 #: templates/catalog/questions.html:8 templates/catalog/tree.html:71
 msgid "Todas"
 msgstr "All"
@@ -4292,8 +4306,8 @@ msgstr "Save crop"
 
 #: templates/catalog/event_detail.html:4
 #: templates/catalog/event_type_detail.html:4
-msgid "Volver a la galería"
-msgstr "Back to the gallery"
+msgid "Volver a Eventos"
+msgstr "Back to Events"
 
 #: templates/catalog/event_detail.html:10
 #: templates/catalog/event_type_detail.html:10
@@ -4326,59 +4340,81 @@ msgstr "No photos."
 msgid "Ver todas las fotos (%(total)s)"
 msgstr "See all photos (%(total)s)"
 
-#: templates/catalog/gallery.html:23
+#: templates/catalog/events.html:8 templates/catalog/events.html:9
+msgid "Buscar eventos"
+msgstr "Search events"
+
+#: templates/catalog/events.html:25 templates/catalog/events.html:47
+msgid "Con vídeo"
+msgstr "With video"
+
+#: templates/catalog/events.html:36
+msgid "Filtrar por tipo"
+msgstr "Filter by type"
+
+#: templates/catalog/events.html:57
+msgid "Ningún evento coincide con la búsqueda."
+msgstr "No event matches the search."
+
+#: templates/catalog/events.html:57
+msgid ""
+"Todavía no hay eventos. Un evento aparece cuando sus fotos tienen aceptados "
+"un tipo y una descripción (por ejemplo, Boda — «Boda de Luis y Ana»)."
+msgstr "There are no events yet. An event appears when its photos have an accepted type and description (for example, Wedding — “Luis and Ana's wedding”)."
+
+#: templates/catalog/gallery.html:24
 msgid "Pendientes de mi voto"
 msgstr "Waiting for my vote"
 
-#: templates/catalog/gallery.html:26
+#: templates/catalog/gallery.html:27
 msgid "Seleccionar"
 msgstr "Select"
 
-#: templates/catalog/gallery.html:40
+#: templates/catalog/gallery.html:41
 msgid "No hay fotos con estos filtros."
 msgstr "No photos match these filters."
 
-#: templates/catalog/gallery.html:44
+#: templates/catalog/gallery.html:45
 msgid "Saltar a un año"
 msgstr "Jump to a year"
 
-#: templates/catalog/gallery.html:69
+#: templates/catalog/gallery.html:70
 msgid "1 seleccionada"
 msgstr "1 selected"
 
-#: templates/catalog/gallery.html:69
+#: templates/catalog/gallery.html:70
 #, python-format
 msgid "%%s seleccionadas"
 msgstr "%%s selected"
 
-#: templates/catalog/gallery.html:70
+#: templates/catalog/gallery.html:71
 #, python-format
 msgid "Máximo %(batch_max)s fotos a la vez"
 msgstr "At most %(batch_max)s photos at a time"
 
-#: templates/catalog/gallery.html:70
+#: templates/catalog/gallery.html:71
 #, python-format
 msgid "Máximo %(share_max)s fotos a la vez"
 msgstr "Up to %(share_max)s photos at a time"
 
-#: templates/catalog/gallery.html:71
+#: templates/catalog/gallery.html:72
 #, python-format
 msgid "compartir: máximo %(share_max)s"
 msgstr "sharing: at most %(share_max)s"
 
-#: templates/catalog/gallery.html:73
+#: templates/catalog/gallery.html:74
 msgid "Cancelar selección"
 msgstr "Cancel selection"
 
-#: templates/catalog/gallery.html:76 templates/videos/_status.html:61
+#: templates/catalog/gallery.html:77 templates/videos/_status.html:61
 msgid "Descargar"
 msgstr "Download"
 
-#: templates/catalog/gallery.html:78
+#: templates/catalog/gallery.html:79
 msgid "Etiquetar"
 msgstr "Tag"
 
-#: templates/catalog/gallery.html:86 templates/catalog/home.html:68
+#: templates/catalog/gallery.html:87 templates/catalog/home.html:68
 #: templates/scanner/upload.html:36
 msgid "Subir"
 msgstr "Upload"
@@ -5509,10 +5545,6 @@ msgid ""
 msgstr ""
 "Every night (%(window)s) up to %(count)s videos are made of the collections "
 "with the most new photos."
-
-#: templates/videos/admin.html:25 videos/views.py:268
-msgid "Eventos"
-msgstr "Events"
 
 #: templates/videos/admin.html:26
 msgid "Temáticas (tipos de evento)"

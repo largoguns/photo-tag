@@ -1450,3 +1450,24 @@ body.nav-hidden .video-submit { bottom: calc(var(--nav-gap) + env(safe-area-inse
 @media (min-width: 840px) {
   .video-admin { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
+
+/* ---------------------------------------------------------- Events -- */
+.gallery-tabs { margin-bottom: .75rem; }
+.event-type-strip { list-style: none; margin: 0; padding: 2px 0 .5rem; display: flex; gap: .75rem; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.event-type-strip > li { flex: 0 0 auto; width: 11rem; }
+.event-type-card, .event-card { position: relative; display: flex; flex-direction: column; gap: .4rem; height: 100%; color: inherit; text-decoration: none; border-radius: 12px; background: var(--md-surface-container-low); border: 1px solid var(--md-outline-variant); overflow: hidden; }
+.event-type-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.event-card-text { display: flex; flex-direction: column; min-width: 0; padding: 0 .6rem .6rem; }
+.event-card-text strong, .event-card-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Event names wrap to two lines before being cut: they are long («Boda de Luis y Ana»). */
+.event-card-text .event-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
+.event-video-badge { position: absolute; top: .4rem; left: .4rem; display: inline-flex; align-items: center; gap: .25rem; }
+.event-video-badge .icon { width: 14px; height: 14px; }
+.event-type-chips { list-style: none; padding: 0; margin: 0; }
+.event-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.event-cover { position: relative; display: block; aspect-ratio: 4 / 3; background: var(--md-surface-container-high); }
+.event-cover img { width: 100%; height: 100%; object-fit: cover; }
+.event-card:hover, .event-type-card:hover { border-color: var(--md-outline); }
+@media (min-width: 600px) {
+  .event-grid { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .75rem; }
+}
