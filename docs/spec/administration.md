@@ -1,0 +1,13 @@
+# Administración: cola de revisión y auditoría
+
+## Cola de revisión
+
+El administrador ve los escaneos con `needs_review` junto a sus recortes y puede marcarlos como correctos o descartar recortes erróneos. Un recorte concreto se corrige con el editor de recorte ([ajuste manual del recorte](scanner.md#ajuste-manual-del-recorte)); para rehacer todo el escaneo, el botón «Reprocesar» (o `process_scans --force`).
+
+**Borrar** (solo administradores, con confirmación): una foto (desde la cola o la vista de foto) o un escaneo entero con todas sus fotos (cola o panel «Escaneo de origen»). Se eliminan caras, propuestas, votos y las personas, tipos de evento o ubicaciones provisionales que solo existían por ellas. Si la foto se exportó, se borran también su JPG y su `.xmp` de la exportación, para que Immich la retire. Al borrar un escaneo su original se aparta en `scans/deleted/` (nunca se borra), y ese fichero o un reescaneo se pueden volver a procesar. La web solo cambia la base de datos; los ficheros los limpia el `worker` desde una cola (`FileCleanup`). Todo queda en la auditoría.
+
+## Auditoría
+
+Toda creación de propuesta (también de relación, [árbol genealógico](family-tree.md)), voto, decisión de administrador, fusión de personas y acción de gestión de usuarios queda registrada con usuario y fecha (tabla `AuditLog`).
+
+**Pantalla «Auditoría»** (`/accounts/audit/`, solo superadmin; enlazada desde Usuarios con un botón «Actividad» por usuario, desde la ficha de cada usuario y desde Administración): línea de tiempo de todo lo registrado, filtrable con chips por **usuario**, **evento** (uno concreto o una categoría entera: Catalogación, Fotos, Escaneos y subidas, Personas, Usuarios y accesos, Avisos, Administración) y **periodo** (hoy, 7 días, 30 días, este año). Cada entrada muestra un texto legible, un enlace al objeto si sigue existiendo (o su nombre con «ya no existe») y sus detalles. Incluye los inicios de sesión y los intentos fallidos registrados por django-axes (`AXES_ENABLE_ACCESS_FAILURE_LOG`). Filtrando por un usuario aparece su resumen (propuestas por estado, votos a favor y en contra, subidas, escaneos, acciones e inicios de sesión) y las pestañas Historial, Propuestas y Votos. Toda acción que se registre en el código debe tener su etiqueta en el catálogo de eventos (lo comprueba un test).

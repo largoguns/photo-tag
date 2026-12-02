@@ -1,0 +1,136 @@
+# PhotoTag — Especificación técnica
+
+> Documento de especificación para implementación por un agente de IA.
+> Idioma de la interfaz: español (principal) e inglés (ver [diseño responsive](ui.md)). Idioma del código, identificadores, commits y comentarios: inglés.
+> Este documento define **qué** construir. La forma de trabajar (comandos, convenciones y commits) está en `AGENTS.md`.
+> Repositorio: `phototag` (GitHub, privado).
+
+La especificación está dividida por capacidad: este índice recoge lo común a todo el proyecto y cada fichero describe una funcionalidad. Para una tarea basta con leer este índice y los ficheros que toque; las referencias entre ficheros son enlaces.
+
+## Índice
+
+| Fichero | App | Contenido |
+|---|---|---|
+| [scanner.md](scanner.md) | `scanner` | Entrada y subidas, recorte de escaneos, orientación, duplicados, detección de caras, casos dudosos, `process_scans`, sugerencias de identidad (SFace), editor de recorte y perspectiva, huella de escena y rasgos de la copia |
+| [accounts.md](accounts.md) | `accounts` | Autenticación, contraseña genérica, roles, superadmin y gestión de usuarios |
+| [ui.md](ui.md) | — | Diseño responsive, Material 3, navegación, zoom, temas, idiomas, PWA, mensajes y confirmaciones |
+| [data-model.md](data-model.md) | `catalog` | Entidades y campos, tipos de propuesta y personas provisionales |
+| [voting.md](voting.md) | `catalog` | Reglas de votación, tipos de evento estándar, revisión del administrador de eventos y lugares, ubicaciones nuevas y foto catalogada |
+| [screens.md](screens.md) | `catalog` | Pantallas: Inicio, Galería (filtros, carga por bloques, búsqueda laxa, nombres, subir, etiquetar en lote, compartir, escanear, girar), vista de foto, Personas, Mi perfil y Administración |
+| [administration.md](administration.md) | `catalog`, `accounts` | Cola de revisión, borrado de fotos y escaneos, auditoría |
+| [notifications.md](notifications.md) | `notifications` | Avisos Web Push: tipos, resumen agrupado, horas de silencio, escaneos terminados |
+| [gamification.md](gamification.md) | `gamification` | Puntos, niveles, logros, retos, cinturón y ranking |
+| [quiz.md](quiz.md) | `gamification` | Quiz familiar: tipos, contrarreloj, flujo, puntos y logros |
+| [people.md](people.md) | `catalog` | «Soy yo», honorífico y apodos (con emojis), mascotas |
+| [family-tree.md](family-tree.md) | `catalog` | Relaciones, reciprocidad, votación, validaciones, deducciones, ficha y pantalla del árbol |
+| [map.md](map.md) | `catalog` | Situar ubicaciones (Nominatim) y pantalla Mapa (Leaflet) |
+| [questions.md](questions.md) | `catalog` | Preguntas sobre las fotos, respuestas, bandeja y avisos |
+| [photo-suggestions.md](photo-suggestions.md) | `catalog` | Sugerencias de evento, fecha y ubicación por fotos parecidas, también en lote |
+| [videos.md](videos.md) | `videos` | Vídeos de recuerdos: selección, estilos, generación, música de Navidrome e interfaz (numeración propia) |
+| [exporter.md](exporter.md) | `exporter` | Exportación a Immich con XMP |
+| [security.md](security.md) | — | Exposición pública con Tailscale Funnel, redes, login y secretos |
+| [deploy.md](deploy.md) | — | Volúmenes, variables de entorno y requisitos del stack (la guía paso a paso está en [docs/deployment.md](../deployment.md)) |
+| [quality.md](quality.md) | — | Tests obligatorios y criterios de aceptación |
+
+## Contexto y objetivo
+
+Se dispone de cientos de escaneos A4 de fotografías familiares en papel. Cada escaneo contiene entre 3 y 4 fotografías colocadas sobre el cristal del escáner.
+
+PhotoTag es **una única aplicación** (all-in-one) que:
+
+1. Separa automáticamente cada escaneo en fotografías individuales y detecta las caras de cada una.
+2. Ofrece una web multiusuario donde varios familiares identifican **quién sale** en cada foto y **de qué evento es** (cumpleaños, boda, comunión, Navidad…), mediante un sistema de **propuestas y votaciones**.
+3. Exporta las fotos con la catalogación consensuada como metadatos estándar (XMP) para que **Immich** las importe ya con las caras etiquetadas.
+
+## Arquitectura general
+
+Un único proyecto Django y una única imagen Docker. La aplicación se organiza en apps internas de Django:
+
+| App Django | Responsabilidad |
+|---|---|
+| `scanner` | Recorte de escaneos y detección de caras |
+| `catalog` | Fotos, caras, personas, eventos, propuestas y votaciones |
+| `accounts` | Gestión de usuarios, roles y autenticación |
+| `exporter` | Generación de XMP y exportación para Immich |
+
+```
+ /data/scans/inbox ──► [worker: scanner] ──► /data/photos + BD
+                                                   │
+ Internet ─► Tailscale Funnel ─► [tailscale] ─► [web] ◄┴► [db: PostgreSQL]
+                                                   │
+                              [worker: exporter] ──► /data/export ──► Immich (biblioteca externa)
+```
+
+Servicios del stack (Docker Compose, desplegado con Portainer en el NAS):
+
+| Servicio | Imagen | Función |
+|---|---|---|
+| `web` | `phototag` (propia) | Servidor web (Gunicorn) |
+| `worker` | `phototag` (misma imagen) | Tareas en segundo plano: procesado de escaneos, miniaturas y exportación |
+| `db` | `postgres:16-alpine` | Base de datos |
+| `tailscale` | `tailscale/tailscale` | Expone `web` a internet por HTTPS con Tailscale Funnel |
+
+`web` y `worker` usan la misma imagen con distinto comando de arranque. Immich ya está desplegado en el NAS en otro stack y **no forma parte de este**; solo comparte el volumen `/data/export` en modo lectura.
+
+### Stack
+
+- Python 3.12, Django 5.x, HTMX, PostgreSQL 16.
+- Gunicorn + WhiteNoise para estáticos.
+- Pillow para miniaturas; `pyexiftool` (con `exiftool` instalado en la imagen) para escribir XMP.
+- Sin framework JS pesado. Solo JS mínimo propio para dibujar y seleccionar recuadros de cara.
+
+### Tareas en segundo plano
+
+Se ejecutan en el servicio `worker`. Basta con un planificador sencillo (por ejemplo, `django-q2` con PostgreSQL como broker, o APScheduler) para no añadir Redis al stack.
+
+## Estructura del repositorio
+
+```
+phototag/
+├── AGENTS.md            (forma de trabajar del agente: comandos, convenciones, commits)
+├── CLAUDE.md            (importa AGENTS.md para Claude Code)
+├── docs/
+│   ├── spec/            (esta especificación: README.md es el índice y hay un fichero por capacidad)
+│   └── deployment.md    (guía de despliegue)
+├── docker-compose.yml
+├── Dockerfile
+├── .env.example
+├── .gitignore           (excluye .env, data/ e imágenes salvo las de tests)
+├── README.md
+├── pyproject.toml
+├── manage.py
+├── models/face_detection_yunet_2023mar.onnx
+├── models/face_recognition_sface_2021dec.onnx
+├── models/mobilenetv2-7.onnx
+├── phototag/            (settings, urls, wsgi)
+├── accounts/
+├── catalog/
+├── scanner/
+├── exporter/
+├── templates/
+├── static/
+└── tests/
+```
+
+## Fuera de alcance
+
+Versión inicial:
+
+- Login federado (OAuth, SSO).
+- Asignación automática de identidades sin votación (las [sugerencias de identidad](scanner.md#sugerencias-de-identidad) siempre pasan por propuesta y votos).
+- Sincronización inversa desde Immich.
+- Comentarios o chat en las fotos.
+- Notificaciones por email.
+- Exportar las relaciones entre personas a Immich (XMP no tiene un estándar para ellas).
+
+## Plan de implementación sugerido
+
+1. Esqueleto del proyecto, Dockerfile, `docker-compose.yml`, `AGENTS.md` y tests.
+2. App `scanner` completa con tests.
+3. App `accounts`: superadmin, gestión de usuarios, login y cambio obligatorio de contraseña.
+4. Modelos de `catalog` y galería en solo lectura, con la maquetación responsive base.
+5. Vista de foto con propuestas y votaciones.
+6. Administración (umbrales, revisión, fusión de personas).
+7. App `exporter` y prueba con Immich.
+8. Copias de seguridad y README de despliegue en Portainer con Tailscale Funnel.
+9. [Árbol genealógico y relaciones](family-tree.md), en subfases: modelos y servicios con tests; sección de la ficha y votación; árbol familiar; red de relaciones; integración con Inicio, avisos y gamificación.

@@ -1,4 +1,4 @@
-"""Colour homogenisation of the source images (docs/videos.md, 7.1).
+"""Colour homogenisation of the source images (docs/spec/videos.md, 7.1).
 
 Styles fit a Grader on all the images of a video and apply it to each one before
 compositing, so the correction is stable over time (no flicker within a photo).

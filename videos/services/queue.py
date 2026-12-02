@@ -1,4 +1,4 @@
-"""Video job queue (docs/videos.md, 8.2).
+"""Video job queue (docs/spec/videos.md, 8.2).
 
 A single video job runs at a time in the whole system: the worker polls run_next()
 from one scheduler job with max_instances=1, and claim_next() refuses to start one

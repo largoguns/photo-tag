@@ -1,4 +1,4 @@
-"""Scoring, duplicates and variety for the photo sources (docs/videos.md, 4.5)."""
+"""Scoring, duplicates and variety for the photo sources (docs/spec/videos.md, 4.5)."""
 
 from django.conf import settings
 

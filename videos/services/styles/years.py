@@ -1,4 +1,4 @@
-"""«Paso de los años»: a person's aligned faces with crossfades (docs/videos.md, 6.1)."""
+"""«Paso de los años»: a person's aligned faces with crossfades (docs/spec/videos.md, 6.1)."""
 
 from collections import OrderedDict
 

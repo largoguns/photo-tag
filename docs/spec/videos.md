@@ -1,7 +1,7 @@
 # PhotoTag — Vídeos de recuerdos
 
 > Especificación de funcionalidad para implementación por un agente de IA.
-> Complementa a `docs/specification.md` y a `docs/storage-federation.md`.
+> Complementa al resto de la especificación ([índice](README.md)) y a `docs/storage-federation.md`.
 > La forma de trabajar (comandos, convenciones, commits) está en `AGENTS.md`.
 > Las adaptaciones a lo que existe hoy en el repositorio están en la sección 18, que manda sobre el resto en caso de conflicto.
 
@@ -273,7 +273,7 @@ Incluyen el título del vídeo, el rango de años, «Creado con PhotoTag» y, si
 - Envío a Chromecast, si esa funcionalidad está disponible, con la misma URL prefirmada.
 - Borrado: el creador de un vídeo manual o un administrador; los automáticos, solo un administrador.
 - Administración: estado de la cola, historial de tareas, configuración de la generación automática y espacio ocupado por vídeos.
-- Diseño responsive según la especificación general.
+- Diseño responsive según la especificación general ([diseño responsive](ui.md)).
 
 ## 12. Variables de entorno
 

@@ -1,4 +1,4 @@
-"""Face alignment and highlighting for the person styles (docs/videos.md, section 5).
+"""Face alignment and highlighting for the person styles (docs/spec/videos.md, section 5).
 
 Landmarks are YuNet's 5 points stored in Face.landmarks, in photo pixels and in this
 order: eye on the left of the image, eye on the right, nose tip, mouth corner on the
@@ -24,7 +24,7 @@ _REFERENCE = np.array(
 )
 EYE_HEIGHT = 0.38  # eyes at 38 % of the canvas height...
 # ...and VIDEO_FACE_EYE_DISTANCE of its width apart. The spec's 28 % (5.1) filled the
-# frame with the face; 18 % shows the head and shoulders (docs/videos.md, section 18).
+# frame with the face; 18 % shows the head and shoulders (docs/spec/videos.md, section 18).
 MAX_EYE_ROLL_DEGREES = 30.0
 
 # Highlight (5.2): soft ellipse around the face; the rest slightly blurred and darkened.

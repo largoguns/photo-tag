@@ -1,4 +1,4 @@
-"""Turn a validated video request from the web into a queued job (docs/videos.md, 3.1)."""
+"""Turn a validated video request from the web into a queued job (docs/spec/videos.md, 3.1)."""
 
 from django.conf import settings
 from django.utils.text import slugify

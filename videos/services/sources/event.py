@@ -1,7 +1,7 @@
-"""Photos of one event (docs/videos.md, 4.2).
+"""Photos of one event (docs/spec/videos.md, 4.2).
 
 An event is the accepted event type plus the accepted free description of its photos
-(«Boda» + «Boda de Luis y Ana»); there is no Event entity (docs/videos.md, section 18).
+(«Boda» + «Boda de Luis y Ana»); there is no Event entity (docs/spec/videos.md, section 18).
 """
 
 from collections import Counter

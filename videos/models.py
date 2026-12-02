@@ -1,4 +1,4 @@
-"""Memory videos (docs/videos.md): a VideoJob is both the background task and its video."""
+"""Memory videos (docs/spec/videos.md): a VideoJob is both the background task and its video."""
 
 from django.conf import settings
 from django.db import models
@@ -33,7 +33,7 @@ class VideoJob(models.Model):
     ACTIVE_STATUSES = (Status.QUEUED, Status.RUNNING)
 
     # Source. An event is the accepted event type + free description of its photos
-    # (there is no Event entity; see docs/videos.md, section 18).
+    # (there is no Event entity; see docs/spec/videos.md, section 18).
     source_type = models.CharField(_("fuente"), max_length=20, choices=SourceType.choices)
     person = models.ForeignKey(
         "catalog.Person", null=True, blank=True, on_delete=models.CASCADE, related_name="videos"
@@ -79,7 +79,7 @@ class VideoJob(models.Model):
     video_size = models.PositiveBigIntegerField(default=0)
     thumbnail_key = models.CharField(max_length=255, blank=True)
     # Song used (id, title, artist, licence) or null; and a notice about the result, e.g.
-    # «Navidrome did not answer: the video has no music» (docs/videos.md, 10.5).
+    # «Navidrome did not answer: the video has no music» (docs/spec/videos.md, 10.5).
     music = models.JSONField(null=True, blank=True)
     notice = models.CharField(max_length=255, blank=True)
 

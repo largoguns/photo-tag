@@ -1,4 +1,4 @@
-"""Videos shown on the page of their source (docs/videos.md, section 11)."""
+"""Videos shown on the page of their source (docs/spec/videos.md, section 11)."""
 
 from django.db.models.functions import Trim
 

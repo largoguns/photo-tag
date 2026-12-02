@@ -1,4 +1,4 @@
-"""Faces of one person over the years (docs/videos.md, 4.1).
+"""Faces of one person over the years (docs/spec/videos.md, 4.1).
 
 Uses only accepted data: faces whose accepted person is this one, in photos with an
 accepted date. Landmarks and sharpness come from Face (computed by the worker).

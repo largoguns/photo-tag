@@ -1,4 +1,4 @@
-"""Render one video job in the worker (docs/videos.md, 8.2–8.4).
+"""Render one video job in the worker (docs/spec/videos.md, 8.2–8.4).
 
 Everything happens in a local temporary folder that is removed when the job ends,
 successfully or not; only the finished MP4 and its thumbnail reach the videos storage.

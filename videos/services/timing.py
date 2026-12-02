@@ -1,4 +1,4 @@
-"""«Ajustar a la música»: how long each element is shown (docs/videos.md, 10.3).
+"""«Ajustar a la música»: how long each element is shown (docs/spec/videos.md, 10.3).
 
 A video's length is linear in the time each element is shown (`hold`), so the hold
 that makes the video last as long as the song is solved directly, then kept within the

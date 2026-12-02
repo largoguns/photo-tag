@@ -2,7 +2,7 @@
 
 Local volume VIDEOS_DIR (worker read-write, web read-only), addressed by storage keys
 such as ``videos/<uuid>.mp4``. This module is the only one that knows about paths, so
-moving to a federated object storage only has to change it (docs/videos.md, section 18).
+moving to a federated object storage only has to change it (docs/spec/videos.md, section 18).
 """
 
 import os

@@ -1,4 +1,4 @@
-"""The music library of PhotoTag: playlists in Navidrome (docs/videos.md, 10.2).
+"""The music library of PhotoTag: playlists in Navidrome (docs/spec/videos.md, 10.2).
 
 - NAVIDROME_PLAYLIST («PhotoTag»): the general library.
 - «PhotoTag – <event type>» (or with «-»): music for that type of event.

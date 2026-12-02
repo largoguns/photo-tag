@@ -1,4 +1,4 @@
-"""H.264 encoding with ffmpeg (docs/videos.md, 8.3 and 10.3).
+"""H.264 encoding with ffmpeg (docs/spec/videos.md, 8.3 and 10.3).
 
 Frames are piped raw to ffmpeg instead of being written to disk as images: a 5-minute
 1080p video would otherwise need thousands of PNG files and several GB on the NAS.
