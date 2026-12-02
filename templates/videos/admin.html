@@ -1,0 +1,55 @@
+{% extends "base.html" %}{% load i18n catalog_tags video_tags %}
+{% block title %}{% translate "Vídeos" %}{% endblock %}
+{% block content %}
+{% url 'admin_home' as admin_url %}{% translate "Volver a Administración" as back_label %}{% translate "Vídeos" as page_title %}
+{% include "_page_title.html" with back_url=admin_url back_label=back_label title=page_title %}
+{% if suspended and auto_enabled %}
+<p class="message message-warning" role="alert">{% blocktranslate with percent=free_percent min=cleanup_percent %}El disco de los vídeos tiene solo un {{ percent }} % libre (mínimo {{ min }} %): los vídeos automáticos están en pausa. Borra vídeos para liberar espacio.{% endblocktranslate %}</p>
+{% endif %}
+<div class="video-admin">
+  <section class="card stack" aria-labelledby="video-space-title">
+    <h2 id="video-space-title">{% translate "Espacio" %}</h2>
+    <dl class="video-facts">
+      <div><dt>{% translate "Automáticos" %}</dt><dd>{{ auto_bytes|filesizeformat }} / {{ auto_limit|filesizeformat }}</dd></div>
+      <div><dt>{% translate "Manuales" %}</dt><dd>{{ manual_bytes|filesizeformat }}</dd></div>
+      {% if free_percent is not None %}<div><dt>{% translate "Libre en disco" %}</dt><dd>{{ free_percent }} %</dd></div>{% endif %}
+    </dl>
+    <p class="muted">{% translate "Si los automáticos llegan a su límite, se borra el menos visto (o el más antiguo). Los manuales nunca se borran solos." %}</p>
+  </section>
+  <section class="card stack" aria-labelledby="video-auto-title">
+    <h2 id="video-auto-title">{% translate "Vídeos automáticos" %}</h2>
+    {% if auto_enabled %}
+    <p class="muted">{% blocktranslate with window=auto_window count=auto_per_night %}Cada noche ({{ window }}) se generan hasta {{ count }} vídeos de las colecciones con más fotos nuevas.{% endblocktranslate %}</p>
+    <form method="post" class="stack">
+      {% csrf_token %}
+      <label class="checkbox"><input type="checkbox" name="auto_event" {% if video_settings.auto_event %}checked{% endif %}>{% translate "Eventos" %}</label>
+      <label class="checkbox"><input type="checkbox" name="auto_event_type" {% if video_settings.auto_event_type %}checked{% endif %}>{% translate "Temáticas (tipos de evento)" %}</label>
+      <label class="checkbox"><input type="checkbox" name="auto_person" {% if video_settings.auto_person %}checked{% endif %}>{% translate "Personas" %}</label>
+      <div><button type="submit" class="button primary">{% translate "Guardar" %}</button></div>
+    </form>
+    {% else %}
+    <p class="muted">{% blocktranslate %}Desactivados con <code>VIDEO_AUTO_ENABLED</code>.{% endblocktranslate %}</p>
+    {% endif %}
+  </section>
+  <section class="card stack video-admin-queue" aria-labelledby="video-queue-title">
+    <h2 id="video-queue-title">{% translate "Cola" %}</h2>
+    {% if not running and not waiting %}<p class="muted">{% translate "No hay vídeos preparándose." %}</p>{% endif %}
+    <ul class="list compact">
+      {% if running %}<li class="list-item"><a href="{% url 'video_detail' running.pk %}">{{ running.title }}</a> <span class="badge">{% translate "Generándose" %} · {{ running.progress }} %</span></li>{% endif %}
+      {% for job in waiting %}<li class="list-item"><a href="{% url 'video_detail' job.pk %}">{{ job.title }}</a> <span class="muted">{{ job.get_origin_display }}{% if job.requested_by %} · {{ job.requested_by }}{% endif %}</span></li>{% endfor %}
+    </ul>
+  </section>
+  <section class="card stack video-admin-history" aria-labelledby="video-history-title">
+    <h2 id="video-history-title">{% translate "Historial" %}</h2>
+    <ul class="list compact">
+      {% for job in history %}
+      <li class="list-item">
+        <a href="{% url 'video_detail' job.pk %}">{{ job.title }}</a>
+        <span class="badge{% if job.status == 'done' %} ok{% elif job.status == 'failed' %} off{% endif %}">{{ job.get_status_display }}</span>
+        <span class="muted">{{ job.get_origin_display }}{% if job.requested_by %} · {{ job.requested_by }}{% endif %} · {{ job.created_at|date:"SHORT_DATETIME_FORMAT" }}{% if job.video_size %} · {{ job.video_size|filesizeformat }}{% endif %}</span>
+      </li>
+      {% empty %}<li class="empty">{% translate "Todavía no se ha generado ningún vídeo." %}</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

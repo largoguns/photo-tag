@@ -10,13 +10,16 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
+from accounts.permissions import admin_required
+from accounts.services import audit
 from catalog.models import EventType, Face, Person
 from videos.forms import EventVideoForm, PersonVideoForm, parse_photo_picks, parse_picks
 from videos.http import ranged_file_response
-from videos.models import VideoJob
-from videos.services import creation, music, queue, storage
+from videos.models import VideoJob, VideoSettings
+from videos.services import auto, creation, freshness, listing, music, plays, queue, storage
 from videos.services.sources import event as event_source
 from videos.services.sources import person as person_source
 from videos.services.sources import theme as theme_source
@@ -237,7 +240,96 @@ def _detail_context(request, job):
 
 def video_detail(request, pk):
     job = _job(pk)
-    return render(request, "videos/detail.html", _detail_context(request, job))
+    if job.status == VideoJob.Status.DONE:
+        freshness.refresh(job)  # the notice does not wait for the night
+    context = {
+        **_detail_context(request, job),
+        "can_regenerate": job.stale and freshness.can_regenerate(request.user, job),
+    }
+    return render(request, "videos/detail.html", context)
+
+
+@require_POST
+def video_regenerate(request, pk):
+    """«Volver a generar» an outdated manual video with the same options (9.3)."""
+    job = _job(pk)
+    try:
+        again = freshness.regenerate(job, request.user)
+    except queue.VideoQueueError as exc:
+        messages.error(request, str(exc))
+        return redirect("video_detail", pk=job.pk)
+    messages.success(request, _("Vídeo en preparación. Puedes seguir usando la app."))
+    return redirect("video_detail", pk=again.pk)
+
+
+SOURCE_CHOICES = [
+    ("", gettext_lazy("Todos")),
+    ("person", gettext_lazy("Personas")),
+    ("event", gettext_lazy("Eventos")),
+    ("theme", gettext_lazy("Temáticas")),
+]
+ORIGIN_CHOICES = [
+    ("", gettext_lazy("Todos")),
+    (VideoJob.Origin.MANUAL, gettext_lazy("Manuales")),
+    (VideoJob.Origin.AUTO, gettext_lazy("Automáticos")),
+]
+
+
+def video_list(request):
+    """«Vídeos»: every video, filtered by source and origin (11)."""
+    source = request.GET.get("source", "")
+    origin = request.GET.get("origin", "")
+    return render(
+        request,
+        "videos/list.html",
+        {
+            "videos": listing.all_videos(request.user, source, origin),
+            "source": source,
+            "origin": origin,
+            "source_choices": SOURCE_CHOICES,
+            "origin_choices": ORIGIN_CHOICES,
+        },
+    )
+
+
+@admin_required
+def video_admin(request):
+    """Queue, history, automatic generation and space (11, 8.4, 9.2)."""
+    video_settings = VideoSettings.load()
+    if request.method == "POST":
+        for field in ("auto_person", "auto_event", "auto_event_type"):
+            setattr(video_settings, field, request.POST.get(field) == "on")
+        video_settings.save()
+        audit.log(
+            request.user,
+            "video.settings",
+            person=video_settings.auto_person,
+            event=video_settings.auto_event,
+            event_type=video_settings.auto_event_type,
+        )
+        messages.success(request, _("Ajustes de los vídeos automáticos guardados."))
+        return redirect("video_admin")
+    ratio = auto.free_ratio()
+    jobs = VideoJob.objects.select_related("requested_by")
+    return render(
+        request,
+        "videos/admin.html",
+        {
+            "video_settings": video_settings,
+            "waiting": list(queue.queued()),
+            "running": jobs.filter(status=VideoJob.Status.RUNNING).first(),
+            "history": list(jobs.exclude(status__in=VideoJob.ACTIVE_STATUSES)[:30]),
+            "auto_bytes": storage.used_bytes(VideoJob.Origin.AUTO),
+            "auto_limit": settings.VIDEO_AUTO_MAX_BYTES,
+            "manual_bytes": storage.used_bytes(VideoJob.Origin.MANUAL),
+            "free_percent": round(100 * ratio) if ratio is not None else None,
+            "suspended": auto.suspended(),
+            "auto_enabled": settings.VIDEO_AUTO_ENABLED,
+            "auto_window": settings.VIDEO_AUTO_WINDOW,
+            "auto_per_night": settings.VIDEO_AUTO_MAX_PER_NIGHT,
+            "cleanup_percent": round(100 * settings.VIDEO_CLEANUP_FREE_RATIO),
+        },
+    )
 
 
 def video_status(request, pk):
@@ -271,14 +363,19 @@ def _stored(job, key):
 
 def video_file(request, pk):
     job = _job(pk)
-    return ranged_file_response(request, _stored(job, job.video_key), "video/mp4")
+    path = _stored(job, job.video_key)
+    if plays.from_start(request, path.stat().st_size):
+        plays.register(job, request.user)
+    return ranged_file_response(request, path, "video/mp4")
 
 
 def video_download(request, pk):
     job = _job(pk)
+    path = _stored(job, job.video_key)
+    plays.register(job, request.user)
     return ranged_file_response(
         request,
-        _stored(job, job.video_key),
+        path,
         "video/mp4",
         filename=creation.download_name(job),
         attachment=True,

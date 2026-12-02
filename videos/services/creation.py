@@ -1,4 +1,4 @@
-"""Turn a validated video request from the web into a queued job (docs/videos.md, 3.1)."""
+"""Turn a validated video request from the web into a queued job (docs/spec/videos.md, 3.1)."""
 
 from django.conf import settings
 from django.utils.text import slugify
@@ -28,11 +28,17 @@ RENDER_OPTIONS = (
 )
 
 
-def create_person_video(user, person, options, picks=None):
+def _audit(user, job, **details):
+    if user is not None:
+        audit.log(user, "video.create", job, name=job.title, **details)
+
+
+def create_person_video(user, person, options, picks=None, **extra):
     """Queue a «Paso de los años» video of `person`.
 
     options: cleaned form data; picks: {year: face pk or None} chosen in the preview.
     Raises queue.VideoQueueError with a message for the user when it cannot be made.
+    extra: origin and replaces, for automatic and regenerated videos.
     """
     found = person_source.select(person, options)
     selection = found.selection(picks)
@@ -43,6 +49,7 @@ def create_person_video(user, person, options, picks=None):
         )
     job = queue.enqueue(
         user=user,
+        **extra,
         source_type=VideoJob.SourceType.PERSON,
         person=person,
         style=options.get("style") or VideoJob.Style.YEARS,
@@ -53,13 +60,11 @@ def create_person_video(user, person, options, picks=None):
         year_to=selection.year_to,
         source_fingerprint=found.fingerprint(),
     )
-    audit.log(
-        user, "video.create", job, name=job.title, person=person.pk, faces=len(selection.items)
-    )
+    _audit(user, job, person=person.pk, faces=len(selection.items))
     return job
 
 
-def create_event_video(user, event_type, description, options, picks=None):
+def create_event_video(user, event_type, description, options, picks=None, **extra):
     """Queue a Ken Burns video of an event; picks: photo pks ticked in the preview."""
     found = event_source.select(event_type, description)
     selection = found.selection(picks)
@@ -76,6 +81,7 @@ def create_event_video(user, event_type, description, options, picks=None):
         )
     job = queue.enqueue(
         user=user,
+        **extra,
         source_type=VideoJob.SourceType.EVENT,
         event_type=event_type,
         event_description=found.title,
@@ -87,11 +93,11 @@ def create_event_video(user, event_type, description, options, picks=None):
         year_to=selection.year_to,
         source_fingerprint=found.fingerprint(),
     )
-    audit.log(user, "video.create", job, name=job.title, event_type=event_type.pk, photos=count)
+    _audit(user, job, event_type=event_type.pk, photos=count)
     return job
 
 
-def create_theme_video(user, event_type, options, picks=None, person=None):
+def create_theme_video(user, event_type, options, picks=None, person=None, **extra):
     """Queue a Ken Burns video of an event type by chapters, optionally of one person."""
     found = theme_source.select(event_type, person)
     selection = found.selection(picks)
@@ -116,6 +122,7 @@ def create_theme_video(user, event_type, options, picks=None, person=None):
     )
     job = queue.enqueue(
         user=user,
+        **extra,
         source_type=source_type,
         event_type=event_type,
         person=person,
@@ -130,15 +137,7 @@ def create_theme_video(user, event_type, options, picks=None, person=None):
         year_to=selection.year_to,
         source_fingerprint=found.fingerprint(),
     )
-    audit.log(
-        user,
-        "video.create",
-        job,
-        name=job.title,
-        event_type=event_type.pk,
-        person=person.pk if person else None,
-        photos=count,
-    )
+    _audit(user, job, event_type=event_type.pk, person=person.pk if person else None, photos=count)
     return job
 
 

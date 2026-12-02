@@ -77,7 +77,8 @@ def test_caption_shows_the_year_and_optionally_the_event(carmen):
     assert years._caption(face, item, show_event=True) == "1975 · Boda de Luis y Ana"
     Photo.objects.filter(pk=face.photo_id).update(event_description="")
     face.refresh_from_db()
-    assert years._caption(face, item, show_event=True) == "1975 · Boda"
+    with translation.override("es"):
+        assert years._caption(face, item, show_event=True) == "1975 · Boda"
 
     decade_item = engine.Item(engine.FACE, face.pk, 1975, decade=1970)
     with translation.override("es"):

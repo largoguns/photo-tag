@@ -1,4 +1,4 @@
-"""The three interchangeable stages of the video engine (docs/videos.md, section 2).
+"""The three interchangeable stages of the video engine (docs/spec/videos.md, section 2).
 
 1. Selection: a Source turns a collection (person, event, theme...) into a Selection,
    an ordered list of Items (faces or photos), optionally grouped in chapters.

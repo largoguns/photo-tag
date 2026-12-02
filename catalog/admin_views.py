@@ -51,6 +51,12 @@ def honorifics(request):
     )
 
 
+def _videos_suspended():
+    from videos.services import auto
+
+    return settings.VIDEO_AUTO_ENABLED and auto.suspended()
+
+
 @admin_required
 def admin_home(request):
     return render(
@@ -67,6 +73,7 @@ def admin_home(request):
             "settings": CatalogSettings.load(),
             "recent_audit": audit_catalog.recent(15),
             "scanner_configured": bool(settings.SCANNER_URL),
+            "videos_suspended": _videos_suspended(),
         },
     )
 

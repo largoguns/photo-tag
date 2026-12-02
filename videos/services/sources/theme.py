@@ -1,4 +1,4 @@
-"""An event type over the years, by chapters (docs/videos.md, 4.3, 4.4 and 6.4).
+"""An event type over the years, by chapters (docs/spec/videos.md, 4.3, 4.4 and 6.4).
 
 Theme: every dated photo whose accepted event is of one type («Navidad»).
 Person + theme: the same, only with photos where the person's face is accepted; the

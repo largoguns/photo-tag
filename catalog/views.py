@@ -49,6 +49,8 @@ IMAGE_CACHE = "private, max-age=86400"
 
 
 def home(request):
+    from videos.services import listing
+
     photos = Photo.objects.visible()
     total = photos.count()
     cataloged = photos.filter(status=Photo.Status.CATALOGED).count()
@@ -70,6 +72,7 @@ def home(request):
             "pending_count": pending.count(),
             "pending": pending.order_by("created_at")[:10],
             "progress": progress,
+            "new_videos": listing.new_videos(request.user),
         },
     )
 

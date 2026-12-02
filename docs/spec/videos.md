@@ -1,7 +1,7 @@
 # PhotoTag — Vídeos de recuerdos
 
 > Especificación de funcionalidad para implementación por un agente de IA.
-> Complementa a `docs/specification.md` y a `docs/storage-federation.md`.
+> Complementa al resto de la especificación ([índice](README.md)) y a `docs/storage-federation.md`.
 > La forma de trabajar (comandos, convenciones, commits) está en `AGENTS.md`.
 > Las adaptaciones a lo que existe hoy en el repositorio están en la sección 18, que manda sobre el resto en caso de conflicto.
 
@@ -273,7 +273,7 @@ Incluyen el título del vídeo, el rango de años, «Creado con PhotoTag» y, si
 - Envío a Chromecast, si esa funcionalidad está disponible, con la misma URL prefirmada.
 - Borrado: el creador de un vídeo manual o un administrador; los automáticos, solo un administrador.
 - Administración: estado de la cola, historial de tareas, configuración de la generación automática y espacio ocupado por vídeos.
-- Diseño responsive según la especificación general.
+- Diseño responsive según la especificación general ([diseño responsive](ui.md)).
 
 ## 12. Variables de entorno
 
@@ -371,3 +371,6 @@ El repositorio no tiene todavía algunas piezas que este documento presupone. Mi
 - **Música** (10): el cliente de Subsonic usa la biblioteca estándar de Python (`urllib`), sin dependencias nuevas. Las playlists por tipo de evento se reconocen con raya o guion («PhotoTag – Navidad» o «PhotoTag - Navidad»), sin distinguir mayúsculas, y con el nombre del tipo en español o en inglés. La licencia de la música para compartir se lee con `ffprobe` de la etiqueta de comentario del fichero descargado. La previsualización de 15 s la pide `web` a Navidrome (`stream` en MP3 a 128 kbps) y reenvía solo esos segundos. La canción elegida y cualquier aviso («Navidrome no respondió: el vídeo se generó sin música») quedan en `VideoJob.music` y `VideoJob.notice`. `manage.py navidrome_check` comprueba la conexión.
 - **Ajustar a la música** (10.3): la duración del vídeo depende linealmente del tiempo de cada elemento, así que ese tiempo se despeja de la duración de la canción y se limita a 0,8–4 s (persona) o 2–6 s (Ken Burns) y a `VIDEO_MAX_DURATION_SECONDS`.
 - **Encuadre de las caras** (5.1): con los ojos separados un 28 % del ancho, la cara llenaba el fotograma y «Destacar la cara» apenas se notaba. Por defecto se separan un 18 % (cabeza y hombros), ajustable con `VIDEO_FACE_EYE_DISTANCE`. El destacado (5.2) protege una elipse que cubre la cabeza con el pelo y oscurece el resto un 40 % con un desenfoque ligero (uno fuerte arrastra la luz de la cara y deja un halo).
+- **Generación automática** (9): el `worker` comprueba cada 5 minutos; dentro de la ventana encola un vídeo automático solo si no hay otro automático en cola o generándose (así los manuales siguen pasando delante), y al salir de ella cancela el que siga en cola. Una vez por noche marca los vídeos desactualizados (`VideoJob.stale`); la página de un vídeo lo recalcula al abrirse. El automático que sustituye a otro desactualizado lo guarda en `VideoJob.replaces` y lo borra al terminar bien. La activación por tipo de fuente está en `VideoSettings` (Administración → Vídeos).
+- **Reproducciones** (11): se registran en el servidor cuando el navegador pide el vídeo desde el principio (o lo descarga), una vez por usuario y vídeo cada 30 minutos, en `VideoView`.
+- **Espacio** (8.4): sin almacenamiento federado, `VIDEO_CLEANUP_FREE_RATIO` se mide sobre el disco del volumen `/data/videos`; por debajo, los automáticos se pausan y Administración lo muestra. El tamaño de un automático se estima con el promedio de bytes por segundo de los vídeos ya generados; tras generarlo se vuelve a comprobar el límite.

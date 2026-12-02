@@ -9,7 +9,7 @@ YEAR_MIN, YEAR_MAX = 1850, 2100
 
 
 class MusicFields(forms.Form):
-    """«Música» and «Ajustar a la música» (docs/videos.md, 8.1 and 10.2)."""
+    """«Música» and «Ajustar a la música» (docs/spec/videos.md, 8.1 and 10.2)."""
 
     music = forms.CharField(label=_("Música"), required=False, initial="none")
     fit_to_music = forms.BooleanField(label=_("Ajustar a la música"), required=False, initial=True)
@@ -29,7 +29,7 @@ class MusicFields(forms.Form):
 
 
 class PersonVideoForm(MusicFields):
-    """Options of a person video (docs/videos.md, 8.1); only those already available."""
+    """Options of a person video (docs/spec/videos.md, 8.1); only those already available."""
 
     style = forms.ChoiceField(
         label=_("Estilo"),
@@ -89,7 +89,7 @@ class PersonVideoForm(MusicFields):
 
 
 class EventVideoForm(MusicFields):
-    """Options of an event video (docs/videos.md, 8.1); only those already available."""
+    """Options of an event video (docs/spec/videos.md, 8.1); only those already available."""
 
     style = forms.ChoiceField(
         label=_("Estilo"),

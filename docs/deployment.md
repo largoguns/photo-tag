@@ -266,6 +266,15 @@ Si tu impresora multifunción escanea por red con **eSCL/AirScan** (la HP DeskJe
 
 Los escaneos se guardan en PNG sin pérdida (unos 25–45 MB por A4 a 600 ppp) en `scans/processed`, como cualquier escaneo.
 
+## 7d. Vídeos automáticos
+
+Cada noche (por defecto de 02:00 a 06:00) el `worker` genera, uno a uno, hasta 3 vídeos de las colecciones con más fotos nuevas: eventos con 8 fotos o más, temáticas con fotos de 3 años o más y personas con caras de 5 años o más. Los que se quedan desactualizados se regeneran en otra noche. Aparecen en **Inicio → Vídeos nuevos**.
+
+- **Administración → Vídeos**: cola, historial, espacio y qué tipos de vídeo se generan solos.
+- Ocupan como mucho `VIDEO_AUTO_MAX_BYTES` (2 GB): para hacer sitio se borra el menos visto. Los vídeos hechos a mano nunca se borran solos.
+- Si el disco de `videos` baja del 10 % libre (`VIDEO_CLEANUP_FREE_RATIO`), se ponen en pausa y Administración lo avisa.
+- Variables: `VIDEO_AUTO_ENABLED`, `VIDEO_AUTO_WINDOW`, `VIDEO_AUTO_MAX_PER_NIGHT`, `VIDEO_AUTO_PERSON_MIN_YEARS`, `VIDEO_AUTO_MAX_BYTES`, `VIDEO_CLEANUP_FREE_RATIO`.
+
 ## 7c. Música de Navidrome para los vídeos
 
 Los vídeos de recuerdos pueden llevar música del **Navidrome** que ya tienes en el NAS (otro stack). PhotoTag solo lee: lista unas playlists y descarga la canción elegida a una carpeta temporal mientras genera el vídeo; nunca la guarda.

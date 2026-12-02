@@ -1,4 +1,4 @@
-"""Read-only Subsonic (OpenSubsonic) client for Navidrome (docs/videos.md, 10.1).
+"""Read-only Subsonic (OpenSubsonic) client for Navidrome (docs/spec/videos.md, 10.1).
 
 Token authentication on every request: u, s (a fresh random salt), t = md5(password +
 salt), v, c=phototag and f=json. Signed URLs carry the token, so they are never logged

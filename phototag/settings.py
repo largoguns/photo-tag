@@ -185,7 +185,7 @@ PHOTOS_DIR = DATA_DIR / "photos"
 THUMBS_DIR = PHOTOS_DIR / "thumbs"
 EXPORT_DIR = DATA_DIR / "export"
 BACKUPS_DIR = DATA_DIR / "backups"
-VIDEOS_DIR = DATA_DIR / "videos"  # memory videos and their thumbnails (docs/videos.md)
+VIDEOS_DIR = DATA_DIR / "videos"  # memory videos and their thumbnails (docs/spec/videos.md)
 
 # Scanner
 POLL_INTERVAL_SECONDS = int(env("POLL_INTERVAL_SECONDS", "60"))
@@ -250,7 +250,7 @@ EXIFTOOL_PATH = env("EXIFTOOL_PATH", "exiftool")
 EXPORT_INTERVAL_HOURS = int(env("EXPORT_INTERVAL_HOURS", "0"))
 EXPORT_REQUEST_POLL_SECONDS = int(env("EXPORT_REQUEST_POLL_SECONDS", "15"))
 
-# Memory videos (docs/videos.md). One job at a time, rendered by the worker with ffmpeg.
+# Memory videos (docs/spec/videos.md). One job at a time, rendered by the worker with ffmpeg.
 FFMPEG_PATH = env("FFMPEG_PATH", "ffmpeg")
 FFPROBE_PATH = env("FFPROBE_PATH", "ffprobe")
 VIDEO_POLL_SECONDS = int(env("VIDEO_POLL_SECONDS", "10"))
@@ -272,6 +272,14 @@ VIDEO_THEME_MIN_PER_CHAPTER = int(env("VIDEO_THEME_MIN_PER_CHAPTER", "1"))
 VIDEO_THEME_MAX_PER_CHAPTER = int(env("VIDEO_THEME_MAX_PER_CHAPTER", "5"))
 VIDEO_THEME_MAX_CHAPTERS = int(env("VIDEO_THEME_MAX_CHAPTERS", "30"))
 # Music from Navidrome (Subsonic API, read only). Without NAVIDROME_URL videos have no music.
+# Automatic videos (docs/spec/videos.md, 9): one at a time, at night, within a space limit.
+VIDEO_AUTO_ENABLED = env_bool("VIDEO_AUTO_ENABLED", True)
+VIDEO_AUTO_WINDOW = env("VIDEO_AUTO_WINDOW", "02:00-06:00")
+VIDEO_AUTO_MAX_PER_NIGHT = int(env("VIDEO_AUTO_MAX_PER_NIGHT", "3"))
+VIDEO_AUTO_PERSON_MIN_YEARS = int(env("VIDEO_AUTO_PERSON_MIN_YEARS", "5"))
+VIDEO_AUTO_MAX_BYTES = int(env("VIDEO_AUTO_MAX_BYTES", str(2 * 1024**3)))
+VIDEO_CLEANUP_FREE_RATIO = float(env("VIDEO_CLEANUP_FREE_RATIO", "0.10"))
+VIDEO_AUTO_POLL_SECONDS = 300
 NAVIDROME_URL = env("NAVIDROME_URL", "").rstrip("/")
 NAVIDROME_USER = env("NAVIDROME_USER", "")
 NAVIDROME_PASSWORD = env("NAVIDROME_PASSWORD", "")

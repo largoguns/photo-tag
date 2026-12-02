@@ -1,0 +1,56 @@
+# Despliegue
+
+## Volúmenes
+
+| Ruta en contenedor | Uso | Montado en |
+|---|---|---|
+| `/data/scans` | Escaneos (`inbox`, `processed`, `deleted`) | worker (rw); web solo `inbox` (rw, para las subidas) |
+| `/data/photos` | Recortes, miniaturas y vistas previas de los escaneos (`previews`) | web (ro), worker (rw) |
+| `/data/export` | Salida para Immich | worker (rw); Immich lo monta como biblioteca externa (ro) |
+| `/data/backups` | Copias de la BD | worker (rw) |
+| `pgdata` | Datos de PostgreSQL | db |
+
+Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PHOTOS_DIR`, `HOST_EXPORT_DIR`, `HOST_BACKUPS_DIR`).
+
+## Variables de entorno
+
+| Variable | Servicio | Ejemplo / defecto |
+|---|---|---|
+| `DJANGO_SECRET_KEY` | web, worker | — (obligatoria) |
+| `DJANGO_ALLOWED_HOSTS` | web | `phototag.tu-tailnet.ts.net` |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | web | `https://phototag.tu-tailnet.ts.net` |
+| `DATABASE_URL` | web, worker | `postgres://phototag:***@db:5432/phototag` |
+| `POSTGRES_PASSWORD` | db | — (obligatoria) |
+| `SUPERADMIN_USERNAME` | web | `admin` |
+| `SUPERADMIN_PASSWORD` | web | — (obligatoria en el primer arranque) |
+| `DEFAULT_USER_PASSWORD` | web | — (obligatoria) |
+| `UPLOAD_MAX_MB` | web | `50` |
+| `ORIENTATION_MIN_SCORE` / `ORIENTATION_MARGIN` | worker | `0.8` / `1.5` |
+| `DUPLICATE_MAX_DISTANCE` | worker | `6` |
+| `ROTATION_POLL_SECONDS` | worker | `5` |
+| `SHARE_MAX_PHOTOS` | web | `20` |
+| `SCANNER_URL` | web, worker | `http://192.168.1.50/eSCL` (vacía = sin escaneo) |
+| `SCAN_TIMEOUT_SECONDS` | worker | `300` |
+| `TS_AUTHKEY` | tailscale | — (solo en el primer arranque) |
+| `TS_HOSTNAME` | tailscale | `phototag` |
+| `POLL_INTERVAL_SECONDS` | worker | `60` |
+| `MIN_PHOTO_AREA_RATIO` | worker | `0.03` |
+| `FACE_SCORE_THRESHOLD` | worker | `0.7` |
+| `FACE_MATCH_THRESHOLD` | web | `0.363` |
+| `SCENE_MATCH_THRESHOLD` / `SCENE_MATCH_STRONG` | web | `0.5` / `0.75` ([sugerencias por parecido](photo-suggestions.md)) |
+| `BATCH_MAX_PHOTOS` | web | `200` (etiquetado en lote) |
+| `EMBEDDING_POLL_SECONDS` | worker | `60` |
+| `TZ` | todos | `Europe/Madrid` |
+| `PUID` / `PGID` | web, worker | `1000` / `100` (propietario de las carpetas del NAS) |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | web, worker | — (vacías = sin notificaciones; ver [notificaciones push](notifications.md)) |
+| `VAPID_SUBJECT` | web, worker | `mailto:admin@midominio.com` |
+| `NOTIFY_POLL_MINUTES` / `NOTIFY_MIN_INTERVAL_MINUTES` / `NOTIFY_QUIET_HOURS` | worker | `10` / `60` / `22-9` |
+| `NOTIFY_CHALLENGE_DAYS` | worker | `3` (días mínimos entre retos para subir de nivel) |
+
+## Requisitos del stack
+
+- `docker-compose.yml` compatible con Portainer como stack desde repositorio Git: `web` construye la imagen en cada despliegue (`pull_policy: build`) y `worker` la reutiliza. Guía completa en `docs/deployment.md`.
+- Dockerfile multi-stage; usuario no root; incluye `exiftool` y los modelos YuNet, SFace y MobileNetV2.
+- `healthcheck` en `db` y `web`; `web` y `worker` dependen de `db` sano.
+- `web` ejecuta migraciones, `collectstatic` y la creación del superadmin al arrancar.
+- Copia de seguridad: `pg_dump` diario a `/data/backups` con retención de 14 días, programado en `worker`.

@@ -1,4 +1,4 @@
-"""Ken Burns: slow zoom and pan over each photo, ending on its people (docs/videos.md, 6.3).
+"""Ken Burns: slow zoom and pan over each photo, ending on its people (docs/spec/videos.md, 6.3).
 
 Coordinates: the photo sits whole on the canvas (contain) over a blurred copy of itself.
 A viewport (centre c, zoom z >= 1) of that canvas is shown on each frame. Frames are

@@ -1,0 +1,79 @@
+# Recorte de imágenes (app `scanner`)
+
+## Entrada
+
+- Carpeta `/data/scans/inbox` con escaneos A4 (JPG, PNG o TIFF), resolución típica 300–600 ppp.
+- **Subidas desde la web**: cualquier usuario puede subir imágenes (pantalla «Subir»). Al subir elige el tipo: **escaneo con varias fotos** (se recorta como cualquier escaneo) o **foto suelta** (se usa la imagen entera, respetando la orientación EXIF, y solo se detectan caras). Se valida el tipo real (JPEG/PNG/TIFF) y el tamaño (`UPLOAD_MAX_MB`, 50 por defecto; hasta 20 ficheros por envío), se rechazan los duplicados por SHA-256 y el fichero se escribe en `inbox` de forma atómica. Cada subida queda registrada (`Upload`) con su estado (en cola, procesada, duplicada o con error) y el escaneo resultante guarda quién lo subió.
+- Fondo blanco o casi blanco (tapa del escáner). Las fotos pueden estar ligeramente giradas y muy próximas, aunque normalmente no se tocan.
+
+## Procesamiento
+
+Para cada escaneo:
+
+1. Calcular el hash SHA-256 del fichero. Si ya existe un `Scan` con ese hash, saltarlo. El proceso debe ser **idempotente**.
+2. Convertir a escala de grises, desenfoque gaussiano ligero y umbralización (Otsu o adaptativa) para separar fotos del fondo.
+3. Operaciones morfológicas (cierre) para rellenar huecos dentro de cada foto.
+4. Detectar contornos externos (`cv2.findContours`) y descartar los de área menor que `MIN_PHOTO_AREA_RATIO` (por defecto, 3 % del A4).
+5. Para cada contorno válido, obtener el rectángulo mínimo rotado (`cv2.minAreaRect`) y aplicar transformación de perspectiva para obtener la foto recta.
+5b. **Fotos pegadas**: si un rectángulo es demasiado alargado para ser una sola copia (proporción mayor de 1,7), se busca en su zona central una línea recta que lo cruce (un borde continuo de al menos el 40 % del ancho y 4 veces más largo que los típicos de la imagen). Si existe, se parte por ella; en copias con marco se corta en el centro, entre los bordes interiores de ambos marcos. Se repite hasta dos niveles y el escaneo va a revisión («fotos pegadas separadas automáticamente»).
+6. Recortar un margen interior configurable (`CROP_INSET_PX`, por defecto 4 px) para eliminar restos del fondo.
+6b. **Orientación**: para detectar fotos colocadas de lado o boca abajo, se prueban las cuatro orientaciones (0°, 90°, 180° y 270°) con YuNet sobre una copia reducida. La foto se gira si una orientación distinta de 0° suma una confianza en caras ≥ `ORIENTATION_MIN_SCORE` (0.8) y supera a la siguiente en un factor ≥ `ORIENTATION_MARGIN` (1.5). Si gana sin margen suficiente, no se gira y el escaneo va a revisión. Las fotos sin caras no se tocan. El giro aplicado se guarda en `Photo.rotation`.
+6c. **Posibles duplicados**: se calcula un hash perceptual (dHash de 64 bits, ignorando imágenes sin detalle) y se compara, en las cuatro orientaciones, con el de las fotos existentes. Con una distancia de Hamming ≤ `DUPLICATE_MAX_DISTANCE` (6), la foto se marca como posible duplicado de la más antigua (`Photo.duplicate_of`) y el escaneo va a revisión. El comando `python manage.py find_duplicates` lo aplica a las fotos ya procesadas.
+7. Detectar caras con **OpenCV YuNet** (`cv2.FaceDetectorYN`, modelo `face_detection_yunet_2023mar.onnx` incluido en la imagen) sobre cada foto. Umbral configurable (`FACE_SCORE_THRESHOLD`, por defecto 0.7).
+8. Guardar cada foto como JPG de calidad 95 en `/data/photos/`, generar miniaturas (400 px y 1600 px) en `/data/photos/thumbs/` y crear en BD los registros `Scan`, `Photo` y `Face` (source `auto`) dentro de una transacción.
+9. Mover el escaneo original a `/data/scans/processed/` (nunca borrarlo).
+
+## Casos dudosos
+
+Marcar el `Scan` con `needs_review = True` cuando:
+
+- Se detecten menos de 1 o más de 6 fotos.
+- Algún contorno tenga una relación de aspecto anómala (mayor de 4:1).
+- Dos rectángulos se solapen.
+- Se hayan separado fotos pegadas (5b).
+- La orientación de alguna foto sea dudosa (6b).
+- Alguna foto sea un posible duplicado (6c). En la cola se ven las dos fotos juntas y se puede descartar la copia o marcar «No es duplicado».
+
+Los escaneos marcados se procesan igualmente y aparecen en la cola de revisión del administrador (ver [cola de revisión](administration.md#cola-de-revisión)).
+
+## Ejecución
+
+- Comando `python manage.py process_scans` que procesa todo lo pendiente en `inbox`.
+- Opciones: `--watch` (bucle cada `POLL_INTERVAL_SECONDS`, por defecto 60) y `--force <hash|fichero>` para reprocesar un escaneo. Reprocesar no debe borrar votos ni propuestas de fotos que sigan existiendo.
+- Un administrador también puede **reprocesar desde la web** (cola de revisión o panel «Escaneo de origen» de la vista de foto): se marca `Scan.reprocess_requested` y el `worker` lo ejecuta en segundos con el algoritmo actual, conservando votos y recortes manuales. Las fotos que dejan de aparecer se borran (también su copia exportada).
+- El servicio `worker` ejecuta `process_scans --watch` y el planificador de tareas (ver [tareas en segundo plano](README.md#tareas-en-segundo-plano)).
+- Logs estructurados por stdout (visibles en Portainer).
+- Dependencias: `opencv-python-headless`, `numpy`. Sin GPU.
+
+## Sugerencias de identidad
+
+El sistema **sugiere** quién puede ser una cara, pero **nunca asigna** una identidad: toda identidad se acepta mediante propuesta y votación ([reglas de votación](voting.md)).
+
+- Modelo **OpenCV SFace** (`cv2.FaceRecognizerSF`, `face_recognition_sface_2021dec.onnx` incluido en la imagen), complementario de YuNet. Sin GPU ni dependencias nuevas.
+- Para cada cara (automática o dibujada a mano) el `worker` calcula una huella de 128 valores normalizada: recorta la cara con margen, obtiene los puntos de referencia con YuNet para alinearla y, si no los encuentra, usa el recuadro redimensionado.
+- Las huellas se calculan al procesar el escaneo y, para las caras nuevas o sin huella, en una tarea periódica (`EMBEDDING_POLL_SECONDS`, por defecto 60). Al reprocesar un escaneo se recalculan. Comando `python manage.py compute_embeddings [--all]`.
+- Similitud coseno contra las caras con persona aceptada; la puntuación de cada persona es la de su cara más parecida. Se sugiere a partir de `FACE_MATCH_THRESHOLD` (por defecto 0.363) y se marca como «muy probable» a partir de `FACE_MATCH_STRONG` (por defecto 0.5).
+- No se sugieren personas ya aceptadas en otra cara de la misma foto ni personas que ya tengan una propuesta abierta para esa cara.
+
+## Ajuste manual del recorte
+
+Cuando el recorte automático no acierta (bordes de anchura variable, esquinas redondeadas, fotos cortadas o algo torcidas), un **administrador** puede corregirlo foto a foto con el botón «Recortar» de la vista de foto.
+
+- **Editor**: muestra la foto recta y girada como se ve, sobre el **escaneo original** que la rodea, con un recuadro de 4 bordes y 4 esquinas arrastrables (también hacia fuera, para recuperar lo que se cortó) y un deslizador **Enderezar** de ±10° (pasos de 0,1°). Al enderezar, el recuadro se reduce lo justo para no salirse del escaneo. No se permite un recuadro fuera del escaneo ni menor de 64 px.
+- **Vista previa del escaneo**: el `worker` guarda una copia reducida (2000 px de lado mayor) en `/data/photos/previews/<sha256>.jpg` al procesar, y genera las que falten de escaneos antiguos en una tarea periódica. Se sirve solo a administradores con sesión, nunca como estático público. En las subidas de una sola foto el escaneo es la propia foto: solo se puede recortar hacia dentro.
+- **Aplicación**: la web solo registra el recorte pedido (`Photo.pending_crop`, en píxeles del escaneo); el `worker` lo aplica en unos segundos desde el original: rehace la foto y sus miniaturas, traslada las caras con intervención humana (persona, dibujadas o con propuestas), vuelve a detectar las automáticas, recalcula huellas y phash y marca la foto para reexportar. Mientras tanto, la vista de foto muestra «Aplicando el recorte…».
+- **Maquetación**: el lienzo y los controles caben en la pantalla sin scroll, porque sobre el lienzo los gestos son del editor. En móvil y tableta se oculta la barra de navegación y los controles quedan fijos abajo: «Enderezar» en una línea y, debajo, Restablecer (solo icono), Cancelar y «Guardar recorte», que ocupa el resto. En escritorio (≥ 1024 px), los controles van en una columna a la derecha del lienzo.
+- **Zoom** en ambos modos: rueda del ratón (acerca hacia el puntero), pellizcar con dos dedos o botones +/−/ajustar; con zoom se desplaza la vista arrastrando fuera del recuadro o de las esquinas.
+- **Modo Perspectiva** (fotos de una copia en papel hechas con el móvil): se muestra la imagen original entera, girada como la foto, con 4 esquinas libres que se llevan a las de la copia; una lupa ampliada ayuda a afinar al arrastrar. Al guardar, la foto se aplana con una transformación de perspectiva (`Photo.crop_quad`). El cuadrilátero debe ser convexo, estar dentro de la imagen y tener lados de al menos 64 px. Una foto con recorte en perspectiva solo se edita en este modo.
+- **Detección de esquinas**: en las subidas de una sola foto el modo Perspectiva arranca con las esquinas de la copia detectadas automáticamente (bordes y contornos de 4 vértices con OpenCV sobre la vista previa), y el botón «Detectar esquinas» lo repite en cualquier foto. Es solo una sugerencia: nunca se recorta nada sin que un administrador lo guarde.
+- El recorte queda marcado como manual (`Photo.crop_manual`) y **se respeta al reprocesar** el escaneo con `--force`.
+- Queda en la auditoría (`photo.crop`).
+
+## Huella de escena y rasgos de la copia
+
+Para sugerir evento, año y ubicación por parecido entre fotos ([sugerencias por parecido](photo-suggestions.md)), el `worker` calcula de cada foto dos huellas. Solo sirven para sugerir; nunca asignan nada.
+
+- **Huella de escena**: modelo **MobileNetV2** de ONNX Model Zoo (`models/mobilenetv2-7.onnx`, Apache-2.0, ~14 MB, incluido en la imagen), ejecutado con `cv2.dnn` sobre la miniatura de 400 px reducida a 224 × 224 y normalizada como ImageNet. Se toma la salida del *global average pool* (1280 valores), normalizada y guardada en float16 (`Photo.scene_embedding`, 2,5 KB). Sin GPU ni dependencias nuevas. Ruta configurable (`SCENE_MODEL_PATH`).
+- **Rasgos de la copia** (`Photo.print_features`, solo OpenCV y numpy): colorido (blanco y negro o color), tono medio en Lab (dominante cálida, sepia o desvaído), luminosidad, contraste, proporción, fracción de marco blanco en el borde y tamaño físico del lado mayor en cm, calculado con los ppp del escaneo A4 (no en las subidas de foto suelta).
+- Se calculan al procesar o reprocesar un escaneo y al aplicar un recorte. Al girar una foto se borran y la tarea periódica de huellas (`EMBEDDING_POLL_SECONDS`) los recalcula, igual que los que falten. `python manage.py compute_embeddings [--all]` calcula también estas huellas.
+- La huella de escena no se carga en las consultas normales de fotos (campo diferido); solo la lee el índice de sugerencias.

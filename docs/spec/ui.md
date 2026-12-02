@@ -1,0 +1,25 @@
+# Diseño responsive-by-design
+
+La web debe funcionar igual de bien en escritorio y en móvil. Es un requisito de diseño desde el inicio, no una adaptación posterior:
+
+- **Mobile-first**: los estilos base son para móvil y se amplían con media queries para tablet (≥ 768 px) y escritorio (≥ 1024 px).
+- Maquetación con CSS Grid y Flexbox; sin anchos fijos en píxeles para contenedores. Se puede usar un framework CSS ligero (por ejemplo, Pico CSS o Tailwind compilado en el build) o CSS propio.
+- **Vista de foto en móvil**: imagen a ancho completo arriba y paneles de caras, evento y fecha debajo, plegables. **En escritorio**: imagen a la izquierda y paneles en una columna lateral a la derecha.
+- Interacción táctil de primera clase: usar Pointer Events para seleccionar y dibujar recuadros de cara, de modo que funcione igual con ratón y con dedo. Nada debe depender solo de `hover`.
+- Objetivos táctiles de al menos 44 × 44 px (botones de voto, recuadros de cara pequeños con área ampliada).
+- **Material Design 3 (Material You)**: paleta tonal clara y oscura, botones en píldora, chips e iconos Material Symbols Rounded (sprite SVG propio, sin CDN). Barra superior con la marca y el **avatar del usuario arriba a la derecha**, que abre su menú (perfil, administración, usuarios, idioma y cerrar sesión).
+- Navegación: **barra de navegación flotante** en móvil (se oculta al bajar y reaparece al subir) y **navigation rail** a la izquierda desde 840 px, con cinco destinos: Inicio, Galería, Personas, Árbol y Mapa. Botón flotante (FAB) «Subir» en Inicio y Galería.
+- **Escritorio y móvil:** todo cambio de la interfaz se diseña y se prueba en los dos y debe ser cómodo en ambos:
+  - en móvil, hojas inferiores y controles al alcance del pulgar, de 44 px o más;
+  - en escritorio se aprovecha el ancho con columnas o paneles laterales.
+- **Sin desbordes**: los botones nunca parten su texto en varias líneas (se recortan con puntos suspensivos y conservan el texto completo como etiqueta accesible) y la barra de herramientas de la foto pasa a solo iconos cuando no cabe.
+- **Zoom**: ninguna página se puede ampliar con pellizco ni doble toque (`maximum-scale=1, user-scalable=no`, `touch-action: pan-x pan-y` y, en iOS, cancelando `gesturestart`). Solo hacen zoom los gestos propios de la aplicación: tamaño de filas de la galería, visor, editor de recorte y árbol. En la vista de foto, al tocar la imagen se abre un **visor a pantalla completa** con la imagen original y zoom propio (pellizco, doble toque, rueda y botones, hasta ×8), con los recuadros de cara ocultos por defecto y un interruptor para mostrarlos.
+- Al abrir la **app instalada** sin avisos activados en ese dispositivo, se propone activarlos con un banner (se puede posponer 30 días).
+- Imágenes con `srcset` usando las miniaturas de 400 y 1600 px para no descargar originales en móvil.
+- Gestos opcionales en móvil: deslizar a izquierda/derecha para pasar de foto.
+- Accesibilidad básica: contraste suficiente (AA en ambos temas), etiquetas en formularios, navegación por teclado en escritorio.
+- **Tema claro y oscuro**: por defecto sigue la preferencia del sistema (`prefers-color-scheme`); cada usuario puede forzar «Claro» u «Oscuro» en «Mi perfil» (campo `theme` del usuario). Los recuadros de cara sobre la foto mantienen sus colores en ambos temas.
+- **Idiomas**: español (principal) e inglés con la internacionalización de Django. El idioma se detecta del navegador (`Accept-Language`) y se puede cambiar con un selector Español/English (menú «Más», «Mi perfil» y pantalla de login) que se guarda en una cookie del dispositivo. Los textos fuente están en español y se traducen en `locale/en`. Los tipos de evento tienen un nombre en inglés opcional (`EventType.name_en`); los metadatos exportados ([exportación](exporter.md)) siempre se escriben en español.
+- **App instalable (PWA)**: manifest (`/manifest.webmanifest`), iconos (incluido *maskable* y `apple-touch-icon`) y service worker en `/sw.js`. Al abrir la web en un móvil se detecta el navegador por su *user agent* y se propone instalarla: botón «Instalar» donde el navegador lo permite (`beforeinstallprompt`, Chromium en Android) e instrucciones en iOS/iPadOS («Compartir → Añadir a pantalla de inicio») y en otros navegadores Android. El aviso no aparece si ya está instalada y se puede posponer 30 días. Requiere HTTPS (Tailscale Funnel). El service worker solo cachea estáticos y una página sin conexión; nunca fotos ni páginas con datos.
+- **Mensajes** tras una acción («Recorte guardado…»): flotan bajo la barra superior sin desplazar la página y desaparecen solos (5 s; 10 s los de error y aviso). Tocarlos los cierra antes.
+- **Confirmaciones**: las acciones destructivas o con efecto directo (decisiones de administrador, «No es una cara», restablecer contraseña, desactivar usuario, descartar recorte, fusionar personas) piden confirmación con un diálogo modal propio de la aplicación (`<dialog>`), nunca con el diálogo nativo del navegador. En móvil se muestra como hoja inferior.

@@ -1,4 +1,4 @@
-"""Render one video job in the worker (docs/videos.md, 8.2–8.4).
+"""Render one video job in the worker (docs/spec/videos.md, 8.2–8.4).
 
 Everything happens in a local temporary folder that is removed when the job ends,
 successfully or not; only the finished MP4 and its thumbnail reach the videos storage.
@@ -235,6 +235,12 @@ def _run(job, load_image):
             music=song.info,
             notice=song.notice[:255],
         )
+        try:
+            from videos.services import auto
+
+            auto.after_done(job)
+        except Exception:
+            logger.exception("event=video_after_done_failed job=%s", job.pk)
         logger.info(
             "event=video_done job=%s seconds=%.1f duration=%.1f bytes=%s",
             job.pk,

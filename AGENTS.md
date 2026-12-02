@@ -1,14 +1,14 @@
 # PhotoTag — Instrucciones para agentes
 
-Este fichero define **cómo trabajar** en el proyecto. **Qué** construir está en `docs/specification.md`, que es la fuente de verdad: stack, arquitectura, modelo de datos, seguridad, despliegue y criterios de aceptación.
+Este fichero define **cómo trabajar** en el proyecto. **Qué** construir está en la especificación, `docs/spec/`, que es la fuente de verdad: stack, arquitectura, modelo de datos, seguridad, despliegue y criterios de aceptación. Está dividida por capacidad: `docs/spec/README.md` es el índice (contexto, arquitectura y qué contiene cada fichero) y cada funcionalidad tiene su fichero.
 
 ## Antes de cada tarea
 
-- Lee solo la sección de la especificación que corresponda a la tarea; no la cargues entera si no hace falta.
+- Lee el índice `docs/spec/README.md` y solo los ficheros de la especificación que correspondan a la tarea; sigue sus enlaces cuando remitan a otra capacidad.
 - Si algo no está en la especificación o es ambiguo, pregunta antes de decidir. No inventes requisitos.
 - Pregunta antes de añadir dependencias que no figuren en la especificación.
-- No modifiques `docs/specification.md` salvo que se te pida expresamente.
-- Trabaja por fases (sección 12 de la especificación) e implementa solo lo que se te pida.
+- No modifiques `docs/spec/` salvo que se te pida expresamente. Cuando se te pida, cambia solo el fichero de la capacidad afectada; una funcionalidad nueva va en un fichero propio con su fila en el índice.
+- Trabaja por fases (plan de implementación del índice de la especificación) e implementa solo lo que se te pida.
 
 ## Comandos
 
@@ -35,11 +35,11 @@ Los scripts auxiliares (traducciones, datos de demo, revisión visual) están en
   - en móvil, hojas inferiores y botones al alcance del pulgar en lugar de menús o controles pequeños;
   - en escritorio se aprovecha el ancho (columnas, paneles laterales) en vez de estirar la vista de móvil.
 
-  Cumple además los requisitos de responsive de la sección 5.2 de la especificación.
+  Cumple además los requisitos de responsive de `docs/spec/ui.md`.
 
 ## Reglas que nunca se rompen
 
-Resumen de la sección 7 de la especificación, que manda en caso de duda:
+Resumen de `docs/spec/security.md`, que manda en caso de duda:
 
 - Ningún secreto en el código ni en el repositorio: siempre variables de entorno.
 - Toda vista e imagen exige sesión iniciada; las imágenes nunca se sirven como estáticos públicos.

@@ -96,6 +96,7 @@ EVENTS = {
     "video.create": ("videos", _("Vídeo pedido")),
     "video.cancel": ("videos", _("Vídeo cancelado")),
     "video.delete": ("videos", _("Vídeo borrado")),
+    "video.settings": ("videos", _("Ajustes de los vídeos automáticos cambiados")),
 }
 
 TARGET_NAMES = {
