@@ -159,6 +159,33 @@ async function videoCreatorFlows(page, variant, problems) {
   }
 }
 
+// Vetoes (docs/spec/vetoes.md): the person ⋮ menu with «Vetar» and «Personas vetadas» in
+// Mi perfil (open it to see the vetoed list when the demo user has vetoed someone).
+async function vetoFlows(page, variant, problems) {
+  const person = await page.evaluate(async () => {
+    const html = await (await fetch("/persons/")).text();
+    return html.match(/href="(\/persons\/\d+\/)"/)?.[1];
+  });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-veto-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `veto-${name}`, issues });
+    };
+    if (person) {
+      await page.goto(base + person, { waitUntil: "networkidle" });
+      await page.click(".person-menu > summary");
+      await page.waitForTimeout(200);
+      await check("person-menu");
+    }
+    await page.goto(`${base}/accounts/profile/#setting-vetoes`, { waitUntil: "networkidle" });
+    await page.evaluate(() => { document.getElementById("setting-vetoes").open = true; });
+    await page.locator("#setting-vetoes").scrollIntoViewIfNeeded();
+    await check("profile");
+  }
+}
+
 fs.mkdirSync(outDir, { recursive: true });
 const browser = await chromium.launch();
 const problems = [];
@@ -294,6 +321,7 @@ for (const variant of variants) {
   await quizFlows(page, variant, problems);
   await tabFlows(page, variant, problems);
   await videoCreatorFlows(page, variant, problems);
+  await vetoFlows(page, variant, problems);
   await context.close();
 }
 await browser.close();

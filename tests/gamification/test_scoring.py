@@ -367,3 +367,15 @@ def test_top_level_ring_is_complete():
 
     ring = level_ring(levels.level_for(5000))
     assert "belt-7" in ring and "--p: 0;" in ring and "var(--belt-7)" in ring
+
+
+def test_a_vetoed_user_is_not_in_the_ranking(client, alice, bob, carol):
+    from catalog.models import Person
+    from catalog.services import vetoes
+
+    alicia = Person.objects.create(display_name="Alicia", user=alice)
+    vetoes.veto(carol, alicia)
+    client.force_login(carol)
+    assert "Alicia" not in client.get(reverse("ranking")).content.decode()
+    client.force_login(bob)
+    assert "Alicia" in client.get(reverse("ranking")).content.decode()

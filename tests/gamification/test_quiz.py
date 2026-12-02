@@ -553,3 +553,23 @@ def test_play_emojis_through_the_screens(client, photo_files, alice, group_photo
     ).content.decode()
     assert "¡Correcto!" in answered and "+3 puntos" in answered
     assert answered.count('class="quiz-match right"') == 2
+
+
+# --- Vetoed persons (docs/spec/vetoes.md) -------------------------------------------------
+
+
+def test_vetoed_persons_are_never_asked_about(album, alice, bob):
+    from catalog.services import vetoes
+
+    carmen = album[2]
+    vetoes.veto(alice, carmen)
+    assert quiz.availability(Kind.FACES, alice).have == 11
+    assert quiz.availability(Kind.FACES, bob).have == 12
+    # Her nickname and the kinships that go through her are gone too.
+    assert not quiz.availability(Kind.NICKNAMES, alice).ready
+    assert quiz.availability(Kind.KINSHIP, alice).have < quiz.availability(Kind.KINSHIP, bob).have
+    for kind in (Kind.FACES, Kind.HIDDEN):
+        attempt = quiz.start(alice, kind, rng=random.Random(3))
+        text = str(attempt.questions)
+        assert "Carmen" not in text, kind
+    assert "Carmen" in str(quiz.start(bob, Kind.FACES, rng=random.Random(3)).questions)

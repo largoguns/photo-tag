@@ -816,3 +816,22 @@ def test_the_morph_option_is_saved(client, alice, carmen, carmen_faces):
     assert 'name="morph"' in html and 'name="morph" checked' not in html  # off by default
     client.post(url, {"style": "years", "format": "square", "color": "natural", "morph": "on"})
     assert VideoJob.objects.get().options["morph"] is True
+
+
+# ---------------------------------------------------------------------------
+# Vetoed persons (docs/spec/vetoes.md)
+# ---------------------------------------------------------------------------
+
+
+def test_videos_of_a_vetoed_person_are_hidden_only_from_who_vetoed(client, alice, bob, carmen):
+    from catalog.services import vetoes
+
+    job = make_job(alice, person=carmen, title="Abuela Carmen", status=VideoJob.Status.DONE)
+    vetoes.veto(bob, carmen)
+    client = _login(client, bob)
+    assert "Abuela Carmen" not in client.get(reverse("video_list")).content.decode()
+    assert client.get(reverse("video_detail", args=[job.pk])).status_code == 404
+    assert client.get(reverse("new_person_video", args=[carmen.pk])).status_code == 404
+    client = _login(client, alice)
+    assert "Abuela Carmen" in client.get(reverse("video_list")).content.decode()
+    assert client.get(reverse("video_detail", args=[job.pk])).status_code == 200
