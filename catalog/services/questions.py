@@ -113,10 +113,11 @@ def _with_details(questions):
     )
 
 
-def for_photo(photo):
-    """The photo's questions, open first, with their answers and recipients."""
+def for_photo(photo, user=None):
+    """The photo's questions, open first, with their answers and recipients (without
+    those about faces of persons `user` vetoed)."""
     return list(
-        _with_details(photo.questions.all())
+        _with_details(_without_vetoed(photo.questions.all(), user))
         .prefetch_related("recipients", "answers__author")
         .order_by("status", "-updated_at")  # "open" < "resolved": open ones first
     )
@@ -126,11 +127,18 @@ def open_photo_ids():
     return set(Question.objects.filter(status=Status.OPEN).values_list("photo_id", flat=True))
 
 
+def _without_vetoed(questions, user):
+    """Questions about faces of persons `user` vetoed are not shown to them."""
+    from catalog.services import vetoes
+
+    return vetoes.hide(questions, user, field="face__person")
+
+
 def _for_me(user):
     """Open questions waiting for `user`: addressed to them, or to everyone (not their
     own) while they have not answered yet."""
     answered = Answer.objects.filter(question=OuterRef("pk"), author=user)
-    return (
+    return _without_vetoed(
         Question.objects.filter(status=Status.OPEN)
         .exclude(author=user)
         .annotate(
@@ -139,7 +147,8 @@ def _for_me(user):
             )
         )
         .filter(Q(recipients=user) | (Q(has_recipients=False) & ~Exists(answered)))
-        .distinct()
+        .distinct(),
+        user,
     )
 
 
@@ -154,6 +163,7 @@ def inbox(user, box="for_me", status=Status.OPEN):
         questions = Question.objects.all()
     if box != "for_me" and status in Status.values:
         questions = questions.filter(status=status)
+    questions = _without_vetoed(questions, user)
     return _with_details(questions).prefetch_related("recipients").order_by("-updated_at")
 
 

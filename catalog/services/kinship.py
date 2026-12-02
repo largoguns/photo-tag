@@ -184,9 +184,13 @@ class Graph:
                 self.upper[person_to].add(person_from)
 
     @classmethod
-    def load(cls, exclude_family_pair=None):
+    def load(cls, exclude_family_pair=None, hidden=()):
         """All accepted relationships, optionally ignoring the family one of a pair (used
-        when a proposal would replace it)."""
+        when a proposal would replace it).
+
+        hidden: persons left out with every relationship they take part in (persons the
+        viewer vetoed, docs/spec/vetoes.md). Only for showing, never for validating.
+        """
         skip = frozenset(exclude_family_pair) if exclude_family_pair else None
         rows = Relationship.objects.values_list(
             "person_from_id", "person_to_id", "kind", "activity"
@@ -194,7 +198,9 @@ class Graph:
         return cls(
             row
             for row in rows
-            if skip is None or row[2] not in FAMILY_KINDS or frozenset(row[:2]) != skip
+            if (skip is None or row[2] not in FAMILY_KINDS or frozenset(row[:2]) != skip)
+            and row[0] not in hidden
+            and row[1] not in hidden
         )
 
     def ancestors(self, pid):
@@ -330,12 +336,21 @@ class Relation:
         return role_label(self.role)
 
 
-def relations_for(person, graph=None):
-    """Explicit and deduced relationships of `person`, family first."""
+def relations_for(person, graph=None, hidden=()):
+    """Explicit and deduced relationships of `person`, family first.
+
+    hidden: persons the viewer vetoed, left out (also as links of deductions).
+    """
     pid = person.pk
     explicit = list(
-        Relationship.objects.filter(person_from=pid).select_related("person_to")
-    ) + list(Relationship.objects.filter(person_to=pid).select_related("person_from"))
+        Relationship.objects.filter(person_from=pid)
+        .exclude(person_to__in=hidden)
+        .select_related("person_to")
+    ) + list(
+        Relationship.objects.filter(person_to=pid)
+        .exclude(person_from__in=hidden)
+        .select_related("person_from")
+    )
     relations = []
     for rel in explicit:
         is_from = rel.person_from_id == pid
@@ -349,7 +364,7 @@ def relations_for(person, graph=None):
                 relationship=rel,
             )
         )
-    graph = graph or Graph.load()
+    graph = graph or Graph.load(hidden=hidden)
     deduced = graph.deduced(pid)
     others = Person.objects.in_bulk(deduced)
     for other_id, role in deduced.items():

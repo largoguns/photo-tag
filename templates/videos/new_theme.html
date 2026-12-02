@@ -56,7 +56,7 @@
         <li>
           <label class="video-photo-option">
             <input type="checkbox" name="photo" value="{{ photo.pk }}" {% if photo.pk in chosen %}checked{% endif %}>
-            <img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}">
+            <img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}">
             <span class="video-photo-check" aria-hidden="true">{% icon "check" %}</span>
           </label>
         </li>

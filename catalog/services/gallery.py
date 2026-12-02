@@ -18,13 +18,18 @@ BLOCK_SIZE = 120
 QUESTIONS_STATUS = "questions"  # «Estado» option: photos with open questions (5.17)
 
 
-def selected_people(params):
-    """Active people chosen in the filter (merged ones resolved), without duplicates."""
+def selected_people(params, user=None):
+    """Active people chosen in the filter (merged ones resolved), without duplicates.
+
+    Persons `user` vetoed are ignored (docs/spec/vetoes.md).
+    """
+    from catalog.services import vetoes
+
     ids = [int(v) for v in params.getlist("person") if str(v).isdigit()]
     people = []
     for person in Person.objects.filter(pk__in=ids):
         person = person.resolved()
-        if person not in people:
+        if person not in people and not vetoes.is_vetoed(user, person):
             people.append(person)
     return people
 
@@ -63,7 +68,7 @@ def gallery_queryset(params, user):
         photos = photos.filter(status=params["status"])
     elif params.get("status") == QUESTIONS_STATUS:
         photos = photos.filter(questions__status=Question.Status.OPEN).distinct()
-    people = selected_people(params)
+    people = selected_people(params, user)
     if people:
         # Every chosen person appears in the photo («salen todas juntas»).
         ids = [person.pk for person in people]

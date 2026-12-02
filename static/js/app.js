@@ -744,7 +744,8 @@
 
   async function photoFiles(ids) {
     return Promise.all(ids.map(async (id) => {
-      const response = await fetch(`/photos/${id}/image/full/`, { credentials: "same-origin" });
+      // no-cache: a cached copy may predate a veto (faces blurred for this user).
+      const response = await fetch(`/photos/${id}/image/full/`, { credentials: "same-origin", cache: "no-cache" });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return new File([await response.blob()], `PhotoTag-${id}.jpg`, { type: "image/jpeg" });
     }));

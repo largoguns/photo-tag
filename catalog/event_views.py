@@ -133,6 +133,6 @@ def event_type_detail(request, pk):
             "photo_count": photos.count(),
             "year_from": years["first"].year if years["first"] else None,
             "year_to": years["last"].year if years["last"] else None,
-            "videos": listing.for_event_type(event_type),
+            "videos": listing.for_event_type(event_type, request.user),
         },
     )

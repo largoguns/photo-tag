@@ -17,7 +17,7 @@
     {% for row in types %}
     <li>
       <a class="event-type-card" href="{{ row.url }}">
-        {% if row.cover %}<img src="{% url 'photo_image' row.cover.pk 400 %}?v={{ row.cover.image_version }}" alt="" loading="lazy" width="160" height="120">{% endif %}
+        {% if row.cover %}<img src="{% url 'photo_image' row.cover.pk 400 %}?v={{ row.cover.image_version }}{{ image_key }}" alt="" loading="lazy" width="160" height="120">{% endif %}
         <span class="event-card-text">
           <strong>{{ row.event_type }}</strong>
           <span class="muted">{% blocktranslate count counter=row.photo_count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</span>
@@ -44,7 +44,7 @@
     <li>
       <a class="event-card" href="{{ row.url }}">
         <span class="event-cover">
-          {% if row.cover %}<img src="{% url 'photo_image' row.cover.pk 400 %}?v={{ row.cover.image_version }}" alt="" loading="lazy" width="400" height="300">{% endif %}
+          {% if row.cover %}<img src="{% url 'photo_image' row.cover.pk 400 %}?v={{ row.cover.image_version }}{{ image_key }}" alt="" loading="lazy" width="400" height="300">{% endif %}
           {% if row.has_video %}<span class="badge ok event-video-badge">{% icon "movie" %}{% translate "Con vídeo" %}</span>{% endif %}
         </span>
         <span class="event-card-text">

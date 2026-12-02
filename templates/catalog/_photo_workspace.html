@@ -23,12 +23,12 @@
     <div class="photo-frame{% if photo.pending_rotation %} rotating{% endif %}" id="photo-frame"
          style="aspect-ratio: {{ photo.width }} / {{ photo.height }};{% if photo.pending_rotation %} --pending: {{ photo.pending_rotation }}deg; --fit: {{ photo|rotation_fit }};{% endif %}"
          data-width="{{ photo.width }}" data-height="{{ photo.height }}"
-         data-full-url="{% url 'photo_image' photo.pk 'full' %}?v={{ photo.image_version }}"
+         data-full-url="{% url 'photo_image' photo.pk 'full' %}?v={{ photo.image_version }}{{ image_key }}"
          title="{% translate 'Toca la foto para verla a pantalla completa' %}"
          {% if prev_photo %}data-prev-url="{% url 'photo_detail' prev_photo.pk %}"{% endif %}
          {% if next_photo %}data-next-url="{% url 'photo_detail' next_photo.pk %}"{% endif %}>
-      <img src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}"
-           srcset="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }} {{ photo|thumb_width:400 }}w, {% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }} {{ photo|thumb_width:1600 }}w"
+      <img src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }}"
+           srcset="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:400 }}w, {% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:1600 }}w"
            sizes="(min-width: 1024px) 62vw, 100vw"
            alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false">
       {% for face in faces %}
@@ -45,7 +45,7 @@
     <dialog class="viewer" id="photo-viewer" aria-label="{% translate 'Foto a pantalla completa' %}">
       <div class="viewer-stage" data-viewer-stage>
         <div class="viewer-content" data-viewer-content>
-          <img src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false">
+          <img src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false">
           <div class="viewer-faces">
             {% for face in faces %}
             <button type="button" class="viewer-face{% if face.person %} known{% endif %}" data-face="{{ face.pk }}"

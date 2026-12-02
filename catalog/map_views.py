@@ -7,7 +7,9 @@ from catalog.services import geo
 
 def photo_map(request):
     """Placed locations with their photo count and thumbnails; static/js/map.js draws them."""
-    places = geo.map_locations()
+    from catalog.services import vetoes
+
+    places = geo.map_locations(vetoes.image_key(request.user))
     return render(
         request,
         "catalog/map.html",

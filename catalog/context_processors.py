@@ -19,9 +19,11 @@ def navigation(request):
 
         level = level_for(total(user))
     push_key = settings.VAPID_PUBLIC_KEY if settings.VAPID_PRIVATE_KEY else ""
-    from catalog.services import questions
+    from catalog.services import questions, vetoes
 
     return {
+        # Image URLs change with the user's vetoes, so cached images are not reused.
+        "image_key": vetoes.image_key(user),
         # Questions waiting for this user (avatar menu, spec 5.17).
         "nav_questions": questions.pending_count(user),
         # Navigation is hidden until the generic password has been replaced.

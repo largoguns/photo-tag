@@ -8,7 +8,7 @@ from django.utils.translation import ngettext
 
 from catalog import presenters
 from catalog.models import Face, Person, RelationshipKind
-from catalog.services import kinship, tree_layout
+from catalog.services import kinship, tree_layout, vetoes
 
 NAME_CHARS = 16  # longer names are cut in the drawing (the full one is in the title)
 
@@ -17,14 +17,14 @@ def _central_person(request):
     value = request.GET.get("person", "")
     if value.isdigit():
         person = Person.objects.filter(pk=value).first()
-        if person:
+        if person and not vetoes.person_hidden(request.user, person):
             return person.resolved()
     return Person.objects.filter(user=request.user, merged_into__isnull=True).first()
 
 
-def _people_to_choose():
+def _people_to_choose(user):
     people = list(
-        Person.objects.active()
+        vetoes.hide(Person.objects.active(), user)
         .filter(is_provisional=False)
         .annotate(
             photo_count=Count(
@@ -65,11 +65,18 @@ def tree(request):
     params = request.GET
     mode = "social" if params.get("mode") == "social" else "family"
     focus = _central_person(request)
-    context = {"params": params, "mode": mode, "focus": focus, "people": _people_to_choose()}
+    context = {
+        "params": params,
+        "mode": mode,
+        "focus": focus,
+        "people": _people_to_choose(request.user),
+    }
     if focus is None:
         return render(request, "catalog/tree.html", context)
 
-    graph = kinship.Graph.load()
+    # Persons the user vetoed leave the tree with their relationships: shared children
+    # hang from the other parent alone (docs/spec/vetoes.md).
+    graph = kinship.Graph.load(hidden=vetoes.vetoed_ids(request.user))
     if mode == "family":
         up = tree_layout.clamp_generations(params.get("up"))
         down = tree_layout.clamp_generations(params.get("down"))

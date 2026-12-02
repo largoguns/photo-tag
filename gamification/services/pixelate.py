@@ -36,14 +36,18 @@ def pixelate(image, blocks):
     return small.resize((width, height), Image.Resampling.NEAREST)
 
 
-def render(photo, level=SHARP):
+def render(photo, level=SHARP, blurred_faces=()):
     """JPEG bytes of `photo` at `level` (0 … SHARP), at most MAX_SIDE px; None if the
-    photo file is missing."""
+    photo file is missing. `blurred_faces`: face boxes vetoed by the player."""
     path = source_path(photo)
     if path is None:
         return None
     with Image.open(path) as source:
         image = source.convert("RGB")
+    if blurred_faces:
+        from catalog.services import vetoes
+
+        image = vetoes.blur(image, blurred_faces, photo.width)
     image.thumbnail((MAX_SIDE, MAX_SIDE))
     if level < SHARP:
         image = pixelate(image, LEVEL_BLOCKS[max(0, level)])

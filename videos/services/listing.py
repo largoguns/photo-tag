@@ -9,8 +9,19 @@ from django.utils import timezone
 from videos.models import VideoJob, VideoView
 
 
-def _visible():
-    return VideoJob.objects.exclude(status=VideoJob.Status.CANCELLED).select_related("requested_by")
+def _visible(user=None):
+    """Not cancelled; without the videos of persons `user` vetoed (docs/spec/vetoes.md)."""
+    from catalog.services import vetoes
+
+    jobs = VideoJob.objects.exclude(status=VideoJob.Status.CANCELLED).select_related("requested_by")
+    return vetoes.hide(jobs, user, field="person")
+
+
+def hidden_from(user, job):
+    """True when `job` is a video of a person `user` vetoed."""
+    from catalog.services import vetoes
+
+    return job.person_id is not None and job.person_id in vetoes.vetoed_ids(user)
 
 
 def for_person(person):
@@ -19,10 +30,10 @@ def for_person(person):
     return list(_visible().filter(source_type__in=kinds, person=person))
 
 
-def for_event_type(event_type):
+def for_event_type(event_type, user=None):
     """Theme videos of an event type, and those combined with a person."""
     kinds = (VideoJob.SourceType.EVENT_TYPE, VideoJob.SourceType.PERSON_EVENT_TYPE)
-    return list(_visible().filter(source_type__in=kinds, event_type=event_type))
+    return list(_visible(user).filter(source_type__in=kinds, event_type=event_type))
 
 
 def for_event(event_type, description):
@@ -47,7 +58,7 @@ def with_seen(jobs, user):
 def new_videos(user, limit=NEW_LIMIT, now=None):
     """Videos finished in the last 14 days, newest first, marked if the user has not seen them."""
     since = (now or timezone.now()) - timedelta(days=NEW_DAYS)
-    jobs = _visible().filter(status=VideoJob.Status.DONE, finished_at__gte=since)
+    jobs = _visible(user).filter(status=VideoJob.Status.DONE, finished_at__gte=since)
     rows = list(with_seen(jobs, user).order_by("-finished_at", "-pk")[:limit])
     for job in rows:
         job.is_new = not job.seen
@@ -67,7 +78,7 @@ SOURCE_FILTERS = {
 
 def all_videos(user, source=None, origin=None):
     """The «Vídeos» screen: every video, newest first, optionally filtered."""
-    jobs = _visible()
+    jobs = _visible(user)
     if source in SOURCE_FILTERS:
         jobs = jobs.filter(source_type__in=SOURCE_FILTERS[source])
     if origin in (VideoJob.Origin.MANUAL, VideoJob.Origin.AUTO):

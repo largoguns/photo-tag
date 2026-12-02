@@ -17,6 +17,8 @@ question (PRIVATE_KEYS), with the answer.
 """
 
 import random
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -109,10 +111,26 @@ def perfect_reason(kind):
 # ---------------------------------------------------------------------------
 
 
+# Persons the player vetoed (docs/spec/vetoes.md): left out of every pool while a quiz
+# is built or its availability counted for them.
+_HIDDEN = ContextVar("quiz_hidden_people", default=frozenset())
+
+
+@contextmanager
+def hiding(user):
+    from catalog.services import vetoes
+
+    token = _HIDDEN.set(vetoes.vetoed_ids(user))
+    try:
+        yield
+    finally:
+        _HIDDEN.reset(token)
+
+
 def _people():
     from catalog.models import Person
 
-    return Person.objects.active().filter(is_provisional=False)
+    return Person.objects.active().filter(is_provisional=False).exclude(pk__in=_HIDDEN.get())
 
 
 def _face_url(face_id):
@@ -184,7 +202,7 @@ def _kinship_pool():
     from catalog.services import kinship
 
     people = set(_people().values_list("pk", flat=True))
-    graph = kinship.Graph.load()
+    graph = kinship.Graph.load(hidden=_HIDDEN.get())
     pairs, seen = [], set()
 
     def add(other, subject, role):
@@ -262,8 +280,12 @@ class Availability:
         return KIND_MISSING[self.kind] % {"have": self.have, "need": self.need}
 
 
-def availability(kind):
-    """How much usable data there is for `kind` (one question per item)."""
+def availability(kind, user=None):
+    """How much usable data there is for `kind` (one question per item), without the
+    persons `user` vetoed."""
+    if user is not None:
+        with hiding(user):
+            return availability(kind)
     if kind in (Kind.FACES, Kind.HIDDEN):
         by_person, _era, _pets = _faces_pool()
         have = len(by_person)
@@ -641,14 +663,16 @@ def scored_left(user, kind):
 def start(user, kind, rng=None):
     if kind not in BUILDERS:
         raise ValidationError(_("Ese quiz no existe."))
-    info = availability(kind)
-    if not info.ready:
-        raise ValidationError(info.missing)
-    rng = rng or random.Random()
+    with hiding(user):
+        info = availability(kind)
+        if not info.ready:
+            raise ValidationError(info.missing)
+        rng = rng or random.Random()
+        questions = BUILDERS[kind](rng)
     return QuizAttempt.objects.create(
         user=user,
         kind=kind,
-        questions=BUILDERS[kind](rng),
+        questions=questions,
         scored=scored_left(user, kind) > 0,
     )
 

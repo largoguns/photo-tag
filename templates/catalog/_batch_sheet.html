@@ -14,7 +14,7 @@
   <input type="hidden" name="next" value="" data-batch-next>
   <div class="sheet-body batch-body">
     <ul class="batch-strip" aria-label="{% translate 'Fotos seleccionadas' %}">
-      {% for photo in photos %}<li><img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" loading="lazy"></li>{% endfor %}
+      {% for photo in photos %}<li><img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" loading="lazy"></li>{% endfor %}
     </ul>
     <p class="hint muted">{% translate "Rellena solo lo que quieras guardar; lo que dejes vacío no se toca." %}</p>
 

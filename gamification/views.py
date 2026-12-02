@@ -16,7 +16,10 @@ def ranking(request):
     period = request.GET.get("period", "week")
     if period not in PERIODS:
         period = "week"
-    rows = scoring.ranking(period)
+    from catalog.services import vetoes
+
+    hidden = vetoes.vetoed_user_ids(request.user)  # docs/spec/vetoes.md
+    rows = [row for row in scoring.ranking(period) if row[0].pk not in hidden]
     avatars = avatar_ids([user for user, _points, _level in rows])
     entries = [
         {
@@ -53,7 +56,7 @@ def quiz_home(request):
             "label": quiz.KIND_LABELS[kind],
             "hint": quiz.KIND_HINTS[kind],
             "icon": quiz.KIND_ICONS[kind],
-            "availability": quiz.availability(kind),
+            "availability": quiz.availability(kind, request.user),
             "scored_left": quiz.scored_left(request.user, kind),
         }
         for kind in quiz.ORDER
@@ -201,7 +204,9 @@ def quiz_image(request, pk, index, level):
     from catalog.models import Photo
 
     photo = get_object_or_404(Photo, pk=attempt.questions[index]["photo_id"])
-    data = pixelate.render(photo, level)
+    from catalog.services import vetoes
+
+    data = pixelate.render(photo, level, vetoes.faces_to_blur(request.user, photo))
     if data is None:
         raise Http404
     response = HttpResponse(data, content_type="image/jpeg")

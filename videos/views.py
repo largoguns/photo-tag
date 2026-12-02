@@ -29,8 +29,12 @@ logger = logging.getLogger("videos")
 PREVIEW_SECONDS = 15
 
 
-def _person(pk):
+def _person(pk, user=None):
+    from catalog.services import vetoes
+
     person = get_object_or_404(Person, pk=pk)
+    if vetoes.person_hidden(user, person):
+        raise Http404  # vetoed by this user (docs/spec/vetoes.md)
     return person.resolved() if person.merged_into_id else person
 
 
@@ -190,7 +194,7 @@ def new_person_video(request, pk):
 
     With «Combinar con» (?combine=<event type>) it becomes a person + theme video.
     """
-    person = _person(pk)
+    person = _person(pk, request.user)
     combine = request.POST.get("combine") or request.GET.get("combine")
     if combine == ALL_PHOTOS:
         return _theme_view(request, None, person)
@@ -221,7 +225,7 @@ def new_person_video(request, pk):
 
 def person_video_preview(request, pk):
     """HTMX: the faces that would be used with the options in the query string."""
-    person = _person(pk)
+    person = _person(pk, request.user)
     form = PersonVideoForm(request.GET)
     context = {**_preview_context(person, form), "oob": True}
     return render(request, "videos/_person_preview.html", context)
@@ -273,10 +277,13 @@ def new_event_video(request, type_pk):
     )
 
 
-def _job(pk):
-    return get_object_or_404(
+def _job(pk, user=None):
+    job = get_object_or_404(
         VideoJob.objects.select_related("person", "requested_by", "event_type"), pk=pk
     )
+    if listing.hidden_from(user, job):
+        raise Http404  # a video of a person this user vetoed
+    return job
 
 
 def _detail_context(request, job):
@@ -291,7 +298,7 @@ def _detail_context(request, job):
 
 
 def video_detail(request, pk):
-    job = _job(pk)
+    job = _job(pk, request.user)
     if job.status == VideoJob.Status.DONE:
         freshness.refresh(job)  # the notice does not wait for the night
     context = {
@@ -304,7 +311,7 @@ def video_detail(request, pk):
 @require_POST
 def video_regenerate(request, pk):
     """«Volver a generar» an outdated manual video with the same options (9.3)."""
-    job = _job(pk)
+    job = _job(pk, request.user)
     try:
         again = freshness.regenerate(job, request.user)
     except queue.VideoQueueError as exc:
@@ -386,13 +393,13 @@ def video_admin(request):
 
 def video_status(request, pk):
     """HTMX polling target of the detail page while the video is being made."""
-    job = _job(pk)
+    job = _job(pk, request.user)
     return render(request, "videos/_status.html", _detail_context(request, job))
 
 
 @require_POST
 def video_cancel(request, pk):
-    job = _job(pk)
+    job = _job(pk, request.user)
     queue.cancel(job, request.user)
     messages.success(request, _("Vídeo cancelado."))
     return redirect("video_detail", pk=job.pk)
@@ -400,7 +407,7 @@ def video_cancel(request, pk):
 
 @require_POST
 def video_delete(request, pk):
-    job = _job(pk)
+    job = _job(pk, request.user)
     back = creation.source_url(job) or reverse("home")
     queue.delete(job, request.user)
     messages.success(request, _("Vídeo borrado."))
@@ -414,7 +421,7 @@ def _stored(job, key):
 
 
 def video_file(request, pk):
-    job = _job(pk)
+    job = _job(pk, request.user)
     path = _stored(job, job.video_key)
     if plays.from_start(request, path.stat().st_size):
         plays.register(job, request.user)
@@ -422,7 +429,7 @@ def video_file(request, pk):
 
 
 def video_download(request, pk):
-    job = _job(pk)
+    job = _job(pk, request.user)
     path = _stored(job, job.video_key)
     plays.register(job, request.user)
     return ranged_file_response(
@@ -435,5 +442,5 @@ def video_download(request, pk):
 
 
 def video_thumbnail(request, pk):
-    job = _job(pk)
+    job = _job(pk, request.user)
     return ranged_file_response(request, _stored(job, job.thumbnail_key), "image/jpeg")

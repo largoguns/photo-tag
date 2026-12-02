@@ -18,7 +18,7 @@
         <input type="hidden" name="location" value="{{ suggestion.location.name }}">
         {% endif %}
         <button type="submit" class="scene-suggestion{% if suggestion.strong %} strong{% endif %}">
-          {% if suggestion.reference %}<img src="{% url 'photo_image' suggestion.reference.pk 400 %}?v={{ suggestion.reference.image_version }}" alt="" loading="lazy">{% endif %}
+          {% if suggestion.reference %}<img src="{% url 'photo_image' suggestion.reference.pk 400 %}?v={{ suggestion.reference.image_version }}{{ image_key }}" alt="" loading="lazy">{% endif %}
           <span class="scene-suggestion-text">
             <span class="scene-suggestion-value">{% blocktranslate with value=suggestion.text %}¿{{ value }}?{% endblocktranslate %}</span>
             <span class="muted">{{ suggestion.label }}{% if suggestion.reason_label %} · {{ suggestion.reason_label }}{% endif %}</span>

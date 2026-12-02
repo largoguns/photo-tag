@@ -3,7 +3,7 @@
 from django.db.models import Count, OuterRef, Q, Subquery
 
 from catalog.models import Face, Photo, Proposal, Vote
-from catalog.services import photo_suggestions
+from catalog.services import photo_suggestions, vetoes
 from catalog.services.similarity import IdentityIndex
 
 
@@ -28,11 +28,22 @@ def photo_context(photo, user, selected_face=None):
         .select_related("person")
         .order_by("x", "id")
     )
-    index = IdentityIndex() if any(not f.person_id for f in faces) else None
     by_face = {}
     for proposal in open_proposals:
         if proposal.face_id:
             by_face.setdefault(proposal.face_id, []).append(proposal)
+    # Faces of persons the user vetoed: no box, name, panel or proposals (they are blurred
+    # in the image, docs/spec/vetoes.md).
+    for face in faces:
+        face.identity_proposals = [
+            p for p in by_face.get(face.pk, []) if p.kind == Proposal.Kind.FACE_IDENTITY
+        ]
+    hidden = vetoes.hidden_face_ids(user, faces)
+    if hidden:
+        faces = [face for face in faces if face.pk not in hidden]
+        open_proposals = [p for p in open_proposals if p.face_id not in hidden]
+    vetoed = vetoes.vetoed_ids(user)
+    index = IdentityIndex() if any(not f.person_id for f in faces) else None
     for number, face in enumerate(faces, start=1):
         face.number = number
         face.box = face.as_percent()
@@ -45,7 +56,11 @@ def photo_context(photo, user, selected_face=None):
         face.other_proposals = [
             p for p in face.open_proposals if p.kind != Proposal.Kind.FACE_IDENTITY
         ]
-        face.suggestions = index.suggestions_for_face(face) if index else []
+        face.suggestions = [
+            suggestion
+            for suggestion in (index.suggestions_for_face(face) if index else [])
+            if suggestion.person.pk not in vetoed
+        ]
     scene = {field: [] for field in photo_suggestions.FIELDS}
     if not (photo.event_type_id and photo.date_value and photo.location_id):
         scene = photo_suggestions.suggestions_for_photo(photo, photo_suggestions.SceneIndex())
@@ -150,7 +165,7 @@ def family_milestone(percent):
     return ""
 
 
-def people_json(exclude=None):
+def people_json(exclude=None, user=None):
     """Active people for the name autocomplete. Names can repeat, so choosing one sends its
     `id`; `name` is what a typed name is matched against (voting.resolve_person); `shown`,
     `nicknames` and `photos` are for display, search and telling namesakes apart. Avatars
@@ -161,7 +176,7 @@ def people_json(exclude=None):
     from catalog.models import Face, Person
 
     people = list(
-        Person.objects.active()
+        vetoes.hide(Person.objects.active(), user)
         .exclude(pk=exclude)
         .annotate(
             photo_count=Count(
@@ -193,13 +208,14 @@ def people_json(exclude=None):
     ]
 
 
-def person_sheet_context(person):
-    """Nicknames and relationships shown in the person sheet."""
+def person_sheet_context(person, user=None):
+    """Nicknames and relationships shown in the person sheet (without persons `user`
+    vetoed)."""
     from django.utils.translation import gettext as _
 
     from catalog.services import kinship
 
-    relations = kinship.relations_for(person)
+    relations = kinship.relations_for(person, hidden=vetoes.vetoed_ids(user))
     avatars = person_avatars([relation.person.pk for relation in relations])
     for relation in relations:
         relation.avatar_id = avatars.get(relation.person.pk)

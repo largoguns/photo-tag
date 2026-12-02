@@ -34,6 +34,7 @@ from catalog.services import (
     questions,
     sharing,
     similarity,
+    vetoes,
     voting,
 )
 from scanner.services.images import photo_path, thumb_path
@@ -98,14 +99,14 @@ def gallery(request):
     for block in all_blocks[max(0, anchor - 1) : anchor + 2]:
         block.photos = gallery_service.block_photos(block, request.user)
 
-    people = list(Person.objects.active().filter(is_provisional=False))
+    people = list(vetoes.hide(Person.objects.active(), request.user).filter(is_provisional=False))
     avatars = presenters.person_avatars([p.pk for p in people])
     nicknames = presenters.person_nicknames([p.pk for p in people])
     for person in people:
         person.avatar_id = avatars.get(person.pk)
         # The sheet's search also finds people by honorific and nicknames.
         person.search_text = " ".join([person.shown_name, *nicknames.get(person.pk, [])])
-    chosen = gallery_service.selected_people(params)
+    chosen = gallery_service.selected_people(params, request.user)
     event_types = list(EventType.objects.filter(is_provisional=False))
     location = gallery_service.selected_location(params)
     decades = sorted(
@@ -156,7 +157,7 @@ def gallery(request):
 def persons(request):
     query = request.GET.get("q", "").strip()
     # Pets have their own tab (spec 5.16), shown once there is any.
-    accepted = Person.objects.active().filter(is_provisional=False)
+    accepted = vetoes.hide(Person.objects.active(), request.user).filter(is_provisional=False)
     has_pets = accepted.filter(is_pet=True).exists()
     show_pets = has_pets and request.GET.get("type") == "pets"
     people = (
@@ -201,6 +202,8 @@ def person_detail(request, pk):
     from videos.services import listing
 
     person = get_object_or_404(Person, pk=pk)
+    if vetoes.person_hidden(request.user, person):
+        raise Http404  # vetoed by this user (docs/spec/vetoes.md)
     if person.merged_into_id:
         return redirect("person_detail", pk=person.resolved().pk)
     # A preview: the most recent photos; all of them are in the gallery filtered by person.
@@ -220,9 +223,10 @@ def person_detail(request, pk):
             "candidates": similarity.candidate_faces_for_person(person),
             "avatar_id": avatars.avatar_face_id(person),
             "avatar_choices": avatars.selectable_faces(person),
-            "people_json": presenters.people_json(exclude=person.pk),
+            "people_json": presenters.people_json(exclude=person.pk, user=request.user),
             "videos": listing.for_person(person),
-            **presenters.person_sheet_context(person),
+            "can_veto": not (person.user_id and person.user_id == request.user.pk),
+            **presenters.person_sheet_context(person, request.user),
         },
     )
 
@@ -306,7 +310,7 @@ def _render_photo(request, photo, status=200):
     panel = request.POST.get("panel") or request.GET.get("panel", "")
     context["open_panel"] = panel if panel in ("event", "date", "location", "questions") else ""
     # Questions (spec 5.17): the panel opens when there are open ones or one is being asked.
-    context["questions"] = questions.for_photo(photo)
+    context["questions"] = questions.for_photo(photo, request.user)
     context["open_questions"] = sum(1 for q in context["questions"] if q.is_open)
     context["question_topics"] = Question.Topic.choices
     ask_face = request.GET.get("ask_face", "")
@@ -328,7 +332,7 @@ def _render_photo(request, photo, status=200):
         and not request.GET.get("edit")
     )
     if not request.htmx_partial:
-        context["people_json"] = presenters.people_json()
+        context["people_json"] = presenters.people_json(user=request.user)
         context["locations_json"] = [
             {"name": name} for name in voting.locations().values_list("name", flat=True)
         ]
@@ -583,14 +587,17 @@ def download_photos(request):
         raise Http404
     audit.log(request.user, "photo.download", None, count=len(photos), ids=[p.pk for p in photos])
     if len(photos) == 1:
+        blurred = sharing.photo_bytes(photos[0], request.user)
         response = FileResponse(
-            photo_path(photos[0].file_name).open("rb"),
+            BytesIO(blurred) if blurred else photo_path(photos[0].file_name).open("rb"),
             content_type="image/jpeg",
             as_attachment=True,
             filename=sharing.download_name(photos[0]),
         )
     else:
-        response = StreamingHttpResponse(sharing.zip_stream(photos), content_type="application/zip")
+        response = StreamingHttpResponse(
+            sharing.zip_stream(photos, user=request.user), content_type="application/zip"
+        )
         response["Content-Disposition"] = 'attachment; filename="PhotoTag.zip"'
     response["Cache-Control"] = "private, no-store"
     return response
@@ -732,7 +739,13 @@ def photo_image(request, pk, size):
         raise Http404
     if not path.exists():
         raise Http404
-    response = FileResponse(path.open("rb"), content_type="image/jpeg")
+    boxes = vetoes.faces_to_blur(request.user, photo)
+    if boxes:  # faces this user vetoed (docs/spec/vetoes.md)
+        response = HttpResponse(
+            vetoes.blurred_jpeg(path, boxes, photo.width), content_type="image/jpeg"
+        )
+    else:
+        response = FileResponse(path.open("rb"), content_type="image/jpeg")
     response["Cache-Control"] = IMAGE_CACHE
     return response
 
@@ -747,6 +760,9 @@ def face_image(request, pk):
     if not source.exists():
         raise Http404
     with Image.open(source) as img:
+        boxes = vetoes.faces_to_blur(request.user, photo)
+        if boxes:
+            img = vetoes.blur(img, boxes, photo.width)
         scale = img.width / photo.width
         margin = 0.3 * max(face.w, face.h)
         box = (

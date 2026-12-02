@@ -19,7 +19,7 @@
   {% for q in items %}
   <li>
     <a class="card question-row" href="{% url 'photo_detail' q.photo_id %}?panel=questions{% if q.face_id %}&amp;face={{ q.face_id }}{% endif %}#question-{{ q.pk }}">
-      <img src="{% if q.face_id %}{% url 'face_image' q.face_id %}{% else %}{% url 'photo_image' q.photo_id 400 %}?v={{ q.photo.image_version }}{% endif %}" alt="" width="64" height="64" loading="lazy" class="question-thumb">
+      <img src="{% if q.face_id %}{% url 'face_image' q.face_id %}{% else %}{% url 'photo_image' q.photo_id 400 %}?v={{ q.photo.image_version }}{{ image_key }}{% endif %}" alt="" width="64" height="64" loading="lazy" class="question-thumb">
       <span class="question-row-main">
         <span class="question-row-head"><strong>{{ q.topic_label }}</strong>{% if not q.is_open %} <span class="badge ok">{{ q.get_status_display }}</span>{% endif %}</span>
         <span class="question-row-text">{{ q.text|truncatechars:140 }}</span>

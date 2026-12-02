@@ -53,13 +53,30 @@ class _Sink(io.RawIOBase):
         return b"".join(chunks)
 
 
-def zip_stream(photos, chunk_size=1024 * 1024):
-    """Yield a ZIP of the photos piece by piece (JPEGs are stored, not recompressed)."""
+def photo_bytes(photo, user):
+    """The original JPEG of `photo` as `user` may see it (vetoed faces blurred), or None
+    when it can be sent as the file on disk."""
+    from catalog.services import vetoes
+
+    boxes = vetoes.faces_to_blur(user, photo)
+    if not boxes:
+        return None
+    return vetoes.blurred_jpeg(photo_path(photo.file_name), boxes, photo.width, quality=95)
+
+
+def zip_stream(photos, chunk_size=1024 * 1024, user=None):
+    """Yield a ZIP of the photos piece by piece (JPEGs are stored, not recompressed).
+
+    With `user`, photos with faces they vetoed go in blurred (docs/spec/vetoes.md).
+    """
     sink = _Sink()
     with zipfile.ZipFile(sink, "w", compression=zipfile.ZIP_STORED) as archive:
         for photo in photos:
+            blurred = photo_bytes(photo, user) if user is not None else None
             with (
-                photo_path(photo.file_name).open("rb") as source,
+                (
+                    io.BytesIO(blurred) if blurred else photo_path(photo.file_name).open("rb")
+                ) as source,
                 archive.open(download_name(photo), "w", force_zip64=True) as target,
             ):
                 while chunk := source.read(chunk_size):

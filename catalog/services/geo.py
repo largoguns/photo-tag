@@ -13,11 +13,11 @@ from catalog.models import Location, Photo
 PREVIEW_PHOTOS = 6
 
 
-def _thumb(photo):
-    return f"{reverse('photo_image', args=[photo.pk, 400])}?v={photo.image_version}"
+def _thumb(photo, key=""):
+    return f"{reverse('photo_image', args=[photo.pk, 400])}?v={photo.image_version}{key}"
 
 
-def map_locations():
+def map_locations(key=""):
     """[{id, name, locality, lat, lng, count, photos: [{id, thumb, url}]}] of the placed
     locations with at least one visible photo, most photographed first."""
     locations = list(
@@ -41,7 +41,7 @@ def map_locations():
             mine.append(
                 {
                     "id": photo.pk,
-                    "thumb": _thumb(photo),
+                    "thumb": _thumb(photo, key),
                     "url": reverse("photo_detail", args=[photo.pk]),
                 }
             )

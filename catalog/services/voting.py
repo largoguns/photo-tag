@@ -522,14 +522,20 @@ def refresh_photo_status(photo, extra_fields=()):
 
 
 def pending_for_user(user):
-    """Open proposals the user has not voted on yet."""
-    return (
+    """Open proposals the user has not voted on yet (none about persons they vetoed)."""
+    from catalog.services import vetoes
+
+    pending = (
         Proposal.objects.filter(status=Status.OPEN, photo__discarded=False)
         .exclude(kind=Kind.EVENT, event_type__is_provisional=True)  # in review: not voted
         .exclude(kind=Kind.LOCATION, location__is_provisional=True)
         .exclude(votes__user=user)
         .select_related("photo", "person", "event_type", "location", "face")
     )
+    hidden = vetoes.vetoed_ids(user)
+    if hidden:
+        pending = pending.exclude(person_id__in=hidden).exclude(face__person_id__in=hidden)
+    return pending
 
 
 def photos_pending_for_user(user):
