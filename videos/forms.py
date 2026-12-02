@@ -63,6 +63,7 @@ class PersonVideoForm(MusicFields):
     )
     highlight_face = forms.BooleanField(label=_("Destacar la cara"), required=False, initial=True)
     smooth_motion = forms.BooleanField(label=_("Movimiento suave"), required=False, initial=True)
+    morph = forms.BooleanField(label=_("Transición con morphing"), required=False, initial=False)
     show_event = forms.BooleanField(
         label=_("Mostrar el evento junto al año"), required=False, initial=False
     )

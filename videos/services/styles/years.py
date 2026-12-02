@@ -6,12 +6,16 @@ import cv2
 import numpy as np
 
 from catalog.models import Face
-from videos.services import color, engine, faces, text
+from videos.services import color, engine, faces, mesh, morph, text
 from videos.services.timeline import Clip, ease_in_out
 
 HOLD_SECONDS = 1.5
 TRANSITION_SECONDS = 0.8
 SMOOTH_ZOOM = 0.04  # «Movimiento suave»: from 100 % to 104 %
+# Morphing between faces (6.2): each face stays MORPH_HOLD_SECONDS, then morphs into the
+# next one for MORPH_SECONDS.
+MORPH_HOLD_SECONDS = 0.6
+MORPH_SECONDS = 1.2
 CACHE_SIZE = 3  # aligned frames kept in memory (two clips overlap during a fade)
 GRADE_SIDE = 480  # images are reduced to this size to learn the colour correction
 
@@ -71,21 +75,25 @@ class YearsStyle:
     HOLD_SECONDS = HOLD_SECONDS
     HOLD_LIMITS = (0.8, 4.0)  # «Ajustar a la música» (10.3)
 
-    def estimate(self, selection, hold, transition=TRANSITION_SECONDS):
+    @staticmethod
+    def default_hold(options):
+        return MORPH_HOLD_SECONDS if options.get("morph") else HOLD_SECONDS
+
+    def estimate(self, selection, hold, transition=TRANSITION_SECONDS, options=None):
         """Length of the video with `hold` seconds per face (cover and credits included)."""
         from videos.services import montage
 
         count = len(selection.items)
-        return (
-            montage.COVER_SECONDS
-            + count * (hold + 2 * transition)
-            + montage.CREDITS_SECONDS
-            - (count + 1) * transition
-        )
+        ends = montage.COVER_SECONDS + montage.CREDITS_SECONDS
+        if (options or {}).get("morph"):
+            # Faces joined by morphs; the first and last fade from the cover / into the credits.
+            morph_seconds = float((options or {}).get("morph_seconds", MORPH_SECONDS))
+            return ends + count * hold + max(0, count - 1) * morph_seconds
+        return ends + count * (hold + 2 * transition) - (count + 1) * transition
 
     def clips(self, selection, ctx):
-        hold = float(ctx.option("hold_seconds", HOLD_SECONDS))
         transition = float(ctx.option("transition_seconds", TRANSITION_SECONDS))
+        hold = float(ctx.option("hold_seconds", self.default_hold(ctx.options)))
         smooth = bool(ctx.option("smooth_motion", True))
         highlight = bool(ctx.option("highlight_face", True))
         show_event = bool(ctx.option("show_event", False))
@@ -104,27 +112,116 @@ class YearsStyle:
         canvas = ctx.canvas
         points = faces.template(canvas)
         zoom_center = (points[:2, 0].mean(), points[:, 1].mean())
+        overlays = []
+        for item in items:
+            label = _caption(by_pk[item.pk], item, show_event)
+            overlays.append(text.caption(label, canvas) if label else None)
 
-        def build(index):
+        def finish(frame, overlay):
+            """Highlight and caption go on the final frame (never warped by a morph)."""
+            if highlight:
+                frame = faces.highlight(frame, canvas)
+            return overlay.apply(frame) if overlay else frame
+
+        def aligned(index):
             item = items[index]
             image = grader.apply(ctx.load_image(item))
-            frame = faces.align(image, by_pk[item.pk].landmarks, canvas)
-            return faces.highlight(frame, canvas) if highlight else frame
+            return faces.align(image, by_pk[item.pk].landmarks, canvas)
 
-        cache = _FrameCache(build)
+        if ctx.option("morph"):
+            return self._morph_clips(
+                items, aligned, finish, overlays, hold, transition, smooth, zoom_center, ctx
+            )
+
+        cache = _FrameCache(aligned)
         duration = hold + 2 * transition
         clips = []
         for index, item in enumerate(items):
-            label = _caption(by_pk[item.pk], item, show_event)
-            overlay = text.caption(label, canvas) if label else None
 
-            def render(t, index=index, overlay=overlay):
+            def render(t, index=index):
                 frame = cache.get(index)
                 if smooth:
                     frame = zoom(frame, 1 + SMOOTH_ZOOM * ease_in_out(t / duration), zoom_center)
-                return overlay.apply(frame) if overlay else frame
+                return finish(frame, overlays[index])
 
             clips.append(Clip(duration, render, fade_in=transition, name=f"face-{item.pk}"))
+        return clips
+
+    def _morph_clips(self, items, aligned, finish, overlays, hold, transition, smooth, center, ctx):
+        """Hold on each face, then morph into the next one (6.2).
+
+        A pair of faces where Face Mesh finds no points is joined by a crossfade instead.
+        The first face fades in from the cover and the last one out into the credits.
+        """
+        canvas = ctx.canvas
+        morph_seconds = float(ctx.option("morph_seconds", MORPH_SECONDS))
+        last = len(items) - 1
+
+        def build(index):
+            frame = aligned(index)
+            return frame, mesh.face_points(frame, canvas)
+
+        cache = _FrameCache(build)
+
+        def zoom_at(index, t):
+            """Zoom factor of a face's hold clip at local time t (the end is the max)."""
+            if not smooth:
+                return 1.0
+            duration = hold + (transition if index in (0, last) else 0)
+            return 1 + SMOOTH_ZOOM * ease_in_out(t / duration)
+
+        def end_of(index):
+            """Last frame of a face's hold (zoomed) and its points moved by that zoom."""
+            frame, points = cache.get(index)
+            factor = zoom_at(index, float("inf"))
+            if factor == 1.0:
+                return frame, points
+            frame = zoom(frame, factor, center)
+            if points is not None:
+                points = factor * (points - center) + center
+            return frame, points
+
+        morphs = {}
+
+        def transition_frame(index, t):
+            """Morph (or crossfade) from face `index` to face `index + 1` at t in [0, 1]."""
+            if index not in morphs:
+                morphs.clear()  # one pair at a time: frames are big
+                frame_a, points_a = end_of(index)
+                frame_b, points_b = cache.get(index + 1)
+                if points_a is not None and points_b is not None:
+                    morphs[index] = (
+                        "morph",
+                        morph.Morph(frame_a, points_a, frame_b, points_b, canvas),
+                    )
+                else:
+                    morphs[index] = ("fade", (frame_a, frame_b))
+            kind, value = morphs[index]
+            if kind == "morph":
+                return value.frame(t)
+            weight = float(ease_in_out(t))
+            return cv2.addWeighted(value[0], 1.0 - weight, value[1], weight, 0)
+
+        clips = []
+        for index, item in enumerate(items):
+            duration = hold + (transition if index in (0, last) else 0)
+            if index == last and last == 0:
+                duration = hold + 2 * transition
+
+            def render_hold(t, index=index):
+                frame, _ = cache.get(index)
+                return finish(zoom(frame, zoom_at(index, t), center), overlays[index])
+
+            fade = transition if index == 0 else 0.0
+            clips.append(Clip(duration, render_hold, fade_in=fade, name=f"face-{item.pk}"))
+            if index < last:
+
+                def render_morph(t, index=index):
+                    frame = transition_frame(index, t / morph_seconds)
+                    overlay = overlays[index] if t < morph_seconds / 2 else overlays[index + 1]
+                    return finish(frame, overlay)
+
+                clips.append(Clip(morph_seconds, render_morph, name=f"morph-{item.pk}"))
         return clips
 
 

@@ -238,7 +238,7 @@ class KenBurnsStyle:
     HOLD_SECONDS = HOLD_SECONDS
     HOLD_LIMITS = (2.0, 6.0)  # «Ajustar a la música» (10.3)
 
-    def estimate(self, selection, hold, transition=TRANSITION_SECONDS):
+    def estimate(self, selection, hold, transition=TRANSITION_SECONDS, options=None):
         """Length of the video with `hold` seconds per photo (cards and credits included)."""
         items = selection.items
         return duration(len(items), _chapter_starts(items), hold, transition)

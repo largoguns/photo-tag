@@ -82,7 +82,7 @@ def _music(job, workdir, style, selection):
     if not found.available:
         return Music(notice=_("Navidrome no respondió: el vídeo se generó sin música."))
     if choice == "auto":
-        natural = timing.natural_seconds(style, selection)
+        natural = timing.natural_seconds(style, selection, options)
         song = music_library.automatic_song(found, job.event_type, natural, _previous_song(job))
         if song is None:
             return Music(
@@ -109,7 +109,7 @@ def _music(job, workdir, style, selection):
     licence = probed["comment"][:120] if kind == music_library.SHAREABLE else ""
     hold = None
     if options.get("fit_to_music", True) and seconds:
-        hold = timing.fit_hold(style, selection, seconds)
+        hold = timing.fit_hold(style, selection, seconds, options=options)
     credits = {"title": song.title, "artist": song.artist, "license": licence}
     return Music(path=path, credits=credits, hold=hold, song_id=song.id)
 

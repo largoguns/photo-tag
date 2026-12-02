@@ -20,6 +20,7 @@ RENDER_OPTIONS = (
     "show_event",
     "show_year",
     "smooth_motion",
+    "morph",
     "year_from",
     "year_to",
     "include_decade_dates",
