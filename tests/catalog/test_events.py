@@ -1,0 +1,137 @@
+import pytest
+from django.urls import reverse
+
+from catalog.models import EventType
+from catalog.services import events
+from tests.videos.conftest import make_job, make_photo
+from videos.models import VideoJob
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def types(db):
+    EventType.objects.filter(name="Navidad").update(name_en="Christmas")
+    return EventType.objects.get(name="Boda"), EventType.objects.get(name="Navidad")
+
+
+def _by_description(rows):
+    return {row.description: row for row in rows}
+
+
+def test_events_group_by_type_and_description(types):
+    boda, navidad = types
+    make_photo(boda, "Boda de Luis y Ana", year=1985, sharpness=5)
+    best = make_photo(boda, "boda de luis y ana ", year=1987, sharpness=50)  # same event
+    make_photo(boda, "Boda de Luis y Ana", year=1985)
+    make_photo(navidad, "Boda de Luis y Ana", year=1985)  # another type: another event
+    make_photo(boda, "", year=1990)  # no description: not an event (a theme)
+    make_photo(boda, "Boda de Luis y Ana", year=1999, discarded=True)
+
+    rows, type_rows = events.collect()
+    assert len(rows) == 2
+    wedding = next(row for row in rows if row.event_type == boda)
+    assert wedding.description == "Boda de Luis y Ana"  # as most photos write it
+    assert (wedding.photo_count, wedding.year_from, wedding.year_to) == (3, 1985, 1987)
+    assert wedding.cover["pk"] == best.pk  # the sharpest photo
+    assert wedding.url == reverse("event_detail", args=[boda.pk]) + "?d=Boda+de+Luis+y+Ana"
+
+    boda_row = next(row for row in type_rows if row.event_type == boda)
+    assert (boda_row.photo_count, boda_row.event_count, boda_row.year_to) == (4, 1, 1990)
+
+
+def test_newest_first_then_by_name_and_undated_last(types):
+    boda, _ = types
+    make_photo(boda, "Zeta", year=1990)
+    make_photo(boda, "Alfa", year=1990)
+    make_photo(boda, "Antigua", year=1960)
+    make_photo(boda, "Sin fecha")
+    rows, _ = events.collect()
+    assert [row.description for row in rows] == ["Alfa", "Zeta", "Antigua", "Sin fecha"]
+
+
+def test_search_and_filter(types):
+    boda, navidad = types
+    make_photo(boda, "Boda de María", year=1980)
+    make_photo(navidad, "Cena en casa de la abuela", year=1981)
+    rows, type_rows = events.collect()
+    assert [r.description for r in events.filter_events(rows, "maria")] == ["Boda de María"]
+    assert [r.description for r in events.filter_events(rows, "christmas")] == [
+        "Cena en casa de la abuela"
+    ]
+    assert [r.description for r in events.filter_events(rows, "", navidad)] == [
+        "Cena en casa de la abuela"
+    ]
+    assert [r.event_type for r in events.filter_types(type_rows, "navi")] == [navidad]
+
+
+def test_video_marks_only_finished_videos(types, alice):
+    boda, navidad = types
+    make_photo(boda, "Boda de Luis y Ana", year=1985)
+    make_photo(navidad, year=1985)
+    make_job(alice, source_type="event", event_type=boda, event_description="boda de luis y ana")
+    rows, type_rows = events.collect()
+    assert not rows[0].has_video
+    VideoJob.objects.update(status=VideoJob.Status.DONE)
+    make_job(None, source_type="event_type", event_type=navidad, status=VideoJob.Status.DONE)
+    rows, type_rows = events.collect()
+    assert rows[0].has_video
+    assert {r.event_type: r.has_video for r in type_rows} == {boda: False, navidad: True}
+
+
+# ---------------------------------------------------------------------------
+# Screen
+# ---------------------------------------------------------------------------
+
+
+def _get(client, user, **params):
+    client.force_login(user)
+    return client.get(reverse("events"), params).content.decode()
+
+
+def test_screen_links_to_events_and_types(client, alice, types):
+    boda, navidad = types
+    make_photo(boda, "Boda de Luis y Ana", year=1985)
+    make_photo(navidad, year=1990)
+    html = _get(client, alice)
+    assert reverse("event_detail", args=[boda.pk]) + "?d=Boda+de+Luis+y+Ana" in html
+    assert reverse("event_type_detail", args=[navidad.pk]) in html
+    assert 'aria-current="page"><span><span>Eventos' in html  # the tab
+    assert "Boda de Luis y Ana" in _get(client, alice, q="luis")
+    assert "Boda de Luis y Ana" not in _get(client, alice, q="nada")
+
+
+def test_screen_needs_a_session(client):
+    response = client.get(reverse("events"))
+    assert response.status_code == 302 and "login" in response.url
+
+
+def test_empty_states(client, alice, types):
+    assert "Todavía no hay eventos" in _get(client, alice)
+    make_photo(types[0], "Boda", year=1985)
+    assert "Ningún evento coincide" in _get(client, alice, q="zzz")
+
+
+def test_pagination(client, alice, types, monkeypatch):
+    from catalog import event_views
+
+    monkeypatch.setattr(event_views, "EVENTS_PER_PAGE", 2)
+    for name in ("Uno", "Dos", "Tres"):
+        make_photo(types[0], name, year=1985)
+    html = _get(client, alice)
+    assert "Página 1 de 2" in html
+
+
+def test_gallery_has_the_tabs_and_pages_go_back_to_events(client, alice, types):
+    boda, navidad = types
+    make_photo(boda, "Boda de Luis y Ana", year=1985)
+    client.force_login(alice)
+    gallery = client.get(reverse("gallery")).content.decode()
+    assert reverse("events") in gallery and 'aria-current="page"><span><span>Fotos' in gallery
+    for url in (
+        reverse("event_detail", args=[boda.pk]) + "?d=Boda de Luis y Ana",
+        reverse("event_type_detail", args=[boda.pk]),
+    ):
+        html = client.get(url).content.decode()
+        assert f'href="{reverse("events")}"' in html and "Volver a Eventos" in html
+        assert 'class="nav-item" href="/gallery/" aria-current="page"' in html
