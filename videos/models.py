@@ -82,6 +82,12 @@ class VideoJob(models.Model):
     # «Navidrome did not answer: the video has no music» (docs/spec/videos.md, 10.5).
     music = models.JSONField(null=True, blank=True)
     notice = models.CharField(max_length=255, blank=True)
+    # The source changed since the video was made (docs/spec/videos.md, 9.3).
+    stale = models.BooleanField(default=False)
+    # An automatic video that replaces an outdated one: deleted when this one is done.
+    replaces = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
 
     class Meta:
         ordering = ["-created_at", "-id"]
@@ -96,3 +102,47 @@ class VideoJob(models.Model):
     @property
     def is_active(self):
         return self.status in self.ACTIVE_STATUSES
+
+
+class VideoView(models.Model):
+    """A play (or download) of a video by a user: «nuevo» marks and the space limit (11)."""
+
+    video = models.ForeignKey(VideoJob, on_delete=models.CASCADE, related_name="views")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="video_views"
+    )
+    viewed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-viewed_at"]
+        indexes = [models.Index(fields=["video", "user", "viewed_at"])]
+
+    def __str__(self):
+        return f"{self.user} → {self.video_id} ({self.viewed_at:%Y-%m-%d %H:%M})"
+
+
+class VideoSettings(models.Model):
+    """Singleton: which sources get automatic videos (docs/spec/videos.md, 9.2)."""
+
+    auto_person = models.BooleanField(_("vídeos automáticos de personas"), default=True)
+    auto_event = models.BooleanField(_("vídeos automáticos de eventos"), default=True)
+    auto_event_type = models.BooleanField(_("vídeos automáticos de temáticas"), default=True)
+    # When the nightly task last marked outdated videos (once per night).
+    freshness_checked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = _("ajustes de vídeos")
+
+    def __str__(self):
+        return gettext("Ajustes de vídeos")
+
+    @classmethod
+    def load(cls):
+        return cls.objects.get_or_create(pk=1)[0]
+
+    def enabled_for(self, source_type):
+        return {
+            VideoJob.SourceType.PERSON: self.auto_person,
+            VideoJob.SourceType.EVENT: self.auto_event,
+            VideoJob.SourceType.EVENT_TYPE: self.auto_event_type,
+        }.get(source_type, False)
