@@ -12,6 +12,7 @@ from exporter.services import backup, export
 from notifications.services import digest
 from scanner.management.commands.process_scans import watch_inbox
 from scanner.services import deletion, embeddings, recrop, rotation, scanning, scene
+from videos.services import auto as video_auto
 from videos.services import queue as video_queue
 
 logger = logging.getLogger("worker")
@@ -129,6 +130,14 @@ def build_scheduler():
         "interval",
         seconds=settings.VIDEO_POLL_SECONDS,
         id="video_jobs",
+        **common,
+    )
+    # Automatic videos: inside the night window, one at a time (docs/spec/videos.md, 9).
+    scheduler.add_job(
+        job(video_auto.tick),
+        "interval",
+        seconds=settings.VIDEO_AUTO_POLL_SECONDS,
+        id="video_auto",
         **common,
     )
     return scheduler
