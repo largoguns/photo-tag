@@ -1,0 +1,19 @@
+{% load i18n video_tags %}
+{% for song, label in music_rows %}
+<li class="video-song">
+  <label class="checkbox">
+    <input type="radio" name="music" value="{{ song.id }}" form="video-form" {% if song.id == music_chosen %}checked{% endif %}>
+    <span class="video-song-text"><strong>{{ song.title|default:"—" }}</strong><span class="muted">{{ song.artist }}{% if song.duration %} · {{ song.duration|video_duration }}{% endif %} · {{ label }}</span></span>
+  </label>
+  <audio controls preload="none" src="{% url 'music_preview' song.id %}" aria-label="{% blocktranslate with title=song.title %}Escuchar 15 s de {{ title }}{% endblocktranslate %}"></audio>
+</li>
+{% empty %}
+<li class="empty">{% translate "Ninguna canción coincide con la búsqueda." %}</li>
+{% endfor %}
+{% if music_more %}
+<li class="video-songs-more">
+  <button type="button" class="button" hx-get="{% url 'music_search' %}" hx-target="closest li" hx-swap="outerHTML"
+          hx-vals='{"page": "{{ music_page|add:1 }}", "type": "{{ music_type.pk|default_if_none:"" }}"}'
+          hx-include="#music-q, [name='music']:checked">{% translate "Ver más" %}</button>
+</li>
+{% endif %}

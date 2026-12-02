@@ -13,6 +13,7 @@ class VideoJob(models.Model):
         EVENT = "event", _("Evento")
         EVENT_TYPE = "event_type", _("Temática")
         PERSON_EVENT_TYPE = "person_event_type", _("Persona y temática")
+        PERSON_PHOTOS = "person_photos", _("Todas las fotos de una persona")
 
     class Style(models.TextChoices):
         YEARS = "years", _("Paso de los años")
@@ -102,6 +103,21 @@ class VideoJob(models.Model):
     @property
     def is_active(self):
         return self.status in self.ACTIVE_STATUSES
+
+    @property
+    def canvas(self):
+        from videos.services.canvas import SQUARE, for_format
+
+        return for_format((self.options or {}).get("format", SQUARE))
+
+    @property
+    def is_vertical(self):
+        return self.canvas.height > self.canvas.width
+
+    @property
+    def thumbnail_height(self):
+        """Height of the 640 px wide thumbnail (for the <img> size attributes)."""
+        return round(640 * self.canvas.height / self.canvas.width)
 
 
 class VideoView(models.Model):

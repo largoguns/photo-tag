@@ -1,0 +1,13 @@
+{% load i18n catalog_tags video_tags %}
+{# Refreshed by HTMX whenever the «music» choice changes (a song ticked in the sheet, or #}
+{# «Sin música» / «Automática»), with the checked value of the form. #}
+<div class="video-music-choice" id="music-choice"
+     hx-get="{% url 'music_choice' %}" hx-trigger="change[target.name==='music'] from:body"
+     hx-include="[name='music']:checked" hx-swap="outerHTML">
+  {% if music_song %}
+  <span class="chip selected video-song-chip">{% icon "check" %}<span>{{ music_song.title|default:"—" }}{% if music_song.artist %} — {{ music_song.artist }}{% endif %}</span></span>
+  <button type="button" class="button text small" data-open-sheet="sheet-music" aria-haspopup="dialog">{% translate "Cambiar canción" %}</button>
+  {% else %}
+  <button type="button" class="button tonal" data-open-sheet="sheet-music" aria-haspopup="dialog">{% icon "search" %}<span>{% translate "Elegir una canción" %}</span></button>
+  {% endif %}
+</div>

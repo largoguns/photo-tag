@@ -45,6 +45,7 @@
       <p class="muted">{% translate "Una foto cuenta cuando su evento y su descripción están aceptados por votación. Las copias casi idénticas solo cuentan una vez." %}</p>
     </div>
     {% else %}
+    {% include "videos/_pace.html" %}
     <p class="muted">{% blocktranslate with min=found.min_photos max=found.max_photos %}Marca o desmarca fotos: entre {{ min }} y {{ max }}. Se ven en este orden.{% endblocktranslate %}</p>
     <ul class="video-photo-grid">
       {% for photo in found.photos %}
@@ -62,4 +63,5 @@
   </section>
   {% include "videos/_submit.html" %}
 </form>
+{% include "videos/_music_sheet.html" %}
 {% endblock %}

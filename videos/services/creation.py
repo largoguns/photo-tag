@@ -1,6 +1,5 @@
 """Turn a validated video request from the web into a queued job (docs/spec/videos.md, 3.1)."""
 
-from django.conf import settings
 from django.utils.text import slugify
 from django.utils.translation import gettext as _
 
@@ -10,7 +9,6 @@ from videos.services import engine, queue
 from videos.services.sources import event as event_source
 from videos.services.sources import person as person_source
 from videos.services.sources import theme as theme_source
-from videos.services.styles import ken_burns
 
 # Options stored with the job and read by the montage and the styles.
 RENDER_OPTIONS = (
@@ -29,6 +27,11 @@ RENDER_OPTIONS = (
 )
 
 
+def _manual(extra):
+    """Videos made by hand follow the open rules; automatic ones the stricter ones (9)."""
+    return extra.get("origin", VideoJob.Origin.MANUAL) == VideoJob.Origin.MANUAL
+
+
 def _audit(user, job, **details):
     if user is not None:
         audit.log(user, "video.create", job, name=job.title, **details)
@@ -41,12 +44,11 @@ def create_person_video(user, person, options, picks=None, **extra):
     Raises queue.VideoQueueError with a message for the user when it cannot be made.
     extra: origin and replaces, for automatic and regenerated videos.
     """
-    found = person_source.select(person, options)
+    found = person_source.select(person, options, manual=_manual(extra))
     selection = found.selection(picks)
-    if len(selection.items) < person_source.MIN_YEARS:
+    if len(selection.items) < found.min_years:
         raise queue.VideoQueueError(
-            _("Hacen falta caras de al menos %(min)d años distintos.")
-            % {"min": person_source.MIN_YEARS}
+            _("Hacen falta caras de al menos %(min)d años distintos.") % {"min": found.min_years}
         )
     job = queue.enqueue(
         user=user,
@@ -67,19 +69,12 @@ def create_person_video(user, person, options, picks=None, **extra):
 
 def create_event_video(user, event_type, description, options, picks=None, **extra):
     """Queue a Ken Burns video of an event; picks: photo pks ticked in the preview."""
-    found = event_source.select(event_type, description)
+    found = event_source.select(event_type, description, manual=_manual(extra))
     selection = found.selection(picks)
     count = len(selection.items)
-    if count < found.min_photos:
-        raise queue.VideoQueueError(
-            _("Hacen falta al menos %(min)d fotos del evento (hay %(count)d elegidas).")
-            % {"min": found.min_photos, "count": count}
-        )
-    if count > found.max_photos:
-        raise queue.VideoQueueError(
-            _("Como máximo caben %(max)d fotos (hay %(count)d elegidas).")
-            % {"max": found.max_photos, "count": count}
-        )
+    problem = found.problem(picks)
+    if problem:
+        raise queue.VideoQueueError(problem)
     job = queue.enqueue(
         user=user,
         **extra,
@@ -87,7 +82,10 @@ def create_event_video(user, event_type, description, options, picks=None, **ext
         event_type=event_type,
         event_description=found.title,
         style=options.get("style") or VideoJob.Style.KEN_BURNS,
-        options={key: options.get(key) for key in RENDER_OPTIONS if key in options},
+        options={
+            **{key: options.get(key) for key in RENDER_OPTIONS if key in options},
+            "hold_seconds": found.pace(picks),
+        },
         items=engine.items_to_json(selection.items),
         title=selection.title,
         year_from=selection.year_from,
@@ -99,28 +97,24 @@ def create_event_video(user, event_type, description, options, picks=None, **ext
 
 
 def create_theme_video(user, event_type, options, picks=None, person=None, **extra):
-    """Queue a Ken Burns video of an event type by chapters, optionally of one person."""
-    found = theme_source.select(event_type, person)
+    """Queue a Ken Burns video by chapters: an event type, optionally of one person, or
+    (event_type None) every photo of a person («Todas sus fotos»)."""
+    found = theme_source.select(event_type, person, manual=_manual(extra))
     selection = found.selection(picks)
-    chapters = found.chapter_count(picks)
     count = len(selection.items)
-    if chapters < found.min_chapters:
-        raise queue.VideoQueueError(
-            _("Hacen falta fotos de al menos %(min)d años distintos (hay %(count)d).")
-            % {"min": found.min_chapters, "count": chapters}
-        )
-    most = min(
-        settings.VIDEO_MAX_FRAMES,
-        ken_burns.max_photos(chapters, settings.VIDEO_MAX_DURATION_SECONDS),
-    )
-    if count > most:
-        raise queue.VideoQueueError(
-            _("Como máximo caben %(max)d fotos (hay %(count)d elegidas).")
-            % {"max": most, "count": count}
-        )
-    source_type = (
-        VideoJob.SourceType.EVENT_TYPE if person is None else VideoJob.SourceType.PERSON_EVENT_TYPE
-    )
+    problem = found.problem(picks)
+    if problem:
+        raise queue.VideoQueueError(problem)
+    if event_type is None:
+        source_type = VideoJob.SourceType.PERSON_PHOTOS
+    elif person is None:
+        source_type = VideoJob.SourceType.EVENT_TYPE
+    else:
+        source_type = VideoJob.SourceType.PERSON_EVENT_TYPE
+    render_options = {key: options.get(key) for key in RENDER_OPTIONS if key in options}
+    render_options["hold_seconds"] = found.pace(picks)
+    if event_type is not None:
+        render_options["chapter_type"] = event_type.pk
     job = queue.enqueue(
         user=user,
         **extra,
@@ -128,17 +122,20 @@ def create_theme_video(user, event_type, options, picks=None, person=None, **ext
         event_type=event_type,
         person=person,
         style=VideoJob.Style.KEN_BURNS,
-        options={
-            **{key: options.get(key) for key in RENDER_OPTIONS if key in options},
-            "chapter_type": event_type.pk,
-        },
+        options=render_options,
         items=engine.items_to_json(selection.items),
         title=selection.title,
         year_from=selection.year_from,
         year_to=selection.year_to,
         source_fingerprint=found.fingerprint(),
     )
-    _audit(user, job, event_type=event_type.pk, person=person.pk if person else None, photos=count)
+    _audit(
+        user,
+        job,
+        event_type=event_type.pk if event_type else None,
+        person=person.pk if person else None,
+        photos=count,
+    )
     return job
 
 
@@ -147,7 +144,11 @@ def source_url(job):
     from django.urls import reverse
     from django.utils.http import urlencode
 
-    person_kinds = (VideoJob.SourceType.PERSON, VideoJob.SourceType.PERSON_EVENT_TYPE)
+    person_kinds = (
+        VideoJob.SourceType.PERSON,
+        VideoJob.SourceType.PERSON_EVENT_TYPE,
+        VideoJob.SourceType.PERSON_PHOTOS,
+    )
     if job.source_type in person_kinds and job.person_id:
         return reverse("person_detail", args=[job.person_id])
     if job.source_type == VideoJob.SourceType.EVENT_TYPE and job.event_type_id:

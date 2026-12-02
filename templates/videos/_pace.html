@@ -1,0 +1,2 @@
+{% load i18n %}
+<p class="video-pace" role="status">{% if pace %}{% blocktranslate count counter=chosen_count with seconds=pace|floatformat:"-1" %}{{ counter }} foto, unos {{ seconds }} s{% plural %}{{ counter }} fotos, unos {{ seconds }} s cada una{% endblocktranslate %}{% else %}{% blocktranslate with max=found.max_photos %}Demasiadas fotos: como máximo caben {{ max }}. Desmarca algunas.{% endblocktranslate %}{% endif %}</p>

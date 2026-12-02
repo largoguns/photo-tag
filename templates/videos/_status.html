@@ -2,9 +2,9 @@
 <div id="video-status" class="video-page"
      {% if job.is_active %}hx-get="{% url 'video_status' job.pk %}" hx-trigger="every 2s" hx-target="this" hx-swap="outerHTML"{% endif %}>
   {% if job.status == "done" %}
-  <div class="video-player">
+  <div class="video-player{% if job.is_vertical %} vertical{% endif %}">
     <video controls playsinline preload="metadata" poster="{% url 'video_thumbnail' job.pk %}"
-           src="{% url 'video_file' job.pk %}" width="{% if job.options.format == 'landscape' %}1920{% else %}1080{% endif %}" height="1080">
+           src="{% url 'video_file' job.pk %}" width="{{ job.canvas.width }}" height="{{ job.canvas.height }}">
       <a href="{% url 'video_download' job.pk %}">{% translate "Descargar el vídeo" %}</a>
     </video>
   </div>

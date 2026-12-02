@@ -35,23 +35,68 @@ def _person(pk):
 
 
 def _preview_context(person, form):
-    found = person_source.select(person, form.selection_options())
+    found = person_source.select(person, form.selection_options(), manual=True)
     return {
         "person": person,
         "found": found,
-        "min_years": person_source.MIN_YEARS,
+        "min_years": found.min_years,
         "first_year": found.first_year,
         "last_year": found.last_year,
     }
 
 
-def _music_context(event_type):
-    """Songs offered in the form, grouped; only «Sin música» without Navidrome (10.5)."""
+def _music_context(event_type, chosen=None):
+    """Music section of the forms; only «Sin música» without Navidrome (10.5).
+
+    Songs are not listed in the form: a sheet searches them (music_search), so a library
+    of thousands of songs works like one of ten.
+    """
     found = music.library()
+    has_songs = found.available and bool(music.choices_for(found, event_type))
+    pinned = chosen if chosen not in (None, "", "none", "auto") else None
+    rows, has_more = music.search(found, "", event_type, 1, pinned) if has_songs else ([], False)
     return {
         "music_available": found.available,
-        "music_groups": music.choices_for(found, event_type) if found.available else [],
+        "music_has_songs": has_songs,
+        "music_song": found.find(pinned)[0] if pinned and found.find(pinned) else None,
+        "music_rows": rows,
+        "music_more": has_more,
+        "music_page": 1,
+        "music_type": event_type,
+        "music_chosen": pinned,
     }
+
+
+def music_search(request):
+    """HTMX: songs of the sheet matching the search, 20 per page (10.2)."""
+    found = music.library()
+    if not found.available:
+        raise Http404
+    type_id = request.GET.get("type", "")
+    event_type = EventType.objects.filter(pk=type_id).first() if type_id.isdigit() else None
+    page = int(request.GET["page"]) if request.GET.get("page", "").isdigit() else 1
+    chosen = request.GET.get("music") or None
+    rows, has_more = music.search(found, request.GET.get("q", ""), event_type, page, chosen)
+    return render(
+        request,
+        "videos/_music_results.html",
+        {
+            "music_rows": rows,
+            "music_more": has_more,
+            "music_page": page,
+            "music_type": event_type,
+            "music_chosen": chosen,
+            "query": request.GET.get("q", ""),
+        },
+    )
+
+
+def music_choice(request):
+    """HTMX: the chip with the chosen song, refreshed when the choice changes."""
+    found = music.library()
+    chosen = request.GET.get("music") or ""
+    hit = found.find(chosen) if found.available else None
+    return render(request, "videos/_music_choice.html", {"music_song": hit[0] if hit else None})
 
 
 def music_preview(request, song_id):
@@ -73,24 +118,26 @@ def music_preview(request, song_id):
     return response
 
 
-def _combine_choices(person):
-    """[(event type, photos)] with photos of the person, for «Combinar con»."""
+ALL_PHOTOS = "all"  # «Combinar con» → «Todas sus fotos»
+
+
+def _combine_context(person):
+    """«Combinar con»: every photo of the person, then each event type they appear in."""
+    faces = Face.objects.filter(person=person, status=Face.Status.ACTIVE, photo__discarded=False)
     rows = (
-        Face.objects.filter(
-            person=person,
-            status=Face.Status.ACTIVE,
-            photo__discarded=False,
-            photo__event_type__isnull=False,
-        )
+        faces.filter(photo__event_type__isnull=False)
         .values("photo__event_type")
         .annotate(photos=Count("photo", distinct=True))
     )
     counts = {row["photo__event_type"]: row["photos"] for row in rows}
-    return [(t, counts[t.pk]) for t in EventType.objects.filter(pk__in=counts)]
+    return {
+        "combine_all": faces.values("photo").distinct().count(),
+        "combine_choices": [(t, counts[t.pk]) for t in EventType.objects.filter(pk__in=counts)],
+    }
 
 
 def _theme_view(request, event_type, person=None):
-    """Theme or person + theme: Ken Burns options and the photos by chapter."""
+    """Ken Burns by chapters: a theme, a person + theme or (no type) all of a person."""
     picks = None
     if request.method == "POST":
         form = EventVideoForm(request.POST)
@@ -107,7 +154,7 @@ def _theme_view(request, event_type, person=None):
                 return redirect("video_detail", pk=job.pk)
     else:
         form = EventVideoForm()
-    found = theme_source.select(event_type, person)
+    found = theme_source.select(event_type, person, manual=True)
     chosen = picks if picks is not None else {pk for c in found.chapters for pk in c.chosen}
     if person is None:
         back_url, back_name = reverse("event_type_detail", args=[event_type.pk]), event_type
@@ -118,15 +165,17 @@ def _theme_view(request, event_type, person=None):
         "videos/new_theme.html",
         {
             "form": form,
-            **_music_context(event_type),
+            **_music_context(event_type, form["music"].value()),
             "event_type": event_type,
             "person": person,
             "found": found,
             "chosen": chosen,
-            "chosen_count": len(chosen),
+            "chosen_count": len(found.items(chosen)),
+            "pace": found.pace(chosen),
             "back_url": back_url,
             "back_name": back_name,
-            "combine_choices": _combine_choices(person) if person else None,
+            "combine": event_type.pk if event_type else ALL_PHOTOS,
+            **(_combine_context(person) if person else {}),
         },
     )
 
@@ -143,12 +192,14 @@ def new_person_video(request, pk):
     """
     person = _person(pk)
     combine = request.POST.get("combine") or request.GET.get("combine")
+    if combine == ALL_PHOTOS:
+        return _theme_view(request, None, person)
     if combine and combine.isdigit():
         return _theme_view(request, get_object_or_404(EventType, pk=combine), person)
     if request.method == "POST":
         form = PersonVideoForm(request.POST)
         if form.is_valid():
-            found = person_source.select(person, form.selection_options())
+            found = person_source.select(person, form.selection_options(), manual=True)
             picks = parse_picks(request.POST, found)
             try:
                 job = creation.create_person_video(request.user, person, form.cleaned_data, picks)
@@ -161,8 +212,8 @@ def new_person_video(request, pk):
         form = PersonVideoForm()
     context = {
         "form": form,
-        **_music_context(None),
-        "combine_choices": _combine_choices(person),
+        **_music_context(None, form["music"].value()),
+        **_combine_context(person),
         **_preview_context(person, form),
     }
     return render(request, "videos/new_person.html", context)
@@ -180,7 +231,7 @@ def new_event_video(request, type_pk):
     """«Crear vídeo» from an event page: options and the photos to use."""
     event_type = get_object_or_404(EventType, pk=type_pk)
     description = (request.POST.get("d") or request.GET.get("d") or "").strip()
-    found = event_source.select(event_type, description)
+    found = event_source.select(event_type, description, manual=True)
     if not found.photos:
         raise Http404
     picks = None
@@ -205,11 +256,12 @@ def new_event_video(request, type_pk):
         "videos/new_event.html",
         {
             "form": form,
-            **_music_context(event_type),
+            **_music_context(event_type, form["music"].value()),
             "event_type": event_type,
             "found": found,
             "chosen": chosen,
-            "chosen_count": len([p for p in found.photos if p.pk in chosen]),
+            "chosen_count": len(found.items(chosen)),
+            "pace": found.pace(chosen),
             "back_url": creation.source_url(
                 VideoJob(
                     source_type=VideoJob.SourceType.EVENT,

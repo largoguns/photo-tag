@@ -21,14 +21,17 @@ Source = VideoJob.SourceType
 
 def current_selection(job):
     """The source of `job` selected again with its options, or None if it is gone."""
+    manual = job.origin == VideoJob.Origin.MANUAL
     if job.source_type == Source.PERSON and job.person_id:
-        return person_source.select(job.person, job.options or {})
+        return person_source.select(job.person, job.options or {}, manual)
     if job.source_type == Source.EVENT and job.event_type_id:
-        return event_source.select(job.event_type, job.event_description)
+        return event_source.select(job.event_type, job.event_description, manual)
     if job.source_type == Source.EVENT_TYPE and job.event_type_id:
-        return theme_source.select(job.event_type)
+        return theme_source.select(job.event_type, manual=manual)
     if job.source_type == Source.PERSON_EVENT_TYPE and job.event_type_id and job.person_id:
-        return theme_source.select(job.event_type, job.person)
+        return theme_source.select(job.event_type, job.person, manual)
+    if job.source_type == Source.PERSON_PHOTOS and job.person_id:
+        return theme_source.select(None, job.person, manual)
     return None
 
 
@@ -84,6 +87,8 @@ def create_again(job, user=None, **extra):
         return creation.create_event_video(
             user, job.event_type, job.event_description, options, **extra
         )
+    if job.source_type == Source.PERSON_PHOTOS:
+        return creation.create_theme_video(user, None, options, person=job.person, **extra)
     person = job.person if job.source_type == Source.PERSON_EVENT_TYPE else None
     return creation.create_theme_video(user, job.event_type, options, person=person, **extra)
 

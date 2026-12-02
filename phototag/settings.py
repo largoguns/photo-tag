@@ -267,10 +267,15 @@ VIDEO_MAX_YAW_RATIO = float(env("VIDEO_MAX_YAW_RATIO", "0.35"))
 # How close faces are in person videos: distance between the eyes, as a share of the
 # canvas width (0.28 = only the face, 0.18 = head and shoulders).
 VIDEO_FACE_EYE_DISTANCE = float(env("VIDEO_FACE_EYE_DISTANCE", "0.18"))
-# Event videos: minimum photos, and pHash distance for two photos to count as the same.
+# Videos made by hand: minimum photos (events, themes, «Todas sus fotos») and minimum
+# years of faces («Paso de los años»). Automatic videos keep the stricter minimums below.
+VIDEO_MANUAL_MIN_PHOTOS = int(env("VIDEO_MANUAL_MIN_PHOTOS", "2"))
+VIDEO_MANUAL_MIN_YEARS = int(env("VIDEO_MANUAL_MIN_YEARS", "2"))
+# Automatic event videos: minimum photos. pHash distance for two photos to be the same.
 VIDEO_EVENT_MIN_PHOTOS = int(env("VIDEO_EVENT_MIN_PHOTOS", "8"))
 VIDEO_DUPLICATE_HAMMING = int(env("VIDEO_DUPLICATE_HAMMING", "6"))
 # Theme videos (an event type over the years), by chapters of a year or a decade.
+# VIDEO_THEME_MIN_YEARS and the photos per chapter only apply to automatic ones.
 VIDEO_THEME_MIN_YEARS = int(env("VIDEO_THEME_MIN_YEARS", "3"))
 VIDEO_THEME_MIN_PER_CHAPTER = int(env("VIDEO_THEME_MIN_PER_CHAPTER", "1"))
 VIDEO_THEME_MAX_PER_CHAPTER = int(env("VIDEO_THEME_MAX_PER_CHAPTER", "5"))

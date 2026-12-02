@@ -16,7 +16,7 @@ from catalog.models import Face, Photo
 from videos.services import canvas as canvases
 from videos.services import engine, faces
 
-MIN_YEARS = 3
+MIN_YEARS = 3  # automatic videos; by hand, VIDEO_MANUAL_MIN_YEARS
 SIZE_WEIGHT, FRONTALITY_WEIGHT, SHARPNESS_WEIGHT = 0.5, 0.3, 0.2
 
 # Why a face of the person is not used, with the text shown in the form.
@@ -74,10 +74,15 @@ class PersonSelection:
     total_years: int = 0  # years with valid faces before the VIDEO_MAX_FRAMES limit
     first_year: int | None = None  # bounds of every dated face, for the range inputs
     last_year: int | None = None
+    manual: bool = False
+
+    @property
+    def min_years(self):
+        return settings.VIDEO_MANUAL_MIN_YEARS if self.manual else MIN_YEARS
 
     @property
     def enough(self):
-        return len(self.years) >= MIN_YEARS
+        return len(self.years) >= self.min_years
 
     @property
     def valid_faces(self):
@@ -181,10 +186,11 @@ def spread(years, limit):
     return sorted(chosen)
 
 
-def select(person, options=None):
+def select(person, options=None, manual=False):
     """Valid faces of `person` grouped by year (best first), with discard reasons.
 
     options: year_from, year_to (ints, optional) and include_decade_dates (bool).
+    manual: a video made by hand, which needs fewer years (VIDEO_MANUAL_MIN_YEARS).
     """
     options = options or {}
     include_decades = bool(options.get("include_decade_dates"))
@@ -235,12 +241,13 @@ def select(person, options=None):
         total_years=len(years),
         first_year=min(all_years, default=None),
         last_year=max(all_years, default=None),
+        manual=manual,
     )
 
 
 class PersonSource:
-    def select(self, person, options=None):
-        return select(person, options).selection()
+    def select(self, person, options=None, manual=False):
+        return select(person, options, manual).selection()
 
 
 engine.register_source("person", PersonSource())

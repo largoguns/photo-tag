@@ -25,7 +25,7 @@ def _card(background, lines, ctx):
 
 
 def cover(selection, ctx, background=None):
-    height = ctx.canvas.height
+    height = ctx.canvas.short_side  # titles keep their size in vertical videos
     lines = [text.Line(selection.title, height // 13, bold=True)]
     if selection.years_label:
         lines.append(text.Line(selection.years_label, height // 22, color=text.SOFT_WHITE))
@@ -34,7 +34,7 @@ def cover(selection, ctx, background=None):
 
 def chapter_card(title, ctx, background=None, duration=CHAPTER_SECONDS):
     """Card before a chapter («Navidad 1985») over its first photo (6.4)."""
-    lines = [text.Line(title, ctx.canvas.height // 14, bold=True)]
+    lines = [text.Line(title, ctx.canvas.short_side // 14, bold=True)]
     return still(
         _card(background, lines, ctx), duration, fade_in=DEFAULT_TRANSITION, name="chapter"
     )
@@ -45,7 +45,7 @@ def credits(selection, ctx, music=None, background=None):
 
     music: optional dict with "title", "artist" and "license".
     """
-    height = ctx.canvas.height
+    height = ctx.canvas.short_side  # titles keep their size in vertical videos
     lines = [text.Line(selection.title, height // 20, bold=True)]
     if selection.years_label:
         lines.append(text.Line(selection.years_label, height // 30, color=text.SOFT_WHITE))

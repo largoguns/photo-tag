@@ -47,7 +47,11 @@ class PersonVideoForm(MusicFields):
     )
     format = forms.ChoiceField(
         label=_("Formato"),
-        choices=[(canvas.SQUARE, _("Cuadrado")), (canvas.LANDSCAPE, _("Horizontal"))],
+        choices=[
+            (canvas.SQUARE, _("Cuadrado")),
+            (canvas.LANDSCAPE, _("Horizontal")),
+            (canvas.VERTICAL, _("Vertical (móvil)")),
+        ],
         initial=canvas.SQUARE,
         widget=forms.RadioSelect,
     )
@@ -99,7 +103,11 @@ class EventVideoForm(MusicFields):
     )
     format = forms.ChoiceField(
         label=_("Formato"),
-        choices=[(canvas.LANDSCAPE, _("Horizontal")), (canvas.SQUARE, _("Cuadrado"))],
+        choices=[
+            (canvas.LANDSCAPE, _("Horizontal")),
+            (canvas.SQUARE, _("Cuadrado")),
+            (canvas.VERTICAL, _("Vertical (móvil)")),
+        ],
         initial=canvas.LANDSCAPE,
         widget=forms.RadioSelect,
     )

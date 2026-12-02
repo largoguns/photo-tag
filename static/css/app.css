@@ -1369,6 +1369,7 @@ body.selecting .jitem-question { display: none; } /* the selection mark goes the
 .video-year-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .video-year-range > div { margin: 0; }
 .video-preview-header p { margin: .25rem 0 0; }
+.video-pace { margin: 0; font-weight: 500; }
 .video-years-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; grid-template-columns: minmax(0, 1fr); }
 .video-year { background: var(--md-surface-container-low); border: 1px solid var(--md-outline-variant); border-radius: 12px; padding: .5rem .75rem; min-width: 0; }
 .video-year-label { font-weight: 500; padding: 0; margin-bottom: .35rem; font-variant-numeric: tabular-nums; }
@@ -1393,6 +1394,8 @@ body.nav-hidden .video-submit { bottom: calc(var(--nav-gap) + env(safe-area-inse
 .video-page { display: flex; flex-direction: column; gap: var(--space); min-width: 0; }
 .video-player { background: #000; border-radius: var(--radius); overflow: hidden; }
 .video-player video { display: block; width: 100%; height: auto; max-height: calc(100dvh - var(--top-bar-h) - 12rem); background: #000; }
+/* A vertical video is as tall as the screen allows and centred, never stretched. */
+.video-player.vertical video { width: auto; max-width: 100%; margin: 0 auto; }
 .video-progress-card h2 { display: flex; align-items: center; gap: .5rem; margin: 0; }
 .video-progress { height: 8px; border-radius: 4px; overflow: hidden; background: var(--md-secondary-container); }
 .video-progress span { display: block; height: 100%; background: var(--md-primary); border-radius: 4px; transition: width .4s ease; }
@@ -1409,6 +1412,7 @@ body.nav-hidden .video-submit { bottom: calc(var(--nav-gap) + env(safe-area-inse
   .video-page { max-width: 60rem; }
 }
 .event-facts { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; margin-top: -.5rem; }
+.event-rename { margin-left: auto; }
 .event-videos { margin: 1rem 0 1.5rem; }
 .video-photo-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); }
 .video-photo-option { position: relative; display: block; margin: 0; cursor: pointer; border-radius: 12px; overflow: hidden; }
@@ -1471,3 +1475,11 @@ body.nav-hidden .video-submit { bottom: calc(var(--nav-gap) + env(safe-area-inse
 @media (min-width: 600px) {
   .event-grid { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .75rem; }
 }
+.video-music-choice { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .5rem; padding-left: 2rem; min-height: var(--tap); }
+.video-song-chip { max-width: 100%; }
+.video-song-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.music-sheet .sheet-body { overflow-y: auto; }
+.music-sheet .video-songs { margin: 0; }
+.video-songs-more { list-style: none; display: flex; justify-content: center; padding: .5rem 0; }
+.music-sheet-done { padding: .5rem var(--space) calc(.5rem + env(safe-area-inset-bottom)); margin: 0; }
+.music-sheet-done .button { width: 100%; }

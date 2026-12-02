@@ -7,6 +7,7 @@ import numpy as np
 
 SQUARE = "square"
 LANDSCAPE = "landscape"
+VERTICAL = "vertical"  # 9:16, for phones and social networks
 
 
 @dataclass(frozen=True)
@@ -18,11 +19,20 @@ class Canvas:
     def size(self):
         return self.width, self.height
 
+    @property
+    def short_side(self):
+        """Titles and captions are sized by it, so they look the same in any format."""
+        return min(self.width, self.height)
+
     def blank(self, value=0):
         return np.full((self.height, self.width, 3), value, np.uint8)
 
 
-FORMATS = {SQUARE: Canvas(1080, 1080), LANDSCAPE: Canvas(1920, 1080)}
+FORMATS = {
+    SQUARE: Canvas(1080, 1080),
+    LANDSCAPE: Canvas(1920, 1080),
+    VERTICAL: Canvas(1080, 1920),
+}
 
 
 def for_format(name):

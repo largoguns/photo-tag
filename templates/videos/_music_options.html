@@ -1,39 +1,23 @@
-{% load i18n catalog_tags video_tags %}
+{% load i18n catalog_tags %}
+{# Inside the video form. The songs are in a sheet outside it (_music_sheet.html): their #}
+{# radios join this form with form="video-form", so the choice is sent with the rest. #}
 <section class="card stack video-music" aria-labelledby="video-music-title">
   <h2 id="video-music-title">{% translate "Música" %}</h2>
   {{ form.music.errors }}
   {% with chosen=form.music.value|default:"none" %}
   <div class="video-music-modes" role="radiogroup" aria-labelledby="video-music-title">
     <label class="checkbox"><input type="radio" name="music" value="none" {% if chosen == "none" or not music_available %}checked{% endif %}>{% translate "Sin música" %}</label>
-    {% if music_available and music_groups %}
-    <label class="checkbox"><input type="radio" name="music" value="auto" {% if chosen == "auto" %}checked{% endif %}><span class="video-music-mode"><span>{% translate "Automática" %}</span><span class="muted video-music-hint">{% translate "una canción de duración parecida" %}</span></span></label>
+    {% if music_has_songs %}
+    <label class="checkbox"><input type="radio" name="music" value="auto" {% if chosen == "auto" %}checked{% endif %}><span class="video-music-mode"><span>{% translate "Automática" %}</span><span class="muted video-music-hint">{% translate "PhotoTag elige una canción de la playlist del evento (o de la general)" %}</span></span></label>
+    {% include "videos/_music_choice.html" %}
     {% endif %}
   </div>
   {% if not music_available %}
   <p class="muted video-music-note">{% translate "La música de Navidrome no está disponible ahora." %}</p>
-  {% elif not music_groups %}
+  {% elif not music_has_songs %}
   <p class="muted video-music-note">{% translate "Aún no hay canciones en las playlists de PhotoTag en Navidrome." %}</p>
   {% else %}
-  <details class="video-music-songs"{% if chosen != "none" and chosen != "auto" %} open{% endif %}>
-    <summary>{% translate "Elegir una canción" %}</summary>
-    {% for label, songs in music_groups %}
-    <fieldset class="plain-fieldset video-music-group">
-      <legend>{{ label }}</legend>
-      <ul class="video-songs">
-        {% for song in songs %}
-        <li class="video-song">
-          <label class="checkbox">
-            <input type="radio" name="music" value="{{ song.id }}" {% if chosen == song.id %}checked{% endif %}>
-            <span class="video-song-text"><strong>{{ song.title|default:"—" }}</strong><span class="muted">{{ song.artist }}{% if song.duration %} · {{ song.duration|video_duration }}{% endif %}</span></span>
-          </label>
-          <audio controls preload="none" src="{% url 'music_preview' song.id %}" aria-label="{% blocktranslate with title=song.title %}Escuchar 15 s de {{ title }}{% endblocktranslate %}"></audio>
-        </li>
-        {% endfor %}
-      </ul>
-    </fieldset>
-    {% endfor %}
-  </details>
-  <label class="checkbox"><input type="checkbox" name="fit_to_music" {% if form.fit_to_music.value %}checked{% endif %}>{% translate "Ajustar el vídeo a la duración de la canción" %}</label>
+  <label class="checkbox"><input type="checkbox" name="fit_to_music" {% if form.fit_to_music.value %}checked{% endif %}><span class="video-music-mode"><span>{% translate "Que el vídeo dure lo mismo que la canción" %}</span><span class="muted video-music-hint">{% translate "Cambia el tiempo de cada foto. Si no se marca, la música se corta con un fundido al acabar el vídeo." %}</span></span></label>
   {% endif %}
   {% endwith %}
 </section>

@@ -6,6 +6,7 @@ composed with one affine warp from a copy of the photo reduced once to its large
 on screen, with float matrices, so the movement is smooth at sub-pixel precision.
 """
 
+import math
 import random
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -20,6 +21,7 @@ from videos.services.styles.years import _caption
 from videos.services.timeline import Clip, ease_in_out
 
 HOLD_SECONDS = 3.0
+FAST_HOLD_SECONDS = 2.0  # videos made by hand speed up to this before leaving photos out
 TRANSITION_SECONDS = 0.8
 MAX_ZOOM = 1.15  # 100 %–115 % (6.3)
 ZOOM_OUT_END = 1.05  # zooming out ends slightly closer than the whole photo
@@ -44,11 +46,24 @@ def duration(photos, chapters=0, hold=HOLD_SECONDS, transition=TRANSITION_SECOND
     )
 
 
-def max_photos(chapters, limit):
+def max_photos(chapters, limit, hold=HOLD_SECONDS):
     """How many photos fit in `limit` seconds with `chapters` chapter cards."""
-    base = duration(0, chapters)
-    per_photo = duration(1, 0) - duration(0, 0)
-    return max(0, int((limit - base) // per_photo))
+    base = duration(0, chapters, hold)
+    per_photo = duration(1, 0, hold) - duration(0, 0, hold)
+    return max(0, int((limit - base + 1e-9) // per_photo))
+
+
+def pace(photos, chapters, limit, fastest=FAST_HOLD_SECONDS):
+    """Seconds per photo so the video fits in `limit`: 3 s, or less down to `fastest`.
+
+    Rounded down to tenths of a second. None when not even `fastest` is enough.
+    """
+    if photos <= 0 or duration(photos, chapters) <= limit + 1e-9:
+        return HOLD_SECONDS
+    hold = (limit - duration(photos, chapters, hold=0.0)) / photos
+    if hold + 1e-9 < fastest:
+        return None
+    return max(fastest, math.floor(hold * 10 + 1e-6) / 10)
 
 
 @dataclass(frozen=True)
@@ -238,13 +253,18 @@ class KenBurnsStyle:
     HOLD_SECONDS = HOLD_SECONDS
     HOLD_LIMITS = (2.0, 6.0)  # «Ajustar a la música» (10.3)
 
+    @staticmethod
+    def default_hold(options):
+        """The pace chosen when the job was made (3 s, or less so every photo fits)."""
+        return float(options.get("hold_seconds") or HOLD_SECONDS)
+
     def estimate(self, selection, hold, transition=TRANSITION_SECONDS, options=None):
         """Length of the video with `hold` seconds per photo (cards and credits included)."""
         items = selection.items
         return duration(len(items), _chapter_starts(items), hold, transition)
 
     def clips(self, selection, ctx):
-        hold = float(ctx.option("hold_seconds", HOLD_SECONDS))
+        hold = self.default_hold(ctx.options)
         transition = float(ctx.option("transition_seconds", TRANSITION_SECONDS))
         show_year = bool(ctx.option("show_year", False))
         canvas = ctx.canvas

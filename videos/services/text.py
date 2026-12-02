@@ -120,5 +120,5 @@ def render(lines, canvas, align="center", anchor="middle", margin=0.06):
 
 def caption(text, canvas):
     """Small label in the bottom-left corner (year, decade or event of each frame)."""
-    size = max(18, canvas.height // 22)
+    size = max(18, canvas.short_side // 22)
     return render([Line(text, size, bold=True)], canvas, align="left", anchor="bottom")

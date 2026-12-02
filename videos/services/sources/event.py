@@ -10,9 +10,20 @@ from dataclasses import dataclass, field
 from django.conf import settings
 from django.db.models import Count, Q
 from django.db.models.functions import Trim
+from django.utils.translation import gettext as _
 
 from catalog.models import Face, Photo
 from videos.services import engine, photos
+from videos.services.styles import ken_burns
+
+
+def most_photos(manual):
+    """By hand: as many as fit in the maximum length at 2 s each; else VIDEO_MAX_FRAMES."""
+    if manual:
+        return ken_burns.max_photos(
+            0, settings.VIDEO_MAX_DURATION_SECONDS, ken_burns.FAST_HOLD_SECONDS
+        )
+    return settings.VIDEO_MAX_FRAMES
 
 
 def event_photos(event_type, description):
@@ -46,14 +57,34 @@ class EventSelection:
     chosen: set  # pks used by default
     duplicates: list = field(default_factory=list)
     scores: dict = field(default_factory=dict)
+    manual: bool = False
 
     @property
     def min_photos(self):
-        return settings.VIDEO_EVENT_MIN_PHOTOS
+        return settings.VIDEO_MANUAL_MIN_PHOTOS if self.manual else settings.VIDEO_EVENT_MIN_PHOTOS
 
     @property
     def max_photos(self):
-        return settings.VIDEO_MAX_FRAMES
+        return most_photos(self.manual)
+
+    def problem(self, picks=None):
+        """Why the photos picked cannot make a video (a message), or None."""
+        count = len(self.items(picks))
+        if count < self.min_photos:
+            return _("Hacen falta al menos %(min)d fotos del evento (hay %(count)d elegidas).") % {
+                "min": self.min_photos,
+                "count": count,
+            }
+        if count > self.max_photos:
+            return _("Como máximo caben %(max)d fotos (hay %(count)d elegidas).") % {
+                "max": self.max_photos,
+                "count": count,
+            }
+        return None
+
+    def pace(self, picks=None):
+        """Seconds per photo for the photos picked (3 s, or down to 2 s so they fit)."""
+        return ken_burns.pace(len(self.items(picks)), 0, settings.VIDEO_MAX_DURATION_SECONDS)
 
     @property
     def enough(self):
@@ -88,7 +119,8 @@ class EventSelection:
         return engine.fingerprint([{"photo": pk} for pk in everything])
 
 
-def select(event_type, description):
+def select(event_type, description, manual=False):
+    """The event's photos; manual: a video made by hand (2 photos minimum, up to ~100)."""
     rows = list(
         event_photos(event_type, description)
         .select_related("scan")
@@ -104,7 +136,7 @@ def select(event_type, description):
     ordered = in_order(rows)
     scores = photos.score(ordered)
     kept, duplicates = photos.without_duplicates(ordered, scores)
-    chosen = photos.best_in_order(kept, scores, settings.VIDEO_MAX_FRAMES)
+    chosen = photos.best_in_order(kept, scores, most_photos(manual))
     return EventSelection(
         event_type=event_type,
         title=title,
@@ -112,12 +144,13 @@ def select(event_type, description):
         chosen={photo.pk for photo in chosen},
         duplicates=duplicates,
         scores=scores,
+        manual=manual,
     )
 
 
 class EventSource:
-    def select(self, event_type, description):
-        return select(event_type, description).selection()
+    def select(self, event_type, description, manual=False):
+        return select(event_type, description, manual).selection()
 
 
 engine.register_source("event", EventSource())

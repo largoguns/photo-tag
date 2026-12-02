@@ -14,8 +14,8 @@ def _visible():
 
 
 def for_person(person):
-    """Videos of a person, alone or combined with an event type."""
-    kinds = (VideoJob.SourceType.PERSON, VideoJob.SourceType.PERSON_EVENT_TYPE)
+    """Videos of a person: alone, combined with an event type or with all their photos."""
+    kinds = SOURCE_FILTERS["person"]
     return list(_visible().filter(source_type__in=kinds, person=person))
 
 
@@ -55,7 +55,11 @@ def new_videos(user, limit=NEW_LIMIT, now=None):
 
 
 SOURCE_FILTERS = {
-    "person": (VideoJob.SourceType.PERSON, VideoJob.SourceType.PERSON_EVENT_TYPE),
+    "person": (
+        VideoJob.SourceType.PERSON,
+        VideoJob.SourceType.PERSON_EVENT_TYPE,
+        VideoJob.SourceType.PERSON_PHOTOS,
+    ),
     "event": (VideoJob.SourceType.EVENT,),
     "theme": (VideoJob.SourceType.EVENT_TYPE, VideoJob.SourceType.PERSON_EVENT_TYPE),
 }

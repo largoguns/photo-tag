@@ -131,3 +131,42 @@ def automatic_song(found, event_type, natural_seconds, avoid_id=None, rng=random
         pool = [song for song in pool if song.id != avoid_id]
     closest = sorted(pool, key=lambda song: (abs(song.duration - natural_seconds), song.id))
     return rng.choice(closest[:AUTO_CLOSEST])
+
+
+SEARCH_PAGE = 20
+
+
+def search(found, query="", event_type=None, page=1, pinned=None):
+    """(rows, has_more): songs matching `query` by title or artist, 20 per page.
+
+    rows are (song, group label). The type's playlist comes first, then the general one,
+    then the shareable one; a song is listed once. `pinned` (the song chosen in the form)
+    always opens the first page, so searching for something else does not lose it.
+    """
+    from catalog.services.names import matches
+
+    seen, ordered = set(), []
+    for label, songs in choices_for(found, event_type):
+        for song in songs:
+            if song.id not in seen:
+                seen.add(song.id)
+                ordered.append((song, label))
+    if query.strip():
+        ordered = [row for row in ordered if matches(query, row[0].title, row[0].artist)]
+    pinned_row = None
+    if pinned:
+        pinned_row = next(
+            ((s, label) for s, label in _all_rows(found, event_type) if s.id == pinned), None
+        )
+        ordered = [row for row in ordered if row[0].id != pinned]
+    start = (max(1, page) - 1) * SEARCH_PAGE
+    rows = ordered[start : start + SEARCH_PAGE]
+    if pinned_row and page <= 1:
+        rows = [pinned_row, *rows]
+    return rows, start + SEARCH_PAGE < len(ordered)
+
+
+def _all_rows(found, event_type):
+    for label, songs in choices_for(found, event_type):
+        for song in songs:
+            yield song, label

@@ -7,7 +7,7 @@
 <form method="post" class="video-new" id="video-form">
   {% csrf_token %}
   <input type="hidden" name="photos-sent" value="1">
-  {% if person %}<input type="hidden" name="combine" value="{{ event_type.pk }}">{% endif %}
+  {% if person %}<input type="hidden" name="combine" value="{{ combine }}">{% endif %}
   <div class="video-options stack">
     {% if form.non_field_errors %}<div class="message message-error" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
     {% include "videos/_combine_chips.html" %}
@@ -15,7 +15,7 @@
       <h2 id="video-style-title">{% translate "Estilo" %}</h2>
       <input type="hidden" name="style" value="ken_burns">
       <p><strong>{% translate "Ken Burns por capítulos" %}</strong><br>
-      <span class="muted">{% if person %}{% blocktranslate with name=person type=event_type %}Un capítulo por año con las fotos de «{{ type }}» en las que sale {{ name }}; el movimiento termina sobre su cara.{% endblocktranslate %}{% else %}{% blocktranslate with type=event_type %}Un capítulo por año con las mejores fotos de «{{ type }}»; el movimiento termina sobre las personas.{% endblocktranslate %}{% endif %}</span></p>
+      <span class="muted">{% if person and not event_type %}{% blocktranslate with name=person %}Todas las fotos en las que sale {{ name }}, con un capítulo por año (las que no tienen fecha, al final); el movimiento termina sobre su cara.{% endblocktranslate %}{% elif person %}{% blocktranslate with name=person type=event_type %}Un capítulo por año con las fotos de «{{ type }}» en las que sale {{ name }}; el movimiento termina sobre su cara.{% endblocktranslate %}{% else %}{% blocktranslate with type=event_type %}Un capítulo por año con las mejores fotos de «{{ type }}»; el movimiento termina sobre las personas.{% endblocktranslate %}{% endif %}</span></p>
     </section>
     <section class="card stack" aria-labelledby="video-look-title">
       <h2 id="video-look-title">{% translate "Aspecto" %}</h2>
@@ -42,10 +42,11 @@
     </div>
     {% if not found.enough %}
     <div class="card stack video-not-enough" role="status">
-      <p><strong>{% blocktranslate with min=found.min_chapters %}Hacen falta fotos de al menos {{ min }} años distintos.{% endblocktranslate %}</strong></p>
-      <p class="muted">{% if person %}{% translate "Una foto cuenta cuando su evento y su fecha están aceptados por votación y la cara de la persona está identificada." %}{% else %}{% translate "Una foto cuenta cuando su evento y su fecha están aceptados por votación." %}{% endif %}</p>
+      <p><strong>{% blocktranslate with min=found.min_photos %}Hacen falta al menos {{ min }} fotos.{% endblocktranslate %}</strong></p>
+      <p class="muted">{% if person and not event_type %}{% translate "Una foto cuenta cuando la cara de la persona está identificada." %}{% elif person %}{% translate "Una foto cuenta cuando su evento está aceptado por votación y la cara de la persona está identificada." %}{% else %}{% translate "Una foto cuenta cuando su evento está aceptado por votación." %}{% endif %}</p>
     </div>
     {% else %}
+    {% include "videos/_pace.html" %}
     <p class="muted">{% blocktranslate with max=found.max_photos %}Marca o desmarca fotos (como máximo {{ max }}). Un capítulo sin fotos marcadas no sale.{% endblocktranslate %}</p>
     {% for title, chapter in found.titled_chapters %}
     <section class="video-chapter" aria-label="{{ title }}">
@@ -74,4 +75,5 @@
   </section>
   {% include "videos/_submit.html" %}
 </form>
+{% include "videos/_music_sheet.html" %}
 {% endblock %}
