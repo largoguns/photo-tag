@@ -84,6 +84,14 @@
   </ul>
 </section>
 {% endif %}
+{% if person_events %}
+<section class="stack person-events" aria-labelledby="person-events-title">
+  <h2 id="person-events-title">{% translate "Sus eventos" %}</h2>
+  <ul class="chips">
+    {% for event_type, description in person_events %}<li><a class="chip" href="{% url 'event_detail' event_type.pk %}?d={{ description|urlencode }}">{% icon "event" %}<span>{{ description }}</span></a></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% if not person.is_pet or videos %}
 <section class="stack person-videos" aria-labelledby="videos-title">
   <div class="section-header">

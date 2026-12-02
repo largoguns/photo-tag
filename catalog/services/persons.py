@@ -5,7 +5,7 @@ from django.utils.translation import gettext as _
 
 from accounts.services import audit
 from catalog.models import Face, Person, Photo, Proposal
-from catalog.services import person_details, relationships, vetoes
+from catalog.services import event_people, person_details, relationships, vetoes
 
 
 @transaction.atomic
@@ -25,6 +25,7 @@ def merge_persons(admin, source, target):
     relationships.move_to(source, target)
     person_details.move_to(source, target)
     vetoes.move_on_merge(source, target)
+    event_people.merge(source, target)
     Photo.objects.filter(pk__in=photo_ids).update(catalog_changed_at=timezone.now())
 
     if source.user_id and not target.user_id:
@@ -70,5 +71,7 @@ def rename_person(admin, person, name):
     # The person's name travels in the XMP of every photo where they appear.
     photo_ids = Face.objects.filter(person=person).values_list("photo_id", flat=True)
     Photo.objects.filter(pk__in=set(photo_ids)).update(catalog_changed_at=timezone.now())
+    # «Boda de Luis y Ana» follows the new name (docs/spec/events.md).
+    event_people.refresh_for(person)
     audit.log(admin, "person.rename", person, old=old, new=new)
     return person

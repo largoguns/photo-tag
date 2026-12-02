@@ -1,6 +1,8 @@
 {% load i18n catalog_tags %}
 {# Batch tagging (administrators, spec 5.5): what is filled in is saved in every selected photo. #}
 {{ locations_json|json_script:"locations-data" }}
+{{ people_json|json_script:"people-data" }}
+{% include "catalog/_combobox_texts.html" %}
 <div class="sheet-handle" aria-hidden="true"></div>
 <div class="sheet-header">
   <h2 id="batch-sheet-title">{% blocktranslate count counter=photos|length %}Etiquetar {{ counter }} foto{% plural %}Etiquetar {{ counter }} fotos{% endblocktranslate %}</h2>
@@ -25,7 +27,7 @@
         <label for="batch-event-type">{% translate "Tipo de evento" %}</label>
         <select id="batch-event-type" name="event_type" data-event-type>
           <option value="">{% translate "— Sin cambios —" %}</option>
-          {% for event in event_types %}<option value="{{ event.pk }}">{{ event }}</option>{% endfor %}
+          {% for event in event_types %}<option value="{{ event.pk }}" data-subjects="{{ event.subjects }}" data-name="{{ event.name }}">{{ event }}</option>{% endfor %}
           <option value="new">{% translate "Otro…" %}</option>
         </select>
       </div>
@@ -34,10 +36,11 @@
         <input type="text" id="batch-event-name" name="event_name" maxlength="100" autocomplete="off" placeholder="{% translate 'Graduación' %}">
         <span class="helptext">{% translate "Se añadirá a la lista de eventos." %}</span>
       </div>
-      <div class="field">
+      <div class="field" data-event-description>
         <label for="batch-event-description">{% translate "Descripción (opcional)" %}</label>
         <input type="text" id="batch-event-description" name="description" maxlength="255" placeholder="{% translate 'Boda de Luis y Ana' %}">
       </div>
+      {% include "catalog/_event_subjects.html" with id="batch-event" subjects=None %}
       {% if with_event %}<p class="hint muted">{% blocktranslate count counter=with_event %}{{ counter }} ya tiene evento.{% plural %}{{ counter }} ya tienen evento.{% endblocktranslate %}</p>{% endif %}
     </section>
 

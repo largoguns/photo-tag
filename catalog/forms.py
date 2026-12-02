@@ -7,7 +7,7 @@ from catalog.models import CatalogSettings, EventType, Person
 class EventTypeForm(forms.ModelForm):
     class Meta:
         model = EventType
-        fields = ["name", "name_en", "order", "active"]
+        fields = ["name", "name_en", "subjects", "order", "active"]
 
 
 class ThresholdsForm(forms.ModelForm):

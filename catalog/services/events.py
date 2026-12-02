@@ -180,19 +180,25 @@ class Renamed:
         return f"{base}?{urlencode({'d': self.description})}"
 
 
-def rename(user, event_type, description, new_type, new_description):
+def rename(user, event_type, description, new_type, new_description, new_persons=None):
     """Give every photo of an event another type and description (docs/spec/events.md).
 
     Each photo gets a proposal decided by the administrator (as in batch tagging), so
     the change is accepted at once and the photos are exported again. The event's videos
     move with it. If an event already had the new name, both become one (`merged`).
+    A type with protagonists takes them in `new_persons` and makes the name from them.
     """
+    from catalog.services import event_people
     from videos.models import VideoJob
     from videos.services.sources.event import event_photos
 
     if not user.is_catalog_admin:
         raise PermissionDenied
     new_description = " ".join((new_description or "").split())[:255]
+    new_persons = [person.resolved() for person in new_persons or []]
+    if event_people.needs_persons(new_type):
+        event_people.check(new_type, new_persons)
+        new_description = event_people.describe(new_type, new_persons)
     if not new_description:
         raise ValidationError(_("Escribe el nombre del evento."))
     ids = list(event_photos(event_type, description).values_list("pk", flat=True))
@@ -206,7 +212,7 @@ def rename(user, event_type, description, new_type, new_description):
     batch_tagging.apply(
         user,
         ids,
-        event={"event_type": new_type, "description": new_description},
+        event={"event_type": new_type, "description": new_description, "persons": new_persons},
         overwrite=True,
     )
     moved = (

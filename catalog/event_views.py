@@ -50,17 +50,26 @@ def event_detail(request, type_pk):
     if not found.photos and not found.duplicates:
         raise Http404
     years = found.years
+    from catalog import presenters
+    from catalog.services import event_people, vetoes
+
+    protagonists = event_people.existing(event_type, found.title)
+    is_admin = request.user.is_catalog_admin
     return render(
         request,
         "catalog/event_detail.html",
         {
+            # The persons the event belongs to («Boda de Luis y Ana»), without vetoed ones.
+            "protagonists": [p for p in protagonists if not vetoes.is_vetoed(request.user, p)],
+            "subjects": protagonists,
+            "people_json": presenters.people_json(user=request.user) if is_admin else None,
             "event_type": event_type,
             "description": found.title,
             "photos": event_source.in_order(found.photos + found.duplicates),
             "year_from": years[0] if years else None,
             "year_to": years[-1] if years else None,
             "videos": listing.for_event(event_type, found.title),
-            "rename_types": _rename_types(event_type) if request.user.is_catalog_admin else None,
+            "rename_types": _rename_types(event_type) if is_admin else None,
         },
     )
 
@@ -84,8 +93,15 @@ def event_rename(request, type_pk):
     new_type = get_object_or_404(EventType, pk=new_type_id) if new_type_id.isdigit() else event_type
     back = events_service.EventRow(event_type, description).url
     try:
+        from catalog.services import event_people
+
         renamed = events_service.rename(
-            request.user, event_type, description, new_type, request.POST.get("description", "")
+            request.user,
+            event_type,
+            description,
+            new_type,
+            request.POST.get("description", ""),
+            event_people.from_form(request.POST, new_type, request.user),
         )
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))

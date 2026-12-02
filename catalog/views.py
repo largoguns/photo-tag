@@ -29,6 +29,7 @@ from catalog.models import EventType, Face, Person, Photo, Proposal, Question, S
 from catalog.services import (
     avatars,
     batch_tagging,
+    event_people,
     person_details,
     photo_suggestions,
     questions,
@@ -226,6 +227,8 @@ def person_detail(request, pk):
             "people_json": presenters.people_json(exclude=person.pk, user=request.user),
             "videos": listing.for_person(person),
             "can_veto": not (person.user_id and person.user_id == request.user.pk),
+            # Birthdays, weddings… of this person (docs/spec/events.md).
+            "person_events": event_people.events_of(person),
             **presenters.person_sheet_context(person, request.user),
         },
     )
@@ -441,6 +444,8 @@ def propose_event(request, pk):
             Proposal.Kind.EVENT,
             event_type=event_type,
             event_name=event_name,
+            # Birthdays, weddings…: the persons chosen make the description.
+            event_persons=event_people.from_form(request.POST, event_type, request.user),
             value={"description": request.POST.get("description", "")},
         )
 
@@ -510,21 +515,25 @@ def batch_tag(request):
             "locations_json": [
                 {"name": name} for name in voting.locations().values_list("name", flat=True)
             ],
+            # Birthdays, weddings…: the protagonists are chosen among the persons.
+            "people_json": presenters.people_json(user=request.user),
         },
     )
 
 
-def _batch_values(post):
+def _batch_values(post, user):
     """The event, date and location filled in the batch form (empty ones are left as they are)."""
     event = date = location = None
     selected = post.get("event_type", "")
     if selected:
+        event_type = (
+            voting.event_types().filter(pk=selected).first() if selected.isdigit() else None
+        )
         event = {
-            "event_type": voting.event_types().filter(pk=selected).first()
-            if selected.isdigit()
-            else None,
+            "event_type": event_type,
             "event_name": post.get("event_name", "") if selected == "new" else "",
             "description": post.get("description", ""),
+            "persons": event_people.from_form(post, event_type, user),
         }
     precision = post.get("precision", "")
     if precision == Photo.DatePrecision.EXACT and post.get("date"):
@@ -564,7 +573,7 @@ def _batch_tag_save(request):
         next_url = reverse("gallery")
     try:
         ids = batch_tagging.parse_ids(request.POST.get("ids"))
-        event, date, location = _batch_values(request.POST)
+        event, date, location = _batch_values(request.POST, request.user)
         results = batch_tagging.apply(
             request.user,
             ids,

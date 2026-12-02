@@ -333,6 +333,20 @@ class EventType(models.Model):
     active = models.BooleanField(_("activo"), default=True)
     order = models.PositiveSmallIntegerField(_("orden"), default=0)
 
+    class Subjects(models.IntegerChoices):
+        NONE = 0, _("Ninguna (descripción libre)")
+        ONE = 1, _("Una persona")
+        TWO = 2, _("Dos personas")
+
+    # Events of somebody (docs/spec/events.md): the description is made from the persons
+    # chosen («Cumpleaños de Carmen», «Boda de Luis y Ana»), never typed.
+    subjects = models.PositiveSmallIntegerField(
+        _("protagonistas"),
+        choices=Subjects.choices,
+        default=Subjects.NONE,
+        help_text=_("Si el evento es de una o dos personas, se eligen en lugar de escribirlo."),
+    )
+
     objects = EventTypeQuerySet.as_manager()
 
     class Meta:
@@ -346,6 +360,23 @@ class EventType(models.Model):
         if self.name_en and (get_language() or "").startswith("en"):
             return self.name_en
         return self.name
+
+
+class PhotoEventPerson(models.Model):
+    """A protagonist of the accepted event of a photo, in order («Luis» y «Ana»)."""
+
+    photo = models.ForeignKey(Photo, on_delete=models.CASCADE, related_name="event_people")
+    person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="event_roles")
+    position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["photo", "position"]
+        constraints = [
+            models.UniqueConstraint(fields=["photo", "position"], name="unique_event_position")
+        ]
+
+    def __str__(self):
+        return f"{self.photo_id} · {self.person}"
 
 
 class LocationQuerySet(models.QuerySet):

@@ -465,17 +465,55 @@
   });
 
   // --- Event proposal: «Otro…» reveals the field for the new event (reviewed by an admin) --
+  // Events of persons (birthdays, weddings…): the type's data-subjects (1 or 2) swaps the
+  // description for person fields, and the preview shows the name it will get.
   function syncEventForm(select) {
-    const field = select.closest("form").querySelector("[data-event-name]");
-    if (!field) return;
-    const isNew = select.value === "new";
-    field.hidden = !isNew;
-    field.querySelector("input").required = isNew;
-    if (isNew && document.activeElement === select) field.querySelector("input").focus();
+    const form = select.closest("form");
+    const field = form.querySelector("[data-event-name]");
+    if (field) {
+      const isNew = select.value === "new";
+      field.hidden = !isNew;
+      field.querySelector("input").required = isNew;
+      if (isNew && document.activeElement === select) field.querySelector("input").focus();
+    }
+    const option = select.selectedOptions[0];
+    const subjects = Number((option && option.dataset.subjects) || 0);
+    const description = form.querySelector("[data-event-description]");
+    if (description) {
+      description.hidden = subjects > 0;
+      description.querySelector("input").disabled = subjects > 0;
+    }
+    form.querySelectorAll("[data-event-subject]").forEach((subject) => {
+      const position = Number(subject.dataset.eventSubject);
+      const shown = position <= subjects;
+      subject.hidden = !shown;
+      subject.querySelectorAll("input").forEach((input) => { input.disabled = !shown; });
+      subject.querySelector("input[type=text]").required = shown;
+      const label = subject.querySelector("label");
+      label.textContent = subjects === 1 ? label.dataset.labelOne : label.dataset.labelTwo;
+    });
+    updateEventPreview(form);
+  }
+
+  function updateEventPreview(form) {
+    const preview = form.querySelector("[data-event-preview]");
+    const select = form.querySelector("[data-event-type]");
+    if (!preview || !select) return;
+    const option = select.selectedOptions[0];
+    const subjects = Number((option && option.dataset.subjects) || 0);
+    const names = [...form.querySelectorAll("[data-event-subject]:not([hidden]) input[type=text]")]
+      .map((input) => normalizeName(input.value))
+      .filter(Boolean);
+    preview.hidden = !subjects || names.length !== subjects;
+    preview.textContent = preview.hidden ? "" : `${option.dataset.name} de ${names.join(" y ")}`;
   }
 
   document.addEventListener("change", (event) => {
     if (event.target.matches("[data-event-type]")) syncEventForm(event.target);
+  });
+  document.addEventListener("input", (event) => {
+    const subject = event.target.closest && event.target.closest("[data-event-subject]");
+    if (subject) updateEventPreview(subject.closest("form"));
   });
 
   // Without JS the field stays visible; with JS it only shows for «Otro…».
@@ -532,7 +570,8 @@
   const comboboxCache = {};
   function comboboxSource(input) { return input.dataset.combobox || "people"; }
   function comboboxItems(source) {
-    if (comboboxCache[source]) return comboboxCache[source];
+    // Not kept while empty: the data may come later in a sheet loaded with HTMX.
+    if (comboboxCache[source] && comboboxCache[source].length) return comboboxCache[source];
     const data = document.getElementById(`${source}-data`);
     let items = [];
     try { items = data ? JSON.parse(data.textContent) : []; } catch (error) { items = []; }
@@ -637,10 +676,13 @@
   }
 
   // The person chosen travels as `person_id` (names repeat), or `new_person` for a namesake
-  // created on purpose; typing again forgets both.
+  // created on purpose; typing again forgets both. With data-person-field="subject1" (two
+  // persons in one form, a wedding) they are `subject1_id` and `subject1_new`.
   function setPersonFields(input, personId, newPerson) {
     if (!input.form || comboboxSource(input) !== "people") return;
-    [["person_id", personId], ["new_person", newPerson]].forEach(([name, value]) => {
+    const prefix = input.dataset.personField;
+    const names = prefix ? [`${prefix}_id`, `${prefix}_new`] : ["person_id", "new_person"];
+    [[names[0], personId], [names[1], newPerson]].forEach(([name, value]) => {
       let field = input.form.querySelector(`input[type="hidden"][name="${name}"]`);
       if (!field && value) {
         field = document.createElement("input");
@@ -656,6 +698,8 @@
     setPersonFields(input, option.dataset.personId || "", option.dataset.newPerson || "");
     closeCombobox(input);
     input.focus();
+    const subject = input.closest("[data-event-subject]");
+    if (subject) updateEventPreview(subject.closest("form"));
   }
 
   document.addEventListener("input", (event) => {

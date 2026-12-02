@@ -21,6 +21,7 @@ from catalog.models import (
     Proposal,
     Vote,
 )
+from catalog.services import event_people
 from catalog.services.names import name_key, normalize_label, normalize_name, split_honorific
 
 Kind = Proposal.Kind
@@ -169,6 +170,7 @@ def create_proposal(
     new_person=False,
     event_type=None,
     event_name=None,
+    event_persons=None,
     location=None,
     location_name=None,
     locality="",
@@ -177,6 +179,7 @@ def create_proposal(
     """Create a proposal (counting as the author's +1) and evaluate it.
 
     If an identical open proposal already exists, the user's +1 is added to it instead.
+    event_persons: the protagonists of an event type that has them (docs/spec/events.md).
     """
     value = dict(value or {})
     photo = Photo.objects.select_for_update().get(pk=photo.pk)
@@ -199,12 +202,26 @@ def create_proposal(
             event_type = resolve_event_type(event_name, user)
         if event_type is None:
             raise ValidationError(_("Elige un tipo de evento."))
+        description = " ".join(value.get("description", "").split())[:255]
         value = {
-            "description": " ".join(value.get("description", "").split())[:255],
+            "description": description,
             # Kept so the proposal still reads well if a provisional type is removed.
             "event_name": event_type.name,
         }
-        if photo.event_type_id == event_type.pk and photo.event_description == value["description"]:
+        if event_people.needs_persons(event_type):
+            # Made from the protagonists, never typed; a known event (from a suggestion)
+            # brings its own.
+            persons = list(event_persons or []) or event_people.existing(event_type, description)
+            persons = [person.resolved() for person in persons]
+            event_people.check(event_type, persons)
+            value["description"] = event_people.describe(event_type, persons)
+            value["persons"] = [person.pk for person in persons]
+        accepted_persons = list(photo.event_people.values_list("person_id", flat=True))
+        if (
+            photo.event_type_id == event_type.pk
+            and photo.event_description == value["description"]
+            and value.get("persons", []) == accepted_persons
+        ):
             raise ValidationError(_("Ese evento ya está aceptado."))
     elif kind == Kind.DATE:
         value = normalize_date(
@@ -381,6 +398,9 @@ def _accept(proposal):
     elif proposal.kind == Kind.EVENT:
         photo.event_type = proposal.event_type
         photo.event_description = proposal.value.get("description", "")
+        protagonists = proposal.value.get("persons") or []
+        event_people.set_for_photo(photo, protagonists)
+        Person.objects.filter(pk__in=protagonists, is_provisional=True).update(is_provisional=False)
         if proposal.event_type.is_provisional:
             proposal.event_type.is_provisional = False
             proposal.event_type.save(update_fields=["is_provisional"])
@@ -412,6 +432,7 @@ def _accept(proposal):
         others = Proposal.objects.filter(face=face, status=Status.OPEN).exclude(pk=proposal.pk)
     for other in others:
         _close(other, Status.SUPERSEDED)
+        _cleanup_event_persons(other)
         cleanup_provisional_person(other.person)
         _cleanup_provisional_event_type(other.event_type)
         cleanup_provisional_location(other.location)
@@ -428,6 +449,7 @@ def _reject(proposal):
             status=Status.SUPERSEDED, decided_at=timezone.now()
         )
     cleanup_provisional_person(proposal.person)
+    _cleanup_event_persons(proposal)
     _cleanup_provisional_event_type(proposal.event_type)
     cleanup_provisional_location(proposal.location)
     photo = Photo.objects.select_for_update().get(pk=proposal.photo_id)
@@ -446,9 +468,20 @@ def cleanup_provisional_person(person):
         or person.proposals.filter(status__in=[Status.OPEN, Status.ACCEPTED]).exists()
         or person.relationships_from.exists()
         or person.relationships_to.exists()
+        or person.event_roles.exists()
+        or event_people.named_in_open_event(person)
     )
     if not in_use:
         person.delete()
+
+
+def _cleanup_event_persons(proposal):
+    """Provisional protagonists typed for an event proposal that did not succeed."""
+    if proposal.kind != Kind.EVENT:
+        return
+    ids = (proposal.value or {}).get("persons") or []
+    for person in Person.objects.filter(pk__in=ids, is_provisional=True):
+        cleanup_provisional_person(person)
 
 
 def _cleanup_provisional_event_type(event_type):

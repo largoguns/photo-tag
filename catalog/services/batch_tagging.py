@@ -12,7 +12,7 @@ from django.utils.translation import gettext as _
 
 from accounts.services import audit
 from catalog.models import Photo, Proposal
-from catalog.services import voting
+from catalog.services import event_people, voting
 
 FIELDS = ("event", "date", "location")
 
@@ -58,6 +58,9 @@ def _same_value(photo, field_name, values):
         return (
             photo.event_type_id == values["event_type"].pk
             and photo.event_description == values["description"]
+            # A free-text event with the same words gets its protagonists linked.
+            and [p.pk for p in values.get("persons") or []]
+            == list(photo.event_people.values_list("person_id", flat=True))
         )
     if field_name == "location":
         return photo.location_id == values["location"].pk
@@ -82,9 +85,20 @@ def resolve(user, *, event=None, date=None, location=None):
             event_type = voting.resolve_event_type(event["event_name"], user)
         if event_type is None:
             raise ValidationError(_("Elige un tipo de evento."))
+        description = " ".join(event.get("description", "").split())[:255]
+        persons = []
+        if event_people.needs_persons(event_type):
+            # Birthdays, weddings…: made from the persons chosen (docs/spec/events.md).
+            persons = list(event.get("persons") or []) or event_people.existing(
+                event_type, description
+            )
+            persons = [person.resolved() for person in persons]
+            event_people.check(event_type, persons)
+            description = event_people.describe(event_type, persons)
         values["event"] = {
             "event_type": event_type,
-            "description": " ".join(event.get("description", "").split())[:255],
+            "description": description,
+            "persons": persons,
         }
     if date:
         values["date"] = {
@@ -110,6 +124,7 @@ def _save(user, photo, field_name, values):
             photo,
             Proposal.Kind.EVENT,
             event_type=values["event_type"],
+            event_persons=values.get("persons"),
             value={"description": values["description"]},
         )
     elif field_name == "date":

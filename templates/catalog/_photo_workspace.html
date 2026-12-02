@@ -218,7 +218,7 @@
             <label for="event-type">{% translate "Tipo de evento" %}</label>
             <select id="event-type" name="event_type" data-event-type required>
               <option value="">{% translate "— Elige —" %}</option>
-              {% for event in event_types %}<option value="{{ event.pk }}">{{ event }}</option>{% endfor %}
+              {% for event in event_types %}<option value="{{ event.pk }}" data-subjects="{{ event.subjects }}" data-name="{{ event.name }}">{{ event }}</option>{% endfor %}
               <option value="new">{% translate "Otro…" %}</option>
             </select>
           </div>
@@ -227,10 +227,11 @@
             <input type="text" id="event-name" name="event_name" maxlength="100" autocomplete="off" placeholder="{% translate 'Graduación' %}">
             <span class="helptext">{% if user.is_catalog_admin %}{% translate "Se añadirá a la lista de eventos." %}{% else %}{% translate "Si no está en la lista. Lo revisará un administrador antes de añadirlo; los lugares van en Ubicación." %}{% endif %}</span>
           </div>
-          <div class="field">
+          <div class="field" data-event-description>
             <label for="event-description">{% translate "Descripción (opcional)" %}</label>
             <input type="text" id="event-description" name="description" maxlength="255" placeholder="{% translate 'Boda de Luis y Ana' %}">
           </div>
+          {% include "catalog/_event_subjects.html" with id="event" subjects=None %}
           <button type="submit" class="button primary">{% if user.is_catalog_admin %}{% translate "Guardar evento" %}{% else %}{% translate "Proponer evento" %}{% endif %}</button>
         </form>
       </div>

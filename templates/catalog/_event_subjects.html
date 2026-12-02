@@ -1,0 +1,19 @@
+{% load i18n %}
+{# Protagonists of an event of persons (docs/spec/events.md): one or two persons instead #}
+{# of a typed description. Shown by app.js (syncEventForm) for types with data-subjects. #}
+{# id: prefix of the ids; subjects: persons already chosen (rename sheet). #}
+<div class="stack event-subjects" data-event-subjects>
+  {% for position in "12" %}
+  {% with person=subjects|default_if_none:""|slice:position|last %}
+  <div class="field" data-event-subject="{{ position }}">
+    <label for="{{ id }}-subject{{ position }}" data-label-one="{% translate '¿De quién es?' %}" data-label-two="{% if position == '1' %}{% translate 'Primera persona' %}{% else %}{% translate 'Segunda persona' %}{% endif %}">{% if position == "1" %}{% translate "¿De quién es?" %}{% else %}{% translate "Segunda persona" %}{% endif %}</label>
+    <div class="combobox">
+      <input type="text" id="{{ id }}-subject{{ position }}" name="subject{{ position }}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="{{ id }}-subject{{ position }}-list" data-person-combobox data-person-field="subject{{ position }}"{% if person and subjects|length >= position|add:0 %} value="{{ person.display_name }}"{% endif %}>
+      <ul class="combobox-list" id="{{ id }}-subject{{ position }}-list" role="listbox" hidden></ul>
+    </div>
+    {% if person and subjects|length >= position|add:0 %}<input type="hidden" name="subject{{ position }}_id" value="{{ person.pk }}">{% endif %}
+  </div>
+  {% endwith %}
+  {% endfor %}
+  <p class="helptext" data-event-preview hidden></p>
+</div>
