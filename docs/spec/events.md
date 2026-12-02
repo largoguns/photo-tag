@@ -23,3 +23,13 @@ Dentro de **Galería**, con un selector **«Fotos | Eventos»** arriba (como «P
 - **Orden**: los eventos más recientes primero (año más reciente de sus fotos), después por nombre; los que no tienen fecha, al final. Los tipos, de más a menos fotos. Paginación de 60 eventos.
 - Mensajes vacíos: sin eventos todavía (explica cuándo aparece uno) y sin resultados de la búsqueda.
 - Responsive: dos columnas de tarjetas en móvil (el nombre del evento ocupa hasta dos líneas) y rejilla de columnas de al menos 14 rem desde 600 px.
+
+## Renombrar un evento
+
+Solo **administradores**. En la página del evento, junto a sus datos, el botón **«Cambiar nombre»** abre una hoja (inferior en móvil, ventana centrada en escritorio, como las demás hojas) con el nombre (la descripción) y el tipo de evento, ya rellenos.
+
+- Al guardar, todas las fotos visibles del evento reciben el nuevo tipo y descripción como si el administrador las etiquetara en lote ([votación](voting.md)): una propuesta decidida por él en cada foto, aceptada al momento, que marca las fotos para volver a exportarlas.
+- Los vídeos del evento pasan al nombre nuevo (tipo y descripción de la tarea), para seguir apareciendo en su página y para que la generación automática no lo trate como un evento nuevo. El vídeo ya generado conserva el título con el que se hizo.
+- Si ya existe un evento con el nombre nuevo, los dos se unen y se avisa («ahora son uno solo, con N fotos»).
+- Se registra en la auditoría como «Evento renombrado» (`event.rename`), con el nombre anterior, el nuevo, el nº de fotos y de vídeos.
+- Al terminar, se vuelve a la página del evento con su nombre nuevo. Un nombre vacío no se acepta.

@@ -15,6 +15,7 @@ PhotoTag ya dispone de caras detectadas (YuNet), personas aceptadas por votació
 | **Evento** | Boda de Luis y Ana | Pase de fotos con Ken Burns |
 | **Temática** (tipo de evento a lo largo de los años) | Todas nuestras Navidades | Pase por capítulos con Ken Burns |
 | **Combinada** (persona + tipo de evento) | Las Navidades de la abuela | Pase por capítulos con Ken Burns |
+| **Todas las fotos de una persona** (solo a mano) | Todas las fotos de la abuela | Pase por capítulos con Ken Burns |
 
 Los vídeos se pueden crear a mano o **generarse automáticamente** cuando una colección reúne suficientes fotos. Opcionalmente llevan **música** del servidor **Navidrome** que ya funciona en el NAS.
 
@@ -38,7 +39,7 @@ Añadir en el futuro una fuente o un estilo nuevo no debe requerir cambios en la
 
 ### 3.1 Vídeos manuales
 
-1. Botón **«Crear vídeo»** en la ficha de una persona, en la página de un evento y en la página de un tipo de evento (temática). En la ficha de una persona, el formulario permite además combinarla con un tipo de evento.
+1. Botón **«Crear vídeo»** en la ficha de una persona, en la página de un evento y en la página de un tipo de evento (temática). En la ficha de una persona, el formulario permite además combinarla con un tipo de evento o hacer un vídeo con **todas sus fotos** (4.6).
 2. Formulario (ver 8.1): estilo, rango de años, música y opciones visuales. Muestra cuántos elementos válidos hay y una previsualización de los que se usarán, con la posibilidad de desmarcar o cambiar alguno.
 3. Al confirmar, se crea una tarea en segundo plano. La página muestra el progreso (HTMX con sondeo periódico).
 4. Al terminar, el vídeo aparece en la sección **«Vídeos»** de la persona, evento o temática correspondiente, con reproductor integrado y opción de descarga.
@@ -66,20 +67,21 @@ puntuación_cara = tamaño_normalizado × 0.5 + frontalidad × 0.3 + nitidez × 
 
 donde la nitidez es la varianza del laplaciano sobre la cara alineada, normalizada entre las candidatas.
 
-Mínimo **3 caras** en años distintos; máximo `VIDEO_MAX_FRAMES` (por defecto 60), repartidas de forma uniforme a lo largo del rango de años si hay más.
+Mínimo de caras en años distintos: `VIDEO_MANUAL_MIN_YEARS` (por defecto 2) en los vídeos hechos a mano y 3 en los automáticos (que además exigen `VIDEO_AUTO_PERSON_MIN_YEARS`, ver 9.1). Máximo `VIDEO_MAX_FRAMES` (por defecto 60), repartidas de forma uniforme a lo largo del rango de años si hay más.
 
 ### 4.2 Evento (fotos)
 
 - Fotos con ese evento aceptado.
 - Orden: por fecha si las fotos tienen fechas exactas distintas; si no, por orden de escaneo (escaneo y posición dentro del escaneo), que suele reflejar el orden del álbum.
-- Mínimo `VIDEO_EVENT_MIN_PHOTOS` (por defecto 8); máximo `VIDEO_MAX_FRAMES`, eligiendo las de mayor puntuación de foto (4.5) y manteniendo el orden original.
+- Mínimo `VIDEO_MANUAL_MIN_PHOTOS` (por defecto 2) en los vídeos hechos a mano y `VIDEO_EVENT_MIN_PHOTOS` (por defecto 8) en los automáticos.
+- Máximo: a mano, las que caben en `VIDEO_MAX_DURATION_SECONDS` acelerando el ritmo (4.7); en los automáticos, `VIDEO_MAX_FRAMES`. Si sobran, se eligen las de mayor puntuación de foto (4.5) manteniendo el orden original.
 
 ### 4.3 Temática (tipo de evento a lo largo de los años)
 
-- Fotos cuyo evento aceptado sea de ese tipo (por ejemplo, Navidad) y tengan fecha aceptada.
+- Fotos cuyo evento aceptado sea de ese tipo (por ejemplo, Navidad).
 - Se agrupan en **capítulos por año** (o por década, si la fecha es de década).
-- En cada capítulo, entre `VIDEO_THEME_MIN_PER_CHAPTER` y `VIDEO_THEME_MAX_PER_CHAPTER` fotos (por defecto 1 y 5), las de mayor puntuación.
-- Mínimo `VIDEO_THEME_MIN_YEARS` (por defecto 3) años distintos.
+- **Vídeos hechos a mano**: las fotos sin fecha aceptada también entran, en un último capítulo «Sin fecha». Mínimo `VIDEO_MANUAL_MIN_PHOTOS` (por defecto 2) fotos. Entran todas las que caben (4.7); si sobran, las de mayor puntuación, repartidas por igual entre los capítulos.
+- **Vídeos automáticos**: solo fotos con fecha aceptada; en cada capítulo, entre `VIDEO_THEME_MIN_PER_CHAPTER` y `VIDEO_THEME_MAX_PER_CHAPTER` fotos (por defecto 1 y 5), las de mayor puntuación; mínimo `VIDEO_THEME_MIN_YEARS` (por defecto 3) años distintos.
 
 ### 4.4 Combinada (persona + tipo de evento)
 
@@ -87,7 +89,7 @@ Como la temática, pero solo con fotos en las que la persona aparezca con cara a
 
 ### 4.5 Puntuación de fotos y duplicados
 
-Para fuentes de fotos (evento, temática, combinada):
+Para fuentes de fotos (evento, temática, combinada y todas las fotos de una persona):
 
 ```
 puntuación_foto = nitidez × 0.4 + caras_identificadas_normalizado × 0.4 + resolución_normalizada × 0.2
@@ -95,6 +97,14 @@ puntuación_foto = nitidez × 0.4 + caras_identificadas_normalizado × 0.4 + res
 
 - Se descartan las fotos casi idénticas mediante **hash perceptual** (librería `imagehash`, pHash; distancia de Hamming ≤ `VIDEO_DUPLICATE_HAMMING`, por defecto 6), conservando la de mayor puntuación. El hash se calcula una vez al procesar el escaneo y se guarda en `Photo.phash`.
 - Dentro de un capítulo se favorece la variedad: no se eligen dos fotos consecutivas del mismo escaneo si hay alternativas.
+
+### 4.6 Todas las fotos de una persona
+
+Solo a mano, con «Combinar con → Todas sus fotos» en el formulario de la persona: todas las fotos visibles en las que la persona tiene cara aceptada, de cualquier evento o sin él. Se montan como una temática (4.3, vídeos hechos a mano): capítulos por año o década, las fotos sin fecha al final en «Sin fecha», mínimo `VIDEO_MANUAL_MIN_PHOTOS` y el movimiento de Ken Burns terminando sobre su cara (como en la combinada). Sus vídeos aparecen en la ficha de la persona.
+
+### 4.7 Ritmo de las fotos cuando no caben (vídeos hechos a mano)
+
+Cada foto se ve 3 s. Si con ese ritmo el vídeo pasara de `VIDEO_MAX_DURATION_SECONDS`, primero se acorta el tiempo de cada foto, en décimas de segundo, hasta un mínimo de 2 s (con 2 s caben unas 100 fotos en 5 minutos). Si aun así no caben, se eligen las mejores como se indica en cada fuente. El formulario muestra cuántas fotos entran y a qué ritmo («58 fotos, unos 2,4 s cada una»), y el usuario puede marcar o desmarcar fotos. El ritmo elegido se guarda en la tarea; «Ajustar a la música» lo sigue recalculando si se marca. Los vídeos automáticos no cambian: 3 s por foto y como máximo `VIDEO_MAX_FRAMES`.
 
 ## 5. Procesado de caras (estilos de persona)
 
@@ -128,24 +138,25 @@ Opción activada por defecto: máscara elíptica difuminada alrededor de la cara
 - Duración de cada transición: `morph_seconds` (por defecto 1.2 s), con una pausa en cada cara de `hold_seconds` (por defecto 0.6 s).
 - Si MediaPipe no detecta la cara en alguna foto, esa transición se hace con un fundido cruzado, sin fallar el vídeo entero.
 
-### 6.3 Ken Burns (evento, temática y combinada)
+### 6.3 Ken Burns (evento, temática, combinada y todas las fotos de una persona)
 
 - Cada foto se muestra completa sobre un fondo desenfocado de sí misma cuando su proporción no coincide con la del lienzo (nunca bandas negras ni recortes que corten caras).
-- Durante `hold_seconds` (por defecto 3 s) se aplica un movimiento lento de zoom (entre el 100 % y el 115 %) y desplazamiento.
-- **El movimiento se dirige a las personas**: el encuadre final se centra en el rectángulo que engloba las caras de la foto (o en la cara de la persona, en la fuente combinada). Se alterna entre acercarse y alejarse de una foto a la siguiente para que no resulte repetitivo. Si la foto no tiene caras, el encuadre final se elige al azar entre el centro y los tercios.
+- Durante `hold_seconds` (por defecto 3 s; entre 2 y 3 s si el vídeo hecho a mano tiene muchas fotos, ver 4.7) se aplica un movimiento lento de zoom (entre el 100 % y el 115 %) y desplazamiento.
+- **El movimiento se dirige a las personas**: el encuadre final se centra en el rectángulo que engloba las caras de la foto (o en la cara de la persona, en la fuente combinada y en todas sus fotos). Se alterna entre acercarse y alejarse de una foto a la siguiente para que no resulte repetitivo. Si la foto no tiene caras, el encuadre final se elige al azar entre el centro y los tercios.
 - Transiciones con fundido cruzado de 0.8 s.
 - Los desplazamientos se calculan con interpolación suavizada (*ease-in-out*) y a resolución de subpíxel, para evitar temblores.
 
-### 6.4 Capítulos (temática y combinada)
+### 6.4 Capítulos (temática, combinada y todas las fotos de una persona)
 
-- Antes de cada capítulo, un rótulo de 1.5 s con el año o la década («Navidad 1985», «Navidades de los 70») sobre una versión muy desenfocada y oscurecida de la primera foto del capítulo.
+- Antes de cada capítulo, un rótulo de 1.5 s con el año o la década («Navidad 1985», «Navidades de los 70») sobre una versión muy desenfocada y oscurecida de la primera foto del capítulo. El capítulo de las fotos sin fecha se rotula «Navidad · Sin fecha»; en todas las fotos de una persona, sin tipo de evento: «1985», «años 70» y «Sin fecha».
 - Si una temática tiene muchos años, se puede limitar el número de capítulos (`VIDEO_THEME_MAX_CHAPTERS`, por defecto 30), repartidos de forma uniforme.
 
 ## 7. Elementos comunes de montaje
 
 ### 7.1 Lienzo y color
 
-- Lienzo configurable: 1080 × 1080 (cuadrado) o 1920 × 1080 (horizontal). Por defecto, cuadrado para personas y horizontal para eventos y temáticas.
+- Lienzo configurable: 1080 × 1080 (cuadrado), 1920 × 1080 (horizontal) o 1080 × 1920 (vertical, para el móvil y las redes sociales). Por defecto, cuadrado para personas y horizontal para eventos y temáticas.
+- En vertical, en «Paso de los años» la cara mantiene el tamaño del cuadrado (la plantilla va por la anchura) con los ojos al 38 % de la altura, así que debajo caben los hombros y el entorno; en Ken Burns la foto entera va sobre su copia desenfocada y el movimiento sigue dirigiéndose a las caras.
 - Homogeneización de color (elige el usuario): **Natural** (balance de blancos *gray world* y ajuste de luminancia de cada fotograma hacia la media), **Blanco y negro** o **Sepia**.
 
 ### 7.2 Rótulos
@@ -154,6 +165,7 @@ Opción activada por defecto: máscara elíptica difuminada alrededor de la cara
 - En los estilos de persona, año en la esquina inferior de cada fotograma («años 80» si la fecha es de década). Opcionalmente, el nombre del evento.
 - En los estilos de fotos, el año aparece en los rótulos de capítulo; opcionalmente, también en cada foto.
 - Créditos finales de 3 s (ver 10.4).
+- El tamaño de los rótulos se calcula con el **lado corto** del lienzo, para que en vertical no salgan enormes; en cuadrado y horizontal no cambia.
 
 ## 8. Generación
 
@@ -163,16 +175,16 @@ Opción activada por defecto: máscara elíptica difuminada alrededor de la cara
 |---|---|---|
 | Estilo | Paso de los años / Ken Burns (según la fuente) | Según la fuente (tabla de la sección 1) |
 | Transición con morphing | sí / no (solo paso de los años) | no |
-| Combinar con tipo de evento | Ninguno / tipo de evento (solo en fuente persona) | Ninguno |
+| Combinar con | Ninguno / Todas sus fotos / tipo de evento (solo en fuente persona) | Ninguno |
 | Rango de años | desde – hasta | Todo |
 | Incluir fechas por década | sí / no | no |
-| Formato | Cuadrado / Horizontal | Según la fuente |
+| Formato | Cuadrado / Horizontal / Vertical (móvil) | Según la fuente |
 | Color | Natural / Blanco y negro / Sepia | Natural |
 | Destacar la cara | sí / no (solo estilos de persona) | sí |
 | Mostrar evento o año en cada fotograma | sí / no | no |
 | Movimiento suave | sí / no (solo paso de los años) | sí |
 | Música | Sin música / Automática / canción concreta (ver 10) | Sin música |
-| Ajustar a la música | sí / no | sí |
+| Que el vídeo dure lo mismo que la canción («Ajustar a la música») | sí / no | sí |
 
 ### 8.2 Tarea en segundo plano
 
@@ -246,7 +258,9 @@ Navidrome implementa la API de Subsonic (OpenSubsonic). PhotoTag la usa como cli
 - **Playlists por tipo de evento** (opcional): si existe en Navidrome una playlist llamada `<NAVIDROME_PLAYLIST> – <tipo de evento>` (por ejemplo, «PhotoTag – Navidad»), se usa para los vídeos de ese tipo de evento.
 - **Música automática**: se elige al azar una canción de la playlist del tipo de evento si existe, o de la playlist general en caso contrario, priorizando las de duración más cercana a la duración natural del vídeo y evitando repetir la canción usada en el vídeo anterior de la misma fuente.
 - Playlist opcional de música para compartir (`NAVIDROME_PLAYLIST_SHAREABLE`), solo con música Creative Commons compatible (CC0, CC BY, CC BY-SA o CC BY-NC; nunca ND), mostrada como grupo separado en el formulario. Nunca se usa para la música automática salvo que sea la única configurada.
-- El formulario muestra título, artista y duración de cada canción, con previsualización de audio de 15 segundos servida a través de PhotoTag (que exige sesión), nunca enlazando directamente a Navidrome.
+- **Elegir una canción concreta**: el formulario no lista las canciones (con una biblioteca grande sería inmanejable). Muestra la canción elegida en un chip y el botón «Elegir una canción» o «Cambiar canción», que abre una hoja (inferior en móvil, ventana centrada en escritorio, como las demás hojas) con un buscador por título o artista, sin distinguir acentos ni mayúsculas. Los resultados los da el servidor, 20 cada vez con «Ver más»: primero la playlist del tipo de evento, luego la general y aparte la de compartir. La canción elegida va siempre la primera, así que buscar otra cosa no la pierde.
+- Cada canción muestra título, artista y duración, con previsualización de audio de 15 segundos servida a través de PhotoTag (que exige sesión), nunca enlazando directamente a Navidrome.
+- Textos del formulario: «Automática» explica que «PhotoTag elige una canción de la playlist del evento (o de la general)»; la casilla «Que el vídeo dure lo mismo que la canción» aclara que cambia el tiempo de cada foto y que, si no se marca, la música se corta con un fundido al acabar el vídeo.
 - Las listas se cachean 10 minutos.
 
 ### 10.3 Mezcla
@@ -289,11 +303,13 @@ Incluyen el título del vídeo, el rango de años, «Creado con PhotoTag» y, si
 | `NAVIDROME_PLAYLIST_SHAREABLE` | — | Playlist opcional de música Creative Commons |
 | `VIDEO_MIN_FACE_PX` | `80` | Alto mínimo de cara en la foto original |
 | `VIDEO_MAX_YAW_RATIO` | `0.35` | Asimetría máxima para considerar una cara frontal |
-| `VIDEO_MAX_FRAMES` | `60` | Número máximo de elementos por vídeo |
-| `VIDEO_EVENT_MIN_PHOTOS` | `8` | Fotos mínimas para un vídeo de evento |
-| `VIDEO_THEME_MIN_YEARS` | `3` | Años distintos mínimos para un vídeo temático |
-| `VIDEO_THEME_MIN_PER_CHAPTER` | `1` | Fotos mínimas por capítulo |
-| `VIDEO_THEME_MAX_PER_CHAPTER` | `5` | Fotos máximas por capítulo |
+| `VIDEO_MAX_FRAMES` | `60` | Número máximo de caras por vídeo y de fotos por vídeo automático |
+| `VIDEO_MANUAL_MIN_PHOTOS` | `2` | Fotos mínimas de un vídeo de fotos hecho a mano |
+| `VIDEO_MANUAL_MIN_YEARS` | `2` | Años distintos mínimos de un «Paso de los años» hecho a mano |
+| `VIDEO_EVENT_MIN_PHOTOS` | `8` | Fotos mínimas para un vídeo automático de evento |
+| `VIDEO_THEME_MIN_YEARS` | `3` | Años distintos mínimos para un vídeo temático automático |
+| `VIDEO_THEME_MIN_PER_CHAPTER` | `1` | Fotos mínimas por capítulo (automáticos) |
+| `VIDEO_THEME_MAX_PER_CHAPTER` | `5` | Fotos máximas por capítulo (automáticos) |
 | `VIDEO_THEME_MAX_CHAPTERS` | `30` | Capítulos máximos por vídeo temático |
 | `VIDEO_DUPLICATE_HAMMING` | `6` | Distancia máxima de pHash para considerar dos fotos duplicadas |
 | `VIDEO_MAX_DURATION_SECONDS` | `300` | Duración máxima del vídeo |
@@ -369,8 +385,8 @@ El repositorio no tiene todavía algunas piezas que este documento presupone. Mi
 - **Puntos faciales** (4.1 y 5.1): los 5 puntos de YuNet y la nitidez de cada cara se calculan en el `worker` junto con su huella SFace y se guardan en `Face.landmarks` y `Face.sharpness`, para que el formulario pueda seleccionar las caras sin abrir las fotos. Se recalculan cuando cambia la geometría de la cara (giro, recorte o reprocesado).
 - **Balance de blancos** (7.1): el *gray world* mide la dominante solo con los píxeles casi neutros y la corrige de forma parcial y con límites, para no volver gris la piel de los primeros planos ni teñir la foto por un fondo de color intenso. Sin suficientes píxeles neutros, la foto no se corrige.
 - **Capítulos** (6.4): el plural del tipo de evento («Navidades de los 70») no se puede formar para cualquier tipo, así que los rótulos son «Navidad 1985» y «Navidad · años 70». La tarea guarda claves neutras (`1985`, `1970s`) y el rótulo se compone al renderizar, en el idioma del servidor. Un capítulo de década va antes de los años de esa década.
-- **Fotos por capítulo** (4.3): además de `VIDEO_THEME_MAX_PER_CHAPTER` y `VIDEO_MAX_FRAMES`, el número de fotos por capítulo se limita para que el vídeo, con sus rótulos, no supere `VIDEO_MAX_DURATION_SECONDS` (por ejemplo, con 30 capítulos cabe una foto por capítulo).
-- **Temática y combinada** (3.1): la temática se crea desde la página del tipo de evento (`/events/types/<id>/`), enlazada desde el tipo de cada foto y desde la página de evento; incluye todas las fotos de ese tipo con fecha, tengan o no descripción. La combinada se elige en el formulario de la persona con «Combinar con», que solo ofrece tipos con fotos de esa persona; sus vídeos aparecen en la ficha de la persona y en la página del tipo.
+- **Fotos por capítulo** (4.3): en los automáticos, además de `VIDEO_THEME_MAX_PER_CHAPTER` y `VIDEO_MAX_FRAMES`, el número de fotos por capítulo se limita para que el vídeo, con sus rótulos, no supere `VIDEO_MAX_DURATION_SECONDS` (por ejemplo, con 30 capítulos cabe una foto por capítulo). En los hechos a mano el límite es solo esa duración con 2 s por foto (4.7). El capítulo «Sin fecha» se guarda con la clave neutra `undated` y cuenta para `VIDEO_THEME_MAX_CHAPTERS`.
+- **Temática y combinada** (3.1): la temática se crea desde la página del tipo de evento (`/events/types/<id>/`), enlazada desde el tipo de cada foto y desde la página de evento; incluye todas las fotos de ese tipo, tengan o no descripción (las automáticas, solo las que tienen fecha). La combinada se elige en el formulario de la persona con «Combinar con», que solo ofrece tipos con fotos de esa persona; sus vídeos aparecen en la ficha de la persona y en la página del tipo. «Todas sus fotos» es la primera opción de «Combinar con» (`?combine=all`) y crea tareas de fuente `person_photos`.
 - **Música** (10): el cliente de Subsonic usa la biblioteca estándar de Python (`urllib`), sin dependencias nuevas. Las playlists por tipo de evento se reconocen con raya o guion («PhotoTag – Navidad» o «PhotoTag - Navidad»), sin distinguir mayúsculas, y con el nombre del tipo en español o en inglés. La licencia de la música para compartir se lee con `ffprobe` de la etiqueta de comentario del fichero descargado. La previsualización de 15 s la pide `web` a Navidrome (`stream` en MP3 a 128 kbps) y reenvía solo esos segundos. La canción elegida y cualquier aviso («Navidrome no respondió: el vídeo se generó sin música») quedan en `VideoJob.music` y `VideoJob.notice`. `manage.py navidrome_check` comprueba la conexión.
 - **Ajustar a la música** (10.3): la duración del vídeo depende linealmente del tiempo de cada elemento, así que ese tiempo se despeja de la duración de la canción y se limita a 0,8–4 s (persona) o 2–6 s (Ken Burns) y a `VIDEO_MAX_DURATION_SECONDS`.
 - **Encuadre de las caras** (5.1): con los ojos separados un 28 % del ancho, la cara llenaba el fotograma y «Destacar la cara» apenas se notaba. Por defecto se separan un 18 % (cabeza y hombros), ajustable con `VIDEO_FACE_EYE_DISTANCE`. El destacado (5.2) protege una elipse que cubre la cabeza con el pelo y oscurece el resto un 40 % con un desenfoque ligero (uno fuerte arrastra la luz de la cara y deja un halo).
