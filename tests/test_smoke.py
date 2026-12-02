@@ -42,4 +42,5 @@ def test_worker_schedules_jobs():
         "export_requests",
         "daily_backup",
         "video_jobs",
+        "video_auto",
     }

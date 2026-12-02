@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 import pytest
 from django.urls import reverse
 
@@ -547,3 +549,153 @@ def test_video_page_shows_the_song_and_the_notice(client, alice, videos_dir, tmp
     other = _done_job(alice, videos_dir, tmp_path, notice="Navidrome no respondió: sin música.")
     html = client.get(reverse("video_detail", args=[other.pk])).content.decode()
     assert "Navidrome no respondió" in html
+
+
+# ---------------------------------------------------------------------------
+# Plays, new videos, the «Vídeos» screen, outdated videos and administration
+# ---------------------------------------------------------------------------
+
+
+def test_plays_are_counted_from_the_start_and_not_repeated(client, alice, videos_dir, tmp_path):
+    from videos.models import VideoView
+
+    job = _done_job(alice, videos_dir, tmp_path)
+    client = _login(client, alice)
+    url = reverse("video_file", args=[job.pk])
+    client.get(url, HTTP_RANGE="bytes=5000-")  # seeking: not a play
+    assert not VideoView.objects.exists()
+    client.get(url, HTTP_RANGE="bytes=0-")
+    client.get(url)  # the player asks again for the start
+    assert VideoView.objects.filter(video=job, user=alice).count() == 1
+
+
+def test_downloads_count_as_plays(client, alice, bob, videos_dir, tmp_path):
+    from videos.models import VideoView
+
+    job = _done_job(alice, videos_dir, tmp_path)
+    _login(client, bob).get(reverse("video_download", args=[job.pk]))
+    assert VideoView.objects.filter(video=job, user=bob).exists()
+
+
+def test_home_shows_new_videos_marked_until_seen(client, alice, videos_dir, tmp_path):
+    from django.utils import timezone
+
+    from videos.models import VideoView
+
+    job = _done_job(alice, videos_dir, tmp_path, title="Navidades", finished_at=timezone.now())
+    old = _done_job(
+        alice,
+        videos_dir,
+        tmp_path,
+        title="Vídeo antiguo",
+        finished_at=timezone.now() - timedelta(days=20),
+    )
+    client = _login(client, alice)
+    html = client.get(reverse("home")).content.decode()
+    assert "Vídeos nuevos" in html and "Navidades" in html and "Vídeo antiguo" not in html
+    assert ">Nuevo<" in html
+    VideoView.objects.create(video=job, user=alice)
+    assert ">Nuevo<" not in client.get(reverse("home")).content.decode()
+    assert old
+
+
+def test_home_without_new_videos(client, alice):
+    assert "Vídeos nuevos" not in _login(client, alice).get(reverse("home")).content.decode()
+
+
+def test_video_list_with_filters(client, alice, videos_dir, tmp_path):
+    person = _done_job(alice, videos_dir, tmp_path, title="Abuela", source_type="person")
+    event = _done_job(
+        None, videos_dir, tmp_path, title="Boda", source_type="event", origin=VideoJob.Origin.AUTO
+    )
+    client = _login(client, alice)
+    html = client.get(reverse("video_list")).content.decode()
+    assert "Abuela" in html and "Boda" in html
+    html = client.get(reverse("video_list"), {"source": "event"}).content.decode()
+    assert "Boda" in html and "Abuela" not in html
+    html = client.get(reverse("video_list"), {"origin": "manual"}).content.decode()
+    assert "Abuela" in html and "Boda" not in html
+    assert person and event
+    menu = client.get(reverse("home")).content.decode()
+    assert reverse("video_list") in menu
+
+
+def test_outdated_manual_video_can_be_made_again(client, alice, bob, wedding, videos_dir, tmp_path):
+    from tests.videos.conftest import make_photo
+    from videos.services import creation
+
+    boda, rows = wedding
+    job = creation.create_event_video(alice, boda, WEDDING, {"format": "landscape"})
+    source = tmp_path / "v.mp4"
+    source.write_bytes(b"x" * 100)
+    key, thumb = storage.new_keys()
+    storage.store(source, key)
+    storage.store(source, thumb)
+    VideoJob.objects.filter(pk=job.pk).update(
+        status=VideoJob.Status.DONE, video_key=key, thumbnail_key=thumb
+    )
+    client = _login(client, alice)
+    url = reverse("video_detail", args=[job.pk])
+    assert "Hay fotos nuevas" not in client.get(url).content.decode()
+
+    make_photo(boda, WEDDING, year=1985)
+    html = client.get(url).content.decode()  # recomputed when the page opens
+    assert "Hay fotos nuevas desde que se creó este vídeo" in html
+    assert reverse("video_regenerate", args=[job.pk]) in html
+    assert ">Desactualizado<" in client.get(reverse("video_list")).content.decode()
+
+    assert _login(client, bob).post(reverse("video_regenerate", args=[job.pk])).status_code == 403
+    response = _login(client, alice).post(reverse("video_regenerate", args=[job.pk]))
+    again = VideoJob.objects.exclude(pk=job.pk).get()
+    assert response.url == reverse("video_detail", args=[again.pk])
+    assert len(again.items) == 10 and again.options["format"] == "landscape"
+
+
+def test_outdated_automatic_video_says_it_will_be_updated(
+    client, alice, wedding, videos_dir, tmp_path
+):
+    job = _done_job(None, videos_dir, tmp_path, origin=VideoJob.Origin.AUTO)
+    VideoJob.objects.filter(pk=job.pk).update(
+        source_type="event",
+        event_type=wedding[0],
+        event_description=WEDDING,
+        source_fingerprint="old",
+    )
+    html = _login(client, alice).get(reverse("video_detail", args=[job.pk])).content.decode()
+    assert "Se actualizará solo en una noche próxima" in html
+    assert "video_regenerate" not in html and "Volver a generar" not in html
+
+
+def test_video_administration(
+    client, alice, admin_user, settings, videos_dir, tmp_path, monkeypatch
+):
+    from videos.models import VideoSettings
+    from videos.services import auto
+
+    assert _login(client, alice).get(reverse("video_admin")).status_code == 403
+    _done_job(alice, videos_dir, tmp_path, title="Hecho")
+    make_job(alice, title="Esperando")
+    client = _login(client, admin_user)
+    html = client.get(reverse("video_admin")).content.decode()
+    assert "Esperando" in html and "Hecho" in html and "02:00-06:00" in html
+    assert reverse("video_admin") in client.get(reverse("admin_home")).content.decode()
+
+    client.post(reverse("video_admin"), {"auto_event": "on", "auto_event_type": "on"})
+    video_settings = VideoSettings.load()
+    assert video_settings.auto_event and not video_settings.auto_person
+    assert AuditLog.objects.filter(action="video.settings").exists()
+
+    monkeypatch.setattr(auto, "free_ratio", lambda: 0.03)
+    html = client.get(reverse("video_admin")).content.decode()
+    assert "están en pausa" in html
+    assert "en pausa" in client.get(reverse("admin_home")).content.decode()
+
+
+def test_video_filters_are_translated(client, alice):
+    from django.utils import translation
+
+    client = _login(client, alice)
+    client.cookies["django_language"] = "en"
+    with translation.override("es"):  # the request switches the thread to English
+        html = client.get(reverse("video_list"), HTTP_ACCEPT_LANGUAGE="en").content.decode()
+    assert ">Automatic<" in html and ">Manual<" in html and ">People<" in html
