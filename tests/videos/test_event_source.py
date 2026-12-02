@@ -90,3 +90,23 @@ def test_selection_years_and_fingerprint(boda):
     before = selection.fingerprint()
     make_photo(boda, WEDDING, year=1987)
     assert source.select(boda, WEDDING).fingerprint() != before
+
+
+@override_settings(VIDEO_EVENT_MIN_PHOTOS=8, VIDEO_MANUAL_MIN_PHOTOS=2)
+def test_manual_videos_need_two_photos(boda):
+    _wedding(boda, 2)
+    assert source.select(boda, WEDDING, manual=True).enough
+    assert not source.select(boda, WEDDING).enough
+
+
+@override_settings(VIDEO_MAX_FRAMES=60)
+def test_manual_videos_fit_every_photo_by_going_faster(boda):
+    from videos.services.styles import ken_burns
+
+    _wedding(boda, 80)
+    automatic = source.select(boda, WEDDING)
+    manual = source.select(boda, WEDDING, manual=True)
+    assert len(automatic.chosen) == 60 and automatic.pace() == ken_burns.HOLD_SECONDS
+    assert len(manual.chosen) == 80 and manual.problem() is None
+    assert ken_burns.FAST_HOLD_SECONDS <= manual.pace() < ken_burns.HOLD_SECONDS
+    assert ken_burns.duration(80, 0, manual.pace()) <= 300

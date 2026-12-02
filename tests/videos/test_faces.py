@@ -85,3 +85,11 @@ def test_highlight_keeps_the_face_and_darkens_the_background():
     eyes = faces.template(CANVAS)[:2].mean(axis=0)
     assert result[round(eyes[1]) + 60, round(eyes[0])].mean() > 190
     assert result[20, 20].mean() < 160
+
+
+def test_vertical_template_keeps_the_face_size(settings):
+    settings.VIDEO_FACE_EYE_DISTANCE = 0.18
+    vertical = canvases.for_format(canvases.VERTICAL)
+    left, right = faces.template(vertical)[:2]
+    assert right[0] - left[0] == pytest.approx(0.18 * 1080)  # as in the square format
+    assert left[1] == pytest.approx(0.38 * 1920)  # shoulders and more below

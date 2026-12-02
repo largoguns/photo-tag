@@ -115,3 +115,92 @@ def test_picks_can_empty_a_chapter(navidad):
     before = selection.fingerprint()
     _christmas(navidad, 1983)
     assert source.select(navidad).fingerprint() != before
+
+
+# ---------------------------------------------------------------------------
+# Videos made by hand: undated photos, two photos, every photo of a person, pace
+# ---------------------------------------------------------------------------
+
+
+def test_manual_videos_add_undated_photos_in_a_last_chapter(navidad):
+    _christmas(navidad, 1985)
+    undated = make_photo(navidad)
+    automatic = source.select(navidad)
+    manual = source.select(navidad, manual=True)
+    assert [c.key for c in automatic.chapters] == ["1985"]
+    assert automatic.discarded == {source.NO_DATE: 1}
+    assert [c.key for c in manual.chapters] == ["1985", source.UNDATED]
+    assert manual.chapters[-1].photos == [undated] and not manual.discarded
+    assert [item.year for item in manual.items()] == [1985, None]
+    assert manual.fingerprint() != automatic.fingerprint()
+
+
+def test_undated_chapter_titles():
+    with translation.override("es"):
+        assert source.chapter_title(source.UNDATED, "Navidad") == "Navidad · Sin fecha"
+        assert source.chapter_title(source.UNDATED) == "Sin fecha"
+        assert source.chapter_title("1985") == "1985"
+        assert source.chapter_title("1970s") == "años 70"
+
+
+@override_settings(VIDEO_THEME_MIN_YEARS=3, VIDEO_MANUAL_MIN_PHOTOS=2)
+def test_manual_minimum_is_two_photos_automatic_keeps_the_years(navidad):
+    _christmas(navidad, 1980)
+    assert not source.select(navidad, manual=True).enough
+    make_photo(navidad)  # undated
+    manual = source.select(navidad, manual=True)
+    assert manual.enough and manual.problem() is None
+    with translation.override("es"):
+        problem = manual.problem({manual.chapters[0].photos[0].pk})
+    assert problem.startswith("Hacen falta al menos 2")
+    automatic = source.select(navidad)
+    assert not automatic.enough and automatic.min_chapters == 3
+
+
+def test_all_photos_of_a_person_with_and_without_event(navidad):
+    rosa = Person.objects.create(display_name="Rosa")
+    other = Person.objects.create(display_name="X")
+    boda = EventType.objects.get(name="Boda")
+    christmas = make_photo(navidad, year=1980, faces=[(300, 200, 90, 90, rosa)])
+    wedding = make_photo(boda, "Boda", year=1975, faces=[(10, 10, 40, 40, rosa)])
+    no_event = make_photo(year=1990, faces=[(5, 5, 50, 50, rosa), (100, 5, 30, 30, other)])
+    undated = make_photo(faces=[(5, 5, 50, 50, rosa)])
+    make_photo(navidad, year=1981, faces=[(10, 10, 40, 40, other)])  # without Rosa
+
+    selection = source.select(None, rosa, manual=True)
+    assert selection.title == "Rosa" and selection.event_type is None
+    assert [c.key for c in selection.chapters] == ["1975", "1980", "1990", source.UNDATED]
+    items = selection.items()
+    assert [i.pk for i in items] == [wedding.pk, christmas.pk, no_event.pk, undated.pk]
+    assert items[2].focus == no_event.faces.get(person=rosa).pk
+    with translation.override("es"):
+        assert [title for title, _ in selection.titled_chapters()][-1] == "Sin fecha"
+
+
+def test_manual_pace_speeds_up_to_two_seconds_then_picks_the_best(navidad):
+    from videos.services.styles import ken_burns
+
+    for year in range(1950, 1960):
+        _christmas(navidad, year, 9)  # 90 photos: they fit at 2 s, not at 3 s
+    selection = source.select(navidad, manual=True)
+    assert selection.chosen_count == 90
+    assert ken_burns.FAST_HOLD_SECONDS <= selection.pace() < ken_burns.HOLD_SECONDS
+    assert ken_burns.duration(90, 10, selection.pace()) <= 300
+
+    for year in range(1960, 1970):
+        _christmas(navidad, year, 9)  # 180 photos: the best, spread over the chapters
+    selection = source.select(navidad, manual=True)
+    assert selection.chosen_count == selection.max_photos < 180
+    assert {len(c.chosen) for c in selection.chapters} <= {3, 4, 5}
+    assert selection.pace() == ken_burns.FAST_HOLD_SECONDS
+    assert ken_burns.duration(selection.chosen_count, 20, selection.pace()) <= 300
+    every = {p.pk for c in selection.chapters for p in c.photos}
+    assert selection.pace(every) is None
+    with translation.override("es"):
+        assert "Como máximo caben" in selection.problem(every)
+
+
+def test_share_is_even_within_each_chapter():
+    assert source._share([10, 1, 10], 9) == [4, 1, 4]
+    assert source._share([2, 2, 2], 4) == [2, 1, 1]
+    assert source._share([5], 0) == [0]

@@ -2,6 +2,7 @@ from datetime import timedelta
 
 import pytest
 from django.urls import reverse
+from django.utils import translation
 
 from accounts.models import AuditLog
 from catalog.models import FileCleanup, Person
@@ -61,7 +62,7 @@ def test_form_explains_why_there_are_not_enough_faces(client, alice, carmen):
     make_face(carmen)  # no date
     response = _login(client, alice).get(reverse("new_person_video", args=[carmen.pk]))
     html = response.content.decode()
-    assert "al menos 3 años distintos" in html
+    assert "al menos 2 años distintos" in html  # by hand; automatic videos need more
     assert "demasiado pequeñas" in html and "sin fecha aceptada" in html
     assert 'type="submit" class="button primary big" disabled' in html
 
@@ -119,9 +120,9 @@ def test_create_refuses_too_few_years_and_a_second_manual_job(client, alice, car
     client = _login(client, alice)
     url = reverse("new_person_video", args=[carmen.pk])
     base = {"style": "years", "format": "square", "color": "natural"}
-    picks = {"year-1950": "", "year-1970": ""}
+    picks = {"year-1950": "", "year-1970": "", "year-1990": ""}
     response = client.post(url, {**base, **picks}, follow=True)
-    assert "al menos 3 años" in response.content.decode()
+    assert "al menos 2 años" in response.content.decode()
     assert not VideoJob.objects.exists()
 
     client.post(url, base)
@@ -309,10 +310,9 @@ def test_unknown_event_is_not_found(client, alice, boda):
 def test_event_form_explains_too_few_photos(client, alice, boda):
     from tests.videos.conftest import make_photo
 
-    for _ in range(3):
-        make_photo(boda, WEDDING, year=1985)
+    make_photo(boda, WEDDING, year=1985)
     html = _login(client, alice).get(_event_url("new_event_video", boda)).content.decode()
-    assert "Hacen falta al menos 8 fotos" in html
+    assert "Hacen falta al menos 2 fotos" in html
     assert 'class="button primary big" disabled' in html
 
 
@@ -349,12 +349,12 @@ def test_event_video_needs_enough_ticked_photos(client, alice, wedding):
         "format": "landscape",
         "color": "natural",
         "photos-sent": "1",
-        "photo": [str(r.pk) for r in rows[:3]],
+        "photo": [str(rows[0].pk)],
     }
     response = _login(client, alice).post(_event_url("new_event_video", boda), data)
     html = response.content.decode()
-    assert response.status_code == 200 and "Hacen falta al menos 8 fotos" in html
-    assert html.count("checked") >= 3
+    assert response.status_code == 200 and "Hacen falta al menos 2 fotos" in html
+    assert html.count("checked") >= 1
     assert not VideoJob.objects.exists()
 
 
@@ -405,16 +405,17 @@ def test_event_type_page_and_links(client, alice, christmases, photo):
     assert reverse("event_type_detail", args=[navidad.pk]) in event_page
 
 
-def test_theme_form_by_chapters_and_too_few_years(client, alice, christmases):
+def test_theme_form_by_chapters_and_too_few_photos(client, alice, christmases):
     navidad, rosa, rows = christmases
     client = _login(client, alice)
     html = client.get(reverse("new_theme_video", args=[navidad.pk])).content.decode()
     assert "Navidad 1971" in html and "Navidad 1977" in html
     assert html.count('name="photo"') == 5
+    assert "5 fotos, unos 3 s cada una" in html
 
-    data = _theme_data(rows[:2])
+    data = _theme_data(rows[:1])
     response = client.post(reverse("new_theme_video", args=[navidad.pk]), data)
-    assert "al menos 3 años distintos (hay 2)" in response.content.decode()
+    assert "al menos 2 fotos (hay 1 elegidas)" in response.content.decode()
     assert not VideoJob.objects.exists()
 
 
@@ -462,6 +463,57 @@ def test_create_person_theme_video(client, alice, christmases):
     ):
         assert reverse("video_detail", args=[job.pk]) in client.get(page).content.decode()
     assert "Volver a Abuela Rosa" in client.get(response.url).content.decode()
+
+
+def test_all_photos_of_a_person_with_undated_ones(client, alice, christmases):
+    from tests.videos.conftest import make_photo
+
+    navidad, rosa, rows = christmases
+    undated = make_photo(faces=[(10, 10, 80, 80, rosa)])  # no event, no date
+    client = _login(client, alice)
+    url = reverse("new_person_video", args=[rosa.pk])
+    assert "?combine=all" in client.get(url).content.decode()
+
+    with translation.override("es"):
+        html = client.get(f"{url}?combine=all").content.decode()
+    assert 'name="combine" value="all"' in html
+    assert "Sin fecha" in html and "Todas sus fotos" in html
+    assert html.count('name="photo"') == 5  # Rosa: 1971, 1973, 1975, 1977 and undated
+
+    with_rosa = [r for r in rows if r.faces.exists()] + [undated]
+    data = _theme_data(with_rosa, combine="all", format="vertical")
+    response = client.post(url, data)
+    job = VideoJob.objects.get()
+    assert response.url == reverse("video_detail", args=[job.pk])
+    assert job.source_type == VideoJob.SourceType.PERSON_PHOTOS
+    assert (job.person, job.event_type, job.title) == (rosa, None, "Abuela Rosa")
+    assert [i["chapter"] for i in job.items] == ["1971", "1973", "1975", "1977", "undated"]
+    assert "chapter_type" not in job.options
+    assert job.options["hold_seconds"] == 3.0 and job.options["format"] == "vertical"
+    assert job.is_vertical and job.canvas.size == (1080, 1920)
+    person_page = client.get(reverse("person_detail", args=[rosa.pk])).content.decode()
+    assert reverse("video_detail", args=[job.pk]) in person_page
+
+
+def test_a_big_event_goes_faster_instead_of_leaving_photos_out(client, alice, boda, settings):
+    from tests.videos.conftest import make_photo
+
+    settings.VIDEO_MAX_FRAMES = 60
+    rows = [make_photo(boda, WEDDING, year=1985) for _ in range(80)]
+    client = _login(client, alice)
+    html = client.get(_event_url("new_event_video", boda)).content.decode()
+    assert "80 fotos, unos 2,8 s cada una" in html
+    data = {
+        "d": WEDDING,
+        "style": "ken_burns",
+        "format": "square",
+        "color": "natural",
+        "photos-sent": "1",
+        "photo": [str(r.pk) for r in rows],
+    }
+    client.post(_event_url("new_event_video", boda), data)
+    job = VideoJob.objects.get()
+    assert len(job.items) == 80 and job.options["hold_seconds"] == 2.8
 
 
 # ---------------------------------------------------------------------------
@@ -516,6 +568,63 @@ def test_create_a_video_with_a_song(client, alice, wedding, navidrome):
     response = client.post(_event_url("new_event_video", boda), {**data, "music": "nope"})
     assert "ya no está en las playlists" in response.content.decode()
     assert not VideoJob.objects.exists()
+
+
+def test_songs_are_searched_in_a_sheet_not_listed_in_the_form(client, alice, wedding, navidrome):
+    from tests.videos.fake_navidrome import song
+
+    boda, rows = wedding
+    navidrome.playlists = {
+        "PhotoTag": [song(f"g{i:02d}", f"Tema {i}", "Orquesta") for i in range(30)],
+        "PhotoTag – Boda": [song("b1", "Marcha nupcial", "Mendelssohn")],
+    }
+    client = _login(client, alice)
+    html = client.get(_event_url("new_event_video", boda)).content.decode()
+    start = html.index('id="video-form"')
+    form = html[start : html.index('id="sheet-music"')]
+    assert 'name="music" value="g00"' not in form  # the songs are not in the form
+    assert 'data-open-sheet="sheet-music"' in form and "Elegir una canción" in form
+    sheet = html[html.index('id="sheet-music"') :]
+    assert sheet.count('form="video-form"') == 20 and "Ver más" in sheet
+    assert sheet.index("Marcha nupcial") < sheet.index("Tema 0")
+
+    search = reverse("music_search")
+    found = client.get(search, {"q": "marcha", "type": boda.pk}).content.decode()
+    assert "Marcha nupcial" in found and "Tema" not in found
+    found = client.get(search, {"q": "nada", "music": "g25"}).content.decode()
+    assert 'value="g25" form="video-form" checked' in found
+    assert "Ninguna canción coincide" not in found
+    found = client.get(search, {"q": "nada"}).content.decode()
+    assert "Ninguna canción coincide con la búsqueda." in found
+    page = client.get(search, {"page": 2, "type": boda.pk}).content.decode()
+    assert page.count('form="video-form"') == 11 and "Ver más" not in page
+
+
+def test_the_chosen_song_is_shown_in_the_form(client, alice, wedding, navidrome):
+    from tests.videos.fake_navidrome import song
+
+    boda, rows = wedding
+    navidrome.playlists = {"PhotoTag": [song("g1", "Vals", "Strauss")]}
+    client = _login(client, alice)
+    chip = client.get(reverse("music_choice"), {"music": "g1"}).content.decode()
+    assert "Vals — Strauss" in chip and "Cambiar canción" in chip
+    chip = client.get(reverse("music_choice"), {"music": "auto"}).content.decode()
+    assert "Elegir una canción" in chip
+    data = {"d": WEDDING, "music": "g1", "format": "landscape", "color": "natural"}
+    html = client.post(_event_url("new_event_video", boda), {**data, "photo": []}).content
+    assert "Vals — Strauss" in html.decode()  # kept when the form comes back
+
+
+def test_music_texts_explain_automatic_and_fitting(client, alice, wedding, navidrome):
+    from tests.videos.fake_navidrome import song
+
+    boda, rows = wedding
+    navidrome.playlists = {"PhotoTag": [song("g1")]}
+    html = _login(client, alice).get(_event_url("new_event_video", boda)).content.decode()
+    assert "PhotoTag elige una canción de la playlist del evento (o de la general)" in html
+    assert "Que el vídeo dure lo mismo que la canción" in html
+    assert "la música se corta con un fundido" in html
+    assert "duración parecida" not in html
 
 
 def test_music_preview(client, alice, navidrome):

@@ -120,3 +120,12 @@ def test_selection_and_fingerprint(carmen):
 
 def test_spread_keeps_short_lists():
     assert source.spread([1, 2, 3], 5) == [1, 2, 3]
+
+
+@override_settings(VIDEO_MANUAL_MIN_YEARS=2)
+def test_two_years_are_enough_by_hand(carmen):
+    make_face(carmen, 1980)
+    make_face(carmen, 1990)
+    assert source.select(carmen, manual=True).enough
+    assert source.select(carmen, manual=True).min_years == 2
+    assert not source.select(carmen).enough  # automatic videos keep three years

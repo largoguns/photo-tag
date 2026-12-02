@@ -112,3 +112,35 @@ def test_navidrome_check_command(navidrome):
     navidrome.down = True
     with pytest.raises(CommandError, match="did not answer"):
         call_command("navidrome_check", stdout=StringIO())
+
+
+# ---------------------------------------------------------------------------
+# Search in the sheet
+# ---------------------------------------------------------------------------
+
+
+def test_search_by_title_or_artist_without_accents(navidad):
+    found = _library(
+        navidad=[song("x1", "Campana sobre campana", "Coro")],
+        general=[song("g1", "Canción de cuna", "Brahms"), song("g2", "Vals", "Strauss")],
+    )
+    rows, more = music.search(found, "cancion", navidad)
+    assert [s.id for s, _ in rows] == ["g1"] and not more
+    assert [s.id for s, _ in music.search(found, "STRAUSS", navidad)[0]] == ["g2"]
+    everything = [s.id for s, _ in music.search(found, "", navidad)[0]]
+    assert everything == ["x1", "g1", "g2"]  # the type's playlist first
+
+
+def test_search_pages_and_the_chosen_song_first():
+    found = _library(general=[song(f"s{i:02d}", f"Tema {i}") for i in range(45)])
+    first, more = music.search(found, "")
+    assert len(first) == music.SEARCH_PAGE and more
+    third, more = music.search(found, "", page=3)
+    assert [s.id for s, _ in third] == [f"s{i}" for i in range(40, 45)] and not more
+
+    pinned, _ = music.search(found, "nada parecido", pinned="s30")
+    assert [s.id for s, _ in pinned] == ["s30"]  # searching does not lose the choice
+    first, _ = music.search(found, "", pinned="s30")
+    assert first[0][0].id == "s30" and [s.id for s, _ in first].count("s30") == 1
+    second, _ = music.search(found, "", page=2, pinned="s30")
+    assert "s30" not in [s.id for s, _ in second]

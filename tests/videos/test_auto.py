@@ -86,6 +86,21 @@ def test_minimums(wedding, christmases, grandma, settings):
     assert auto.candidates() == []
 
 
+def test_automatic_videos_keep_their_minimums_and_dated_photos(christmases, settings):
+    settings.VIDEO_EVENT_MIN_PHOTOS = 8
+    settings.VIDEO_MANUAL_MIN_PHOTOS = 2
+    navidad, rows = christmases
+    undated = make_photo(navidad)
+    boda = EventType.objects.get(name="Boda")
+    for _ in range(3):
+        make_photo(boda, "Boda pequeña", year=1990)  # enough by hand, not at night
+    (candidate,) = auto.candidates()
+    assert candidate.source_type == "event_type"
+    job = auto.enqueue(candidate)
+    assert undated.pk not in {item["pk"] for item in job.items}
+    assert job.options["hold_seconds"] == 3.0
+
+
 def test_sources_can_be_switched_off(wedding, christmases, grandma):
     VideoSettings.objects.update_or_create(
         pk=1, defaults={"auto_person": False, "auto_event_type": False}

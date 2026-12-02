@@ -145,3 +145,99 @@ def test_the_eventos_tab_is_not_swapped_by_htmx(client, alice):
     assert tab < html.index('id="gallery-body"')  # before (outside) the boosted area
     nav = html.rfind("<nav", 0, tab)
     assert 'hx-boost="false"' in html[nav:tab]
+
+
+# ---------------------------------------------------------------------------
+# Renaming an event (administrators)
+# ---------------------------------------------------------------------------
+
+OLD = "Boda de Rosa y Antonio"
+
+
+def _rename_url(event_type):
+    return reverse("event_rename", args=[event_type.pk])
+
+
+def test_rename_changes_every_photo_moves_videos_and_is_audited(types, admin_user):
+    from accounts.models import AuditLog
+
+    boda, navidad = types
+    rows = [make_photo(boda, OLD, year=1962), make_photo(boda, "boda de rosa y antonio ")]
+    other = make_photo(boda, "Otra boda", year=1962)
+    job = make_job(
+        admin_user, source_type=VideoJob.SourceType.EVENT, event_type=boda, event_description=OLD
+    )
+    renamed = events.rename(admin_user, boda, OLD, boda, "  Boda de  Rosa y Antonio (1962) ")
+    assert (renamed.description, renamed.photos, renamed.merged) == (
+        "Boda de Rosa y Antonio (1962)",
+        2,
+        0,
+    )
+    for photo in rows:
+        photo.refresh_from_db()
+        assert (photo.event_type, photo.event_description) == (boda, renamed.description)
+    other.refresh_from_db()
+    assert other.event_description == "Otra boda"
+    job.refresh_from_db()
+    assert job.event_description == renamed.description
+    log = AuditLog.objects.get(action="event.rename")
+    assert log.details["old"] == OLD and log.details["photos"] == 2 and log.details["videos"] == 1
+
+
+def test_rename_to_an_existing_event_joins_both(types, admin_user):
+    boda, navidad = types
+    make_photo(boda, OLD, year=1962)
+    make_photo(navidad, "Cena", year=1962)
+    make_photo(navidad, "Cena", year=1963)
+    renamed = events.rename(admin_user, boda, OLD, navidad, "cena")
+    assert (renamed.event_type, renamed.photos, renamed.merged) == (navidad, 1, 2)
+    rows, _ = events.collect()
+    assert [(row.event_type, row.photo_count) for row in rows] == [(navidad, 3)]
+
+
+def test_rename_needs_an_administrator_and_a_name(types, alice, admin_user):
+    from django.core.exceptions import PermissionDenied, ValidationError
+
+    boda, _ = types
+    make_photo(boda, OLD, year=1962)
+    with pytest.raises(PermissionDenied):
+        events.rename(alice, boda, OLD, boda, "Otro")
+    with pytest.raises(ValidationError):
+        events.rename(admin_user, boda, OLD, boda, "   ")
+
+
+def test_rename_from_the_event_page(client, types, alice, admin_user):
+    from urllib.parse import quote
+
+    boda, navidad = types
+    make_photo(boda, OLD, year=1962)
+    page = f"{reverse('event_detail', args=[boda.pk])}?d={quote(OLD)}"
+    client.force_login(alice)
+    assert 'id="sheet-rename"' not in client.get(page).content.decode()
+    data = {"d": OLD, "description": "Bodorrio", "event_type": boda.pk}
+    assert client.post(_rename_url(boda), data).status_code == 403
+
+    client.force_login(admin_user)
+    html = client.get(page).content.decode()
+    assert 'id="sheet-rename"' in html and "Cambiar nombre" in html
+    assert f'<option value="{boda.pk}" selected>' in html
+    response = client.post(_rename_url(boda), data)
+    assert response.url == reverse("event_detail", args=[boda.pk]) + "?d=Bodorrio"
+    assert "Evento renombrado." in client.get(response.url).content.decode()
+
+    response = client.post(_rename_url(boda), {**data, "d": "Bodorrio", "description": ""})
+    assert response.url == reverse("event_detail", args=[boda.pk]) + "?d=Bodorrio"
+    assert "Escribe el nombre del evento." in client.get(response.url).content.decode()
+
+
+def test_renamed_photos_are_exported_again(types, admin_user):
+    from django.utils import timezone
+
+    from catalog.models import Photo
+
+    boda, _ = types
+    photo = make_photo(boda, OLD, year=1962)
+    Photo.objects.filter(pk=photo.pk).update(exported_at=timezone.now(), catalog_changed_at=None)
+    events.rename(admin_user, boda, OLD, boda, "Bodorrio")
+    photo.refresh_from_db()
+    assert photo.catalog_changed_at and photo.catalog_changed_at >= photo.exported_at

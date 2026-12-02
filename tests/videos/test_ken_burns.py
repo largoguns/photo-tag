@@ -129,6 +129,41 @@ def test_full_ken_burns_video(alice, videos_dir):
     assert (video["width"], video["height"]) == (1920, 1080)
 
 
+def test_pace_goes_from_three_to_two_seconds_then_gives_up():
+    assert kb.pace(10, 2, 300) == kb.HOLD_SECONDS
+    hold = kb.pace(90, 0, 300)
+    assert kb.FAST_HOLD_SECONDS <= hold < kb.HOLD_SECONDS
+    assert kb.duration(90, 0, hold) <= 300 < kb.duration(90, 0, hold + 0.1)
+    assert kb.pace(kb.max_photos(0, 300, kb.FAST_HOLD_SECONDS) + 1, 0, 300) is None
+    assert kb.max_photos(0, 300, kb.FAST_HOLD_SECONDS) > kb.max_photos(0, 300)
+    assert kb.KenBurnsStyle.default_hold({"hold_seconds": 2.4}) == 2.4
+    assert kb.KenBurnsStyle.default_hold({}) == kb.HOLD_SECONDS
+
+
+@pytest.mark.django_db
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not installed")
+def test_full_vertical_video_with_its_pace(alice, videos_dir):
+    rosa = Person.objects.create(display_name="Rosa")
+    rows = [make_photo(year=1985, faces=[(100, 100, 80, 80, rosa)]) for _ in range(2)]
+    job = make_job(
+        alice,
+        source_type=VideoJob.SourceType.PERSON_PHOTOS,
+        person=rosa,
+        style=VideoJob.Style.KEN_BURNS,
+        items=[
+            {"kind": "photo", "pk": rows[0].pk, "year": 1985, "chapter": "1985"},
+            {"kind": "photo", "pk": rows[1].pk, "year": None, "chapter": "undated"},
+        ],
+        options={"format": "vertical", "hold_seconds": 2.0},
+    )
+    queue.claim_next()
+    runner.run(job, load_image=load_synthetic)
+    assert job.status == VideoJob.Status.DONE, job.error
+    assert job.duration_seconds == pytest.approx(kb.duration(2, 2, 2.0), abs=0.1)
+    video = encoder.probe(storage.path(job.video_key))["streams"][0]
+    assert (video["width"], video["height"]) == (1080, 1920)
+
+
 @pytest.mark.django_db
 def test_a_card_before_each_chapter_in_the_site_language(monkeypatch):
     from django.utils import translation

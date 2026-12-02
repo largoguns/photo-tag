@@ -188,3 +188,13 @@ def test_caption_sits_in_the_bottom_left_corner():
     overlay = text.caption("años 80", square)
     assert overlay.x < square.width / 4
     assert overlay.y + overlay.alpha.shape[0] > square.height * 3 / 4
+
+
+def test_vertical_videos_keep_the_size_of_titles_and_captions():
+    assert canvas.for_format(canvas.VERTICAL).size == (1080, 1920)
+    square, vertical = canvas.Canvas(360, 360), canvas.Canvas(360, 640)
+    assert vertical.short_side == 360
+    assert text.caption("1985", square).alpha.shape == text.caption("1985", vertical).alpha.shape
+    ctx = engine.RenderContext(canvas=vertical, load_image=load_synthetic)
+    frame = montage.cover(_selection(), ctx, synthetic_image(1)).render(0)
+    assert frame.shape == (640, 360, 3)
