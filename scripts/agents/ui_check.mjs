@@ -88,6 +88,24 @@ async function quizFlows(page, variant, problems) {
   }
 }
 
+// Gallery ↔ «Eventos» tabs, clicked as a person would: the gallery boosts its links with
+// HTMX, so a tab swapped as a fragment would leave the page blank (a real bug once).
+async function tabFlows(page, variant, problems) {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (issue) => problems.push({ variant: variant.name, width, url: "gallery tabs", issues: [issue] });
+    await page.goto(`${base}/gallery/`, { waitUntil: "networkidle" });
+    await page.click('.gallery-tabs a[href="/events/"]');
+    await page.waitForLoadState("networkidle");
+    await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-tab-events.png`) });
+    if (!page.url().endsWith("/events/")) { fail(`Eventos tab went to ${page.url()}`); continue; }
+    if (!(await page.locator("#events-title").isVisible())) { fail("Eventos tab left the page blank"); continue; }
+    await page.click('.gallery-tabs a[href="/gallery/"]');
+    await page.waitForLoadState("networkidle");
+    if (!(await page.locator("#gallery-body .filter-bar").isVisible())) fail("Fotos tab left the page blank");
+  }
+}
+
 fs.mkdirSync(outDir, { recursive: true });
 const browser = await chromium.launch();
 const problems = [];
@@ -221,6 +239,7 @@ for (const variant of variants) {
     }
   }
   await quizFlows(page, variant, problems);
+  await tabFlows(page, variant, problems);
   await context.close();
 }
 await browser.close();

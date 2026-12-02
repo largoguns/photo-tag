@@ -135,3 +135,13 @@ def test_gallery_has_the_tabs_and_pages_go_back_to_events(client, alice, types):
         html = client.get(url).content.decode()
         assert f'href="{reverse("events")}"' in html and "Volver a Eventos" in html
         assert 'class="nav-item" href="/gallery/" aria-current="page"' in html
+
+
+def test_the_eventos_tab_is_not_swapped_by_htmx(client, alice):
+    """Inside the gallery's boosted area the tab loaded /events/ as a fragment: blank page."""
+    client.force_login(alice)
+    html = client.get(reverse("gallery")).content.decode()
+    tab = html.index(f'href="{reverse("events")}"')
+    assert tab < html.index('id="gallery-body"')  # before (outside) the boosted area
+    nav = html.rfind("<nav", 0, tab)
+    assert 'hx-boost="false"' in html[nav:tab]
