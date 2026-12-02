@@ -230,6 +230,10 @@ EMBEDDING_POLL_SECONDS = int(env("EMBEDDING_POLL_SECONDS", "60"))
 # Event, year and location suggestions from similar photos (MobileNetV2 scene fingerprints,
 # print features, same scan and same people). Suggestions only: values are always voted.
 SCENE_MODEL_PATH = Path(env("SCENE_MODEL_PATH", str(BASE_DIR / "models" / "mobilenetv2-7.onnx")))
+# Face points for the face morphing of memory videos (MediaPipe Face Mesh, ONNX).
+FACE_MESH_MODEL_PATH = Path(
+    env("FACE_MESH_MODEL_PATH", str(BASE_DIR / "models" / "face_landmarks.onnx"))
+)
 SCENE_MATCH_THRESHOLD = float(env("SCENE_MATCH_THRESHOLD", "0.5"))
 SCENE_MATCH_STRONG = float(env("SCENE_MATCH_STRONG", "0.75"))
 # Tagging several photos at once from the gallery (administrators).
