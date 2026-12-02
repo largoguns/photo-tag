@@ -117,9 +117,11 @@ Opción activada por defecto: máscara elíptica difuminada alrededor de la cara
 - Cada cara alineada se muestra `hold_seconds` (por defecto 1.5 s) y pasa a la siguiente con un fundido cruzado de `transition_seconds` (por defecto 0.8 s).
 - Opción **«Movimiento suave»**: zoom lento del 100 % al 104 % durante cada fotograma.
 
-### 6.2 Morphing (persona, fase posterior)
+### 6.2 Morphing (opción de «Paso de los años»)
 
-- Puntos faciales con **MediaPipe Face Landmarker** (478 puntos, licencia Apache 2.0). El modelo `.task` se incluye en la imagen Docker; no se descarga en tiempo de ejecución.
+- Es una opción del estilo «Paso de los años» («Transición con morphing», desactivada por defecto), no un estilo aparte: entre cara y cara, morphing en lugar del fundido cruzado.
+
+- Puntos faciales con **MediaPipe Face Landmarker** (478 puntos, licencia Apache 2.0), en su conversión a ONNX ejecutada con OpenCV (ver §18). El modelo se incluye en el repositorio y en la imagen Docker; no se descarga en tiempo de ejecución.
 - Se añaden 8 puntos fijos en el borde del lienzo (esquinas y puntos medios) para que el fondo también se deforme de forma continua.
 - Triangulación de Delaunay sobre la media de los puntos de cada par de caras (`cv2.Subdiv2D`).
 - Para cada fotograma intermedio con factor `t` de 0 a 1: deformar ambas caras hacia los puntos interpolados (transformación afín por triángulo) y mezclarlas con peso `t`.
@@ -159,7 +161,8 @@ Opción activada por defecto: máscara elíptica difuminada alrededor de la cara
 
 | Opción | Valores | Defecto |
 |---|---|---|
-| Estilo | Paso de los años / Morphing / Ken Burns (según la fuente) | Según la fuente (tabla de la sección 1) |
+| Estilo | Paso de los años / Ken Burns (según la fuente) | Según la fuente (tabla de la sección 1) |
+| Transición con morphing | sí / no (solo paso de los años) | no |
 | Combinar con tipo de evento | Ninguno / tipo de evento (solo en fuente persona) | Ninguno |
 | Rango de años | desde – hasta | Todo |
 | Incluir fechas por década | sí / no | no |
@@ -306,7 +309,7 @@ Incluyen el título del vídeo, el rango de años, «Creado con PhotoTag» y, si
 
 - `ffmpeg` (paquete del sistema en la imagen Docker).
 - `imagehash` (hash perceptual para duplicados).
-- `mediapipe` y el modelo Face Landmarker `.task` (solo para el morphing).
+- El modelo Face Landmarker de MediaPipe convertido a ONNX (`models/face_landmarks.onnx`, solo para el morphing), ejecutado con OpenCV: sin el paquete `mediapipe` (ver §18).
 - Para el cliente de Subsonic basta con la librería HTTP que ya use el proyecto.
 
 ## 14. Tests
@@ -374,3 +377,4 @@ El repositorio no tiene todavía algunas piezas que este documento presupone. Mi
 - **Generación automática** (9): el `worker` comprueba cada 5 minutos; dentro de la ventana encola un vídeo automático solo si no hay otro automático en cola o generándose (así los manuales siguen pasando delante), y al salir de ella cancela el que siga en cola. Una vez por noche marca los vídeos desactualizados (`VideoJob.stale`); la página de un vídeo lo recalcula al abrirse. El automático que sustituye a otro desactualizado lo guarda en `VideoJob.replaces` y lo borra al terminar bien. La activación por tipo de fuente está en `VideoSettings` (Administración → Vídeos).
 - **Reproducciones** (11): se registran en el servidor cuando el navegador pide el vídeo desde el principio (o lo descarga), una vez por usuario y vídeo cada 30 minutos, en `VideoView`.
 - **Espacio** (8.4): sin almacenamiento federado, `VIDEO_CLEANUP_FREE_RATIO` se mide sobre el disco del volumen `/data/videos`; por debajo, los automáticos se pausan y Administración lo muestra. El tamaño de un automático se estima con el promedio de bytes por segundo de los vídeos ya generados; tras generarlo se vuelve a comprobar el límite.
+- **Morphing** (6.2 y 13): es una opción de «Paso de los años», no un estilo aparte. Los 478 puntos los da Face Mesh V2 de MediaPipe convertido a ONNX ([fernandotonon/QtMeshEditor-facemesh-onnx](https://huggingface.co/fernandotonon/QtMeshEditor-facemesh-onnx), Apache-2.0; `models/face_landmarks.onnx`, origen y sha256 en `models/NOTICE.md`), ejecutado con `cv2.dnn` como YuNet y SFace, porque el paquete `mediapipe` arrastra `opencv-contrib-python`, incompatible con el `opencv-python-headless` del proyecto. El modelo solo localiza puntos en la cara real: el morphing es geometría (Delaunay, afín por triángulo y mezcla) y no genera nada. Los puntos se buscan sobre el fotograma ya alineado (recorte fijo alrededor de la plantilla); el destacado y el rótulo se aplican después del morphing. La deformación se calcula a media resolución y se amplía (es continua), unas 4 veces más rápido. Los vídeos automáticos no usan morphing.
