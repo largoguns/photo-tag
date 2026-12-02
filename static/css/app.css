@@ -744,6 +744,9 @@ body.has-banner { padding-bottom: calc(var(--nav-h) + 12rem); }
   background: var(--md-primary-container); color: var(--md-on-primary-container); border: 2px solid var(--md-surface); }
 .person-avatar-edit .icon { width: 18px; height: 18px; }
 .avatar-choices { list-style: none; margin: 0; padding: 0 0 var(--space); display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: .75rem; }
+.veto-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.veto-list li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 44px; flex-wrap: wrap; }
+.veto-list li > span { min-width: 0; overflow-wrap: anywhere; }
 .avatar-choice { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
 .avatar-choice img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
 .avatar-choice[aria-current="true"] img { outline: 3px solid var(--md-primary); outline-offset: 2px; }

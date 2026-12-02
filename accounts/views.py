@@ -87,8 +87,15 @@ def profile(request):
             "my_person": getattr(request.user, "person", None),
             "profile_faces": user_service.profile_faces(request.user),
             "profile_face_id": user_service.avatar_face_id(request.user),
+            "vetoed_persons": _vetoed_persons(request.user),
         },
     )
+
+
+def _vetoed_persons(user):
+    from catalog.services import vetoes
+
+    return vetoes.vetoed_persons(user)
 
 
 def _progress(user):

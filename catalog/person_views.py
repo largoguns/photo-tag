@@ -133,3 +133,32 @@ def remove_relationship(request, pk):
         "family",
         lambda: relationships.remove(request.user, relationship),
     )
+
+
+@require_POST
+def person_veto(request, pk):
+    """«Vetar»: the person disappears for this user only (docs/spec/vetoes.md)."""
+    from catalog.services import vetoes
+
+    person = get_object_or_404(Person, pk=pk).resolved()
+    try:
+        vetoes.veto(request.user, person)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return redirect("person_detail", pk=person.pk)
+    messages.success(
+        request,
+        _("Ya no verás a esta persona. Puedes quitar el veto en Mi perfil."),
+    )
+    return redirect("persons")
+
+
+@require_POST
+def person_unveto(request, pk):
+    """«Quitar veto» from Mi perfil."""
+    from catalog.services import vetoes
+
+    person = get_object_or_404(Person, pk=pk)
+    if vetoes.lift(request.user, person):
+        messages.success(request, _("Veto quitado: vuelves a ver a %(name)s.") % {"name": person})
+    return redirect(f"{reverse('profile')}#setting-vetoes")

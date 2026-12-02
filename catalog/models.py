@@ -228,6 +228,29 @@ class Person(models.Model):
         return person
 
 
+class PersonVeto(models.Model):
+    """A person a user does not want to see (docs/spec/vetoes.md).
+
+    Only for that user: the person leaves the tree, lists, quiz and videos, and their
+    faces are blurred in every image served to them. Nobody else is affected.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="vetoes"
+    )
+    person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="vetoes")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "person"], name="unique_person_veto")
+        ]
+
+    def __str__(self):
+        return f"{self.user} ✕ {self.person}"
+
+
 class Face(models.Model):
     class Source(models.TextChoices):
         AUTO = "auto", _("Automática")

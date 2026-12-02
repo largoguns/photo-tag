@@ -55,6 +55,8 @@ EVENTS = {
     "person.merge": ("persons", _("Personas fusionadas")),
     "person.avatar": ("persons", _("Foto principal cambiada")),
     "person.rename": ("persons", _("Persona renombrada")),
+    "person.veto": ("persons", _("Persona vetada (solo deja de verla quien la veta)")),
+    "person.unveto": ("persons", _("Veto de una persona quitado")),
     "relationship.add": ("persons", _("Relación añadida")),
     "relationship.delete": ("persons", _("Relación quitada")),
     "person.honorific": ("persons", _("Honorífico cambiado")),

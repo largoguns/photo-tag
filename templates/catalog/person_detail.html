@@ -50,6 +50,13 @@
         {% csrf_token %}<button type="submit" class="menu-item">{% icon "close" %}<span>{% translate "No soy yo" %}</span></button>
       </form>
       {% endif %}
+      {% if can_veto %}
+      <form method="post" action="{% url 'person_veto' person.pk %}"
+            data-confirm="{% blocktranslate with name=person %}¿Vetar a {{ name }}? Solo para ti: dejará de salir en el árbol, las listas, el quiz y sus vídeos, y su cara se verá difuminada en las fotos. Nadie más deja de verla, los administradores verán que la has vetado y puedes quitar el veto en Mi perfil.{% endblocktranslate %}"
+            data-confirm-ok="{% translate 'Vetar' %}" data-confirm-variant="danger">
+        {% csrf_token %}<button type="submit" class="menu-item">{% icon "visibility_off" %}<span>{% translate "Vetar" %}</span></button>
+      </form>
+      {% endif %}
     </div>
   </details>
 </div>

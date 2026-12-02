@@ -30,6 +30,11 @@ class User(AbstractUser):
         "catalog.Face", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
 
+    # Goes up whenever the user vetoes a person or lifts a veto (docs/spec/vetoes.md):
+    # 0 means no veto was ever made. Image URLs carry it, so the browser does not reuse
+    # an image blurred (or not) for the previous vetoes.
+    veto_version = models.PositiveIntegerField(default=0)
+
     objects = UserManager()
 
     class Meta:

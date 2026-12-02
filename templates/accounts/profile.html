@@ -18,6 +18,7 @@
         <a href="#setting-name" data-settings-link>{% icon "badge" %}<span>{% translate "Nombre a mostrar" %}</span></a>
         {% if progress %}<a href="#setting-progress" data-settings-link>{% icon "how_to_vote" %}<span>{% translate "Tu progreso" %}</span></a>{% endif %}
         <a href="#setting-album" data-settings-link>{% icon "face" %}<span>{% translate "Tú en el álbum" %}</span></a>
+        <a href="#setting-vetoes" data-settings-link>{% icon "visibility_off" %}<span>{% translate "Personas vetadas" %}</span></a>
         <a href="#setting-theme" data-settings-link>{% icon "palette" %}<span>{% translate "Tema" %}</span></a>
         <a href="#setting-language" data-settings-link>{% icon "translate" %}<span>{% translate "Idioma" %}</span></a>
         {% if push_enabled %}<a href="#push-card" data-settings-link>{% icon "notifications" %}<span>{% translate "Avisos" %}</span></a>{% endif %}
@@ -97,6 +98,29 @@
         {% else %}
         <p class="muted">{% translate "Si sales en las fotos, búscate en Personas y pulsa «Soy yo». Podrás usar cualquiera de tus fotos como foto de perfil." %}</p>
         <div class="actions"><a class="button" href="{% url 'persons' %}">{% icon "search" %}{% translate "Buscar mi persona" %}</a></div>
+        {% endif %}
+      </div>
+    </details>
+
+    <details class="setting" id="setting-vetoes">
+      <summary>
+        {% icon "visibility_off" %}
+        <span class="setting-text"><span class="setting-title">{% translate "Personas vetadas" %}</span><span class="setting-value">{% if vetoed_persons %}{% blocktranslate count counter=vetoed_persons|length %}{{ counter }} persona{% plural %}{{ counter }} personas{% endblocktranslate %}{% else %}{% translate "Ninguna" %}{% endif %}</span></span>
+        {% icon "keyboard_arrow_down" %}
+      </summary>
+      <div class="setting-body stack">
+        <p class="muted">{% translate "Solo para ti: no salen en el árbol, las listas, el quiz ni sus vídeos, y su cara se ve difuminada en las fotos. Los demás las siguen viendo. Para vetar a alguien, abre su ficha y elige «Vetar» en el menú ⋮." %}</p>
+        {% if vetoed_persons %}
+        <ul class="veto-list">
+          {% for person in vetoed_persons %}
+          <li>
+            <span>{{ person.shown_name }}</span>
+            <form method="post" action="{% url 'person_unveto' person.pk %}">
+              {% csrf_token %}<button type="submit" class="button small">{% icon "visibility" %}<span>{% translate "Quitar veto" %}</span></button>
+            </form>
+          </li>
+          {% endfor %}
+        </ul>
         {% endif %}
       </div>
     </details>
