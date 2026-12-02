@@ -22,6 +22,7 @@ La especificación está dividida por capacidad: este índice recoge lo común a
 | [gamification.md](gamification.md) | `gamification` | Puntos, niveles, logros, retos, cinturón y ranking |
 | [quiz.md](quiz.md) | `gamification` | Quiz familiar: tipos, contrarreloj, flujo, puntos y logros |
 | [people.md](people.md) | `catalog` | «Soy yo», honorífico y apodos (con emojis), mascotas |
+| [vetoes.md](vetoes.md) | `catalog`, `accounts` | Vetar personas: cada usuario deja de ver a quien elige (árbol, listas, quiz, vídeos) y sus caras se le difuminan |
 | [family-tree.md](family-tree.md) | `catalog` | Relaciones, reciprocidad, votación, validaciones, deducciones, ficha y pantalla del árbol |
 | [map.md](map.md) | `catalog` | Situar ubicaciones (Nominatim) y pantalla Mapa (Leaflet) |
 | [questions.md](questions.md) | `catalog` | Preguntas sobre las fotos, respuestas, bandeja y avisos |

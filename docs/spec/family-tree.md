@@ -84,3 +84,7 @@ Todos los tipos se pueden proponer de forma explícita aunque falte el eslabón 
 - **Sin dependencias nuevas**: el servidor dibuja el árbol como SVG en línea desde una plantilla, con los avatares que sirven las vistas autenticadas de siempre. Los filtros recargan el SVG con HTMX y el movimiento y el zoom reutilizan el JS propio del visor a pantalla completa.
 - Límites: 5 generaciones en cada sentido y profundidad 2 en la red. Objetivo: menos de 300 ms en el servidor con 1 000 personas.
 - `scripts/agents/seed_demo.py` genera una familia de demo de 3–4 generaciones con parejas, una expareja y relaciones sociales.
+
+## Personas vetadas
+
+Quien ha vetado a una persona ([vetar personas](vetoes.md)) no la ve en el árbol ni en las relaciones de las fichas: se dibuja sin ella ni sus relaciones, y no se deduce nada a través de ella (los hijos en común cuelgan solo del otro progenitor). Las validaciones al añadir relaciones sí la tienen en cuenta.

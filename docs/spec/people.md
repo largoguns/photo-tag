@@ -53,3 +53,7 @@ Las mascotas se etiquetan como cualquier persona del álbum, pero marcadas como 
   - el autocompletado de nombres y la hoja de personas de la galería marcan las mascotas con 🐾.
 - **[Quiz](quiz.md):** en «¿Quién es?» las mascotas solo se preguntan entre mascotas (y las personas entre personas); un grupo de menos de 4 no se pregunta.
 - **[Exportación](exporter.md):** sus regiones van con `mwg-rs:Type = Pet`.
+
+## Vetar a una persona
+
+Desde el menú ⋮ de su ficha, cualquier usuario puede vetar a una persona solo para sí: deja de verla en toda la app y sus caras se le difuminan. Los vetos se quitan en Mi perfil → «Personas vetadas». Detalle en [vetar personas](vetoes.md).
