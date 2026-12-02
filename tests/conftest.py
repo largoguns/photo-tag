@@ -62,6 +62,9 @@ def carol(db):
 
 @pytest.fixture
 def boda(db):
+    """«Boda» as a free-text event type: most tests are about events in general. Events of
+    persons (subjects > 0, as Boda is by default) have their own tests."""
+    EventType.objects.filter(name="Boda").update(subjects=EventType.Subjects.NONE)
     return EventType.objects.get(name="Boda")
 
 

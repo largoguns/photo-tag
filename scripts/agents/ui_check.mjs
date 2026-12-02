@@ -186,6 +186,53 @@ async function vetoFlows(page, variant, problems) {
   }
 }
 
+// Events of persons (docs/spec/events.md): the event panel of a photo with «Boda» chosen
+// (two person fields and the preview) and an event page with its protagonists.
+async function eventPeopleFlows(page, variant, problems) {
+  const found = await page.evaluate(async () => {
+    const gallery = await (await fetch("/gallery/")).text();
+    const photo = gallery.match(/href="(\/photos\/\d+\/)"/)?.[1];
+    const events = await (await fetch("/events/")).text();
+    let event = null;
+    for (const match of events.matchAll(/href="(\/events\/\d+\/\?d=[^"]+)"/g)) {
+      const url = match[1].replace(/&amp;/g, "&");
+      if ((await (await fetch(url)).text()).includes("event-protagonists")) { event = url; break; }
+    }
+    return { photo, event };
+  });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-people-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `people-${name}`, issues });
+    };
+    if (found.photo) {
+      await page.goto(`${base}${found.photo}?edit=1&panel=event`, { waitUntil: "networkidle" });
+      const select = page.locator("#event-type");
+      if (await select.count()) {
+        await page.evaluate(() => { document.getElementById("event-panel").open = true; });
+        const boda = await select.locator('option[data-subjects="2"]').first().getAttribute("value");
+        await select.selectOption(boda);
+        await page.fill("#event-subject1", "carm");
+        await page.waitForTimeout(150);
+        const option = page.locator("#event-subject1-list .combobox-option").first();
+        if (await option.count()) await option.click();
+        await page.fill("#event-subject2", "Andrés Gil");
+        await page.locator("#event-subject2").dispatchEvent("input");
+        await page.locator("#event-panel").scrollIntoViewIfNeeded();
+        await check("event-panel");
+        const preview = page.locator("#event-panel [data-event-preview]");
+        if (!(await preview.isVisible())) problems.push({ variant: variant.name, width, url: "people-event-panel", issues: ["no preview of the event name"] });
+      }
+    }
+    if (found.event) {
+      await page.goto(base + found.event, { waitUntil: "networkidle" });
+      await check("event-page");
+    }
+  }
+}
+
 fs.mkdirSync(outDir, { recursive: true });
 const browser = await chromium.launch();
 const problems = [];
@@ -322,6 +369,7 @@ for (const variant of variants) {
   await tabFlows(page, variant, problems);
   await videoCreatorFlows(page, variant, problems);
   await vetoFlows(page, variant, problems);
+  await eventPeopleFlows(page, variant, problems);
   await context.close();
 }
 await browser.close();

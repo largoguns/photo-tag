@@ -12,6 +12,8 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture
 def types(db):
     EventType.objects.filter(name="Navidad").update(name_en="Christmas")
+    # Free-text events here; events of persons are in test_event_people.py.
+    EventType.objects.filter(name="Boda").update(subjects=EventType.Subjects.NONE)
     return EventType.objects.get(name="Boda"), EventType.objects.get(name="Navidad")
 
 
@@ -220,7 +222,7 @@ def test_rename_from_the_event_page(client, types, alice, admin_user):
     client.force_login(admin_user)
     html = client.get(page).content.decode()
     assert 'id="sheet-rename"' in html and "Cambiar nombre" in html
-    assert f'<option value="{boda.pk}" selected>' in html
+    assert f'<option value="{boda.pk}" data-subjects="0" data-name="Boda" selected>' in html
     response = client.post(_rename_url(boda), data)
     assert response.url == reverse("event_detail", args=[boda.pk]) + "?d=Bodorrio"
     assert "Evento renombrado." in client.get(response.url).content.decode()

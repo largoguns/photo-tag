@@ -182,12 +182,15 @@ def test_review_queue(client, admin_user, photo):
 def test_admin_updates_thresholds_and_event_types(client, admin_user):
     client.force_login(admin_user)
     client.post(reverse("admin_thresholds"), {"vote_min_approvals": 3, "vote_approval_ratio": 0.75})
-    client.post(reverse("admin_event_types"), {"name": "Graduación", "order": 5, "active": "on"})
+    client.post(
+        reverse("admin_event_types"),
+        {"name": "Graduación", "subjects": 1, "order": 5, "active": "on"},
+    )
 
     from catalog.models import CatalogSettings, EventType
 
     assert CatalogSettings.load().vote_min_approvals == 3
-    assert EventType.objects.filter(name="Graduación").exists()
+    assert EventType.objects.get(name="Graduación").subjects == 1  # an event of somebody
 
 
 def test_admin_merges_persons_from_screen(client, admin_user, photo):
