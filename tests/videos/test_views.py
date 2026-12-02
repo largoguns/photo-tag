@@ -699,3 +699,11 @@ def test_video_filters_are_translated(client, alice):
     with translation.override("es"):  # the request switches the thread to English
         html = client.get(reverse("video_list"), HTTP_ACCEPT_LANGUAGE="en").content.decode()
     assert ">Automatic<" in html and ">Manual<" in html and ">People<" in html
+
+
+def test_the_morph_option_is_saved(client, alice, carmen, carmen_faces):
+    url = reverse("new_person_video", args=[carmen.pk])
+    html = _login(client, alice).get(url).content.decode()
+    assert 'name="morph"' in html and 'name="morph" checked' not in html  # off by default
+    client.post(url, {"style": "years", "format": "square", "color": "natural", "morph": "on"})
+    assert VideoJob.objects.get().options["morph"] is True

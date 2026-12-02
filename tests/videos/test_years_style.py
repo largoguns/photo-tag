@@ -111,3 +111,113 @@ def test_full_years_video(alice, carmen, three_faces, videos_dir):
 
     streams = encoder.probe(storage.path(job.video_key))["streams"]
     assert streams[0]["width"] == 1080
+
+
+# ---------------------------------------------------------------------------
+# Morphing (6.2)
+# ---------------------------------------------------------------------------
+
+
+def _ring(canvas, shift=0.0):
+    angles = np.linspace(0, 2 * np.pi, 30, endpoint=False)
+    center = np.array([canvas.width / 2 + shift, canvas.height * 0.45])
+    return center + 40 * np.stack([np.cos(angles), np.sin(angles)], axis=1)
+
+
+def _morph_clips(carmen, monkeypatch, points=True, **options):
+    from videos.services import mesh
+
+    calls = iter(range(100))
+    monkeypatch.setattr(
+        mesh,
+        "face_points",
+        lambda frame, canvas: _ring(canvas, next(calls) * 3) if points else None,
+    )
+    return _clips(carmen, morph=True, **options)
+
+
+def test_morph_sequence_and_length(carmen, three_faces, monkeypatch):
+    selection, ctx, clips = _morph_clips(carmen, monkeypatch)
+    assert [c.name.split("-")[0] for c in clips] == ["face", "morph", "face", "morph", "face"]
+    style = years.YearsStyle()
+    timeline = montage.build(selection, clips, ctx)
+    expected = style.estimate(selection, 0.6, options={"morph": True})
+    assert timeline.duration == pytest.approx(expected)
+    assert expected == pytest.approx(2 + 3 + 3 * 0.6 + 2 * 1.2)
+
+
+def test_faces_with_points_are_morphed(carmen, three_faces, monkeypatch):
+    from videos.services import morph
+
+    made = []
+    original = morph.Morph
+    monkeypatch.setattr(morph, "Morph", lambda *args: made.append(args) or original(*args))
+    _, _, clips = _morph_clips(carmen, monkeypatch, highlight_face=False)
+    middle = clips[1].render(0.6)
+    assert middle.shape == (320, 320, 3) and len(made) == 1
+
+
+def test_a_face_without_points_is_crossfaded(carmen, three_faces, monkeypatch):
+    from videos.services import morph
+
+    monkeypatch.setattr(morph, "Morph", lambda *args: pytest.fail("no morph without points"))
+    _, _, clips = _morph_clips(carmen, monkeypatch, points=False, smooth_motion=False)
+    start, end = clips[0].render(0.0), clips[2].render(0.0)
+    middle = clips[1].render(0.6)  # halfway: a blend of both faces
+    blend = (start.astype(int) + end.astype(int)) / 2
+    assert np.abs(middle.astype(int) - blend).mean() < 30
+
+
+def test_highlight_and_caption_go_on_top_of_the_morph(carmen, three_faces, monkeypatch):
+    from videos.services import faces, morph
+
+    marked = []
+
+    def mark(frame, canvas):
+        frame = frame.copy()
+        frame[:4, :4] = (0, 0, 255)
+        return frame
+
+    monkeypatch.setattr(faces, "highlight", mark)
+    original = morph.Morph
+    monkeypatch.setattr(
+        morph,
+        "Morph",
+        lambda a, pa, b, pb, canvas: (
+            marked.append((a[:4, :4] == (0, 0, 255)).all()) or original(a, pa, b, pb, canvas)
+        ),
+    )
+    _, _, clips = _morph_clips(carmen, monkeypatch)
+    frame = clips[1].render(0.6)
+    assert marked == [False]  # the morph works on unhighlighted frames
+    assert (frame[:4, :4] == (0, 0, 255)).all()  # the highlight is applied to its result
+
+
+def test_fit_to_music_with_morph(carmen, three_faces):
+    from videos.services import timing
+
+    selection = person_source.select(carmen).selection()
+    style = years.YearsStyle()
+    options = {"morph": True}
+    assert timing.natural_seconds(style, selection, options) == pytest.approx(5 + 3 * 0.6 + 2.4)
+    hold = timing.fit_hold(style, selection, 15, options=options)
+    assert style.estimate(selection, hold, options=options) == pytest.approx(15)
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not installed")
+def test_full_morph_video(alice, carmen, three_faces, videos_dir, monkeypatch):
+    from videos.services import mesh
+
+    monkeypatch.setattr(mesh, "face_points", lambda frame, canvas: _ring(canvas))
+    selection = person_source.select(carmen).selection()
+    job = make_job(
+        alice,
+        person=carmen,
+        style=VideoJob.Style.YEARS,
+        items=engine.items_to_json(selection.items),
+        options={"format": "square", "morph": True},
+    )
+    queue.claim_next()
+    runner.run(job, load_image=load_synthetic)
+    assert job.status == VideoJob.Status.DONE, job.error
+    assert job.duration_seconds == pytest.approx(5 + 3 * 0.6 + 2 * 1.2, abs=0.1)

@@ -182,7 +182,7 @@ def test_a_chosen_song_sets_the_length_and_the_credits(
             credits.append(music) or original(selection, ctx, music, background)
         ),
     )
-    synthetic_style.estimate = lambda selection, hold: 5 + len(selection.items) * hold
+    synthetic_style.estimate = lambda selection, hold, **_: 5 + len(selection.items) * hold
     synthetic_style.HOLD_SECONDS, synthetic_style.HOLD_LIMITS = 2.0, (0.8, 4.0)
 
     job = _music_job(alice, "s1")
@@ -215,7 +215,7 @@ def test_fit_to_music_changes_how_long_each_element_is_shown(
         return original(selection, ctx)
 
     synthetic_style.clips = clips
-    synthetic_style.estimate = lambda selection, hold: 5 + len(selection.items) * hold
+    synthetic_style.estimate = lambda selection, hold, **_: 5 + len(selection.items) * hold
     synthetic_style.HOLD_SECONDS, synthetic_style.HOLD_LIMITS = 2.0, (0.8, 4.0)
     job = _music_job(alice, "s1")
     queue.claim_next()
@@ -238,7 +238,7 @@ def test_automatic_music_and_shareable_licence(
     settings.NAVIDROME_PLAYLIST_SHAREABLE = "PhotoTag CC"
     navidrome.playlists = {"PhotoTag CC": [song("cc", "Libre", "Autora", duration=20)]}
     navidrome.files = {"cc": _tone(20, comment="CC BY 4.0")}
-    synthetic_style.estimate = lambda selection, hold: 5 + len(selection.items) * hold
+    synthetic_style.estimate = lambda selection, hold, **_: 5 + len(selection.items) * hold
     synthetic_style.HOLD_SECONDS, synthetic_style.HOLD_LIMITS = 2.0, (0.8, 4.0)
     job = _music_job(alice, "auto")
     queue.claim_next()
