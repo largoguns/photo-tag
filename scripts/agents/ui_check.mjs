@@ -106,6 +106,59 @@ async function tabFlows(page, variant, problems) {
   }
 }
 
+// Video creator: «Todas sus fotos», the song sheet (search, pick, chip) and renaming an event.
+async function videoCreatorFlows(page, variant, problems) {
+  const found = await page.evaluate(async () => {
+    const list = await (await fetch("/events/")).text();
+    const event = list.match(/href="(\/events\/\d+\/\?d=[^"]+)"/)?.[1].replace(/&amp;/g, "&");
+    const persons = await (await fetch("/persons/")).text();
+    const person = persons.match(/href="\/persons\/(\d+)\/"/)?.[1];
+    return { event, person };
+  });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const shot = (name) => page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-creator-${name}.png`) });
+    const check = async (name) => {
+      await shot(name);
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: name, issues });
+    };
+    const fail = (name, issue) => problems.push({ variant: variant.name, width, url: name, issues: [issue] });
+    if (found.person) {
+      await page.goto(`${base}/videos/new/person/${found.person}/?combine=all`, { waitUntil: "networkidle" });
+      await check("all-photos");
+    }
+    if (!found.event) continue;
+    await page.goto(base + found.event.replace("/events/", "/videos/new/event/"), { waitUntil: "networkidle" });
+    if (await page.locator('[data-open-sheet="sheet-music"]').count()) {
+      await page.click('[data-open-sheet="sheet-music"]');
+      await page.waitForSelector("#sheet-music[open]");
+      await page.waitForTimeout(300);
+      await check("music-sheet");
+      await page.fill("#music-q", "bolero");
+      await page.waitForTimeout(800);
+      await page.waitForLoadState("networkidle");
+      await check("music-search");
+      const first = page.locator('#song-results input[name="music"]').first();
+      if (await first.count()) {
+        await first.check();
+        await page.waitForLoadState("networkidle");
+        await page.click("#sheet-music .music-sheet-done button");
+        await page.waitForTimeout(400);
+        await check("music-chosen");
+        if (!(await page.locator(".video-song-chip").isVisible())) fail("music-chosen", "no chip with the chosen song");
+      } else fail("music-search", "the search found no song");
+    }
+    await page.goto(base + found.event, { waitUntil: "networkidle" });
+    if (await page.locator('[data-open-sheet="sheet-rename"]').count()) {
+      await page.click('[data-open-sheet="sheet-rename"]');
+      await page.waitForSelector("#sheet-rename[open]");
+      await page.waitForTimeout(300);
+      await check("rename-sheet");
+    }
+  }
+}
+
 fs.mkdirSync(outDir, { recursive: true });
 const browser = await chromium.launch();
 const problems = [];
@@ -240,6 +293,7 @@ for (const variant of variants) {
   }
   await quizFlows(page, variant, problems);
   await tabFlows(page, variant, problems);
+  await videoCreatorFlows(page, variant, problems);
   await context.close();
 }
 await browser.close();
