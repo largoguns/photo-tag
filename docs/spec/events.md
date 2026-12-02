@@ -1,0 +1,25 @@
+# PhotoTag — Pantalla «Eventos»
+
+> Especificación de funcionalidad. Complementa al resto de la especificación ([índice](README.md)).
+
+## Objetivo
+
+Llegar a cualquier evento o tipo de evento sin pasar por una de sus fotos, para ver sus fotos y sus vídeos y crear uno nuevo ([vídeos de recuerdos](videos.md)).
+
+## Qué es un evento
+
+No hay una entidad «Evento»: un evento es la combinación del **tipo de evento** y la **descripción libre** aceptados en la foto (por ejemplo Boda — «Boda de Luis y Ana»), sin distinguir mayúsculas ni espacios en los extremos. Solo hay evento si la descripción no está vacía; las fotos de un tipo sin descripción forman parte de su **temática** (el tipo de evento a lo largo de los años). Solo cuentan las fotos visibles (no descartadas) y los valores aceptados por votación ([votación](voting.md)).
+
+## Acceso
+
+Dentro de **Galería**, con un selector **«Fotos | Eventos»** arriba (como «Personas | Mascotas» en Personas). La navegación conserva sus cinco destinos ([diseño responsive](ui.md)): en «Eventos» y en las páginas de un evento y de un tipo queda marcado el destino Galería. La flecha «Volver» de esas páginas lleva a «Eventos».
+
+## Pantalla `/events/`
+
+- **Buscador** laxo (sin acentos ni mayúsculas) por descripción y por nombre del tipo, también en inglés.
+- **Tipos de evento**: tarjetas con portada, nombre, nº de fotos, años y la marca «Con vídeo» si tienen algún vídeo temático o combinado terminado. Llevan a la página del tipo (`/events/types/<id>/`). En móvil forman una tira con desplazamiento horizontal propio.
+- **Eventos**: chips para filtrar por tipo («Todos», «Boda», «Navidad»…) y tarjetas con portada, descripción (como la escriben la mayoría de sus fotos), tipo, años, nº de fotos y la marca «Con vídeo» si tienen algún vídeo de evento terminado. Llevan a la página del evento (`/events/<tipo>/?d=<descripción>`).
+- **Portada**: la foto más nítida (la primera si aún no se ha calculado la nitidez).
+- **Orden**: los eventos más recientes primero (año más reciente de sus fotos), después por nombre; los que no tienen fecha, al final. Los tipos, de más a menos fotos. Paginación de 60 eventos.
+- Mensajes vacíos: sin eventos todavía (explica cuándo aparece uno) y sin resultados de la búsqueda.
+- Responsive: dos columnas de tarjetas en móvil (el nombre del evento ocupa hasta dos líneas) y rejilla de columnas de al menos 14 rem desde 600 px.
