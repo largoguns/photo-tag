@@ -10,6 +10,25 @@ Llegar a cualquier evento o tipo de evento sin pasar por una de sus fotos, para 
 
 No hay una entidad «Evento»: un evento es la combinación del **tipo de evento** y la **descripción libre** aceptados en la foto (por ejemplo Boda — «Boda de Luis y Ana»), sin distinguir mayúsculas ni espacios en los extremos. Solo hay evento si la descripción no está vacía; las fotos de un tipo sin descripción forman parte de su **temática** (el tipo de evento a lo largo de los años). Solo cuentan las fotos visibles (no descartadas) y los valores aceptados por votación ([votación](voting.md)).
 
+## Eventos de personas
+
+Algunos tipos de evento son **de alguien**: cumpleaños, bautizos, comuniones (una persona) y bodas (dos personas). En ellos la descripción no se escribe: se forma con las personas elegidas, para que todas las fotos del mismo evento queden escritas igual y unidas a sus protagonistas.
+
+- **Tipos**: cada tipo de evento tiene el ajuste **«Protagonistas»**: ninguna (descripción libre), una persona o dos personas. Se edita en Administración → Tipos de evento. Por defecto, Cumpleaños, Bautizo y Comunión tienen una y Boda dos.
+- **Formulario**: al elegir uno de esos tipos (panel Evento de la foto, etiquetar en lote, «Cambiar nombre» del evento), la caja de descripción se cambia por una caja de persona («¿De quién es?») o dos («Primera persona», «Segunda persona»). Usan el mismo autocompletado de nombres que las caras: se elige de la lista, o se escribe un nombre nuevo, que crea una persona provisional como al identificar una cara. Debajo se ve cómo quedará: «Boda de Luis y Ana».
+- **Descripción**: el nombre del tipo y los nombres de las personas (sin honorífico): «Cumpleaños de Carmen», «Boda de Luis y Ana». El nombre del tipo va en español, como el resto de datos del catálogo. Un cumpleaños es **uno por persona**: «Cumpleaños de Carmen» agrupa todas sus fiestas; los años se ven en las fotos y en el vídeo «Carmen + Cumpleaños».
+- **Protagonistas guardados**: el evento aceptado de cada foto guarda quiénes son, en orden.
+  - Al **renombrar** a una persona, sus eventos se vuelven a escribir: fotos (que se reexportan), propuestas abiertas y vídeos del evento.
+  - Al **fusionar** dos personas, los protagonistas pasan a la persona que queda.
+- **Sugerencias y eventos conocidos**: si llega solo la descripción de un evento de personas que ya existe (una sugerencia por fotos parecidas), se usan sus protagonistas.
+- **Páginas**:
+  - la página del evento muestra a sus protagonistas como chips enlazados a sus fichas, sin las personas vetadas por quien mira ([vetar personas](vetoes.md));
+  - la ficha de la persona tiene la sección **«Sus eventos»**.
+- **Lo ya catalogado** con descripción libre no se enlaza solo. Para enlazarlo, un administrador usa «Cambiar nombre» del evento y elige a sus protagonistas, aunque el texto quede igual.
+- **Límites**:
+  - la descripción incluye los nombres, así que el nombre de una persona vetada se ve en el título del evento;
+  - dos personas distintas con el mismo nombre darían el mismo texto y, por tanto, el mismo evento.
+
 ## Acceso
 
 Dentro de **Galería**, con un selector **«Fotos | Eventos»** arriba (como «Personas | Mascotas» en Personas). La navegación conserva sus cinco destinos ([diseño responsive](ui.md)): en «Eventos» y en las páginas de un evento y de un tipo queda marcado el destino Galería. La flecha «Volver» de esas páginas lleva a «Eventos».

@@ -12,7 +12,7 @@
 | `PersonDetailVote` | proposal, usuario, valor (+1 / −1), fecha. Único por (proposal, usuario) |
 | `Location` | nombre, nombre normalizado (único), activa, provisional, propuesta_por (nullable), merged_into (nullable), fecha, localidad (texto libre opcional), latitud y longitud (opcionales; las pone un administrador, [mapa](map.md)). Catálogo de lugares en texto («Casa de Los Tarantos») |
 | `Face` | photo, x, y, w, h, score, source (`auto`/`manual`), creada_por, person aceptada (nullable), embedding (huella SFace, nullable) |
-| `EventType` | nombre, nombre en inglés, activo, orden, provisional, propuesto_por (nullable). Lista estándar editable por los administradores: Cumpleaños, Boda, Comunión, Bautizo, Navidad, Vacaciones… `provisional` marca los escritos con «Otro…» por la familia, pendientes de revisión del administrador ([pantallas](screens.md)) |
+| `EventType` | nombre, nombre en inglés, activo, orden, provisional, propuesto_por (nullable), protagonistas (0, 1 o 2: eventos de personas, ver [eventos](events.md)). Lista estándar editable por los administradores: Cumpleaños, Boda, Comunión, Bautizo, Navidad, Vacaciones… `provisional` marca los escritos con «Otro…» por la familia, pendientes de revisión del administrador ([pantallas](screens.md)) |
 | `Proposal` | photo, face (nullable), kind, valor, autor, fecha, estado (`open`, `accepted`, `rejected`, `superseded`) |
 | `Vote` | proposal, usuario, valor (+1 / −1), fecha. Único por (proposal, usuario) |
 | `ScoreEvent` | usuario, motivo, puntos, objeto (tipo e id), fecha. Único por (usuario, motivo, objeto) |
@@ -26,7 +26,7 @@ Coordenadas de las caras en píxeles de la foto recortada (esquina superior izqu
 Tipos de propuesta (`kind`):
 
 - `face_identity`: asigna una `Person` (existente o nueva) a una `Face`.
-- `event`: tipo de evento + descripción libre opcional («Boda de Luis y Ana»).
+- `event`: tipo de evento + descripción libre opcional («Boda de Luis y Ana»). En los tipos con protagonistas, la descripción se forma con las personas elegidas, que la propuesta guarda en orden; al aceptarse quedan en `PhotoEventPerson` (foto, persona, posición) ([eventos](events.md)).
 - `date`: fecha aproximada con precisión variable (año, década o fecha exacta).
 - `location`: ubicación de la foto, una `Location` existente o nueva.
 - `add_face`: nueva cara dibujada manualmente (el detector no la encontró).
