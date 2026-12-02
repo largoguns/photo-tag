@@ -33,6 +33,20 @@
   {% endif %}
 
   {% if job.notice %}<p class="message message-warning video-notice" role="status">{{ job.notice }}</p>{% endif %}
+  {% if job.status == "done" and job.stale %}
+  <div class="card stack video-stale" role="status">
+    {% if job.origin == "auto" %}
+    <p>{% translate "Hay fotos nuevas desde que se creó este vídeo. Se actualizará solo en una noche próxima." %}</p>
+    {% else %}
+    <p>{% translate "Hay fotos nuevas desde que se creó este vídeo." %}</p>
+    {% if can_regenerate %}
+    <form method="post" action="{% url 'video_regenerate' job.pk %}">
+      {% csrf_token %}<button type="submit" class="button tonal">{% icon "restart_alt" %}<span>{% translate "Volver a generar" %}</span></button>
+    </form>
+    {% endif %}
+    {% endif %}
+  </div>
+  {% endif %}
   <dl class="video-facts">
     <div><dt>{% translate "Estilo" %}</dt><dd>{{ job.get_style_display }}</dd></div>
     {% if job.year_from %}<div><dt>{% translate "Años" %}</dt><dd>{% if job.year_from == job.year_to %}{{ job.year_from }}{% else %}{{ job.year_from }}–{{ job.year_to }}{% endif %}</dd></div>{% endif %}

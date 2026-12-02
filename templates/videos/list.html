@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "Vídeos" %}{% endblock %}
+{% block content %}
+{% url 'home' as home_url %}{% translate "Volver al inicio" as back_label %}{% translate "Vídeos" as page_title %}
+{% include "_page_title.html" with back_url=home_url back_label=back_label title=page_title %}
+<nav class="video-filters" aria-label="{% translate 'Filtrar vídeos' %}">
+  <div class="video-filter-row">
+    <span class="muted" id="filter-source">{% translate "Fuente" %}</span>
+    <ul class="chips" aria-labelledby="filter-source">
+      {% for value, label in source_choices %}<li><a class="chip" href="?source={{ value }}&amp;origin={{ origin }}"{% if source == value %} aria-current="true"{% endif %}>{{ label }}</a></li>{% endfor %}
+    </ul>
+  </div>
+  <div class="video-filter-row">
+    <span class="muted" id="filter-origin">{% translate "Origen" %}</span>
+    <ul class="chips" aria-labelledby="filter-origin">
+      {% for value, label in origin_choices %}<li><a class="chip" href="?source={{ source }}&amp;origin={{ value }}"{% if origin == value %} aria-current="true"{% endif %}>{{ label }}</a></li>{% endfor %}
+    </ul>
+  </div>
+</nav>
+{% if videos %}{% include "videos/_video_cards.html" %}
+{% else %}<p class="empty">{% translate "Todavía no hay vídeos. Se crean desde la ficha de una persona o la página de un evento, y algunos se generan solos por la noche." %}</p>{% endif %}
+{% endblock %}

@@ -8,6 +8,7 @@
         <span class="video-play" aria-hidden="true">{% icon "play_circle" %}</span>
         {% else %}<span class="video-thumb-status">{% icon "movie" %}<span>{{ video.get_status_display }}{% if video.status == "running" %} · {{ video.progress }} %{% endif %}</span></span>{% endif %}
         {% if video.duration_seconds %}<span class="video-duration">{{ video.duration_seconds|video_duration }}</span>{% endif %}
+        {% if video.is_new or video.stale %}<span class="video-badges">{% if video.is_new %}<span class="badge ok">{% translate "Nuevo" %}</span>{% endif %}{% if video.stale %}<span class="badge warn">{% translate "Desactualizado" %}</span>{% endif %}</span>{% endif %}
       </span>
       <span class="video-card-text">
         <strong>{{ video.title }}</strong>

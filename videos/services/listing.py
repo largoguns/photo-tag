@@ -1,8 +1,12 @@
 """Videos shown on the page of their source (docs/spec/videos.md, section 11)."""
 
-from django.db.models.functions import Trim
+from datetime import timedelta
 
-from videos.models import VideoJob
+from django.db.models import Exists, OuterRef
+from django.db.models.functions import Trim
+from django.utils import timezone
+
+from videos.models import VideoJob, VideoView
 
 
 def _visible():
@@ -28,3 +32,43 @@ def for_event(event_type, description):
         .alias(description_key=Trim("event_description"))
         .filter(description_key__iexact=(description or "").strip())
     )
+
+
+NEW_DAYS = 14
+NEW_LIMIT = 8
+
+
+def with_seen(jobs, user):
+    """Annotate `is_new`: finished videos the user has not played yet."""
+    seen = VideoView.objects.filter(video=OuterRef("pk"), user=user)
+    return jobs.annotate(seen=Exists(seen))
+
+
+def new_videos(user, limit=NEW_LIMIT, now=None):
+    """Videos finished in the last 14 days, newest first, marked if the user has not seen them."""
+    since = (now or timezone.now()) - timedelta(days=NEW_DAYS)
+    jobs = _visible().filter(status=VideoJob.Status.DONE, finished_at__gte=since)
+    rows = list(with_seen(jobs, user).order_by("-finished_at", "-pk")[:limit])
+    for job in rows:
+        job.is_new = not job.seen
+    return rows
+
+
+SOURCE_FILTERS = {
+    "person": (VideoJob.SourceType.PERSON, VideoJob.SourceType.PERSON_EVENT_TYPE),
+    "event": (VideoJob.SourceType.EVENT,),
+    "theme": (VideoJob.SourceType.EVENT_TYPE, VideoJob.SourceType.PERSON_EVENT_TYPE),
+}
+
+
+def all_videos(user, source=None, origin=None):
+    """The «Vídeos» screen: every video, newest first, optionally filtered."""
+    jobs = _visible()
+    if source in SOURCE_FILTERS:
+        jobs = jobs.filter(source_type__in=SOURCE_FILTERS[source])
+    if origin in (VideoJob.Origin.MANUAL, VideoJob.Origin.AUTO):
+        jobs = jobs.filter(origin=origin)
+    rows = list(with_seen(jobs, user).order_by("-created_at", "-pk"))
+    for job in rows:
+        job.is_new = job.status == VideoJob.Status.DONE and not job.seen
+    return rows

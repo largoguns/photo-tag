@@ -33,6 +33,15 @@
   {% icon "chevron_right" %}
 </a>
 
+{% if new_videos %}
+<section class="stack home-videos" aria-labelledby="new-videos-title">
+  <div class="page-header">
+    <h2 id="new-videos-title">{% translate "Vídeos nuevos" %}</h2>
+    <a class="button small" href="{% url 'video_list' %}">{% translate "Todos los vídeos" %}</a>
+  </div>
+  {% include "videos/_video_cards.html" with videos=new_videos %}
+</section>
+{% endif %}
 <section class="stack" aria-labelledby="pending-title">
   <div class="page-header">
     <h2 id="pending-title">{% blocktranslate %}Pendientes de mi voto ({{ pending_count }}){% endblocktranslate %}</h2>
