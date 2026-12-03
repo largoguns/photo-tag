@@ -393,6 +393,76 @@ async function cropCoversFlows(page, variant, problems) {
   }
 }
 
+// Several events per photo (docs/spec/multiple-events.md): the panel with two events and
+// their «Cambiar» / «Quitar», the «Cambiar» and «Añadir evento» sheets, the view-mode facts
+// and the gallery chip with two event types.
+async function multipleEventsFlows(page, variant, problems) {
+  const found = await page.evaluate(async () => {
+    for (let pk = 1; pk <= 80; pk++) {
+      const response = await fetch(`/photos/${pk}/?edit=1`);
+      if (!response.ok) continue;
+      const html = await response.text();
+      if ((html.match(/class="photo-event"/g) || []).length >= 2) return `/photos/${pk}/`;
+    }
+    return null;
+  });
+  if (!found) {
+    problems.push({ variant: variant.name, url: "events", issues: ["no photo with two events in the demo data"] });
+    return;
+  }
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (issue) => problems.push({ variant: variant.name, width, url: "events", issues: [issue] });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-events-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `events-${name}`, issues });
+    };
+    await page.goto(`${base}${found}?edit=1&panel=event`, { waitUntil: "networkidle" });
+    await page.locator("#event-panel").scrollIntoViewIfNeeded();
+    for (const button of await page.locator(".photo-event-actions button").all()) {
+      const box = await button.boundingBox();
+      if (box && box.height < 44) fail(`event action ${box.width}x${box.height}`);
+    }
+    await check("panel");
+    await page.locator('.photo-event-actions [data-open-sheet^="event-sheet-"]').first().click();
+    await page.waitForTimeout(250);
+    await check("change-sheet");
+    await page.locator("dialog[open] form[method=dialog] button").click();
+    const add = page.locator('[data-open-sheet="event-sheet-add"]');
+    if (await add.count()) {
+      await add.click();
+      await page.waitForTimeout(250);
+      // A type the photo has (without protagonists) warns that it changes that event.
+      const select = page.locator("#event-sheet-add select[data-event-type]");
+      const options = select.locator("option[data-replaces]");
+      const replaced = (await options.count()) ? await options.first().getAttribute("value") : null;
+      if (replaced) {
+        await select.selectOption(replaced);
+        if (!(await page.locator("#event-sheet-add [data-event-replaces]").isVisible())) fail("no «Cambiará el evento» notice");
+      }
+      await check("add-sheet");
+      await page.locator("dialog[open] form[method=dialog] button").click();
+    }
+    await page.goto(`${base}${found}`, { waitUntil: "networkidle" });
+    await check("view");
+  }
+  const types = await page.evaluate(async () => {
+    const html = await (await fetch("/gallery/")).text();
+    const sheet = html.split('id="sheet-event"')[1] || "";
+    return [...sheet.matchAll(/name="event" value="(\d+)"/g)].map((m) => m[1]).slice(0, 2);
+  });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    await page.goto(`${base}/gallery/?${types.map((t) => `event=${t}`).join("&")}`, { waitUntil: "networkidle" });
+    await page.click('[data-open-sheet="sheet-event"]');
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-events-gallery-sheet.png`) });
+    const issues = await findIssues(page);
+    if (issues.length) problems.push({ variant: variant.name, width, url: "events-gallery", issues });
+  }
+}
+
 // Colour versions (docs/spec/colorize.md 4.1): the «Generar» sheet of a tinted photo, the
 // progress of a queued one, the colour view with its notice and panel, and the gallery mark.
 async function colorizeFlows(page, variant, problems) {
@@ -616,6 +686,7 @@ for (const variant of variants) {
   await rotateFlows(page, variant, problems);
   await cropFlows(page, variant, problems);
   await cropCoversFlows(page, variant, problems);
+  await multipleEventsFlows(page, variant, problems);
   await colorizeFlows(page, variant, problems);
   await colorizeBatchFlows(page, variant, problems);
   await context.close();

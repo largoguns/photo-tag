@@ -31,7 +31,7 @@ from django.conf import settings  # noqa: E402
 from django.utils import timezone  # noqa: E402
 
 from accounts.models import Role, User  # noqa: E402
-from catalog.models import EventType, Face, Person, Photo  # noqa: E402
+from catalog.models import EventType, Face, Person, Photo, PhotoEvent  # noqa: E402
 from catalog.services import voting  # noqa: E402
 from scanner.services import pipeline  # noqa: E402
 
@@ -166,10 +166,11 @@ def seed_event_video(demo):
             height=image.shape[0],
             date_value=datetime.date(1975, 6, 14),
             date_precision="exact",
-            event_type=boda,
-            event_description="Boda de Rosa y Antonio",
             phash=dedupe.dhash(image),
             sharpness=scene.compute_sharpness(image),
+        )
+        PhotoEvent.objects.create(
+            photo=photo, event_type=boda, description="Boda de Rosa y Antonio"
         )
         Face.objects.create(photo=photo, x=x, y=y, w=w, h=h, score=0.95, landmarks=landmarks)
 
@@ -197,10 +198,10 @@ def seed_theme_videos(rosa):
                 height=image.shape[0],
                 date_value=datetime.date(year, 12, 24),
                 date_precision=precision,
-                event_type=navidad,
                 phash=dedupe.dhash(image),
                 sharpness=scene.compute_sharpness(image),
             )
+            PhotoEvent.objects.create(photo=photo, event_type=navidad)
             Face.objects.create(
                 photo=photo,
                 x=x,
@@ -265,6 +266,7 @@ def main():
     seed_event_video(demo)
     seed_theme_videos(rosa)
     seed_covering_crop(demo)
+    seed_several_events(maria, demo)
     seed_backups(demo)
     print(
         f"Seeded {Photo.objects.count()} photos. Users: demo / maria / pablo / lucia, "
@@ -289,6 +291,41 @@ def seed_covering_crop(demo):
     box = (0, min(0, *ys), max(xs), max(left.height, *ys))
     recrop.request_crop(demo, left, box, left.crop_rect["angle"])
     recrop.apply_pending_crops()  # no worker in the demo
+
+
+def seed_several_events(maria, demo):
+    """Photos with more than one event (docs/spec/multiple-events.md): holidays that were
+    also a birthday, a joint birthday party, and an open proposal to add one more."""
+    from catalog.services import photo_events
+
+    vacaciones = EventType.objects.get(name="Vacaciones")
+    cumple = EventType.objects.get(name="Cumpleaños")
+    ana, luis = (Person.objects.create(display_name=name, honorific="") for name in ("Ana", "Luis"))
+    free = [p for p in Photo.objects.visible().order_by("-pk") if not photo_events.events_of(p)]
+    holidays, party = free[:3], free[3]
+    for photo in holidays:
+        for event_type, persons, description in (
+            (vacaciones, None, "Vacaciones en Benidorm"),
+            (cumple, [ana], ""),
+        ):
+            voting.create_proposal(
+                demo,
+                photo,
+                "event",
+                event_type=event_type,
+                event_persons=persons,
+                value={"description": description},
+            )
+    for persons in ([ana], [luis]):
+        voting.create_proposal(demo, party, "event", event_type=cumple, event_persons=persons)
+    # Someone thinks it was also a holiday: an «add» waiting for votes.
+    voting.create_proposal(
+        maria,
+        party,
+        "event",
+        event_type=vacaciones,
+        value={"description": "Vacaciones en Benidorm"},
+    )
 
 
 def seed_backups(demo):
