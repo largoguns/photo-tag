@@ -245,6 +245,7 @@ COLOR_SEPIA_HUE_MAX = float(env("COLOR_SEPIA_HUE_MAX", "95"))
 # Colorizing monochrome photos (docs/spec/colorize.md 3): default engine and its models.
 COLORIZE_ENGINE = env("COLORIZE_ENGINE", "zhang2016")
 COLORIZE_MODELS_DIR = Path(env("COLORIZE_MODELS_DIR", str(BASE_DIR / "models")))
+COLORIZE_JOB_TIMEOUT_SECONDS = int(env("COLORIZE_JOB_TIMEOUT_SECONDS", "180"))
 # Tagging several photos at once from the gallery (administrators).
 BATCH_MAX_PHOTOS = int(env("BATCH_MAX_PHOTOS", "200"))
 

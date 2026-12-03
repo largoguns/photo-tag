@@ -655,6 +655,92 @@ class FileCleanup(models.Model):
 
 
 # ---------------------------------------------------------------------------
+# Colorized versions of monochrome photos (docs/spec/colorize.md, 3.3 and 3.4)
+# ---------------------------------------------------------------------------
+
+
+class PhotoVariant(models.Model):
+    """A regenerable derivative of a photo (never the original), e.g. its colorized version.
+
+    The image lives in the photos volume under `image_key` (catalog/services/
+    variant_storage.py), with thumbnails like a photo's.
+    """
+
+    class Kind(models.TextChoices):
+        COLORIZED = "colorized", _("Coloreada")
+
+    photo = models.ForeignKey(Photo, on_delete=models.CASCADE, related_name="variants")
+    kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.COLORIZED)
+    engine = models.CharField(_("motor"), max_length=30)
+    options = models.JSONField(default=dict, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="photo_variants",
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    image_key = models.CharField(max_length=255)
+    size = models.PositiveBigIntegerField(default=0)  # image plus thumbnails, in bytes
+
+    class Meta:
+        ordering = ["photo_id", "kind", "engine"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["photo", "kind", "engine"], name="unique_variant_per_photo_kind_engine"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.photo_id}:{self.kind}:{self.engine}"
+
+
+class ColorizeJob(models.Model):
+    class Status(models.TextChoices):
+        QUEUED = "queued", _("En cola")
+        RUNNING = "running", _("Coloreándose")
+        DONE = "done", _("Terminada")
+        FAILED = "failed", _("Error")
+        CANCELLED = "cancelled", _("Cancelada")
+
+    ACTIVE_STATUSES = (Status.QUEUED, Status.RUNNING)
+
+    photo = models.ForeignKey(Photo, on_delete=models.CASCADE, related_name="colorize_jobs")
+    engine = models.CharField(_("motor"), max_length=30)
+    options = models.JSONField(default=dict, blank=True)
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="colorize_jobs",
+    )
+    status = models.CharField(
+        _("estado"), max_length=10, choices=Status.choices, default=Status.QUEUED, db_index=True
+    )
+    cancel_requested = models.BooleanField(default=False)
+    error = models.TextField(blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    # The result (there is no federated StoredObject; docs/spec/colorize.md, section 12).
+    variant = models.ForeignKey(
+        PhotoVariant, null=True, blank=True, on_delete=models.SET_NULL, related_name="jobs"
+    )
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return f"colorize {self.photo_id} ({self.status})"
+
+    @property
+    def is_active(self):
+        return self.status in self.ACTIVE_STATUSES
+
+
+# ---------------------------------------------------------------------------
 # Relationships between persons (spec section 5.12)
 # ---------------------------------------------------------------------------
 

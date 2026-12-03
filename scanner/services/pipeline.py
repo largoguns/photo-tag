@@ -403,6 +403,13 @@ def _refresh_faces(photo, old_size, detected):
     _create_faces(photo, fresh)
 
 
+def _discard_variants(photo):
+    """A reprocessed photo is a new image: its colorized versions no longer match it."""
+    from catalog.services.colorize_jobs import discard_variants
+
+    discard_variants(photo)
+
+
 def _inside(point, rect):
     """Is `point` inside the rotated rectangle `rect` (crop_rect dict)?"""
     r = math.radians(-rect["angle"])
@@ -504,6 +511,7 @@ def reprocess(scan):
             color.assign(old, item.color)
             old.save()
             _refresh_faces(old, old_size, item.faces)
+            _discard_variants(old)
             refresh_photo_status(old)
             refreshed.append((item.crop.image, old))
 

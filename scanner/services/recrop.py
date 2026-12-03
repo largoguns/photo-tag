@@ -374,6 +374,9 @@ def _apply(photo, scan_image):
         ]
     )
     refresh_photo_status(photo)
+    from catalog.services.colorize_jobs import discard_variants
+
+    discard_variants(photo)  # its colorized versions no longer match the new crop
     return image
 
 

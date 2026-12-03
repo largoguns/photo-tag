@@ -8,6 +8,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import close_old_connections
 
+from catalog.services import colorize_jobs
 from exporter.services import backup, export
 from notifications.services import digest
 from scanner.management.commands.process_scans import watch_inbox
@@ -140,6 +141,14 @@ def build_scheduler():
         id="video_auto",
         **common,
     )
+    # Colorized versions: one at a time (max_instances=1), beside a video job if any.
+    scheduler.add_job(
+        job(colorize_jobs.run_next),
+        "interval",
+        seconds=settings.ROTATION_POLL_SECONDS,
+        id="colorize_jobs",
+        **common,
+    )
     return scheduler
 
 
@@ -148,6 +157,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         video_queue.recover_interrupted()
+        colorize_jobs.recover_interrupted()
         scheduler = build_scheduler()
         scheduler.start()
         logger.info("event=worker_started jobs=%s", [j.id for j in scheduler.get_jobs()])

@@ -74,6 +74,14 @@ def _apply(photo):
             "catalog_changed_at",
         ]
     )
+    _discard_variants(photo)
+
+
+def _discard_variants(photo):
+    """Its colorized versions no longer match the turned photo (docs/spec/colorize.md)."""
+    from catalog.services.colorize_jobs import discard_variants
+
+    discard_variants(photo)
 
 
 def apply_pending_rotations(limit=20):

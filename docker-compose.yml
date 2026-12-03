@@ -106,6 +106,8 @@ services:
       NOTIFY_MIN_INTERVAL_MINUTES: ${NOTIFY_MIN_INTERVAL_MINUTES:-60}
       NOTIFY_QUIET_HOURS: ${NOTIFY_QUIET_HOURS:-22-9}
       VIDEO_JOB_TIMEOUT_SECONDS: ${VIDEO_JOB_TIMEOUT_SECONDS:-900}
+      # Colorized versions: maximum time of one job.
+      COLORIZE_JOB_TIMEOUT_SECONDS: ${COLORIZE_JOB_TIMEOUT_SECONDS:-180}
       VIDEO_MAX_DURATION_SECONDS: ${VIDEO_MAX_DURATION_SECONDS:-300}
       # How close faces are in person videos (eye distance / width): 0.18 head and shoulders.
       VIDEO_FACE_EYE_DISTANCE: ${VIDEO_FACE_EYE_DISTANCE:-0.18}
