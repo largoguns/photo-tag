@@ -233,6 +233,40 @@ async function eventPeopleFlows(page, variant, problems) {
   }
 }
 
+// Colour mode (docs/spec/colorize.md): the label and the correction sheet of a sepia
+// photo (edit and view mode) and the «Modo de color» filter of the gallery.
+async function colorModeFlows(page, variant, problems) {
+  const photo = await page.evaluate(async () => {
+    const html = await (await fetch("/gallery/?color=sepia")).text();
+    return html.match(/href="(\/photos\/\d+\/)"/)?.[1];
+  });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-color-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `color-${name}`, issues });
+    };
+    await page.goto(`${base}/gallery/?color=sepia`, { waitUntil: "networkidle" });
+    await page.click('[data-open-sheet="sheet-color"]');
+    await page.waitForTimeout(200);
+    await check("filter-sheet");
+    if (!photo) {
+      problems.push({ variant: variant.name, width, url: "color", issues: ["no sepia photo in the demo data"] });
+      continue;
+    }
+    await page.goto(`${base}${photo}?edit=1`, { waitUntil: "networkidle" });
+    if (!(await page.locator(".photo-status .badge.color-mode").isVisible())) problems.push({ variant: variant.name, width, url: "color-label", issues: ["no colour mode label"] });
+    await check("label");
+    const opener = page.locator('[data-open-sheet="color-mode-sheet"]');
+    const box = await opener.boundingBox();
+    if (box && (box.width < 44 || box.height < 44)) problems.push({ variant: variant.name, width, url: "color-button", issues: [`touch target ${box.width}x${box.height}`] });
+    await opener.click();
+    await page.waitForTimeout(200);
+    await check("sheet");
+  }
+}
+
 fs.mkdirSync(outDir, { recursive: true });
 const browser = await chromium.launch();
 const problems = [];
@@ -370,6 +404,7 @@ for (const variant of variants) {
   await videoCreatorFlows(page, variant, problems);
   await vetoFlows(page, variant, problems);
   await eventPeopleFlows(page, variant, problems);
+  await colorModeFlows(page, variant, problems);
   await context.close();
 }
 await browser.close();

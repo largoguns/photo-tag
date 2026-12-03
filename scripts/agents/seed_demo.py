@@ -30,7 +30,7 @@ django.setup()
 from django.conf import settings  # noqa: E402
 
 from accounts.models import Role, User  # noqa: E402
-from catalog.models import EventType, Face, Photo  # noqa: E402
+from catalog.models import EventType, Face, Person, Photo  # noqa: E402
 from catalog.services import voting  # noqa: E402
 from scanner.services import pipeline  # noqa: E402
 
@@ -234,6 +234,8 @@ def main():
         (None, ""),
     ]
     boda = EventType.objects.get(name="Boda")
+    # A wedding needs its two protagonists (docs/spec/events.md).
+    couple = [Person.objects.create(display_name=name) for name in ("Luis", "Ana")]
     for index, photo in enumerate(Photo.objects.order_by("pk")):
         date, precision = dates[index % len(dates)]
         Photo.objects.filter(pk=photo.pk).update(date_value=date, date_precision=precision)
@@ -243,9 +245,7 @@ def main():
                 maria, photo, "face_identity", face=face, person_name="carmen lópez de la vega"
             )
             voting.cast_vote(demo, proposal, 1)
-            voting.create_proposal(
-                maria, photo, "event", event_type=boda, value={"description": "Boda de Luis y Ana"}
-            )
+            voting.create_proposal(maria, photo, "event", event_type=boda, event_persons=couple)
         elif index % 3 == 1:
             voting.create_proposal(
                 maria,
@@ -254,6 +254,7 @@ def main():
                 face=face,
                 person_name="Un nombre de persona bastante largo para probar desbordes",
             )
+    seed_color_modes()
     seed_locations(maria, demo)
     seed_family(maria)
     seed_players(maria)
@@ -265,6 +266,15 @@ def main():
         f"Seeded {Photo.objects.count()} photos. Users: demo / maria / pablo / lucia, "
         f"password {PASSWORD}"
     )
+
+
+def seed_color_modes():
+    """Monochrome photos (docs/spec/colorize.md): label, correction sheet, gallery filter."""
+    modes = [Photo.ColorMode.SEPIA, Photo.ColorMode.GRAYSCALE, Photo.ColorMode.TINTED]
+    for index, photo in enumerate(Photo.objects.order_by("pk")[: len(modes) + 1]):
+        mode = modes[index] if index < len(modes) else Photo.ColorMode.SEPIA
+        manual = index == len(modes)  # one corrected by hand
+        Photo.objects.filter(pk=photo.pk).update(color_mode=mode, color_mode_manual=manual)
 
 
 def seed_locations(maria, demo):
