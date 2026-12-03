@@ -40,6 +40,8 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `SCENE_MATCH_THRESHOLD` / `SCENE_MATCH_STRONG` | web | `0.5` / `0.75` ([sugerencias por parecido](photo-suggestions.md)) |
 | `BATCH_MAX_PHOTOS` | web | `200` (etiquetado en lote) |
 | `EMBEDDING_POLL_SECONDS` | worker | `60` |
+| `COLOR_GRAYSCALE_MAX_CHROMA` / `COLOR_MONO_MAX_HUE_SPREAD` | worker | `6` / `15` ([modo de color](colorize.md)) |
+| `COLOR_SEPIA_HUE_MIN` / `COLOR_SEPIA_HUE_MAX` | worker | `30` / `95` |
 | `TZ` | todos | `Europe/Madrid` |
 | `PUID` / `PGID` | web, worker | `1000` / `100` (propietario de las carpetas del NAS) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | web, worker | — (vacías = sin notificaciones; ver [notificaciones push](notifications.md)) |

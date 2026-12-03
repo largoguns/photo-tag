@@ -28,6 +28,7 @@ La especificación está dividida por capacidad: este índice recoge lo común a
 | [questions.md](questions.md) | `catalog` | Preguntas sobre las fotos, respuestas, bandeja y avisos |
 | [photo-suggestions.md](photo-suggestions.md) | `catalog` | Sugerencias de evento, fecha y ubicación por fotos parecidas, también en lote |
 | [events.md](events.md) | `catalog` | Pantalla «Eventos»: todos los eventos y tipos de evento, con búsqueda, desde Galería; renombrar un evento; eventos de personas (cumpleaños, bodas…) |
+| [colorize.md](colorize.md) | `scanner`, `catalog` | Detección del modo de color (color, sepia, monocromo tintado, blanco y negro), calibración y coloreado de fotos monocromas con un modelo local |
 | [videos.md](videos.md) | `videos` | Vídeos de recuerdos: selección, estilos, generación, música de Navidrome e interfaz (numeración propia) |
 | [exporter.md](exporter.md) | `exporter` | Exportación a Immich con XMP |
 | [security.md](security.md) | — | Exposición pública con Tailscale Funnel, redes, login y secretos |
