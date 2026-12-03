@@ -120,6 +120,13 @@ docker compose exec -T db pg_restore -U phototag -d phototag --clean --if-exists
 
 Los escaneos dudosos (menos de 1 o más de 6 fotos, relación de aspecto mayor de 4:1 o recortes solapados) aparecen en *Administración → Cola de revisión*, donde se pueden marcar como correctos o descartar recortes erróneos.
 
+## Modelos de terceros
+
+Los modelos van en `models/` y se incluyen en la imagen; nunca se descargan en tiempo de ejecución. El origen, el sha256 y la licencia de los que no vienen de OpenCV Zoo ni de ONNX Model Zoo están en [models/NOTICE.md](models/NOTICE.md):
+
+- **Coloreado `zhang2016`** (`colorization_zhang2016.onnx`): «Colorful Image Colorization», Zhang, Isola y Efros (ECCV 2016), licencia BSD-2-Clause, © 2016 Richard Zhang, Phillip Isola, Alexei A. Efros. Convertido a ONNX desde los pesos de los autores con `scripts/agents/convert_zhang2016.py`.
+- **Face Mesh** (`face_landmarks.onnx`): MediaPipe, Apache-2.0.
+
 ## Traducciones
 
 La interfaz está en español (textos fuente) e inglés. Tras añadir o cambiar textos, regenera el catálogo con gettext dentro de la imagen de test (no hace falta instalarlo en local), traduce las entradas nuevas de `locale/en/LC_MESSAGES/django.po` y recompila:
