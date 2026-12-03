@@ -255,6 +255,7 @@ def main():
                 person_name="Un nombre de persona bastante largo para probar desbordes",
             )
     seed_color_modes()
+    seed_colorized(maria)
     seed_locations(maria, demo)
     seed_family(maria)
     seed_players(maria)
@@ -275,6 +276,22 @@ def seed_color_modes():
         mode = modes[index] if index < len(modes) else Photo.ColorMode.SEPIA
         manual = index == len(modes)  # one corrected by hand
         Photo.objects.filter(pk=photo.pk).update(color_mode=mode, color_mode_manual=manual)
+
+
+def seed_colorized(maria):
+    """A colour version made with the real model (sepia photo), a queued one (black and
+    white) and a tinted photo left with «Generar versión en color» (colorize.md 4.1)."""
+    from catalog.services import colorize_jobs
+    from scanner.services import colorize
+
+    if not colorize.available_engines():
+        print("No colorization model: skipping the colour versions.")
+        return
+    sepia = Photo.objects.filter(color_mode=Photo.ColorMode.SEPIA).order_by("pk").first()
+    colorize_jobs.enqueue(maria, sepia)
+    colorize_jobs.run_next()
+    grey = Photo.objects.filter(color_mode=Photo.ColorMode.GRAYSCALE).order_by("pk").first()
+    colorize_jobs.enqueue(maria, grey)  # stays queued: no worker runs in the demo
 
 
 def seed_locations(maria, demo):

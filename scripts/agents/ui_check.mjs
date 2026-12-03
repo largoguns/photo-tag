@@ -267,6 +267,51 @@ async function colorModeFlows(page, variant, problems) {
   }
 }
 
+// Colour versions (docs/spec/colorize.md 4.1): the «Generar» sheet of a tinted photo, the
+// progress of a queued one, the colour view with its notice and panel, and the gallery mark.
+async function colorizeFlows(page, variant, problems) {
+  const found = await page.evaluate(async () => {
+    const first = async (query) => (await (await fetch(`/gallery/?${query}`)).text()).match(/href="(\/photos\/\d+\/)"/)?.[1];
+    return { colorized: await first("color=colorized"), queued: await first("color=grayscale"), tinted: await first("color=tinted") };
+  });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-colorize-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `colorize-${name}`, issues });
+    };
+    const tap = async (selector, name) => {
+      const box = await page.locator(selector).first().boundingBox();
+      if (!box) problems.push({ variant: variant.name, width, url: `colorize-${name}`, issues: [`missing ${selector}`] });
+      else if (box.height < 44) problems.push({ variant: variant.name, width, url: `colorize-${name}`, issues: [`touch target ${Math.round(box.width)}x${Math.round(box.height)}`] });
+    };
+    if (found.tinted) {
+      await page.goto(`${base}${found.tinted}?edit=1`, { waitUntil: "networkidle" });
+      await page.locator("#colorize-box").scrollIntoViewIfNeeded();
+      await tap(".colorize-start", "button");
+      await check("button");
+      await page.click(".colorize-start");
+      await page.waitForTimeout(200);
+      await check("sheet");
+    }
+    if (found.queued) {
+      await page.goto(`${base}${found.queued}?edit=1`, { waitUntil: "networkidle" });
+      await page.locator("#colorize-box").scrollIntoViewIfNeeded();
+      await check("progress");
+    }
+    if (found.colorized) {
+      await page.goto(`${base}${found.colorized}?v=color`, { waitUntil: "networkidle" });
+      await tap(".color-switch a", "switch");
+      await check("color-view");
+      await page.locator(".colorized-panel").scrollIntoViewIfNeeded();
+      await check("color-panel");
+    }
+    await page.goto(`${base}/gallery/?color=colorized`, { waitUntil: "networkidle" });
+    await check("gallery");
+  }
+}
+
 fs.mkdirSync(outDir, { recursive: true });
 const browser = await chromium.launch();
 const problems = [];
@@ -405,6 +450,7 @@ for (const variant of variants) {
   await vetoFlows(page, variant, problems);
   await eventPeopleFlows(page, variant, problems);
   await colorModeFlows(page, variant, problems);
+  await colorizeFlows(page, variant, problems);
   await context.close();
 }
 await browser.close();
