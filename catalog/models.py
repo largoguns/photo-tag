@@ -120,6 +120,16 @@ class Photo(models.Model):
         related_name="possible_duplicates",
         verbose_name=_("posible duplicado de"),
     )
+    # Another photo of the same scan that the last manual crop covers almost entirely (a
+    # photo the detection split in two): the photo view suggests deleting it. Help only.
+    crop_covers = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        verbose_name=_("recorte que cubre a"),
+    )
     # Scene fingerprint (MobileNetV2, 1280 float16, L2-normalized) and what the paper print
     # looks like (colour, tone, shape, border, size). Only used for suggestions (spec 3.7).
     scene_embedding = models.BinaryField(null=True, blank=True, editable=False)

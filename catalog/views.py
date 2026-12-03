@@ -681,6 +681,15 @@ def rotate_photo(request, pk):
 
 
 @admin_required
+@require_POST
+def dismiss_crop_covers(request, pk):
+    """Close the «this crop covers photo N» notice without touching that photo."""
+    photo = get_object_or_404(Photo, pk=pk)
+    Photo.objects.filter(pk=photo.pk).update(crop_covers=None)
+    return _after_action(request, photo)
+
+
+@admin_required
 def crop_photo(request, pk):
     """Editor to move the edges of a photo over its scan and straighten it."""
     from scanner.services import recrop

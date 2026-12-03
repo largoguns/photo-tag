@@ -18,6 +18,17 @@
     {% if color_view %}
     <p class="message message-warning color-notice" role="note">{% icon "palette" %} {% translate "Coloreada automáticamente: los colores son una aproximación y pueden no ser los reales." %}</p>
     {% endif %}
+    {% if user.is_catalog_admin and photo.crop_covers and not photo.crop_covers.discarded %}
+    <div class="message message-warning crop-covers" role="note">
+      <p>{% icon "crop" %}
+        {% url 'photo_detail' photo.crop_covers_id as covered_url %}{% blocktranslate with id=photo.crop_covers_id %}Este recorte incluye casi entera la <a href="{{ covered_url }}">foto {{ id }}</a> del mismo escaneo. Si era la misma foto partida en dos, puedes borrarla.{% endblocktranslate %}
+      </p>
+      <form method="post" action="{% url 'dismiss_crop_covers' photo.pk %}" hx-post="{% url 'dismiss_crop_covers' photo.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="button text icon-only" aria-label="{% translate 'Cerrar el aviso' %}" title="{% translate 'Cerrar el aviso' %}">{% icon "close" %}</button>
+      </form>
+    </div>
+    {% endif %}
     {% if photo.duplicate_of_id %}
     <p class="message message-warning">{% icon "content_copy" %}
       {% url 'photo_detail' photo.duplicate_of_id as original_url %}{% blocktranslate with id=photo.duplicate_of_id %}Posible duplicado de la <a href="{{ original_url }}">foto {{ id }}</a>.{% endblocktranslate %}

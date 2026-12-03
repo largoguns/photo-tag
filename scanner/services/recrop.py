@@ -237,6 +237,36 @@ def new_quad(photo, view_points):
     return {"quad": [[round(x, 1), round(y, 1)] for x, y in ordered]}
 
 
+COVERED_SHARE = 0.8  # of the other photo's area
+
+
+def _polygon(photo):
+    if not photo.crop_quad and not photo.crop_rect.get("w"):
+        return None  # an upload, not cut from a scan
+    return np.float32(photo_geometry(photo)[0])
+
+
+def covered_photo(photo, threshold=COVERED_SHARE):
+    """Visible photo of the same scan that the crop of `photo` covers almost entirely.
+
+    The crop may overlap other photos (detection is only a help); when it takes in most of
+    one, that one was probably the other half of a photo split in two.
+    """
+    mine = _polygon(photo)
+    if mine is None:
+        return None
+    best, best_share = None, threshold
+    for other in Photo.objects.visible().filter(scan_id=photo.scan_id).exclude(pk=photo.pk):
+        theirs = _polygon(other)
+        area = cv2.contourArea(theirs) if theirs is not None else 0
+        if area <= 0:
+            continue
+        common, _ = cv2.intersectConvexConvex(mine, theirs)
+        if common / area >= best_share:
+            best, best_share = other, common / area
+    return best
+
+
 def _queue(user, photo, crop):
     Photo.objects.filter(pk=photo.pk).update(pending_crop=crop)
     photo.pending_crop = crop
@@ -349,6 +379,7 @@ def _apply(photo, scan_image):
     else:
         photo.crop_quad, photo.crop_rect = None, crop
     photo.angle = photo.crop_rect["angle"]
+    photo.crop_covers = covered_photo(photo)
     photo.pending_crop, photo.crop_manual = None, True
     photo.image_version += 1
     photo.phash = dedupe.dhash(image)
@@ -363,6 +394,7 @@ def _apply(photo, scan_image):
             "crop_rect",
             "crop_quad",
             "angle",
+            "crop_covers",
             "pending_crop",
             "crop_manual",
             "image_version",

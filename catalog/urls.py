@@ -27,6 +27,11 @@ urlpatterns = [
     path("photos/<int:pk>/", views.photo_detail, name="photo_detail"),
     path("photos/<int:pk>/image/<str:size>/", views.photo_image, name="photo_image"),
     path("photos/<int:pk>/rotate/", views.rotate_photo, name="rotate_photo"),
+    path(
+        "photos/<int:pk>/crop-covers/dismiss/",
+        views.dismiss_crop_covers,
+        name="dismiss_crop_covers",
+    ),
     path("photos/<int:pk>/color-mode/", views.set_color_mode, name="set_color_mode"),
     path("photos/<int:pk>/colorize/", colorize_views.colorize_box, name="colorize_box"),
     path("colorize-jobs/<int:pk>/cancel/", colorize_views.colorize_cancel, name="colorize_cancel"),
