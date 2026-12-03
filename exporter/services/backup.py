@@ -1,4 +1,4 @@
-"""Daily PostgreSQL dump with retention (spec section 8.3)."""
+"""Daily PostgreSQL dump with retention, copied outside the NAS (docs/spec/remote-backup.md)."""
 
 import logging
 import os
@@ -9,6 +9,9 @@ from pathlib import Path
 from django.conf import settings
 from django.db import connection
 from django.utils import timezone
+
+from exporter.models import BackupRun
+from exporter.services import remote_backup
 
 logger = logging.getLogger("backup")
 
@@ -44,28 +47,61 @@ def prune_backups(directory=None, retention_days=None, now=None):
     return deleted
 
 
-def backup_database():
-    if connection.vendor != "postgresql":
+def is_postgres():
+    return connection.vendor == "postgresql"
+
+
+def _dump(target):
+    tmp = target.with_suffix(".tmp")
+    try:
+        subprocess.run(
+            ["pg_dump", "--format=custom", "--no-owner", f"--file={tmp}"],
+            env=_pg_env(),
+            check=True,
+            capture_output=True,
+            timeout=3600,
+        )
+        tmp.replace(target)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _error_text(exc):
+    stderr = getattr(exc, "stderr", None)
+    if isinstance(stderr, bytes):
+        stderr = stderr.decode(errors="replace")
+    return f"{exc}: {stderr}" if stderr else str(exc)
+
+
+def backup_database(trigger=BackupRun.Trigger.SCHEDULED):
+    """Dump the database, prune old dumps and copy the new one outside the NAS.
+
+    Returns the BackupRun, or None when the database is not PostgreSQL.
+    """
+    if not is_postgres():
         logger.warning("event=backup_skipped reason=not_postgresql")
         return None
     directory = Path(settings.BACKUPS_DIR)
     directory.mkdir(parents=True, exist_ok=True)
     stamp = timezone.localtime().strftime("%Y%m%d-%H%M%S")
     target = directory / f"{BACKUP_PREFIX}{stamp}{BACKUP_SUFFIX}"
-    tmp = target.with_suffix(".tmp")
-    subprocess.run(
-        ["pg_dump", "--format=custom", "--no-owner", f"--file={tmp}"],
-        env=_pg_env(),
-        check=True,
-        capture_output=True,
-        timeout=3600,
-    )
-    tmp.replace(target)
+    run = BackupRun(trigger=trigger, file_name=target.name)
+    try:
+        _dump(target)
+    except Exception as exc:
+        run.local_status = BackupRun.Result.FAILED
+        run.error = remote_backup.scrub(_error_text(exc))
+        run.save()
+        BackupRun.prune()
+        raise
+    run.size = target.stat().st_size
     deleted = prune_backups(directory)
     logger.info(
         "event=backup_done file=%s bytes=%d pruned=%d",
         target.name,
-        target.stat().st_size,
+        run.size,
         len(deleted),
     )
-    return target
+    remote_backup.upload(run, target)  # a failure here never touches the local dump
+    BackupRun.prune()
+    return run

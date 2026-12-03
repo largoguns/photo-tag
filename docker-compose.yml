@@ -111,6 +111,15 @@ services:
       VIDEO_MAX_DURATION_SECONDS: ${VIDEO_MAX_DURATION_SECONDS:-300}
       # How close faces are in person videos (eye distance / width): 0.18 head and shoulders.
       VIDEO_FACE_EYE_DISTANCE: ${VIDEO_FACE_EYE_DISTANCE:-0.18}
+      # Copy of each nightly dump outside the NAS with rclone: off until BACKUP_REMOTE_ENABLED
+      # is true (local copies only). The token is a secret: only in Portainer (deployment.md, 9).
+      BACKUP_REMOTE_ENABLED: ${BACKUP_REMOTE_ENABLED:-false}
+      BACKUP_REMOTE: ${BACKUP_REMOTE:-}
+      BACKUP_REMOTE_KEEP: ${BACKUP_REMOTE_KEEP:-2}
+      BACKUP_REMOTE_TIMEOUT_SECONDS: ${BACKUP_REMOTE_TIMEOUT_SECONDS:-600}
+      RCLONE_CONFIG_GDRIVE_TYPE: ${RCLONE_CONFIG_GDRIVE_TYPE:-}
+      RCLONE_CONFIG_GDRIVE_SCOPE: ${RCLONE_CONFIG_GDRIVE_SCOPE:-}
+      RCLONE_CONFIG_GDRIVE_TOKEN: ${RCLONE_CONFIG_GDRIVE_TOKEN:-}
     volumes:
       - ${HOST_SCANS_DIR:?HOST_SCANS_DIR is required}:/data/scans
       - ${HOST_PHOTOS_DIR}:/data/photos
@@ -122,7 +131,7 @@ services:
         condition: service_healthy
       web:
         condition: service_healthy  # web applies the migrations
-    # egress: outbound only, to deliver push notifications (no published ports).
+    # egress: outbound only, to deliver push notifications and upload the backups.
     networks: [internal, egress]
 
   db:

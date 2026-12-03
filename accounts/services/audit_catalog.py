@@ -102,6 +102,8 @@ EVENTS = {
     "location.unplace": ("admin", _("Ubicación quitada del mapa")),
     "settings.thresholds": ("admin", _("Umbrales cambiados")),
     "export.request": ("admin", _("Exportación pedida")),
+    "backup.manual": ("admin", _("Copia de seguridad pedida")),
+    "backup.remote_failed": ("admin", _("Copia de seguridad externa fallida")),
     "video.create": ("videos", _("Vídeo pedido")),
     "video.cancel": ("videos", _("Vídeo cancelado")),
     "video.delete": ("videos", _("Vídeo borrado")),
@@ -120,6 +122,8 @@ TARGET_NAMES = {
     "accounts.user": _("Usuario"),
     "videos.videojob": _("Vídeo"),
     "catalog.colorizebatch": _("Lote de coloreado"),
+    "exporter.backuprun": _("Copia de seguridad"),
+    "exporter.backuprequest": _("Petición de copia"),
 }
 
 PERIODS = {

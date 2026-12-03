@@ -331,6 +331,13 @@ NOTIFY_CHALLENGE_DAYS = int(env("NOTIFY_CHALLENGE_DAYS", "3"))
 # Backups
 BACKUP_RETENTION_DAYS = int(env("BACKUP_RETENTION_DAYS", "14"))
 BACKUP_HOUR = int(env("BACKUP_HOUR", "3"))
+# Copy of each dump outside the NAS with rclone (docs/spec/remote-backup.md), worker only.
+# The remote itself is configured with RCLONE_CONFIG_* variables, read by rclone. Nothing is
+# uploaded until BACKUP_REMOTE_ENABLED is on (it can be configured and tested before).
+BACKUP_REMOTE_ENABLED = env_bool("BACKUP_REMOTE_ENABLED", False)
+BACKUP_REMOTE = env("BACKUP_REMOTE", "").strip()
+BACKUP_REMOTE_KEEP = max(1, int(env("BACKUP_REMOTE_KEEP", "2")))
+BACKUP_REMOTE_TIMEOUT_SECONDS = int(env("BACKUP_REMOTE_TIMEOUT_SECONDS", "600"))
 
 # Logging: one structured key=value line per event on stdout.
 LOGGING = {

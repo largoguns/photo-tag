@@ -9,7 +9,7 @@ from django.core.management.base import BaseCommand
 from django.db import close_old_connections
 
 from catalog.services import colorize_jobs
-from exporter.services import backup, export
+from exporter.services import backup, export, remote_backup
 from notifications.services import digest
 from scanner.management.commands.process_scans import watch_inbox
 from scanner.services import deletion, embeddings, recrop, rotation, scanning, scene
@@ -123,6 +123,21 @@ def build_scheduler():
         hour=settings.BACKUP_HOUR,
         minute=0,
         id="daily_backup",
+        **common,
+    )
+    # «Hacer copia ahora» and «Probar conexión» from Administration (remote-backup.md).
+    scheduler.add_job(
+        job(remote_backup.run_pending_requests),
+        "interval",
+        seconds=settings.EXPORT_REQUEST_POLL_SECONDS,
+        id="backup_requests",
+        **common,
+    )
+    scheduler.add_job(
+        job(remote_backup.send_failure_alert),
+        "interval",
+        minutes=settings.NOTIFY_POLL_MINUTES,
+        id="backup_alerts",
         **common,
     )
     # Memory videos: one job at a time in the whole system (max_instances=1).
