@@ -20,6 +20,7 @@ from catalog.services import catalog_review, event_people, geo, person_details
 from catalog.services import locations as location_service
 from catalog.services.persons import merge_persons
 from exporter.services import remote_backup
+from videos.music_views import music_counts
 
 
 @admin_required
@@ -135,6 +136,7 @@ def admin_home(request):
             ).count(),
             "honorifics_in_names": len(person_details.honorifics_in_names()),
             "unlinked_events": event_people.unlinked_count(),
+            "music": music_counts(),
             "locations_unplaced": geo.unplaced_count(),
             "settings": CatalogSettings.load(),
             "recent_audit": audit_catalog.recent(15),
@@ -222,7 +224,9 @@ def event_type_edit(request, pk):
     form = EventTypeForm(request.POST or None, instance=event_type)
     if request.method == "POST" and form.is_valid():
         form.save()
-        audit.log(request.user, "event_type.update", event_type, **form.cleaned_data)
+        details = {**form.cleaned_data}
+        details["music_tags"] = [tag.name for tag in details.get("music_tags") or []]
+        audit.log(request.user, "event_type.update", event_type, **details)
         messages.success(request, _("Tipo de evento actualizado."))
         return redirect("admin_event_types")
     return render(

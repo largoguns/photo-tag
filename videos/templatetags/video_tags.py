@@ -10,3 +10,9 @@ def video_duration(seconds):
         return ""
     total = round(float(seconds))
     return f"{total // 60}:{total % 60:02d}"
+
+
+@register.filter
+def get_item(mapping, key):
+    """{{ mapping|get_item:key }}: a value of a dict (None when missing)."""
+    return (mapping or {}).get(key)

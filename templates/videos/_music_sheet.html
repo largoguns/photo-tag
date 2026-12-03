@@ -8,10 +8,21 @@
     <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
   </div>
   <div class="sheet-body stack">
+    {% if music_tags %}
+    {# Tags (docs/spec/music-tags.md): combined, they show the songs that have all of them. #}
+    <div class="music-tag-filter" role="group" aria-label="{% translate 'Etiquetas' %}"
+         hx-get="{% url 'music_search' %}" hx-trigger="change" hx-target="#song-results" hx-swap="innerHTML"
+         hx-include="#music-q, [name='music']:checked, [name='tag']:checked" hx-vals='{"type": "{{ music_type.pk|default_if_none:"" }}"}'>
+      <div class="chips music-tag-chips">
+        {% for key, label in music_tags %}<label class="chip filter-chip"><input type="checkbox" name="tag" value="{{ key }}" {% if key in music_selected_tags %}checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
+      </div>
+      <button type="button" class="button text small" data-clear-music-tags>{% translate "Quitar filtros" %}</button>
+    </div>
+    {% endif %}
     <label for="music-q" class="visually-hidden">{% translate "Buscar canciones" %}</label>
     <input type="search" id="music-q" name="q" class="sheet-search" placeholder="{% translate 'Buscar por título o artista' %}" autocomplete="off"
            hx-get="{% url 'music_search' %}" hx-trigger="input changed delay:300ms, search" hx-target="#song-results" hx-swap="innerHTML"
-           hx-include="[name='music']:checked" hx-vals='{"type": "{{ music_type.pk|default_if_none:"" }}"}'>
+           hx-include="[name='music']:checked, [name='tag']:checked" hx-vals='{"type": "{{ music_type.pk|default_if_none:"" }}"}'>
     <ul class="video-songs" id="song-results">
       {% include "videos/_music_results.html" %}
     </ul>

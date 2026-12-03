@@ -106,7 +106,10 @@ def _music(job, workdir, style, selection):
         path.unlink(missing_ok=True)
         return Music(notice=_("No se pudo descargar la canción: el vídeo se generó sin música."))
     seconds = probed["duration"] or song.duration
+    # The shareable playlist's licence, and that of any imported song (Creative Commons
+    # BY licences require crediting the author, docs/spec/music-tags.md).
     licence = probed["comment"][:120] if kind == music_library.SHAREABLE else ""
+    licence = licence or music_library.licence_in(probed["comment"])
     hold = None
     if options.get("fit_to_music", True) and seconds:
         hold = timing.fit_hold(style, selection, seconds, options=options)

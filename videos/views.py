@@ -49,6 +49,15 @@ def _preview_context(person, form):
     }
 
 
+def _licences(rows):
+    """{Navidrome id: licence} of the imported songs among `rows` (docs/spec/music-tags.md)."""
+    from videos.models import ImportedSong
+
+    ids = [row[0].id for row in rows]
+    found = ImportedSong.objects.filter(navidrome_id__in=ids).exclude(license_name="")
+    return dict(found.values_list("navidrome_id", "license_name"))
+
+
 def _music_context(event_type, chosen=None):
     """Music section of the forms; only «Sin música» without Navidrome (10.5).
 
@@ -58,8 +67,17 @@ def _music_context(event_type, chosen=None):
     found = music.library()
     has_songs = found.available and bool(music.choices_for(found, event_type))
     pinned = chosen if chosen not in (None, "", "none", "auto") else None
-    rows, has_more = music.search(found, "", event_type, 1, pinned) if has_songs else ([], False)
+    # Tag chips, preselected with the video's tags (docs/spec/music-tags.md).
+    tags = music.available_tags(found) if has_songs else []
+    keys = {key for key, _label in tags}
+    selected = [key for key in music.video_tags(event_type) if key in keys]
+    rows, has_more = (
+        music.search(found, "", event_type, 1, pinned, selected) if has_songs else ([], False)
+    )
     return {
+        "music_tags": tags,
+        "music_selected_tags": selected,
+        "music_licences": _licences(rows),
         "music_available": found.available,
         "music_has_songs": has_songs,
         "music_song": found.find(pinned)[0] if pinned and found.find(pinned) else None,
@@ -80,12 +98,14 @@ def music_search(request):
     event_type = EventType.objects.filter(pk=type_id).first() if type_id.isdigit() else None
     page = int(request.GET["page"]) if request.GET.get("page", "").isdigit() else 1
     chosen = request.GET.get("music") or None
-    rows, has_more = music.search(found, request.GET.get("q", ""), event_type, page, chosen)
+    tags = [tag for tag in request.GET.getlist("tag") if tag]
+    rows, has_more = music.search(found, request.GET.get("q", ""), event_type, page, chosen, tags)
     return render(
         request,
         "videos/_music_results.html",
         {
             "music_rows": rows,
+            "music_licences": _licences(rows),
             "music_more": has_more,
             "music_page": page,
             "music_type": event_type,

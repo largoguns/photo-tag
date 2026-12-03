@@ -5,9 +5,64 @@ from catalog.models import CatalogSettings, EventType, Person
 
 
 class EventTypeForm(forms.ModelForm):
+    # Music of its videos (docs/spec/music-tags.md): tags by preference.
+    music_tags = forms.CharField(
+        label=_("Etiquetas de música"),
+        required=False,
+        max_length=300,
+    )
+
     class Meta:
         model = EventType
         fields = ["name", "name_en", "subjects", "order", "active"]
+
+    def __init__(self, *args, **kwargs):
+        from videos.models import MusicTag
+
+        super().__init__(*args, **kwargs)
+        names = ", ".join(MusicTag.objects.filter(active=True).values_list("name", flat=True))
+        self.fields["music_tags"].help_text = _(
+            "Por orden de preferencia, separadas por comas. La música automática de sus "
+            "vídeos sale de las canciones con todas ellas (o con la primera). Disponibles: "
+            "%(names)s."
+        ) % {"names": names or "—"}
+        if self.instance.pk:
+            self.initial["music_tags"] = ", ".join(
+                link.tag.name for link in self.instance.music_links.select_related("tag")
+            )
+
+    def clean_music_tags(self):
+        from videos.models import MusicTag
+        from videos.services.music import normalize
+
+        catalogue = {normalize(tag.name): tag for tag in MusicTag.objects.all()}
+        tags, unknown = [], []
+        for name in self.cleaned_data["music_tags"].split(","):
+            if not name.strip():
+                continue
+            tag = catalogue.get(normalize(name))
+            if tag is None:
+                unknown.append(name.strip())
+            elif tag not in tags:
+                tags.append(tag)
+        if unknown:
+            raise forms.ValidationError(
+                _("No existen estas etiquetas de música: %(names)s.")
+                % {"names": ", ".join(unknown)}
+            )
+        return tags
+
+    def save(self, commit=True):
+        from videos.models import EventTypeMusicTag
+
+        event_type = super().save(commit)
+        if commit:
+            EventTypeMusicTag.objects.filter(event_type=event_type).delete()
+            EventTypeMusicTag.objects.bulk_create(
+                EventTypeMusicTag(event_type=event_type, tag=tag, position=index)
+                for index, tag in enumerate(self.cleaned_data.get("music_tags") or [])
+            )
+        return event_type
 
 
 class ThresholdsForm(forms.ModelForm):
