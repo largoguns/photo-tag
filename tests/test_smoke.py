@@ -41,6 +41,8 @@ def test_worker_schedules_jobs():
     assert {job.id for job in scheduler.get_jobs()} >= {
         "export_requests",
         "daily_backup",
+        "backup_requests",
+        "backup_alerts",
         "video_jobs",
         "video_auto",
     }
