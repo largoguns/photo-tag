@@ -10,8 +10,9 @@ from dataclasses import dataclass, field
 
 from django.db.models import Case, Count, F, IntegerField, Q, Value, When
 from django.utils.translation import gettext
+from django.utils.translation import gettext_lazy as _
 
-from catalog.models import Face, Location, Person, Photo, Question
+from catalog.models import Face, Location, Person, Photo, PhotoVariant, Question
 from catalog.services import voting
 
 BLOCK_SIZE = 120
@@ -60,8 +61,12 @@ COLOR_FILTERS = [
 ]
 
 
+# Photos that have a colour version (docs/spec/colorize.md 4.2), last in the filter.
+COLORIZED = "colorized"
+
+
 def color_options():
-    return [(mode.value, mode.label) for mode in COLOR_FILTERS]
+    return [(mode.value, mode.label) for mode in COLOR_FILTERS] + [(COLORIZED, _("Coloreadas"))]
 
 
 def gallery_queryset(params, user):
@@ -102,6 +107,8 @@ def gallery_queryset(params, user):
         photos = photos.filter(date_value__year__gte=decade, date_value__year__lt=decade + 10)
     if params.get("color") in COLOR_FILTERS:
         photos = photos.filter(color_mode=params["color"])
+    elif params.get("color") == COLORIZED:
+        photos = photos.filter(pk__in=PhotoVariant.objects.values("photo_id"))
     if params.get("mine"):
         photos = photos.filter(pk__in=voting.photos_pending_for_user(user).values("pk"))
     return photos
@@ -174,7 +181,11 @@ def block_photos(block, user):
             "photo_id", flat=True
         )
     )
+    colorized = set(
+        PhotoVariant.objects.filter(photo_id__in=block.ids).values_list("photo_id", flat=True)
+    )
     for photo in photos:
         photo.pending_my_vote = photo.pk in pending
         photo.has_open_questions = photo.pk in asked
+        photo.has_color_variant = photo.pk in colorized
     return photos

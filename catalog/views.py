@@ -345,6 +345,22 @@ def _render_photo(request, photo, status=200):
             {"name": name} for name in voting.locations().values_list("name", flat=True)
         ]
     context["date_precisions"] = Photo.DatePrecision.choices
+    # Colour version (docs/spec/colorize.md 4.1): only on request (?v=color) and only to
+    # look at it; actions (POST / HTMX) always answer with the original, where cataloging is.
+    colorize = presenters.colorize_context(
+        photo,
+        request.user,
+        color_view=request.method == "GET"
+        and not request.htmx_partial
+        and request.GET.get("v") == "color",
+    )
+    context["colorize"] = colorize
+    context["color_view"] = colorize["color_view"]
+    if colorize["color_view"]:
+        context["view_mode"] = False
+    context["stage"] = presenters.stage_urls(
+        photo, request.user, colorize["variant"] if colorize["color_view"] else None
+    )
     if request.user.is_catalog_admin:
         from scanner.services import color
 

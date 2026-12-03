@@ -1495,3 +1495,31 @@ body.nav-hidden .video-submit { bottom: calc(var(--nav-gap) + env(safe-area-inse
 .video-songs-more { list-style: none; display: flex; justify-content: center; padding: .5rem 0; }
 .music-sheet-done { padding: .5rem var(--space) calc(.5rem + env(safe-area-inset-bottom)); margin: 0; }
 .music-sheet-done .button { width: 100%; }
+
+/* ------------------------------------------- Colour version (colorize.md 4.1) -- */
+.colorize-box { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+.colorize-box .message { margin: 0; }
+.color-switch { align-self: center; width: min(100%, 22rem); }
+.color-switch a { flex: 1 1 0; min-width: 0; text-decoration: none; color: inherit; }
+.color-switch a > span { display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: var(--tap, 44px); padding: 0 .75rem; font-weight: 500; text-align: center; }
+.color-switch a + a > span { border-left: 1px solid var(--md-outline); }
+.color-switch a[aria-current="page"] > span { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.colorize-start { align-self: center; min-height: var(--tap, 44px); max-width: 100%; }
+.colorize-progress { display: flex; flex-direction: column; gap: .4rem; padding: .5rem .75rem; border-radius: 16px; background: var(--md-surface-container-low); }
+.colorize-progress-text { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: var(--tap, 44px); }
+.colorize-progress-text > span { min-width: 0; overflow-wrap: anywhere; }
+.colorize-progress form { margin: 0; flex: none; }
+.colorize-range { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.colorize-range output { font-weight: 500; font-variant-numeric: tabular-nums; }
+.colorize-form input[type="range"] { width: 100%; min-height: var(--tap, 44px); accent-color: var(--md-primary); }
+.colorize-range-hints { display: flex; justify-content: space-between; font-size: .8rem; margin-top: -.5rem; }
+.color-notice { display: flex; align-items: center; gap: .5rem; }
+.colorized-actions { display: flex; flex-direction: column; gap: .5rem; }
+.colorized-actions form { margin: 0; display: flex; }
+.colorized-actions .button { width: 100%; justify-content: center; min-height: var(--tap, 44px); }
+/* Gallery: photos that have a colour version (the thumbnail is always the original). */
+.jitem-color {
+  position: absolute; bottom: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center; background: rgb(0 0 0 / .55); color: #fff;
+}
+.jitem-color .icon { width: 16px; height: 16px; }

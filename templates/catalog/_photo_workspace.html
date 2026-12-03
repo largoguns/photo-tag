@@ -1,5 +1,5 @@
 {% load catalog_tags i18n %}
-<div id="photo-workspace" class="photo-layout{% if view_mode %} view-mode{% endif %}" hx-target="#photo-workspace" hx-swap="outerHTML">
+<div id="photo-workspace" class="photo-layout{% if view_mode %} view-mode{% endif %}{% if color_view %} color-mode{% endif %}" hx-target="#photo-workspace" hx-swap="outerHTML">
   <section class="photo-stage" aria-label="{% translate 'Foto' %}">
     {% if request.htmx_partial %}{% include "_messages.html" %}{% endif %}
     {% if photo.pending_rotation %}
@@ -15,6 +15,9 @@
     {% if photo.pending_rotation or photo.pending_crop or photo.scan.reprocess_requested %}
     <div hidden hx-get="{% url 'photo_detail' photo.pk %}" hx-trigger="every 3s" hx-target="#photo-workspace" hx-swap="outerHTML"></div>
     {% endif %}
+    {% if color_view %}
+    <p class="message message-warning color-notice" role="note">{% icon "palette" %} {% translate "Coloreada automáticamente: los colores son una aproximación y pueden no ser los reales." %}</p>
+    {% endif %}
     {% if photo.duplicate_of_id %}
     <p class="message message-warning">{% icon "content_copy" %}
       {% url 'photo_detail' photo.duplicate_of_id as original_url %}{% blocktranslate with id=photo.duplicate_of_id %}Posible duplicado de la <a href="{{ original_url }}">foto {{ id }}</a>.{% endblocktranslate %}
@@ -23,44 +26,44 @@
     <div class="photo-frame{% if photo.pending_rotation %} rotating{% endif %}" id="photo-frame"
          style="aspect-ratio: {{ photo.width }} / {{ photo.height }};{% if photo.pending_rotation %} --pending: {{ photo.pending_rotation }}deg; --fit: {{ photo|rotation_fit }};{% endif %}"
          data-width="{{ photo.width }}" data-height="{{ photo.height }}"
-         data-full-url="{% url 'photo_image' photo.pk 'full' %}?v={{ photo.image_version }}{{ image_key }}"
+         data-full-url="{{ stage.full }}"
          title="{% translate 'Toca la foto para verla a pantalla completa' %}"
          {% if prev_photo %}data-prev-url="{% url 'photo_detail' prev_photo.pk %}"{% endif %}
          {% if next_photo %}data-next-url="{% url 'photo_detail' next_photo.pk %}"{% endif %}>
-      <img src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }}"
-           srcset="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:400 }}w, {% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:1600 }}w"
+      <img src="{{ stage.1600 }}"
+           srcset="{{ stage.400 }} {{ photo|thumb_width:400 }}w, {{ stage.1600 }} {{ photo|thumb_width:1600 }}w"
            sizes="(min-width: 1024px) 62vw, 100vw"
-           alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false">
-      {% for face in faces %}
+           alt="{% if color_view %}{% blocktranslate with id=photo.pk %}Foto {{ id }}, coloreada automáticamente{% endblocktranslate %}{% else %}{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}{% endif %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false">
+      {% if not color_view %}{% for face in faces %}
       <button type="button" class="face-box status-{{ face.status }}{% if face.person %} known{% endif %}{% if selected_face == face.pk|stringformat:'s' %} selected{% endif %}"
               data-face="{{ face.pk }}"
               style="left: {{ face.box.left|css_num }}%; top: {{ face.box.top|css_num }}%; width: {{ face.box.width|css_num }}%; height: {{ face.box.height|css_num }}%;"
               aria-label="{% blocktranslate with number=face.number %}Cara {{ number }}{% endblocktranslate %}{% if face.person %}: {{ face.person }}{% endif %}">
         <span class="face-num">{{ face.number }}</span>
       </button>
-      {% endfor %}
+      {% endfor %}{% endif %}
       <div class="draw-rect" hidden></div>
     </div>
 
     <dialog class="viewer" id="photo-viewer" aria-label="{% translate 'Foto a pantalla completa' %}">
       <div class="viewer-stage" data-viewer-stage>
         <div class="viewer-content" data-viewer-content>
-          <img src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false">
+          <img src="{{ stage.1600 }}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false">
           <div class="viewer-faces">
-            {% for face in faces %}
+            {% if not color_view %}{% for face in faces %}
             <button type="button" class="viewer-face{% if face.person %} known{% endif %}" data-face="{{ face.pk }}"
                     style="left: {{ face.box.left|css_num }}%; top: {{ face.box.top|css_num }}%; width: {{ face.box.width|css_num }}%; height: {{ face.box.height|css_num }}%;"
                     aria-label="{% blocktranslate with number=face.number %}Cara {{ number }}{% endblocktranslate %}{% if face.person %}: {{ face.person }}{% endif %}">
               <span>{{ face.number }}{% if face.person %} · {{ face.person }}{% endif %}</span>
             </button>
-            {% endfor %}
+            {% endfor %}{% endif %}
           </div>
         </div>
       </div>
       <div class="viewer-toolbar">
         <button type="button" class="button icon-only" data-viewer="close" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button>
         <span class="spacer"></span>
-        {% if faces %}<button type="button" class="button" data-viewer="faces" aria-pressed="false">{% icon "face" %}<span>{% translate "Mostrar caras" %}</span></button>{% endif %}
+        {% if faces and not color_view %}<button type="button" class="button" data-viewer="faces" aria-pressed="false">{% icon "face" %}<span>{% translate "Mostrar caras" %}</span></button>{% endif %}
       </div>
       <div class="viewer-zoom">
         <button type="button" class="button icon-only" data-viewer="zoom-in" aria-label="{% translate 'Acercar' %}">{% icon "zoom_in" %}</button>
@@ -68,7 +71,19 @@
       </div>
     </dialog>
 
-    {% if view_mode %}
+    {% include "catalog/_colorize_box.html" %}
+
+    {% if color_view %}
+    {# Colour version (docs/spec/colorize.md 4.1): to look at it; cataloging is on the original. #}
+    <div class="photo-toolbar photo-actions">
+      {% if prev_photo %}<a class="button icon-only" href="{% url 'photo_detail' prev_photo.pk %}" rel="prev" aria-label="{% translate 'Foto anterior' %}" title="{% translate 'Foto anterior' %}">{% icon "chevron_left" %}</a>{% else %}<span class="button icon-only disabled" aria-hidden="true">{% icon "chevron_left" %}</span>{% endif %}
+      <button type="button" class="button grow" data-action="open-viewer" aria-label="{% translate 'Pantalla completa' %}" title="{% translate 'Pantalla completa' %}">{% icon "fullscreen" %}<span class="label">{% translate "Ampliar" %}</span></button>
+      <a class="button primary grow" href="{% url 'photo_detail' photo.pk %}" title="{% translate 'Volver a la foto original para catalogarla' %}">{% icon "photo_library" %}<span class="label">{% translate "Ver original" %}</span></a>
+      {% if next_photo %}<a class="button icon-only" href="{% url 'photo_detail' next_photo.pk %}" rel="next" aria-label="{% translate 'Foto siguiente' %}" title="{% translate 'Foto siguiente' %}">{% icon "chevron_right" %}</a>{% else %}<span class="button icon-only disabled" aria-hidden="true">{% icon "chevron_right" %}</span>{% endif %}
+    </div>
+  </section>
+  {% include "catalog/_colorized_panel.html" %}
+  {% elif view_mode %}
     {# View mode (spec 5.5): just the photo; editing is behind «Editar». #}
     <div class="photo-toolbar photo-actions">
       {% if prev_photo %}<a class="button icon-only" href="{% url 'photo_detail' prev_photo.pk %}" rel="prev" aria-label="{% translate 'Foto anterior' %}" title="{% translate 'Foto anterior' %}">{% icon "chevron_left" %}</a>{% else %}<span class="button icon-only disabled" aria-hidden="true">{% icon "chevron_left" %}</span>{% endif %}

@@ -15,6 +15,9 @@
     {% elif photo.status == "in_progress" %}
     <span class="jitem-status in-progress" title="{% translate 'En curso' %}">{% icon "edit" _("En curso") %}</span>
     {% endif %}
+    {% if photo.has_color_variant %}
+    <span class="jitem-color" title="{% translate 'Tiene versión en color' %}">{% icon "palette" _("Tiene versión en color") %}</span>
+    {% endif %}
     {% if photo.has_open_questions %}
     <span class="jitem-question" title="{% translate 'Tiene preguntas abiertas' %}">{% icon "help" _("Tiene preguntas abiertas") %}</span>
     {% endif %}

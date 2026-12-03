@@ -1,0 +1,29 @@
+{% load catalog_tags i18n %}
+<dialog class="sheet" id="colorize-sheet" aria-labelledby="colorize-sheet-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="colorize-sheet-title">{% if c.variant %}{% translate "Volver a generar en color" %}{% else %}{% translate "Generar versión en color" %}{% endif %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <form class="sheet-body stack colorize-form" method="post"
+        action="{% url 'colorize_box' photo.pk %}{% if c.color_view %}?v=color{% endif %}"
+        hx-post="{% url 'colorize_box' photo.pk %}{% if c.color_view %}?v=color{% endif %}">
+    {% csrf_token %}
+    <p class="muted">{% translate "Un modelo propone los colores a partir de la foto. Son una aproximación; la foto original no cambia." %}</p>
+    {% if c.engines|length > 1 %}
+    <label for="colorize-engine">{% translate "Motor" %}</label>
+    <select id="colorize-engine" name="engine">
+      {% for value, label in c.engines %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <div class="colorize-range">
+      <label for="colorize-saturation">{% translate "Intensidad del color" %}</label>
+      <output for="colorize-saturation" data-range-output>1</output>
+    </div>
+    <input type="range" id="colorize-saturation" name="saturation" min="0.5" max="1.5" step="0.1" value="1" data-range-value>
+    <div class="colorize-range-hints muted" aria-hidden="true"><span>{% translate "Suave" %}</span><span>{% translate "Intensa" %}</span></div>
+    <div class="actions">
+      <button type="submit" class="button primary">{% icon "palette" %}{% translate "Generar" %}</button>
+    </div>
+  </form>
+</dialog>

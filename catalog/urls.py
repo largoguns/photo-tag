@@ -2,6 +2,7 @@ from django.urls import path
 
 from catalog import (
     admin_views,
+    colorize_views,
     event_views,
     map_views,
     person_views,
@@ -26,6 +27,11 @@ urlpatterns = [
     path("photos/<int:pk>/image/<str:size>/", views.photo_image, name="photo_image"),
     path("photos/<int:pk>/rotate/", views.rotate_photo, name="rotate_photo"),
     path("photos/<int:pk>/color-mode/", views.set_color_mode, name="set_color_mode"),
+    path("photos/<int:pk>/colorize/", colorize_views.colorize_box, name="colorize_box"),
+    path("colorize-jobs/<int:pk>/cancel/", colorize_views.colorize_cancel, name="colorize_cancel"),
+    path("photos/<int:pk>/color/download/", colorize_views.color_download, name="color_download"),
+    path("photos/<int:pk>/color/delete/", colorize_views.color_delete, name="color_delete"),
+    path("photos/<int:pk>/color/<str:size>/", colorize_views.color_image, name="color_image"),
     path("photos/<int:pk>/crop/", views.crop_photo, name="crop_photo"),
     path("photos/<int:pk>/crop/detect/", views.crop_detect, name="crop_detect"),
     path("scans/<int:pk>/preview/", views.scan_preview, name="scan_preview"),

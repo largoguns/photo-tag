@@ -235,3 +235,77 @@ def person_sheet_context(person, user=None):
         if person.is_pet
         else [(role, kinship.role_label(role)) for role in kinship.SOCIAL_ROLES if role != "owner"],
     }
+
+
+# ---------------------------------------------------------------------------
+# Colour version of a photo (docs/spec/colorize.md, 4.1)
+# ---------------------------------------------------------------------------
+
+
+def color_variant(photo):
+    """The colorized variant shown for `photo`: the default engine's, else the newest."""
+    from django.conf import settings
+
+    from catalog.models import PhotoVariant
+
+    variants = list(PhotoVariant.objects.filter(photo=photo, kind=PhotoVariant.Kind.COLORIZED))
+    if not variants:
+        return None
+    for variant in variants:
+        if variant.engine == settings.COLORIZE_ENGINE:
+            return variant
+    return max(variants, key=lambda variant: (variant.created_at, variant.pk))
+
+
+def stage_urls(photo, user, variant=None):
+    """URLs of the image shown on the photo page, by size: the original or its variant."""
+    from django.urls import reverse
+
+    from catalog.services import vetoes
+
+    key = vetoes.image_key(user)
+    if variant is None:
+        name, version = "photo_image", f"{photo.image_version}{key}"
+    else:
+        name = "color_image"
+        version = f"c{variant.pk}-{int(variant.created_at.timestamp())}{key}"
+    return {
+        size: f"{reverse(name, args=[photo.pk, size])}?v={version}"
+        for size in ("400", "1600", "full")
+    }
+
+
+def colorize_context(photo, user, color_view=False):
+    """Everything the colorize box of the photo page needs (docs/spec/colorize.md, 4.1)."""
+    from catalog.models import ColorizeJob
+    from catalog.services import colorize_jobs
+    from scanner.services import colorize
+
+    variant = color_variant(photo)
+    jobs = ColorizeJob.objects.filter(photo=photo)
+    job = jobs.filter(status__in=ColorizeJob.ACTIVE_STATUSES).order_by("-created_at").first()
+    position = None
+    if job is not None and job.status == ColorizeJob.Status.QUEUED:
+        ahead = ColorizeJob.objects.filter(status=ColorizeJob.Status.QUEUED).filter(
+            Q(created_at__lt=job.created_at) | Q(created_at=job.created_at, pk__lt=job.pk)
+        )
+        position = ahead.count() + 1
+    latest = jobs.order_by("-created_at", "-pk").first()
+    failed = (
+        latest.error
+        if latest is not None and latest.status == ColorizeJob.Status.FAILED and not job
+        else ""
+    )
+    engines = colorize.available_engines() if colorize_jobs.is_monochrome(photo) else []
+    return {
+        "variant": variant,
+        "job": job,
+        "position": position,
+        "failed": failed,
+        "engines": [(name, name) for name in engines],
+        "can_generate": bool(engines) and job is None,
+        "can_cancel": job is not None and colorize_jobs.can_cancel(user, job),
+        "can_delete": variant is not None and colorize_jobs.can_delete_variant(user, variant),
+        "color_view": color_view and variant is not None,
+        "visible": bool(variant or job or engines),
+    }

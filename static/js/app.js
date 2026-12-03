@@ -780,6 +780,13 @@
     });
   });
 
+  // Range inputs show their value next to the label (colour intensity), in the page's locale.
+  document.addEventListener("input", (event) => {
+    if (!event.target.matches("[data-range-value]")) return;
+    const output = event.target.closest("form").querySelector("[data-range-output]");
+    if (output) output.textContent = Number(event.target.value).toLocaleString(document.documentElement.lang || undefined);
+  });
+
   // --- Sharing photos (device share sheet, or download as a fallback) -------------------
   // Files are fetched first; if that takes long enough for the browser to drop the tap's
   // "user activation", sharing is refused, so the button turns into "Share now" and the
