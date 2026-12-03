@@ -504,19 +504,35 @@
 
   function updateEventPreview(form) {
     const preview = form.querySelector("[data-event-preview]");
-    const select = form.querySelector("[data-event-type]");
+    const select = form.querySelector("select[data-event-type]");
     if (!preview || !select) return;
     const option = select.selectedOptions[0];
     const subjects = Number((option && option.dataset.subjects) || 0);
-    const names = [...form.querySelectorAll("[data-event-subject]:not([hidden]) input[type=text]")]
-      .map((input) => normalizeName(input.value))
+    // A namesake shows how many photos it has («María · 12 fotos»), as in the list.
+    // Read here: this runs when the page loads, before the combobox code is set up.
+    let people = [];
+    try { people = JSON.parse((document.getElementById("people-data") || {}).textContent || "[]"); } catch (error) { people = []; }
+    people.forEach((item) => { item.shownKey = nameKey(item.shown || item.name); });
+    const texts = document.getElementById("combobox-texts");
+    const photosText = (count) => {
+      const template = texts && texts.dataset[count === 1 ? "onePhoto" : "photos"];
+      return template ? template.replace("%s", String(count)) : String(count);
+    };
+    const names = [...form.querySelectorAll("[data-event-subject]:not([hidden])")]
+      .map((subject) => {
+        const name = normalizeName(subject.querySelector("input[type=text]").value);
+        const id = (subject.querySelector('input[name$="_id"]') || {}).value;
+        const person = name && id && people.find((item) => String(item.id) === id);
+        const namesakes = person ? people.filter((item) => item.shownKey === person.shownKey).length : 0;
+        return namesakes > 1 ? `${name} · ${photosText(person.photos || 0)}` : name;
+      })
       .filter(Boolean);
     preview.hidden = !subjects || names.length !== subjects;
     preview.textContent = preview.hidden ? "" : `${option.dataset.name} de ${names.join(" y ")}`;
   }
 
   document.addEventListener("change", (event) => {
-    if (event.target.matches("[data-event-type]")) syncEventForm(event.target);
+    if (event.target.matches("select[data-event-type]")) syncEventForm(event.target);
   });
   document.addEventListener("input", (event) => {
     const subject = event.target.closest && event.target.closest("[data-event-subject]");
@@ -525,9 +541,32 @@
 
   // Without JS the field stays visible; with JS it only shows for «Otro…».
   function initEventForms(root) {
-    root.querySelectorAll("[data-event-type]").forEach(syncEventForm);
+    // Only the selects: batch suggestions carry data-event-type too (the value they fill).
+    root.querySelectorAll("select[data-event-type]").forEach(syncEventForm);
   }
   ready(() => initEventForms(document));
+
+  // «Eventos sin protagonistas» (Administración): one sheet for every row. «Elegir personas»
+  // fills it with that event (type, description) and empty protagonist fields.
+  document.addEventListener("click", (event) => {
+    const opener = event.target.closest("[data-link-type]");
+    const form = opener && document.querySelector("[data-link-form]");
+    if (!form) return;
+    form.querySelector('[name="d"]').value = opener.dataset.linkDescription;
+    const select = form.querySelector("select[data-event-type]");
+    const option = select.querySelector("option");
+    option.value = opener.dataset.linkType;
+    option.dataset.subjects = opener.dataset.linkSubjects;
+    option.dataset.name = opener.dataset.linkName;
+    select.value = option.value;
+    const title = document.querySelector("[data-link-title]");
+    if (title) title.textContent = opener.dataset.linkDescription;
+    form.querySelectorAll("[data-person-combobox]").forEach((input) => {
+      input.value = "";
+      setPersonFields(input, "", "");
+    });
+    syncEventForm(select);
+  });
   document.addEventListener("htmx:afterSwap", (event) => initEventForms(event.target));
 
   // Sheets marked data-autoopen (the person page after saving) open by themselves.
