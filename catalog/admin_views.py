@@ -19,6 +19,7 @@ from catalog.models import CatalogSettings, EventType, Location, Photo, Scan
 from catalog.services import catalog_review, geo, person_details
 from catalog.services import locations as location_service
 from catalog.services.persons import merge_persons
+from exporter.services import remote_backup
 
 
 @admin_required
@@ -76,6 +77,7 @@ def admin_home(request):
             "scanner_configured": bool(settings.SCANNER_URL),
             "videos_suspended": _videos_suspended(),
             "colorize": colorize_admin_views.summary(),
+            "backups": remote_backup.summary(),
         },
     )
 

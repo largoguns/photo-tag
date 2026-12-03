@@ -1,0 +1,44 @@
+{% load i18n catalog_tags %}
+{# «Copias de seguridad» (docs/spec/remote-backup.md): polled while the worker has a request. #}
+<li id="backup-card"{% if backups.busy %} hx-get="{% url 'backup_card' %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  <div class="card admin-card backup-card">
+    <strong>{% translate "Copias de seguridad" %}</strong>
+    {% if backups.local_failed %}<span class="badge warn">{% icon "warning" %}{% translate "La última copia local ha fallado" %}</span>{% endif %}
+    {% if backups.failed %}
+    <span class="badge warn">{% icon "warning" %}{% translate "La última copia externa ha fallado" %}</span>
+    <span class="muted">{{ backups.failure_reason }}</span>
+    {% elif backups.stale %}
+    <span class="badge warn">{% icon "warning" %}{% blocktranslate with since=backups.last_remote.created_at|timesince %}La última copia externa es de hace {{ since }}{% endblocktranslate %}</span>
+    {% endif %}
+    {% if backups.last_local %}
+    <span class="muted">{% blocktranslate with when=backups.last_local.created_at|date:"SHORT_DATETIME_FORMAT" size=backups.last_local.size|filesizeformat %}Local: {{ when }} · {{ size }}{% endblocktranslate %}</span>
+    {% else %}
+    <span class="muted">{% translate "Aún no hay copias registradas." %}</span>
+    {% endif %}
+    {% if backups.last_remote %}
+    <span class="muted">{% blocktranslate with when=backups.last_remote.created_at|date:"SHORT_DATETIME_FORMAT" remote=backups.last_remote.remote count counter=backups.last_remote.remote_count|default:0 %}Externa: {{ when }} · {{ counter }} copia en {{ remote }}{% plural %}Externa: {{ when }} · {{ counter }} copias en {{ remote }}{% endblocktranslate %}</span>
+    {% elif backups.last_local and not backups.remote_configured %}
+    <span class="muted">{% translate "Copia externa desactivada" %}</span>
+    {% endif %}
+    {% with check=backups.last_check manual=backups.last_manual %}
+    {% if manual.active %}<span class="muted" role="status">{% translate "Haciendo la copia…" %}</span>{% endif %}
+    {% if check %}
+    <span class="muted" role="status">{% if check.active %}{% translate "Probando la conexión…" %}{% else %}{% blocktranslate with when=check.finished_at|date:"SHORT_DATETIME_FORMAT" message=check.message %}Prueba ({{ when }}): {{ message }}{% endblocktranslate %}{% endif %}</span>
+    {% endif %}
+    <div class="backup-actions">
+      <form method="post" action="{% url 'backup_check' %}">
+        {% csrf_token %}
+        <button type="submit" class="button small"{% if check.active %} disabled{% endif %}>{% icon "cloud_sync" %}<span>{% translate "Probar conexión" %}</span></button>
+      </form>
+      {% if user.is_superadmin %}
+      <form method="post" action="{% url 'backup_now' %}"
+            data-confirm="{% translate '¿Hacer ahora una copia de la base de datos? Se sube también al destino externo, si lo hay.' %}"
+            data-confirm-ok="{% translate 'Hacer copia' %}">
+        {% csrf_token %}
+        <button type="submit" class="button small"{% if manual.active %} disabled{% endif %}>{% icon "backup" %}<span>{% translate "Hacer copia ahora" %}</span></button>
+      </form>
+      {% endif %}
+    </div>
+    {% endwith %}
+  </div>
+</li>

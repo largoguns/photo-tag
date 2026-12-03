@@ -451,6 +451,10 @@ button.option { width: 100%; border: 0; background: none; font: inherit; text-al
 /* ----------------------------------------------------- Administration -- */
 .admin-grid { list-style: none; margin: 0 0 1.5rem; padding: 0; display: grid; gap: .75rem; grid-template-columns: minmax(0, 1fr); }
 .admin-card { display: flex; flex-direction: column; gap: .25rem; text-decoration: none; color: var(--md-on-surface); min-height: 5rem; }
+.backup-card .badge { align-self: flex-start; white-space: normal; }
+.backup-card .badge .icon { width: 1rem; height: 1rem; flex: none; }
+.backup-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.backup-actions form { margin: 0; }
 .reasons { margin: 0; color: var(--md-warning); }
 
 /* --------------------------------------------------------- Photo page -- */
