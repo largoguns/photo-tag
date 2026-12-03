@@ -84,7 +84,7 @@ def test_two_birthdays_in_one_photo(photo, types, ana, luis, admin_user):
         (types["Cumpleaños"], "Cumpleaños de Ana"),
         (types["Cumpleaños"], "Cumpleaños de Luis"),
     ]
-    with pytest.raises(ValidationError, match="ya está aceptado"):
+    with pytest.raises(ValidationError, match="ya tiene «Cumpleaños de Ana», con Ana"):
         propose(admin_user, photo, types["Cumpleaños"], persons=[ana])
 
 

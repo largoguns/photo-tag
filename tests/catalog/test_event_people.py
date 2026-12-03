@@ -87,7 +87,7 @@ def test_proposal_makes_the_description_and_acceptance_links_the_persons(
     photo.refresh_from_db()
     assert event(photo) == (types["Boda"], "Boda de Luis y Ana")
     assert persons(photo) == [luis, ana]
-    with pytest.raises(ValidationError, match="ya está aceptado"):
+    with pytest.raises(ValidationError, match="ya tiene «Boda de Luis y Ana», con Luis y Tía Ana"):
         _wedding(admin_user, photo, couple, types)
 
 
