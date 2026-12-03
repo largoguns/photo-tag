@@ -33,7 +33,15 @@ def test_playlists_by_role(navidrome, settings, navidad):
     assert found.find("r1") is None and found.find("cc1")[1] == music.SHAREABLE
 
     groups = music.choices_for(found, navidad)
-    assert [[s.id for s in songs] for _, songs in groups] == [["x1"], ["g1"], ["cc1"]]
+    # The type's music, the library, every tag (a song is listed once when searching) and
+    # the shareable playlist.
+    assert [[s.id for s in songs] for _, songs in groups] == [
+        ["x1"],
+        ["g1"],
+        ["x1"],
+        ["c1"],
+        ["cc1"],
+    ]
 
 
 def test_type_playlist_by_english_name(navidrome, navidad):
@@ -125,9 +133,9 @@ def test_search_by_title_or_artist_without_accents(navidad):
         general=[song("g1", "Canción de cuna", "Brahms"), song("g2", "Vals", "Strauss")],
     )
     rows, more = music.search(found, "cancion", navidad)
-    assert [s.id for s, _ in rows] == ["g1"] and not more
-    assert [s.id for s, _ in music.search(found, "STRAUSS", navidad)[0]] == ["g2"]
-    everything = [s.id for s, _ in music.search(found, "", navidad)[0]]
+    assert [s.id for s, *_ in rows] == ["g1"] and not more
+    assert [s.id for s, *_ in music.search(found, "STRAUSS", navidad)[0]] == ["g2"]
+    everything = [s.id for s, *_ in music.search(found, "", navidad)[0]]
     assert everything == ["x1", "g1", "g2"]  # the type's playlist first
 
 
@@ -136,11 +144,11 @@ def test_search_pages_and_the_chosen_song_first():
     first, more = music.search(found, "")
     assert len(first) == music.SEARCH_PAGE and more
     third, more = music.search(found, "", page=3)
-    assert [s.id for s, _ in third] == [f"s{i}" for i in range(40, 45)] and not more
+    assert [s.id for s, *_ in third] == [f"s{i}" for i in range(40, 45)] and not more
 
     pinned, _ = music.search(found, "nada parecido", pinned="s30")
-    assert [s.id for s, _ in pinned] == ["s30"]  # searching does not lose the choice
+    assert [s.id for s, *_ in pinned] == ["s30"]  # searching does not lose the choice
     first, _ = music.search(found, "", pinned="s30")
-    assert first[0][0].id == "s30" and [s.id for s, _ in first].count("s30") == 1
+    assert first[0][0].id == "s30" and [s.id for s, *_ in first].count("s30") == 1
     second, _ = music.search(found, "", page=2, pinned="s30")
-    assert "s30" not in [s.id for s, _ in second]
+    assert "s30" not in [s.id for s, *_ in second]

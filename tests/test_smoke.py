@@ -43,6 +43,9 @@ def test_worker_schedules_jobs():
         "daily_backup",
         "backup_requests",
         "backup_alerts",
+        "music_downloads",
+        "music_link",
+        "music_folders",
         "video_jobs",
         "video_auto",
     }
