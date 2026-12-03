@@ -1213,7 +1213,7 @@
     if (count > shareMax && bar.dataset.shareLimit) text += ` · ${bar.dataset.shareLimit}`;
     bar.querySelector("[data-selection-count]").textContent = message || text;
     bar.querySelectorAll('[data-selection="share"], [data-selection="download"]').forEach((b) => { b.disabled = count === 0 || count > shareMax; });
-    bar.querySelectorAll('[data-selection="tag"]').forEach((b) => { b.disabled = count === 0; });
+    bar.querySelectorAll('[data-selection="tag"], [data-selection="colorize"]').forEach((b) => { b.disabled = count === 0; });
   }
 
   function startSelection(firstId) {
@@ -1294,7 +1294,7 @@
       if (action === "start") startSelection();
       if (action === "cancel") endSelection();
       if (action === "download") window.location.href = selectionUrls().download;
-      if (action === "tag") openBatchSheet(control);
+      if (action === "tag" || action === "colorize") openBatchSheet(control);
       if (action === "share") {
         const { ids, download, log } = selectionUrls();
         sharePhotos(control, ids, download, log);

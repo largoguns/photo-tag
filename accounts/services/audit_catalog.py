@@ -47,6 +47,8 @@ EVENTS = {
     "colorize.request": ("photos", _("Versión en color pedida")),
     "colorize.cancel": ("photos", _("Versión en color cancelada")),
     "variant.delete": ("photos", _("Versión en color borrada")),
+    "colorize.batch": ("admin", _("Coloreado en lote lanzado")),
+    "colorize.batch_cancel": ("admin", _("Coloreado en lote cancelado")),
     "photo.share": ("photos", _("Fotos compartidas")),
     "photo.download": ("photos", _("Fotos descargadas")),
     "photo.batch_tag": ("catalog", _("Fotos etiquetadas en lote")),
@@ -117,6 +119,7 @@ TARGET_NAMES = {
     "catalog.location": _("Ubicación"),
     "accounts.user": _("Usuario"),
     "videos.videojob": _("Vídeo"),
+    "catalog.colorizebatch": _("Lote de coloreado"),
 }
 
 PERIODS = {
@@ -255,6 +258,8 @@ def _target_text_and_url(entry, targets):
             return str(obj), reverse("admin_event_type_edit", args=[obj.pk])
         if kind == "videos.videojob":
             return obj.title, reverse("video_detail", args=[obj.pk])
+        if kind == "catalog.colorizebatch":
+            return obj.label, reverse("admin_colorize")
     except NoReverseMatch:
         pass
     return str(obj), ""

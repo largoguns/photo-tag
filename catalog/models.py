@@ -696,6 +696,44 @@ class PhotoVariant(models.Model):
         return f"{self.photo_id}:{self.kind}:{self.engine}"
 
 
+class ColorizeBatch(models.Model):
+    """The monochrome photos of an event or a selection, colorized a few at a time.
+
+    The worker queues them on behalf of their creator as room frees up, never beyond the
+    per-user limit of active jobs (docs/spec/colorize.md, 4.3 and section 12).
+    """
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", _("En curso")
+        DONE = "done", _("Terminado")
+        CANCELLED = "cancelled", _("Cancelado")
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="colorize_batches",
+    )
+    label = models.CharField(max_length=255)
+    engine = models.CharField(_("motor"), max_length=30)
+    options = models.JSONField(default=dict, blank=True)
+    pending = models.JSONField(default=list, blank=True)  # photo ids still to queue, in order
+    total = models.PositiveIntegerField(default=0)
+    skipped = models.PositiveIntegerField(default=0)
+    status = models.CharField(
+        _("estado"), max_length=10, choices=Status.choices, default=Status.ACTIVE, db_index=True
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return self.label
+
+
 class ColorizeJob(models.Model):
     class Status(models.TextChoices):
         QUEUED = "queued", _("En cola")
@@ -727,6 +765,9 @@ class ColorizeJob(models.Model):
     # The result (there is no federated StoredObject; docs/spec/colorize.md, section 12).
     variant = models.ForeignKey(
         PhotoVariant, null=True, blank=True, on_delete=models.SET_NULL, related_name="jobs"
+    )
+    batch = models.ForeignKey(
+        ColorizeBatch, null=True, blank=True, on_delete=models.SET_NULL, related_name="jobs"
     )
 
     class Meta:

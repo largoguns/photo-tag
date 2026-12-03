@@ -10,6 +10,7 @@ from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required
+from catalog import colorize_admin_views
 from catalog.models import EventType
 
 EVENTS_PER_PAGE = 60
@@ -70,6 +71,16 @@ def event_detail(request, type_pk):
             "year_to": years[-1] if years else None,
             "videos": listing.for_event(event_type, found.title),
             "rename_types": _rename_types(event_type) if is_admin else None,
+            # Colorize the monochrome photos of the event (docs/spec/colorize.md 4.3).
+            "colorize_batch": (
+                colorize_admin_views.batch_form_context(
+                    found.photos + found.duplicates,
+                    found.title,
+                    {"event_type": event_type.pk, "d": found.title},
+                )
+                if is_admin
+                else None
+            ),
         },
     )
 

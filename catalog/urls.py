@@ -2,6 +2,7 @@ from django.urls import path
 
 from catalog import (
     admin_views,
+    colorize_admin_views,
     colorize_views,
     event_views,
     map_views,
@@ -87,6 +88,22 @@ urlpatterns = [
         name="admin_location_review",
     ),
     path("admin/thresholds/", admin_views.thresholds, name="admin_thresholds"),
+    path("admin/colorize/", colorize_admin_views.colorize_admin, name="admin_colorize"),
+    path(
+        "admin/colorize/batch/",
+        colorize_admin_views.colorize_batch_create,
+        name="admin_colorize_batch",
+    ),
+    path(
+        "admin/colorize/batch/sheet/",
+        colorize_admin_views.colorize_batch_sheet,
+        name="admin_colorize_batch_sheet",
+    ),
+    path(
+        "admin/colorize/batch/<int:pk>/cancel/",
+        colorize_admin_views.colorize_batch_cancel,
+        name="admin_colorize_batch_cancel",
+    ),
     path("admin/review/", admin_views.review_queue, name="admin_review_queue"),
     path("admin/review/<int:pk>/ok/", admin_views.review_mark_ok, name="admin_review_ok"),
     path(

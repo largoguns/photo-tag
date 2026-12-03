@@ -1,0 +1,52 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "Coloreado" %}{% endblock %}
+{% block content %}
+{% url 'admin_home' as admin_url %}{% translate "Volver a Administración" as back_label %}{% translate "Coloreado" as page_title %}
+{% include "_page_title.html" with back_url=admin_url back_label=back_label title=page_title %}
+{% if not engines %}<p class="message message-warning" role="alert">{% translate "No hay ningún motor de coloreado disponible: falta el modelo en la imagen." %}</p>{% endif %}
+<div class="video-admin colorize-admin">
+  <section class="card stack" aria-labelledby="colorize-modes-title">
+    <h2 id="colorize-modes-title">{% translate "Fotos por modo de color" %}</h2>
+    <ul class="colorize-modes">
+      {% for label, count, filter in modes %}
+      <li>{% if filter %}<a href="{% url 'gallery' %}?color={{ filter }}">{% endif %}<span class="colorize-mode-count">{{ count }}</span><span class="muted">{{ label }}</span>{% if filter %}</a>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    <p class="muted">{% blocktranslate %}Las «sin clasificar» son anteriores a la detección: se clasifican con <code>manage.py classify_color</code>.{% endblocktranslate %}</p>
+  </section>
+  <section class="card stack" aria-labelledby="colorize-space-title">
+    <h2 id="colorize-space-title">{% translate "Versiones en color" %}</h2>
+    <dl class="video-facts">
+      <div><dt>{% translate "Fotos coloreadas" %}</dt><dd><a href="{% url 'gallery' %}?color=colorized">{{ variants }}</a></dd></div>
+      <div><dt>{% translate "Espacio" %}</dt><dd>{{ used_bytes|filesizeformat }}</dd></div>
+      <div><dt>{% translate "En cola" %}</dt><dd>{{ queued }}</dd></div>
+      <div><dt>{% translate "Coloreándose" %}</dt><dd>{{ running }}</dd></div>
+    </dl>
+    <p class="muted">{% translate "Son derivados regenerables: borrarlos libera espacio y la foto original no cambia." %}</p>
+  </section>
+  <section class="card stack video-admin-history" aria-labelledby="colorize-batches-title">
+    <h2 id="colorize-batches-title">{% translate "Coloreado en lote" %}</h2>
+    <p class="muted">{% translate "Se lanza desde la página de un evento o seleccionando fotos en la Galería. Se colorean unas pocas cada vez para no acaparar la cola." %}</p>
+    <ul class="list compact colorize-batches">
+      {% for batch in batches %}
+      <li class="list-item colorize-batch">
+        <div class="colorize-batch-head">
+          <strong>{{ batch.label }}</strong>
+          <span class="badge{% if batch.status == 'done' %} ok{% elif batch.status == 'cancelled' %} off{% endif %}">{{ batch.get_status_display }}</span>
+        </div>
+        <progress max="{{ batch.progress.total }}" value="{{ batch.progress.finished }}" aria-label="{% translate 'Progreso' %}">{{ batch.progress.percent }} %</progress>
+        <span class="muted">{% blocktranslate with finished=batch.progress.finished total=batch.progress.total %}{{ finished }} de {{ total }}{% endblocktranslate %}{% if batch.progress.failed %} · {% blocktranslate count counter=batch.progress.failed %}{{ counter }} con error{% plural %}{{ counter }} con error{% endblocktranslate %}{% endif %}{% if batch.created_by %} · {{ batch.created_by }}{% endif %} · {{ batch.created_at|date:"SHORT_DATETIME_FORMAT" }}</span>
+        {% if batch.status == 'active' %}
+        <form method="post" action="{% url 'admin_colorize_batch_cancel' batch.pk %}"
+              data-confirm="{% translate '¿Cancelar el lote? Las fotos que ya tienen versión en color la conservan.' %}"
+              data-confirm-ok="{% translate 'Cancelar lote' %}" data-confirm-variant="danger">
+          {% csrf_token %}
+          <button type="submit" class="button text danger">{% translate "Cancelar lote" %}</button>
+        </form>
+        {% endif %}
+      </li>
+      {% empty %}<li class="empty">{% translate "Todavía no se ha lanzado ningún lote." %}</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

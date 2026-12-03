@@ -17,7 +17,12 @@
   {% if videos %}{% include "videos/_video_cards.html" %}
   {% else %}<p class="muted">{% translate "Crea un pase de fotos con un movimiento suave que termina sobre las personas." %}</p>{% endif %}
 </section>
-<h2>{% translate "Fotos" %}</h2>
+<div class="section-header">
+  <h2>{% translate "Fotos" %}</h2>
+  {% if colorize_batch.batch_count %}
+  <button type="button" class="button tonal small" data-open-sheet="sheet-colorize-batch" aria-haspopup="dialog">{% icon "palette" %}<span>{% blocktranslate count counter=colorize_batch.batch_count %}Colorear {{ counter }} monocroma{% plural %}Colorear {{ counter }} monocromas{% endblocktranslate %}</span></button>
+  {% endif %}
+</div>
 <ul class="photo-grid">
   {% for photo in photos %}{% include "catalog/_photo_card.html" %}{% endfor %}
 </ul>
@@ -48,6 +53,18 @@
       <div class="actions"><button type="submit" class="button primary">{% translate "Guardar" %}</button></div>
     </form>
   </div>
+</dialog>
+{% endif %}
+{% if colorize_batch.batch_count %}
+<dialog class="sheet" id="sheet-colorize-batch" aria-labelledby="sheet-colorize-batch-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="sheet-colorize-batch-title">{% translate "Colorear en lote" %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  {% with batch_count=colorize_batch.batch_count batch_total=colorize_batch.batch_total batch_hidden=colorize_batch.batch_hidden engines=colorize_batch.engines %}
+  {% include "catalog/_colorize_batch_form.html" %}
+  {% endwith %}
 </dialog>
 {% endif %}
 {% endblock %}

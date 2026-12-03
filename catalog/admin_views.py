@@ -13,6 +13,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required
 from accounts.services import audit, audit_catalog
+from catalog import colorize_admin_views
 from catalog.forms import EventTypeForm, MergePersonsForm, ThresholdsForm
 from catalog.models import CatalogSettings, EventType, Location, Photo, Scan
 from catalog.services import catalog_review, geo, person_details
@@ -74,6 +75,7 @@ def admin_home(request):
             "recent_audit": audit_catalog.recent(15),
             "scanner_configured": bool(settings.SCANNER_URL),
             "videos_suspended": _videos_suspended(),
+            "colorize": colorize_admin_views.summary(),
         },
     )
 

@@ -1,0 +1,30 @@
+{% load i18n catalog_tags %}
+{# Colorize batch (administrators, docs/spec/colorize.md 4.3): an event or a gallery selection. #}
+{% if batch_count %}
+<form method="post" action="{% url 'admin_colorize_batch' %}" class="sheet-body stack colorize-form">
+  {% csrf_token %}
+  {% for name, value in batch_hidden.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}" data-batch-next>
+  <p>{% blocktranslate count counter=batch_count with total=batch_total %}{{ counter }} de {{ total }} fotos es monocroma y no tiene versión en color.{% plural %}{{ counter }} de {{ total }} fotos son monocromas y no tienen versión en color.{% endblocktranslate %}</p>
+  <p class="muted">{% blocktranslate %}Se colorean unas pocas cada vez, a tu nombre, para no acaparar la cola. El progreso se ve en Administración → Coloreado.{% endblocktranslate %}</p>
+  {% if engines|length > 1 %}
+  <label for="batch-engine">{% translate "Motor" %}</label>
+  <select id="batch-engine" name="engine">
+    {% for value, label in engines %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+  </select>
+  {% endif %}
+  <div class="colorize-range">
+    <label for="batch-saturation">{% translate "Intensidad del color" %}</label>
+    <output for="batch-saturation" data-range-output>1</output>
+  </div>
+  <input type="range" id="batch-saturation" name="saturation" min="0.5" max="1.5" step="0.1" value="1" data-range-value>
+  <div class="colorize-range-hints muted" aria-hidden="true"><span>{% translate "Suave" %}</span><span>{% translate "Intensa" %}</span></div>
+  <div class="actions">
+    <button type="submit" class="button primary">{% icon "palette" %}{% blocktranslate count counter=batch_count %}Colorear {{ counter }} foto{% plural %}Colorear {{ counter }} fotos{% endblocktranslate %}</button>
+  </div>
+</form>
+{% else %}
+<div class="sheet-body stack">
+  <p>{% translate "Ninguna de estas fotos es monocroma sin versión en color." %}</p>
+</div>
+{% endif %}

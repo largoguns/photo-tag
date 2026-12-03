@@ -243,18 +243,15 @@ def person_sheet_context(person, user=None):
 
 
 def color_variant(photo):
-    """The colorized variant shown for `photo`: the default engine's, else the newest."""
-    from django.conf import settings
-
+    """The colorized variant shown for `photo`: the newest one, so whoever has just made
+    one (with any engine) sees it."""
     from catalog.models import PhotoVariant
 
-    variants = list(PhotoVariant.objects.filter(photo=photo, kind=PhotoVariant.Kind.COLORIZED))
-    if not variants:
-        return None
-    for variant in variants:
-        if variant.engine == settings.COLORIZE_ENGINE:
-            return variant
-    return max(variants, key=lambda variant: (variant.created_at, variant.pk))
+    return (
+        PhotoVariant.objects.filter(photo=photo, kind=PhotoVariant.Kind.COLORIZED)
+        .order_by("-created_at", "-pk")
+        .first()
+    )
 
 
 def stage_urls(photo, user, variant=None):
@@ -302,7 +299,8 @@ def colorize_context(photo, user, color_view=False):
         "job": job,
         "position": position,
         "failed": failed,
-        "engines": [(name, name) for name in engines],
+        "engines": colorize.engine_choices(engines),
+        "engine_label": colorize.engine_label(variant.engine) if variant else "",
         "can_generate": bool(engines) and job is None,
         "can_cancel": job is not None and colorize_jobs.can_cancel(user, job),
         "can_delete": variant is not None and colorize_jobs.can_delete_variant(user, variant),

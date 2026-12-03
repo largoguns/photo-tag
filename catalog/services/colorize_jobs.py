@@ -44,11 +44,8 @@ def is_monochrome(photo):
     return photo.color_mode in MONOCHROME
 
 
-def enqueue(user, photo, engine=None, saturation=1.0):
-    """Queue the colorization of a monochrome photo. An active job for the same photo and
-    engine is returned instead of a new one."""
-    if not is_monochrome(photo):
-        raise ColorizeError(_("Solo se pueden colorear fotos en blanco y negro o monocromas."))
+def validated(engine, saturation):
+    """(engine name, saturation) after checking them; ColorizeError otherwise."""
     try:
         engine = colorize.get_engine(engine).name
     except colorize.EngineUnavailable as exc:
@@ -59,6 +56,16 @@ def enqueue(user, photo, engine=None, saturation=1.0):
         saturation = -1
     if not colorize.SATURATION_MIN <= saturation <= colorize.SATURATION_MAX:
         raise ColorizeError(_("La intensidad del color debe estar entre 0,5 y 1,5."))
+    return engine, saturation
+
+
+def enqueue(user, photo, engine=None, saturation=1.0, *, batch=None, audit_it=True):
+    """Queue the colorization of a monochrome photo. An active job for the same photo and
+    engine is returned instead of a new one. Batches queue their photos with `batch` and
+    without one audit entry each (the batch has its own)."""
+    if not is_monochrome(photo):
+        raise ColorizeError(_("Solo se pueden colorear fotos en blanco y negro o monocromas."))
+    engine, saturation = validated(engine, saturation)
     with transaction.atomic():
         # Lock the user's row: two quick submissions cannot both pass the checks.
         get_user_model().objects.select_for_update().filter(pk=user.pk).first()
@@ -76,9 +83,14 @@ def enqueue(user, photo, engine=None, saturation=1.0):
                 % {"count": MAX_ACTIVE_PER_USER}
             )
         job = ColorizeJob.objects.create(
-            photo=photo, engine=engine, options={"saturation": saturation}, requested_by=user
+            photo=photo,
+            engine=engine,
+            options={"saturation": saturation},
+            requested_by=user,
+            batch=batch,
         )
-    audit.log(user, "colorize.request", photo, engine=engine, saturation=saturation)
+    if audit_it:
+        audit.log(user, "colorize.request", photo, engine=engine, saturation=saturation)
     logger.info("event=colorize_queued job=%s photo=%s engine=%s", job.pk, photo.pk, engine)
     return job
 
@@ -98,7 +110,13 @@ def claim_next():
 
 
 def run_next():
-    """Worker job: colorize the next queued photo, if any. Returns the job or None."""
+    """Worker job: colorize the next queued photo, if any. Returns the job or None.
+
+    Batches first queue what fits of their photos (catalog/services/colorize_batches.py).
+    """
+    from catalog.services import colorize_batches
+
+    colorize_batches.feed()
     job = claim_next()
     if job is not None:
         run(job)

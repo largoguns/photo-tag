@@ -1,0 +1,7 @@
+{% load i18n catalog_tags %}
+<div class="sheet-handle" aria-hidden="true"></div>
+<div class="sheet-header">
+  <h2 id="batch-sheet-title">{% translate "Colorear en lote" %}</h2>
+  <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+</div>
+{% include "catalog/_colorize_batch_form.html" %}

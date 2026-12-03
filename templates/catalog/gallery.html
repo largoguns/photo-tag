@@ -83,6 +83,7 @@
   <button type="button" class="button text icon-only" data-selection="download" disabled aria-label="{% translate 'Descargar' %}" title="{% translate 'Descargar' %}">{% icon "download" %}</button>
   {% if user.is_catalog_admin %}
   <button type="button" class="button text icon-only" data-selection="tag" disabled data-batch-url="{% url 'batch_tag' %}" aria-label="{% translate 'Etiquetar' %}" title="{% translate 'Etiquetar' %}">{% icon "sell" %}</button>
+  <button type="button" class="button text icon-only" data-selection="colorize" disabled data-batch-url="{% url 'admin_colorize_batch_sheet' %}" aria-label="{% translate 'Colorear en lote' %}" title="{% translate 'Colorear en lote' %}">{% icon "palette" %}</button>
   {% endif %}
 </div>
 {% if user.is_catalog_admin %}

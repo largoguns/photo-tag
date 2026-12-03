@@ -5,7 +5,7 @@
   <p class="muted">{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %} {% include "catalog/_color_mode_badge.html" %}</p>
   <h2 class="facts-title">{% translate "Versión en color" %}</h2>
   <dl class="facts-list">
-    <div><dt>{% icon "tune" %}{% translate "Motor e intensidad" %}</dt><dd>{{ variant.engine }} · {{ variant.options.saturation|default:1 }}</dd></div>
+    <div><dt>{% icon "tune" %}{% translate "Motor e intensidad" %}</dt><dd>{{ colorize.engine_label }} · {{ variant.options.saturation|default:1 }}</dd></div>
     <div><dt>{% icon "history" %}{% translate "Generada" %}</dt><dd>{% if variant.created_by %}{{ variant.created_by }} · {% endif %}{{ variant.created_at|date:"SHORT_DATETIME_FORMAT" }}</dd></div>
   </dl>
   <div class="colorized-actions">
