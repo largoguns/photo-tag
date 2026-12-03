@@ -15,7 +15,7 @@
   </section>
   {% endif %}
   <dl class="facts-list">
-    <div><dt>{% icon "event" %}{% if photo_events|length > 1 %}{% translate "Eventos" %}{% else %}{% translate "Evento" %}{% endif %}</dt><dd>{% for event in photo_events %}<span class="facts-event"><a href="{% url 'event_type_detail' event.event_type_id %}">{{ event.event_type }}</a>{% if event.description.strip %} · <a href="{% url 'event_detail' event.event_type_id %}?d={{ event.description.strip|urlencode }}">{{ event.description }}</a>{% endif %}</span>{% endfor %}</dd></div>
+    <div><dt>{% icon "event" %}{% if photo_events|length > 1 %}{% translate "Eventos" %}{% else %}{% translate "Evento" %}{% endif %}</dt><dd>{% for event in photo_events %}<div class="facts-event"><a href="{% url 'event_type_detail' event.event_type_id %}">{{ event.event_type }}</a>{% if event.description.strip %} · <a href="{% url 'event_detail' event.event_type_id %}?d={{ event.description.strip|urlencode }}">{{ event.description }}</a>{% endif %}{% if event.protagonists %}<ul class="chips event-protagonists" aria-label="{% translate 'De quién es' %}">{% for person in event.protagonists %}<li>{% include "catalog/_protagonist_chip.html" %}</li>{% endfor %}</ul>{% endif %}</div>{% endfor %}</dd></div>
     <div><dt>{% icon "calendar_month" %}{% translate "Fecha" %}</dt><dd>{{ photo.date_label }}</dd></div>
     <div><dt>{% icon "map" %}{% translate "Ubicación" %}</dt><dd>{{ photo.location }}{% if photo.location.locality %} · {{ photo.location.locality }}{% endif %}</dd></div>
   </dl>

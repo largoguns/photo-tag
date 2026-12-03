@@ -188,6 +188,18 @@ class Renamed:
         return f"{base}?{urlencode({'d': self.description})}"
 
 
+def move_videos(event_type, description, new_type, new_description):
+    """The videos of an event follow it to its new name. Returns how many."""
+    from videos.models import VideoJob
+
+    return (
+        VideoJob.objects.filter(source_type=VideoJob.SourceType.EVENT, event_type=event_type)
+        .alias(description_key=Trim("event_description"))
+        .filter(description_key__iexact=description.strip())
+        .update(event_type=new_type, event_description=new_description)
+    )
+
+
 def rename(user, event_type, description, new_type, new_description, new_persons=None):
     """Give every photo of an event another type and description (docs/spec/events.md).
 
@@ -199,7 +211,6 @@ def rename(user, event_type, description, new_type, new_description, new_persons
     A type with protagonists takes them in `new_persons` and makes the name from them.
     """
     from catalog.services import event_people, voting
-    from videos.models import VideoJob
 
     if not user.is_catalog_admin:
         raise PermissionDenied
@@ -261,12 +272,7 @@ def rename(user, event_type, description, new_type, new_description, new_persons
             changed += 1
         except ValidationError:
             skipped += 1  # the same name, or another event of that type in the photo
-    moved = (
-        VideoJob.objects.filter(source_type=VideoJob.SourceType.EVENT, event_type=event_type)
-        .alias(description_key=Trim("event_description"))
-        .filter(description_key__iexact=description.strip())
-        .update(event_type=new_type, event_description=new_description)
-    )
+    moved = move_videos(event_type, description, new_type, new_description)
     audit.log(
         user,
         "event.rename",

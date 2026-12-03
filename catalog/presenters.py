@@ -17,6 +17,26 @@ def with_tally(proposals, user):
     ).select_related("person", "event_type", "author", "decided_by")
 
 
+def _protagonists(event, photo, vetoed):
+    """Events of persons (docs/spec/events.md): the chips of its protagonists (not the
+    vetoed ones), or «Sin enlazar a sus personas» with the persons its description
+    suggests, ready in the «Enlazar» form."""
+    from catalog.services import event_people
+
+    event.protagonists, event.unlinked = [], False
+    if not event.event_type.subjects:
+        return
+    if event.subjects:
+        event.protagonists = [p for p in event.subjects if p.pk not in vetoed]
+        avatars = person_avatars([p.pk for p in event.protagonists])
+        for person in event.protagonists:
+            person.avatar_id = avatars.get(person.pk)
+        return
+    event.unlinked = True
+    suggestion = event_people.suggest(event.event_type, event.description, [photo])
+    event.subjects = [p if p is not None and p.pk not in vetoed else None for p in suggestion]
+
+
 def photo_context(photo, user, selected_face=None):
     open_proposals = list(
         with_tally(
@@ -68,6 +88,7 @@ def photo_context(photo, user, selected_face=None):
         event.open_proposals = [p for p in event_proposals if p.target_event_id == event.pk]
         event.subjects = photo_events.persons_of(event)  # to fill «Cambiar»
         event.form_id = f"event-{event.pk}"
+        _protagonists(event, photo, vetoed)
     room = photo_events.has_room(photo, events)
     scene = {field: [] for field in photo_suggestions.FIELDS}
     if room or not (photo.date_value and photo.location_id):

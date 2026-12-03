@@ -256,6 +256,15 @@
                 </form>
               </div>
             </div>
+            {% if event.protagonists %}
+            <ul class="chips event-protagonists" aria-label="{% translate 'De quién es' %}">
+              {% for person in event.protagonists %}<li>{% include "catalog/_protagonist_chip.html" %}</li>{% endfor %}
+            </ul>
+            {% elif event.unlinked %}
+            <p class="event-unlinked">{% icon "link_off" %}<span>{% translate "Sin enlazar a sus personas" %}</span>
+              <button type="button" class="button small tonal" data-open-sheet="event-sheet-{{ event.pk }}" aria-haspopup="dialog">{% icon "link" %}<span>{% translate "Enlazar" %}</span></button>
+            </p>
+            {% endif %}
             <p class="muted photo-event-links">{% if event.description.strip %}<a href="{% url 'event_detail' event.event_type_id %}?d={{ event.description.strip|urlencode }}">{% translate "Ver el evento" %}</a> · {% endif %}<a href="{% url 'event_type_detail' event.event_type_id %}">{% blocktranslate with name=event.event_type %}Todo «{{ name }}»{% endblocktranslate %}</a></p>
             {% if event.open_proposals %}<ul class="proposals">{% for proposal in event.open_proposals %}{% include "catalog/_proposal.html" with face=None panel="event" %}{% endfor %}</ul>{% endif %}
           </li>

@@ -134,6 +134,14 @@ def plan(photo, action, event_type, description, ids, target=None, events=None):
     if same is not None:
         if ids and ids != person_ids(same):
             return Action.REPLACE, same
+        persons = persons_of(same)
+        if persons:
+            # Who is already linked, so the user knows why (docs/spec/events.md).
+            names = " y ".join(person.shown_name for person in persons)
+            raise EventExists(
+                _("La foto ya tiene «%(event)s», con %(names)s.")
+                % {"event": same.description or same.event_type, "names": names}
+            )
         raise EventExists(_("Ese evento ya está aceptado."))
     if not event_type.subjects:
         same_type = next((e for e in events if e.event_type_id == event_type.pk), None)
