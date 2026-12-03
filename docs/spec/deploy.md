@@ -42,6 +42,7 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `EMBEDDING_POLL_SECONDS` | worker | `60` |
 | `COLOR_GRAYSCALE_MAX_CHROMA` / `COLOR_MONO_MAX_HUE_SPREAD` | web, worker | `6` / `15` ([modo de color](colorize.md)) |
 | `COLOR_SEPIA_HUE_MIN` / `COLOR_SEPIA_HUE_MAX` | web, worker | `30` / `95` |
+| `COLORIZE_ENGINE` | web, worker | `zhang2016` ([coloreado](colorize.md)) |
 | `TZ` | todos | `Europe/Madrid` |
 | `PUID` / `PGID` | web, worker | `1000` / `100` (propietario de las carpetas del NAS) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | web, worker | — (vacías = sin notificaciones; ver [notificaciones push](notifications.md)) |

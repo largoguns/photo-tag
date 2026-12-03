@@ -74,7 +74,7 @@ Interfaz común `Colorizer` con una única operación: recibe la luminancia de l
 
 | Motor | Dependencias | Notas |
 |---|---|---|
-| `zhang2016` (**por defecto**) | OpenCV DNN (ya presente) | Modelo «Colorful Image Colorization» (Zhang, Isola y Efros, 2016) en formato Caffe: `colorization_deploy_v2.prototxt`, `colorization_release_v2.caffemodel` y `pts_in_hull.npy` (unos 130 MB). Colores naturales pero algo apagados. Unos segundos por foto en CPU |
+| `zhang2016` (**por defecto**) | OpenCV DNN (ya presente; ver 12) | Modelo «Colorful Image Colorization» (Zhang, Isola y Efros, 2016) en formato Caffe: `colorization_deploy_v2.prototxt`, `colorization_release_v2.caffemodel` y `pts_in_hull.npy` (unos 130 MB). Colores naturales pero algo apagados. Unos segundos por foto en CPU |
 | `ddcolor` (opcional) | `onnxruntime` | Variante pequeña de DDColor exportada a ONNX. Colores más vivos y realistas. Algo más lento |
 
 - El motor por defecto se configura con `COLORIZE_ENGINE`. Si un motor no está disponible (falta el modelo o la dependencia), no se ofrece en la interfaz.
@@ -201,4 +201,6 @@ El repositorio no tiene todavía algunas piezas que este documento presupone, y 
 - **Etiqueta** (4.1): va junto a «Foto N», en la fila de estado de la vista de edición y en los datos de la foto del modo vista. Si el modo es una corrección manual, la etiqueta lo indica al pasar por encima. `unknown` no muestra nada.
 - **Corrección manual** (2.4 y 4.3): un administrador la hace desde la vista de edición de la foto, con el botón «Modo de color» (junto a girar y recortar), que abre una hoja con «Automático» (y lo detectado), Color, Sepia, Monocromo tintado y Blanco y negro. «Automático» quita la corrección y vuelve al modo que dan las métricas guardadas con los umbrales actuales (o clasifica el fichero si la foto no tiene métricas). Cada cambio queda en la auditoría (`photo.color_mode`). Por eso `web` también lee las variables `COLOR_*`.
 - **Filtro «Coloreadas»** (4.2): el filtro «Modo de color» ofrece de momento color, sepia, blanco y negro y monocromo tintado (`?color=<modo>`). «Coloreadas» y el indicador de las miniaturas se añaden con las variantes (fase 5 del plan).
+- **Modelo `zhang2016`** (3.1 y 7): OpenCV 5, la versión del proyecto, ya no carga modelos Caffe, y el `.caffemodel` original (129 MB) no cabe en GitHub. Se usan los pesos de los autores (los de su versión PyTorch) convertidos a ONNX con pesos en float16 y cálculo en float32 (`models/colorization_zhang2016.onnx`, unos 65 MB), con la temperatura 2.606 que aplica el modelo Caffe. Su salida difiere del Caffe original en menos de 1 unidad de `a`/`b`. La conversión es reproducible con `scripts/agents/convert_zhang2016.py`; origen, licencia (BSD-2-Clause) y sha256 en `models/NOTICE.md`. Interfaz igual que la del Caffe: entrada `L − 50` de 224 × 224 y salida `ab` de 56 × 56.
+- **Servicio** (3.1 y 3.2): `scanner/services/colorize.py`. `COLORIZE_MODELS_DIR` (por defecto `models/`) indica dónde están los modelos; un motor sin su fichero no está disponible.
 - **Almacenamiento** (3.3 y 3.4): no hay almacenamiento federado ni `StoredObject`. Se concretará en la fase 4 del plan.
