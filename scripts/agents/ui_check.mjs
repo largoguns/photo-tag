@@ -506,6 +506,30 @@ async function unlinkedEventsFlows(page, variant, problems) {
   }
 }
 
+// Administración → Música (docs/spec/music-tags.md): status, tags, imported songs (with
+// «Cambiar etiquetas» open), the preview of an import and a tag's form.
+async function musicFlows(page, variant, problems) {
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-music-${name}.png`), fullPage: true });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `music-${name}`, issues });
+    };
+    await page.goto(`${base}/videos/admin/music/`, { waitUntil: "networkidle" });
+    await check("admin");
+    const tags = page.locator(".music-song-tags > summary").first();
+    if (await tags.count()) {
+      await tags.click();
+      await check("song-tags");
+    }
+    await page.goto(`${base}/videos/admin/music/import/preview/`, { waitUntil: "networkidle" });
+    await check("preview");
+    await page.goto(`${base}/videos/admin/music/tags/1/`, { waitUntil: "networkidle" });
+    await check("tag-form");
+  }
+}
+
 // Colour versions (docs/spec/colorize.md 4.1): the «Generar» sheet of a tinted photo, the
 // progress of a queued one, the colour view with its notice and panel, and the gallery mark.
 async function colorizeFlows(page, variant, problems) {
@@ -733,6 +757,7 @@ for (const variant of variants) {
   await cropCoversFlows(page, variant, problems);
   await multipleEventsFlows(page, variant, problems);
   await unlinkedEventsFlows(page, variant, problems);
+  await musicFlows(page, variant, problems);
   await colorizeFlows(page, variant, problems);
   await colorizeBatchFlows(page, variant, problems);
   await context.close();

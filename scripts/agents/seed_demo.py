@@ -268,6 +268,7 @@ def main():
     seed_covering_crop(demo)
     seed_several_events(maria, demo)
     seed_old_events()
+    seed_music()
     seed_backups(demo)
     print(
         f"Seeded {Photo.objects.count()} photos. Users: demo / maria / pablo / lucia, "
@@ -346,6 +347,71 @@ def seed_old_events():
     ):
         for photo in photos:
             PhotoEvent.objects.create(photo=photo, event_type=cumple, description=description)
+
+
+def seed_music():
+    """Administración → Música (docs/spec/music-tags.md): songs in every state and a preview
+    waiting for confirmation (no Navidrome nor Jamendo in the demo)."""
+    from videos.models import ImportedSong, MusicImport, MusicTag, MusicTagAssignment
+
+    tags = {tag.name: tag for tag in MusicTag.objects.all()}
+    by = "http://creativecommons.org/licenses/by-sa/3.0/"
+    rows = [
+        ("Amanecer en la playa", "Lumen Trío", 214, ImportedSong.Status.READY, ["Chill out"]),
+        (
+            "Feliz feliz en tu día",
+            "Coro Alegría",
+            168,
+            ImportedSong.Status.READY,
+            ["Alegre", "Festivo"],
+        ),
+        (
+            "Noche de paz (instrumental)",
+            "Campanas del Norte",
+            245,
+            ImportedSong.Status.WAITING,
+            ["Navidad"],
+        ),
+        (
+            "Un nombre de canción larguísimo para probar desbordes en la lista",
+            "Artista con nombre también muy largo",
+            301,
+            ImportedSong.Status.FAILED,
+            ["Emotivo"],
+        ),
+    ]
+    for index, (title, artist, seconds, status, names) in enumerate(rows):
+        song = ImportedSong.objects.create(
+            jamendo_id=str(900 + index),
+            navidrome_id=f"demo{index}" if status == ImportedSong.Status.READY else "",
+            title=title,
+            artist=artist,
+            duration=seconds,
+            license_url=by,
+            license_name="CC BY-SA 3.0",
+            path=f"Jamendo/{artist}/{artist} - {title} [{900 + index}].mp3",
+            size=seconds * 32_000,
+            status=status,
+            error="No apareció en Navidrome." if status == ImportedSong.Status.FAILED else "",
+        )
+        for name in names:
+            MusicTagAssignment.objects.create(song=song, tag=tags[name])
+    batch = MusicImport.objects.create()
+    for index, (title, name) in enumerate(
+        [("Sevillanas del alba", "Sevillanas"), ("Fiesta mayor", "Festivo")]
+    ):
+        song = ImportedSong.objects.create(
+            jamendo_id=str(950 + index),
+            batch=batch,
+            title=title,
+            artist="Grupo Rociero",
+            duration=190,
+            license_url=by,
+            license_name="CC BY-SA 3.0",
+            estimated_bytes=190 * 40_000,
+            page_url=f"https://www.jamendo.com/track/{950 + index}",
+        )
+        MusicTagAssignment.objects.create(song=song, tag=tags[name])
 
 
 def seed_backups(demo):
