@@ -53,6 +53,8 @@ EVENTS = {
     "photo.download": ("photos", _("Fotos descargadas")),
     "photo.batch_tag": ("catalog", _("Fotos etiquetadas en lote")),
     "event.rename": ("catalog", _("Evento renombrado")),
+    "event.link_protagonists": ("catalog", _("Protagonistas enlazados a un evento")),
+    "event.link_protagonists_skip": ("catalog", _("Evento sin protagonistas revisado")),
     "upload.create": ("scans", _("Subida")),
     "scan.request": ("scans", _("Escaneo pedido")),
     "scan.reviewed": ("scans", _("Escaneo revisado")),

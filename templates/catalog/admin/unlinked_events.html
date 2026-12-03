@@ -1,0 +1,86 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "Eventos sin protagonistas" %}{% endblock %}
+{% block content %}
+{% translate "Eventos sin protagonistas" as page_title %}{% translate "Volver a Administración" as back_label %}{% url 'admin_home' as back_url %}
+{% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
+<p class="muted">{% translate "Cumpleaños, bodas, bautizos y comuniones catalogados con la descripción escrita a mano, sin enlazar a sus personas. Al enlazarlos, sus fotos guardan quiénes son y el nombre del evento se forma con sus nombres. Se aplica a todas las fotos del evento que aún no los tienen; se reexportan y queda en la auditoría." %}</p>
+
+{% if suggested_events %}
+<form method="post" class="actions"
+      data-confirm="{% blocktranslate count counter=suggested_events with photos=suggested_photos %}¿Enlazar {{ counter }} evento con la persona sugerida? Se cambian {{ photos }} fotos.{% plural %}¿Enlazar {{ counter }} eventos con las personas sugeridas? Se cambian {{ photos }} fotos.{% endblocktranslate %}"
+      data-confirm-ok="{% translate 'Enlazar' %}">
+  {% csrf_token %}<input type="hidden" name="action" value="link_all">
+  <button type="submit" class="button primary">{% icon "link" %}<span>{% translate "Enlazar todos los sugeridos" %}</span></button>
+</form>
+{% endif %}
+
+{% if pending %}
+<ul class="unlinked-events">
+  <li class="unlinked-head" aria-hidden="true"><span>{% translate "Evento" %}</span><span>{% translate "Fotos" %}</span><span>{% translate "Sugerencia" %}</span><span></span></li>
+  {% for row in pending %}
+  <li class="unlinked-row">
+    <div class="unlinked-event">
+      <a href="{{ row.url }}"><strong>{{ row.description }}</strong></a>
+      <span class="muted">{{ row.event_type }}</span>
+    </div>
+    <div class="unlinked-photos muted">{% blocktranslate count counter=row.photo_count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</div>
+    <div class="unlinked-suggestion">{% if row.suggested %}{% for person in row.suggestion %}{% if not forloop.first %} {% translate "y" %} {% endif %}<a href="{% url 'person_detail' person.pk %}">{{ person.shown_name }}</a>{% endfor %}{% else %}<span class="muted">{% translate "Sin sugerencia" %}</span>{% endif %}</div>
+    <div class="unlinked-actions">
+      {% if row.suggested %}
+      <form method="post">
+        {% csrf_token %}<input type="hidden" name="action" value="link"><input type="hidden" name="event_type" value="{{ row.event_type.pk }}"><input type="hidden" name="d" value="{{ row.description }}">
+        {% for person in row.suggestion %}<input type="hidden" name="suggested" value="{{ person.pk }}">{% endfor %}
+        <button type="submit" class="button small tonal">{% icon "link" %}<span>{% translate "Enlazar" %}</span></button>
+      </form>
+      {% endif %}
+      <button type="button" class="button small" data-open-sheet="sheet-link" aria-haspopup="dialog"
+              data-link-type="{{ row.event_type.pk }}" data-link-subjects="{{ row.event_type.subjects }}" data-link-name="{{ row.event_type.name }}" data-link-description="{{ row.description }}">{% translate "Elegir personas" %}</button>
+      <form method="post">
+        {% csrf_token %}<input type="hidden" name="action" value="skip"><input type="hidden" name="event_type" value="{{ row.event_type.pk }}"><input type="hidden" name="d" value="{{ row.description }}">
+        <button type="submit" class="button small text">{% translate "Dejar así" %}</button>
+      </form>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">{% translate "No queda ninguno: todos los eventos de personas tienen a sus protagonistas enlazados o están revisados." %}</p>
+{% endif %}
+
+{% if reviewed %}
+<h2>{% translate "Revisados" %}</h2>
+<p class="muted">{% translate "Se dejaron así porque nadie sabe quién es. No cuentan como pendientes." %}</p>
+<ul class="list">
+  {% for row in reviewed %}
+  <li class="list-item">
+    <div class="list-main"><a href="{{ row.url }}"><strong>{{ row.description }}</strong></a>
+      <div class="meta muted">{{ row.event_type }} · {% blocktranslate count counter=row.photo_count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</div></div>
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="action" value="unskip"><input type="hidden" name="event_type" value="{{ row.event_type.pk }}"><input type="hidden" name="d" value="{{ row.description }}">
+      <button type="submit" class="button small text">{% translate "Deshacer" %}</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+{{ people_json|json_script:"people-data" }}
+{% include "catalog/_combobox_texts.html" %}
+<dialog class="sheet" id="sheet-link" aria-labelledby="sheet-link-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="sheet-link-title" data-link-title>{% translate "Elegir personas" %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <div class="sheet-body sheet-form stack">
+    <form method="post" class="stack" data-link-form>
+      {% csrf_token %}<input type="hidden" name="action" value="link"><input type="hidden" name="d" value="">
+      {# Filled from the row by app.js; the select drives the protagonist fields (syncEventForm). #}
+      <select name="event_type" data-event-type hidden aria-hidden="true"><option value=""></option></select>
+      {% include "catalog/_event_subjects.html" with id="link" subjects=None %}
+      <p class="helptext">{% translate "Se enlaza en todas las fotos de este evento que aún no tienen protagonistas." %}</p>
+      <div class="actions"><button type="submit" class="button primary">{% translate "Enlazar" %}</button></div>
+    </form>
+  </div>
+</dialog>
+{% endblock %}

@@ -128,4 +128,5 @@ urlpatterns = [
     ),
     path("admin/merge/", admin_views.merge, name="admin_merge"),
     path("admin/honorifics/", admin_views.honorifics, name="admin_honorifics"),
+    path("admin/unlinked-events/", admin_views.unlinked_events, name="admin_unlinked_events"),
 ]

@@ -13,10 +13,10 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required
 from accounts.services import audit, audit_catalog
-from catalog import colorize_admin_views
+from catalog import colorize_admin_views, presenters
 from catalog.forms import EventTypeForm, MergePersonsForm, ThresholdsForm
-from catalog.models import CatalogSettings, EventType, Location, Photo, Scan
-from catalog.services import catalog_review, geo, person_details
+from catalog.models import CatalogSettings, EventType, Location, Person, Photo, Scan
+from catalog.services import catalog_review, event_people, geo, person_details
 from catalog.services import locations as location_service
 from catalog.services.persons import merge_persons
 from exporter.services import remote_backup
@@ -53,6 +53,69 @@ def honorifics(request):
     )
 
 
+@admin_required
+def unlinked_events(request):
+    """«Eventos sin protagonistas» (docs/spec/events.md): old free-text events of persons
+    to link to their protagonists, one by one or all the suggested ones at once."""
+    if request.method == "POST":
+        return _unlinked_event_action(request)
+    pending, reviewed = event_people.unlinked_events()
+    suggested = [row for row in pending if row.suggested]
+    return render(
+        request,
+        "catalog/admin/unlinked_events.html",
+        {
+            "pending": pending,
+            "reviewed": reviewed,
+            "suggested_events": len(suggested),
+            "suggested_photos": sum(row.photo_count for row in suggested),
+            "people_json": presenters.people_json(user=request.user),
+        },
+    )
+
+
+def _unlinked_event_action(request):
+    action = request.POST.get("action", "")
+    if action == "link_all":
+        count, photos = event_people.link_all_suggested(request.user)
+        messages.success(
+            request,
+            ngettext(
+                "%(count)s evento enlazado (%(photos)s fotos).",
+                "%(count)s eventos enlazados (%(photos)s fotos).",
+                count,
+            )
+            % {"count": count, "photos": photos},
+        )
+        return redirect("admin_unlinked_events")
+    event_type = get_object_or_404(EventType, pk=request.POST.get("event_type", "0") or 0)
+    description = request.POST.get("d", "")
+    try:
+        if action in ("skip", "unskip"):
+            event_people.skip(request.user, event_type, description, undo=action == "unskip")
+        elif action == "link":
+            persons = event_people.from_form(request.POST, event_type, request.user)
+            if not persons:  # «Enlazar» with the suggestion
+                ids = [pk for pk in request.POST.getlist("suggested") if pk.isdigit()]
+                found = Person.objects.in_bulk(ids)
+                persons = [found[int(pk)] for pk in ids if int(pk) in found]
+            linked = event_people.link(request.user, event_type, description, persons)
+            messages.success(
+                request,
+                ngettext(
+                    "«%(event)s»: %(count)s foto enlazada.",
+                    "«%(event)s»: %(count)s fotos enlazadas.",
+                    linked,
+                )
+                % {"event": description, "count": linked},
+            )
+        else:
+            raise ValidationError(_("Acción no válida."))
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    return redirect("admin_unlinked_events")
+
+
 def _videos_suspended():
     from videos.services import auto
 
@@ -71,6 +134,7 @@ def admin_home(request):
                 is_provisional=True, merged_into__isnull=True
             ).count(),
             "honorifics_in_names": len(person_details.honorifics_in_names()),
+            "unlinked_events": event_people.unlinked_count(),
             "locations_unplaced": geo.unplaced_count(),
             "settings": CatalogSettings.load(),
             "recent_audit": audit_catalog.recent(15),

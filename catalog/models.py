@@ -468,6 +468,28 @@ class PhotoEventPerson(models.Model):
         return f"{self.photo_event_id} · {self.person}"
 
 
+class EventLinkSkip(models.Model):
+    """«Dejar así» in «Eventos sin protagonistas»: an old free-text event an administrator
+    reviewed and left without protagonists («Cumpleaños de la abuela»: nobody knows who)."""
+
+    event_type = models.ForeignKey(EventType, on_delete=models.CASCADE, related_name="+")
+    description_key = models.CharField(max_length=255)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["event_type", "description_key"], name="unique_event_link_skip"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.event_type} — {self.description_key}"
+
+
 class LocationQuerySet(models.QuerySet):
     def enabled(self):
         return self.filter(active=True, is_provisional=False, merged_into__isnull=True)
