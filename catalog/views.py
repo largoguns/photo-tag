@@ -670,10 +670,13 @@ def set_color_mode(request, pk):
 
 @require_POST
 def rotate_photo(request, pk):
-    from scanner.services.rotation import request_rotation
+    from scanner.services.rotation import DIRECTION_DEGREES, request_rotation
 
     photo = get_object_or_404(Photo, pk=pk)
-    request_rotation(request.user, photo)
+    direction = request.POST.get("direction") or "right"
+    if direction not in DIRECTION_DEGREES:
+        return HttpResponseBadRequest()
+    request_rotation(request.user, photo, direction)
     return _after_action(request, photo)
 
 

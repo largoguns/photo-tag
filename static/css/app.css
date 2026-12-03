@@ -486,6 +486,7 @@ button.option { width: 100%; border: 0; background: none; font: inherit; text-al
 .photo-frame.rotating .face-box { display: none; }
 .status-actions { display: flex; gap: .25rem; margin-left: auto; }
 .status-actions form { margin: 0; }
+.status-actions .rotate-actions { display: flex; gap: .25rem; }
 .button.ready { background: var(--md-primary); color: var(--md-on-primary); } /* share sheet ready: tap again */
 .message .icon { vertical-align: -.2em; }
 .draw-rect { position: absolute; border: 2px dashed #8ab4ff; background: rgb(138 180 255 / .2); pointer-events: none; }

@@ -18,13 +18,20 @@ from scanner.services.orientation import rotate, rotate_box
 logger = logging.getLogger("scanner")
 
 
-def request_rotation(user, photo, degrees=90):
-    """Queue a clockwise rotation (accumulates with pending clicks)."""
+DIRECTION_DEGREES = {"right": 90, "left": 270}
+
+
+def request_rotation(user, photo, direction="right"):
+    """Queue a quarter turn (accumulates with pending clicks).
+
+    Rotations are stored clockwise, so turning left adds 270 degrees.
+    """
+    degrees = DIRECTION_DEGREES[direction]
     with transaction.atomic():
         photo = Photo.objects.select_for_update().get(pk=photo.pk)
         photo.pending_rotation = (photo.pending_rotation + degrees) % 360
         photo.save(update_fields=["pending_rotation"])
-    audit.log(user, "photo.rotate", photo, degrees=degrees)
+    audit.log(user, "photo.rotate", photo, degrees=degrees, direction=direction)
     return photo
 
 

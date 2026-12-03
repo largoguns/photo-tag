@@ -4,7 +4,7 @@
     {% if request.htmx_partial %}{% include "_messages.html" %}{% endif %}
     {% if photo.pending_rotation %}
     {# The worker applies the rotation in a few seconds; meanwhile preview it and poll. #}
-    <p class="message" role="status">{% icon "rotate_right" %} {% translate "Aplicando el giro…" %}</p>
+    <p class="message" role="status">{% if photo.pending_rotation == 270 %}{% icon "rotate_left" %}{% else %}{% icon "rotate_right" %}{% endif %} {% translate "Aplicando el giro…" %}</p>
     {% endif %}
     {% if photo.pending_crop %}
     <p class="message" role="status">{% icon "crop" %} {% translate "Aplicando el recorte…" %}</p>
@@ -24,7 +24,7 @@
     </p>
     {% endif %}
     <div class="photo-frame{% if photo.pending_rotation %} rotating{% endif %}" id="photo-frame"
-         style="aspect-ratio: {{ photo.width }} / {{ photo.height }};{% if photo.pending_rotation %} --pending: {{ photo.pending_rotation }}deg; --fit: {{ photo|rotation_fit }};{% endif %}"
+         style="aspect-ratio: {{ photo.width }} / {{ photo.height }};{% if photo.pending_rotation %} --pending: {% if photo.pending_rotation == 270 %}-90{% else %}{{ photo.pending_rotation }}{% endif %}deg; --fit: {{ photo|rotation_fit }};{% endif %}"
          data-width="{{ photo.width }}" data-height="{{ photo.height }}"
          data-full-url="{{ stage.full }}"
          title="{% translate 'Toca la foto para verla a pantalla completa' %}"
@@ -134,9 +134,10 @@
         <button type="button" class="button text icon-only" data-share-photos="{{ photo.pk }}"
                 data-download-url="{% url 'download_photos' %}?ids={{ photo.pk }}" data-log-url="{% url 'log_share' %}" data-ready-text="{% translate 'Compartir ahora' %}"
                 aria-label="{% translate 'Compartir o descargar la foto' %}" title="{% translate 'Compartir o descargar la foto' %}">{% icon "share" %}</button>
-        <form method="post" action="{% url 'rotate_photo' photo.pk %}" hx-post="{% url 'rotate_photo' photo.pk %}">
+        <form method="post" action="{% url 'rotate_photo' photo.pk %}" hx-post="{% url 'rotate_photo' photo.pk %}" class="rotate-actions">
           {% csrf_token %}
-          <button type="submit" class="button text icon-only" aria-label="{% translate 'Girar 90° a la derecha' %}" title="{% translate 'Girar 90° a la derecha' %}">{% icon "rotate_right" %}</button>
+          <button type="submit" name="direction" value="left" class="button text icon-only" aria-label="{% translate 'Girar 90° a la izquierda' %}" title="{% translate 'Girar 90° a la izquierda' %}">{% icon "rotate_left" %}</button>
+          <button type="submit" name="direction" value="right" class="button text icon-only" aria-label="{% translate 'Girar 90° a la derecha' %}" title="{% translate 'Girar 90° a la derecha' %}">{% icon "rotate_right" %}</button>
         </form>
         {% if user.is_catalog_admin %}<a class="button text icon-only" href="{% url 'crop_photo' photo.pk %}" aria-label="{% translate 'Recortar' %}" title="{% translate 'Recortar' %}">{% icon "crop" %}</a>{% endif %}
         {% if user.is_catalog_admin %}<button type="button" class="button text icon-only" data-open-sheet="color-mode-sheet" aria-haspopup="dialog" aria-label="{% translate 'Modo de color' %}" title="{% translate 'Modo de color' %}">{% icon "palette" %}</button>{% endif %}

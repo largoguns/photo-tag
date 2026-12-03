@@ -284,11 +284,20 @@ def _load_targets(entries):
     return targets
 
 
+# Detail values stored as codes, shown in words: (key, value): label
+DETAIL_VALUES = {
+    ("direction", "left"): _("a la izquierda"),
+    ("direction", "right"): _("a la derecha"),
+}
+
+
 def _details(values):
     rows = []
     for key, value in (values or {}).items():
         if isinstance(value, list) and len(value) > 12:
             value = ", ".join(map(str, value[:12])) + " …"
+        elif isinstance(value, str):
+            value = DETAIL_VALUES.get((key, value), value)
         rows.append((key, value))
     return rows
 
