@@ -267,6 +267,7 @@ def main():
     seed_theme_videos(rosa)
     seed_covering_crop(demo)
     seed_several_events(maria, demo)
+    seed_old_events()
     seed_backups(demo)
     print(
         f"Seeded {Photo.objects.count()} photos. Users: demo / maria / pablo / lucia, "
@@ -326,6 +327,25 @@ def seed_several_events(maria, demo):
         event_type=vacaciones,
         value={"description": "Vacaciones en Benidorm"},
     )
+
+
+def seed_old_events():
+    """Birthdays catalogued before events had protagonists (docs/spec/events.md): one the
+    family recognises («la Tita Pepa»), one with two Marías and one nobody can tell."""
+    from catalog.services import photo_events
+
+    cumple = EventType.objects.get(name="Cumpleaños")
+    Person.objects.create(display_name="Pepa", honorific="Tita")
+    for _ in range(2):
+        Person.objects.create(display_name="María")
+    free = [p for p in Photo.objects.visible().order_by("pk") if not photo_events.events_of(p)]
+    for photos, description in (
+        (free[:2], "Cumpleaños de la Tita Pepa"),
+        (free[2:3], "Cumpleaños de María"),
+        (free[3:4], "Cumpleaños de la abuela"),
+    ):
+        for photo in photos:
+            PhotoEvent.objects.create(photo=photo, event_type=cumple, description=description)
 
 
 def seed_backups(demo):

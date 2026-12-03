@@ -463,6 +463,49 @@ async function multipleEventsFlows(page, variant, problems) {
   }
 }
 
+// Old events without protagonists (docs/spec/events.md): «Sin enlazar a sus personas» with
+// «Enlazar» in the photo panel, and «Eventos sin protagonistas» in Administration with
+// its shared «Elegir personas» sheet.
+async function unlinkedEventsFlows(page, variant, problems) {
+  const found = await page.evaluate(async () => {
+    for (let pk = 1; pk <= 80; pk++) {
+      const response = await fetch(`/photos/${pk}/?edit=1`);
+      if (response.ok && (await response.text()).includes('class="event-unlinked"')) return `/photos/${pk}/`;
+    }
+    return null;
+  });
+  if (!found) problems.push({ variant: variant.name, url: "unlinked", issues: ["no old event without protagonists in the demo"] });
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-unlinked-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `unlinked-${name}`, issues });
+    };
+    if (found) {
+      await page.goto(`${base}${found}?edit=1&panel=event`, { waitUntil: "networkidle" });
+      await page.locator(".event-unlinked").first().scrollIntoViewIfNeeded();
+      await check("panel");
+      await page.locator(".event-unlinked [data-open-sheet]").first().click();
+      await page.waitForTimeout(250);
+      await check("link-sheet");
+      await page.locator("dialog[open] form[method=dialog] button").click();
+    }
+    await page.goto(`${base}/admin/unlinked-events/`, { waitUntil: "networkidle" });
+    await check("admin");
+    const choose = page.locator("[data-link-type]").first();
+    if (await choose.count()) {
+      await choose.click();
+      await page.waitForTimeout(250);
+      if (!(await page.locator("#sheet-link [data-event-subject='1']").isVisible())) {
+        problems.push({ variant: variant.name, width, url: "unlinked-admin-sheet", issues: ["no person field in «Elegir personas»"] });
+      }
+      await check("admin-sheet");
+      await page.locator("dialog[open] form[method=dialog] button").click();
+    }
+  }
+}
+
 // Colour versions (docs/spec/colorize.md 4.1): the «Generar» sheet of a tinted photo, the
 // progress of a queued one, the colour view with its notice and panel, and the gallery mark.
 async function colorizeFlows(page, variant, problems) {
@@ -552,6 +595,8 @@ const problems = [];
 for (const variant of variants) {
   const context = await browser.newContext({ colorScheme: variant.scheme, locale: variant.locale, extraHTTPHeaders: { "Accept-Language": variant.locale } });
   const page = await context.newPage();
+  // A script error stops the page's behaviour without changing how it looks: report it.
+  page.on("pageerror", (error) => problems.push({ variant: variant.name, url: page.url(), issues: [`JS error: ${error.message} ${(error.stack || "").split("\n")[1] || ""}`] }));
   await page.goto(`${base}/accounts/login/`);
   await page.fill("#id_username", user);
   await page.fill("#id_password", password);
@@ -687,6 +732,7 @@ for (const variant of variants) {
   await cropFlows(page, variant, problems);
   await cropCoversFlows(page, variant, problems);
   await multipleEventsFlows(page, variant, problems);
+  await unlinkedEventsFlows(page, variant, problems);
   await colorizeFlows(page, variant, problems);
   await colorizeBatchFlows(page, variant, problems);
   await context.close();
