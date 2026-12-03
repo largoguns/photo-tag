@@ -3,7 +3,7 @@
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
-from django.utils.translation import gettext
+from django.utils.translation import get_language, gettext
 from django.utils.translation import gettext_lazy as _
 
 
@@ -162,3 +162,177 @@ class VideoSettings(models.Model):
             VideoJob.SourceType.EVENT: self.auto_event,
             VideoJob.SourceType.EVENT_TYPE: self.auto_event_type,
         }.get(source_type, False)
+
+
+# ---------------------------------------------------------------------------
+# Tagged music (docs/spec/music-tags.md)
+# ---------------------------------------------------------------------------
+
+
+class MusicTag(models.Model):
+    """A music tag: its Navidrome playlist is «<NAVIDROME_PLAYLIST> – <name>». The Jamendo
+    importer fills it from `jamendo_tags` (and `jamendo_search`)."""
+
+    name = models.CharField(_("nombre"), max_length=60, unique=True)
+    name_en = models.CharField(_("nombre en inglés"), max_length=60, blank=True)
+    jamendo_tags = models.JSONField(_("etiquetas de Jamendo"), default=list, blank=True)
+    jamendo_search = models.CharField(_("búsqueda en Jamendo"), max_length=100, blank=True)
+    instrumental_only = models.BooleanField(_("solo instrumentales"), default=False)
+    target = models.PositiveSmallIntegerField(_("canciones objetivo"), default=40)
+    order = models.PositiveSmallIntegerField(_("orden"), default=0)
+    active = models.BooleanField(_("activa"), default=True)
+    # Where «Buscar más» goes on: {query key: next offset}.
+    jamendo_offsets = models.JSONField(default=dict, blank=True, editable=False)
+    navidrome_playlist_id = models.CharField(max_length=64, blank=True, editable=False)
+
+    class Meta:
+        ordering = ["order", "name"]
+
+    def __str__(self):
+        if self.name_en and (get_language() or "").startswith("en"):
+            return self.name_en
+        return self.name
+
+
+class EventTypeMusicTag(models.Model):
+    """The music tags of an event type, by preference (Navidad → Navidad; Feria →
+    Sevillanas, Festivo)."""
+
+    event_type = models.ForeignKey(
+        "catalog.EventType", on_delete=models.CASCADE, related_name="music_links"
+    )
+    tag = models.ForeignKey(MusicTag, on_delete=models.CASCADE, related_name="event_links")
+    position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["event_type", "position", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["event_type", "tag"], name="unique_event_music_tag")
+        ]
+
+    def __str__(self):
+        return f"{self.event_type_id} → {self.tag}"
+
+
+class MusicImport(models.Model):
+    """A batch of songs chosen in the preview and downloaded by the worker."""
+
+    class Status(models.TextChoices):
+        PREVIEW = "preview", _("Vista previa")
+        QUEUED = "queued", _("En cola")
+        RUNNING = "running", _("Descargando")
+        PAUSED = "paused", _("En pausa")
+        DONE = "done", _("Terminada")
+        CANCELLED = "cancelled", _("Descartada")
+
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.PREVIEW, db_index=True
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    message = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.get_status_display()} {self.pk}"
+
+    @property
+    def active(self):
+        return self.status in (self.Status.QUEUED, self.Status.RUNNING, self.Status.PAUSED)
+
+
+class ImportedSong(models.Model):
+    """A song PhotoTag put in the music folder: from Jamendo or from a tag folder."""
+
+    class Source(models.TextChoices):
+        JAMENDO = "jamendo", "Jamendo"
+        FOLDER = "folder", _("Carpeta de etiqueta")
+
+    class Status(models.TextChoices):
+        CANDIDATE = "candidate", _("Candidata")
+        DOWNLOADING = "downloading", _("Por descargar")
+        WAITING = "waiting_navidrome", _("Esperando a Navidrome")
+        READY = "ready", _("Lista")
+        FAILED = "failed", _("Con error")
+        REJECTED = "rejected", _("Eliminada")
+
+    source = models.CharField(max_length=10, choices=Source.choices, default=Source.JAMENDO)
+    jamendo_id = models.CharField(max_length=32, null=True, blank=True, unique=True)
+    navidrome_id = models.CharField(max_length=64, blank=True, db_index=True)
+    batch = models.ForeignKey(
+        MusicImport, null=True, blank=True, on_delete=models.SET_NULL, related_name="songs"
+    )
+    title = models.CharField(max_length=255, blank=True)
+    artist = models.CharField(max_length=255, blank=True)
+    album = models.CharField(max_length=255, blank=True)
+    year = models.PositiveSmallIntegerField(null=True, blank=True)
+    duration = models.FloatField(default=0)
+    license_url = models.URLField(max_length=255, blank=True)
+    license_name = models.CharField(max_length=40, blank=True)  # «CC BY-SA 4.0»
+    source_tags = models.JSONField(default=list, blank=True)  # Jamendo's, lower case
+    download_url = models.URLField(max_length=500, blank=True)
+    audio_url = models.URLField(max_length=500, blank=True)  # Jamendo's stream (preview)
+    page_url = models.URLField(max_length=500, blank=True)  # the song on Jamendo
+    estimated_bytes = models.PositiveBigIntegerField(default=0)
+    path = models.CharField(max_length=500, blank=True)  # relative to MUSIC_DIR
+    size = models.PositiveBigIntegerField(default=0)
+    tags = models.ManyToManyField(
+        MusicTag, through="MusicTagAssignment", related_name="songs", blank=True
+    )
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.CANDIDATE, db_index=True
+    )
+    error = models.TextField(blank=True)
+    file_to_delete = models.BooleanField(default=False)  # «Eliminar»: the worker deletes it
+    in_general = models.BooleanField(default=False)  # added to the general playlist
+    in_shareable = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+    waiting_since = models.DateTimeField(null=True, blank=True)
+    next_try_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["artist", "title", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["path"], condition=~models.Q(path=""), name="unique_music_path"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.artist} — {self.title}" if self.artist else self.title
+
+    @property
+    def is_nc(self):
+        return "-nc" in self.license_url.lower() or "by-nc" in self.license_name.lower()
+
+
+class MusicTagAssignment(models.Model):
+    """A song in a tag (its playlist). PhotoTag only adds to playlists on its own: a song it
+    added that is no longer there was removed by hand and is never added again."""
+
+    class Origin(models.TextChoices):
+        AUTO = "auto", _("Automática")
+        MANUAL = "manual", _("A mano")
+
+    song = models.ForeignKey(ImportedSong, on_delete=models.CASCADE, related_name="assignments")
+    tag = models.ForeignKey(MusicTag, on_delete=models.CASCADE, related_name="assignments")
+    origin = models.CharField(max_length=10, choices=Origin.choices, default=Origin.AUTO)
+    created_at = models.DateTimeField(default=timezone.now)
+    added_at = models.DateTimeField(null=True, blank=True)  # put in the playlist
+    removed_by_hand = models.BooleanField(default=False)
+    remove_pending = models.BooleanField(default=False)  # «Cambiar etiquetas»: take it out
+
+    class Meta:
+        ordering = ["tag__order", "tag__name"]
+        constraints = [
+            models.UniqueConstraint(fields=["song", "tag"], name="unique_song_music_tag")
+        ]
+
+    def __str__(self):
+        return f"{self.song} → {self.tag}"

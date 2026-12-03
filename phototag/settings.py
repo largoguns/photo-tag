@@ -309,6 +309,18 @@ NAVIDROME_PLAYLIST_SHAREABLE = env("NAVIDROME_PLAYLIST_SHAREABLE", "")
 NAVIDROME_TIMEOUT_SECONDS = 10
 NAVIDROME_CACHE_SECONDS = 600
 NAVIDROME_MAX_SONG_MB = int(env("NAVIDROME_MAX_SONG_MB", "200"))
+# Tagged music for the videos (docs/spec/music-tags.md): Jamendo importer and tag folders.
+# The web searches Jamendo for the preview; the worker downloads to MUSIC_DIR.
+JAMENDO_CLIENT_ID = env("JAMENDO_CLIENT_ID", "").strip()
+JAMENDO_API_URL = "https://api.jamendo.com/v3.0"
+JAMENDO_TIMEOUT_SECONDS = 20
+MUSIC_DIR = DATA_DIR / "music"
+MUSIC_IMPORT_MAX_BYTES = int(env("MUSIC_IMPORT_MAX_BYTES", str(5 * 1024**3)))
+MUSIC_IMPORT_LICENSES = env_list("MUSIC_IMPORT_LICENSES", "cc0,by,by-sa,by-nc,by-nc-sa")
+MUSIC_IMPORT_DELAY_SECONDS = float(env("MUSIC_IMPORT_DELAY_SECONDS", "2"))
+MUSIC_LINK_POLL_MINUTES = 15
+NAVIDROME_SCAN_WAIT_HOURS = int(env("NAVIDROME_SCAN_WAIT_HOURS", "24"))
+VIDEO_PERSON_MUSIC_TAGS = env_list("VIDEO_PERSON_MUSIC_TAGS", "Emotivo")
 # Roboto from the Debian package fonts-roboto; Pillow's default font is used if missing.
 VIDEO_FONT_PATH = Path(
     env("VIDEO_FONT_PATH", "/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF/Roboto-Regular.ttf")

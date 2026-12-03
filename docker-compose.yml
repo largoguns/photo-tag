@@ -33,6 +33,11 @@ x-app: &app
     NAVIDROME_PASSWORD: ${NAVIDROME_PASSWORD:-}
     NAVIDROME_PLAYLIST: ${NAVIDROME_PLAYLIST:-PhotoTag}
     NAVIDROME_PLAYLIST_SHAREABLE: ${NAVIDROME_PLAYLIST_SHAREABLE:-}
+    # Music importer from Jamendo (docs/spec/music-tags.md). Empty = no importer. Secret.
+    JAMENDO_CLIENT_ID: ${JAMENDO_CLIENT_ID:-}
+    MUSIC_IMPORT_MAX_BYTES: ${MUSIC_IMPORT_MAX_BYTES:-5368709120}
+    MUSIC_IMPORT_LICENSES: ${MUSIC_IMPORT_LICENSES:-cc0,by,by-sa,by-nc,by-nc-sa}
+    VIDEO_PERSON_MUSIC_TAGS: ${VIDEO_PERSON_MUSIC_TAGS:-Emotivo}
     # Automatic videos at night (docs/spec/videos.md, 9), within their own space limit.
     VIDEO_AUTO_ENABLED: ${VIDEO_AUTO_ENABLED:-true}
     VIDEO_AUTO_WINDOW: ${VIDEO_AUTO_WINDOW:-02:00-06:00}
@@ -122,12 +127,17 @@ services:
       RCLONE_CONFIG_GDRIVE_TYPE: ${RCLONE_CONFIG_GDRIVE_TYPE:-}
       RCLONE_CONFIG_GDRIVE_SCOPE: ${RCLONE_CONFIG_GDRIVE_SCOPE:-}
       RCLONE_CONFIG_GDRIVE_TOKEN: ${RCLONE_CONFIG_GDRIVE_TOKEN:-}
+      MUSIC_IMPORT_DELAY_SECONDS: ${MUSIC_IMPORT_DELAY_SECONDS:-2}
+      NAVIDROME_SCAN_WAIT_HOURS: ${NAVIDROME_SCAN_WAIT_HOURS:-24}
     volumes:
       - ${HOST_SCANS_DIR:?HOST_SCANS_DIR is required}:/data/scans
       - ${HOST_PHOTOS_DIR}:/data/photos
       - ${HOST_EXPORT_DIR:?HOST_EXPORT_DIR is required}:/data/export
       - ${HOST_BACKUPS_DIR:?HOST_BACKUPS_DIR is required}:/data/backups
       - ${HOST_VIDEOS_DIR}:/data/videos
+      # Music for the videos, shared with Navidrome (docs/spec/music-tags.md). Without
+      # HOST_MUSIC_DIR, a Docker volume Navidrome does not see (the importer is pointless).
+      - ${HOST_MUSIC_DIR:-phototag-music}:/data/music
     depends_on:
       db:
         condition: service_healthy
@@ -185,3 +195,4 @@ networks:
 volumes:
   pgdata:
   tailscale-state:
+  phototag-music:

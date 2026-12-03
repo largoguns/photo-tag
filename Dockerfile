@@ -37,7 +37,7 @@ WORKDIR /app
 COPY --chown=phototag:phototag . .
 
 RUN mkdir -p /data/scans/inbox /data/scans/processed /data/photos/thumbs /data/export /data/backups \
-        /data/videos \
+        /data/videos /data/music \
     && chown -R phototag:phototag /data \
     && chmod +x docker/entrypoint.sh \
     && DJANGO_SECRET_KEY=build-only python manage.py collectstatic --noinput \

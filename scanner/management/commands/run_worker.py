@@ -14,6 +14,7 @@ from notifications.services import digest
 from scanner.management.commands.process_scans import watch_inbox
 from scanner.services import deletion, embeddings, recrop, rotation, scanning, scene
 from videos.services import auto as video_auto
+from videos.services import music_import
 from videos.services import queue as video_queue
 
 logger = logging.getLogger("worker")
@@ -154,6 +155,30 @@ def build_scheduler():
         "interval",
         seconds=settings.VIDEO_AUTO_POLL_SECONDS,
         id="video_auto",
+        **common,
+    )
+    # Tagged music (docs/spec/music-tags.md): imported songs one at a time, linking with
+    # Navidrome every 15 minutes and the tag folders each night.
+    scheduler.add_job(
+        job(music_import.download_next),
+        "interval",
+        seconds=5,
+        id="music_downloads",
+        **common,
+    )
+    scheduler.add_job(
+        job(music_import.run_link_job),
+        "interval",
+        minutes=settings.MUSIC_LINK_POLL_MINUTES,
+        id="music_link",
+        **common,
+    )
+    scheduler.add_job(
+        job(music_import.run_nightly),
+        "cron",
+        hour=4,
+        minute=30,
+        id="music_folders",
         **common,
     )
     # Colorized versions: one at a time (max_instances=1), beside a video job if any.

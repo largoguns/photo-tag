@@ -1,4 +1,7 @@
-"""Read-only Subsonic (OpenSubsonic) client for Navidrome (docs/spec/videos.md, 10.1).
+"""Subsonic (OpenSubsonic) client for Navidrome (docs/spec/videos.md, 10.1).
+
+It reads the library and, for the tagged music (docs/spec/music-tags.md), manages
+PhotoTag's own playlists: any Subsonic user may create and change the playlists it owns.
 
 Token authentication on every request: u, s (a fresh random salt), t = md5(password +
 salt), v, c=phototag and f=json. Signed URLs carry the token, so they are never logged
@@ -88,7 +91,8 @@ class Client:
         }
 
     def _url(self, endpoint, **params):
-        query = urllib.parse.urlencode({**self.auth_params(), **params})
+        # Lists repeat the parameter (songIdToAdd=1&songIdToAdd=2).
+        query = urllib.parse.urlencode({**self.auth_params(), **params}, doseq=True)
         return f"{self.url}/rest/{endpoint}.view?{query}"
 
     def _open(self, endpoint, **params):
@@ -131,6 +135,42 @@ class Client:
         body = self._get("getPlaylist", id=playlist_id)
         entries = (body.get("playlist") or {}).get("entry") or []
         return [Song.from_json(entry) for entry in entries if entry.get("id")]
+
+    # --- Playlists of PhotoTag's user (tagged music) ------------------------------------
+
+    def create_playlist(self, name, song_ids=()):
+        """Create a playlist and return its id."""
+        body = self._get("createPlaylist", name=name, songId=list(song_ids))
+        playlist = body.get("playlist") or {}
+        if playlist.get("id"):
+            return str(playlist["id"])
+        # Subsonic 1.16 servers may answer without the playlist: look it up by name.
+        for item in self.playlists():
+            if item.get("name") == name:
+                return str(item["id"])
+        raise SubsonicError("createPlaylist: the playlist was not created")
+
+    def update_playlist(self, playlist_id, name=None, public=None, add=(), remove_indexes=()):
+        params = {"playlistId": playlist_id}
+        if name is not None:
+            params["name"] = name
+        if public is not None:
+            params["public"] = "true" if public else "false"
+        if add:
+            params["songIdToAdd"] = list(add)
+        if remove_indexes:
+            params["songIndexToRemove"] = [str(index) for index in remove_indexes]
+        self._get("updatePlaylist", **params)
+
+    def search_songs(self, query, count=20):
+        """Songs matching `query` (search3)."""
+        body = self._get("search3", query=query, songCount=count, artistCount=0, albumCount=0)
+        entries = (body.get("searchResult3") or {}).get("song") or []
+        return [Song.from_json(entry) for entry in entries if entry.get("id")]
+
+    def start_scan(self):
+        """Ask Navidrome to scan its library (only allowed to administrators)."""
+        self._get("startScan")
 
     def download(self, song_id, path, max_bytes):
         """Save the original file of a song to `path`. Returns its size."""
