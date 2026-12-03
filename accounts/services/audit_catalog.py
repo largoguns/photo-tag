@@ -105,6 +105,10 @@ EVENTS = {
     "settings.thresholds": ("admin", _("Umbrales cambiados")),
     "export.request": ("admin", _("Exportación pedida")),
     "backup.manual": ("admin", _("Copia de seguridad pedida")),
+    "music.import_start": ("videos", _("Importación de música pedida")),
+    "music.song_delete": ("videos", _("Canción importada eliminada")),
+    "music.tag_edit": ("videos", _("Etiquetas de música cambiadas")),
+    "music.tag_rename": ("videos", _("Etiqueta de música renombrada")),
     "backup.remote_failed": ("admin", _("Copia de seguridad externa fallida")),
     "video.create": ("videos", _("Vídeo pedido")),
     "video.cancel": ("videos", _("Vídeo cancelado")),
@@ -125,6 +129,9 @@ TARGET_NAMES = {
     "videos.videojob": _("Vídeo"),
     "catalog.colorizebatch": _("Lote de coloreado"),
     "exporter.backuprun": _("Copia de seguridad"),
+    "videos.importedsong": _("Canción importada"),
+    "videos.musicimport": _("Importación de música"),
+    "videos.musictag": _("Etiqueta de música"),
     "exporter.backuprequest": _("Petición de copia"),
 }
 

@@ -546,6 +546,15 @@
   }
   ready(() => initEventForms(document));
 
+  // Song sheet (docs/spec/music-tags.md): «Quitar filtros» unticks every tag chip.
+  document.addEventListener("click", (event) => {
+    const clear = event.target.closest("[data-clear-music-tags]");
+    if (!clear) return;
+    const group = clear.closest(".music-tag-filter");
+    group.querySelectorAll('input[name="tag"]').forEach((input) => { input.checked = false; });
+    group.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
   // «Eventos sin protagonistas» (Administración): one sheet for every row. «Elegir personas»
   // fills it with that event (type, description) and empty protagonist fields.
   document.addEventListener("click", (event) => {

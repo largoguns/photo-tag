@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% load i18n %}
+{% block title %}{% if tag %}{{ tag.name }}{% else %}{% translate "Nueva etiqueta" %}{% endif %}{% endblock %}
+{% block main_class %}container narrow{% endblock %}
+{% block content %}
+{% if tag %}{% blocktranslate with name=tag.name asvar page_title %}Editar «{{ name }}»{% endblocktranslate %}{% else %}{% translate "Nueva etiqueta" as page_title %}{% endif %}{% translate "Volver a Música" as back_label %}{% url 'music_admin' as back_url %}
+{% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
+<form method="post" class="card stack">
+  {% csrf_token %}
+  {{ form.as_div }}
+  {% if tag %}<p class="muted">{% translate "Si cambias el nombre, su playlist de Navidrome se renombra también." %}</p>{% endif %}
+  <div class="actions">
+    <button type="submit" class="button primary">{% translate "Guardar" %}</button>
+    <a class="button" href="{% url 'music_admin' %}">{% translate "Cancelar" %}</a>
+  </div>
+</form>
+{% endblock %}

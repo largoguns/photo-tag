@@ -1,0 +1,109 @@
+{% extends "base.html" %}{% load i18n catalog_tags video_tags %}
+{% block title %}{% translate "Música" %}{% endblock %}
+{% block content %}
+{% url 'admin_home' as admin_url %}{% translate "Volver a Administración" as back_label %}{% translate "Música" as page_title %}
+{% include "_page_title.html" with back_url=admin_url back_label=back_label title=page_title %}
+<p class="muted">{% blocktranslate %}La música de los vídeos se busca y se elige por etiquetas, que son playlists de Navidrome («PhotoTag – Emotivo»). El importador descarga de Jamendo canciones con licencia Creative Commons que permite usarlas en vídeos.{% endblocktranslate %}</p>
+
+<div class="video-admin">
+  <section class="card stack music-status" aria-labelledby="music-status-title">
+    <h2 id="music-status-title">{% translate "Estado" %}</h2>
+    <dl class="video-facts">
+      <div><dt>Navidrome</dt><dd>{% if navidrome_available %}{% translate "Conectado" %}{% else %}<span class="badge warn">{% translate "No responde o no está configurado" %}</span>{% endif %}</dd></div>
+      <div><dt>Jamendo</dt><dd>{% if jamendo_configured %}{% translate "Client ID configurado" %}{% else %}<span class="badge warn">{% translate "Falta JAMENDO_CLIENT_ID" %}</span>{% endif %}</dd></div>
+      <div><dt>{% translate "Espacio" %}</dt><dd>{{ used_bytes|filesizeformat }} / {{ max_bytes|filesizeformat }} ({{ used_percent }} %)</dd></div>
+    </dl>
+    {% if failed %}<p class="message message-warning">{% blocktranslate count counter=failed %}{{ counter }} canción tiene un error: búscala abajo con el filtro «Con error».{% plural %}{{ counter }} canciones tienen un error: búscalas abajo con el filtro «Con error».{% endblocktranslate %}</p>{% endif %}
+  </section>
+
+  <section class="card stack" aria-labelledby="music-import-title">
+    <h2 id="music-import-title">{% translate "Importar música" %}</h2>
+    {% if batch %}
+    {% include "videos/_music_progress.html" %}
+    {% elif preview %}
+    <p>{% translate "Hay una vista previa sin confirmar." %}</p>
+    <div class="actions"><a class="button primary" href="{% url 'music_import_preview' %}">{% translate "Ver la vista previa" %}</a></div>
+    {% elif jamendo_configured %}
+    <p class="muted">{% translate "Busca en Jamendo canciones para las etiquetas que no llegan a su objetivo. Antes de descargar nada verás la lista y podrás quitar las que no quieras." %}</p>
+    <div class="actions">
+      <form method="post" action="{% url 'music_import_start' %}">{% csrf_token %}<button type="submit" class="button primary">{% icon "cloud_download" %}<span>{% translate "Importar música" %}</span></button></form>
+      <form method="post" action="{% url 'music_import_start' %}">{% csrf_token %}<input type="hidden" name="more" value="1"><button type="submit" class="button">{% translate "Buscar más" %}</button></form>
+    </div>
+    {% else %}
+    <p class="muted">{% translate "Configura el Client ID de Jamendo para usar el importador (guía de despliegue). Las carpetas de etiqueta funcionan sin él." %}</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="stack" aria-labelledby="music-tags-title">
+  <div class="section-header">
+    <h2 id="music-tags-title">{% translate "Etiquetas" %}</h2>
+    <a class="button small" href="{% url 'music_tag_new' %}">{% icon "add" %}<span>{% translate "Nueva etiqueta" %}</span></a>
+  </div>
+  <ul class="music-table music-tags-table">
+    <li class="music-table-head" aria-hidden="true"><span>{% translate "Etiqueta" %}</span><span>{% translate "Canciones" %}</span><span>{% translate "Jamendo" %}</span><span></span></li>
+    {% for tag in tags %}
+    <li class="music-table-row{% if not tag.active %} muted{% endif %}">
+      <div><strong>{{ tag.name }}</strong>{% if not tag.active %} <span class="badge">{% translate "Inactiva" %}</span>{% endif %}{% if tag.instrumental_only %} <span class="badge">{% translate "Instrumental" %}</span>{% endif %}</div>
+      <div>{% blocktranslate with count=tag.count target=tag.target %}{{ count }} de {{ target }}{% endblocktranslate %}</div>
+      <div class="muted">{{ tag.jamendo_tags|join:", " }}{% if tag.jamendo_search %} · «{{ tag.jamendo_search }}»{% endif %}</div>
+      <div class="music-table-actions"><a class="button small text" href="{% url 'music_tag_edit' tag.pk %}">{% icon "edit" %}<span>{% translate "Editar" %}</span></a></div>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="muted">{% blocktranslate %}Para música de otras fuentes, copia los ficheros en la carpeta <code>Etiquetas/&lt;etiqueta&gt;</code> de la música de PhotoTag: cada noche se añaden a su playlist.{% endblocktranslate %}</p>
+</section>
+
+<section class="stack" aria-labelledby="music-songs-title">
+  <h2 id="music-songs-title">{% translate "Canciones importadas" %}</h2>
+  <form method="get" class="music-filters">
+    <select name="tag" aria-label="{% translate 'Etiqueta' %}"><option value="">{% translate "Todas las etiquetas" %}</option>{% for tag in all_tags %}<option value="{{ tag.pk }}"{% if params.tag == tag.pk|stringformat:"s" %} selected{% endif %}>{{ tag.name }}</option>{% endfor %}</select>
+    <select name="status" aria-label="{% translate 'Estado' %}"><option value="">{% translate "Todos los estados" %}</option>{% for value, label in statuses %}<option value="{{ value }}"{% if params.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <select name="licence" aria-label="{% translate 'Licencia' %}"><option value="">{% translate "Todas las licencias" %}</option>{% for licence in licences %}<option value="{{ licence }}"{% if params.licence == licence %} selected{% endif %}>{{ licence }}</option>{% endfor %}</select>
+    <button type="submit" class="button">{% translate "Filtrar" %}</button>
+  </form>
+  <ul class="music-table music-songs-table">
+    {% for song in page %}
+    <li class="music-table-row">
+      <div class="music-song-main">
+        <strong>{{ song.title|default:"—" }}</strong>
+        <span class="muted">{{ song.artist }}{% if song.duration %} · {{ song.duration|video_duration }}{% endif %}{% if song.license_name %} · {{ song.license_name }}{% endif %}</span>
+        {% if song.status != "ready" %}<span class="badge{% if song.status == 'failed' %} warn{% endif %}">{{ song.get_status_display }}</span>{% endif %}
+        {% if song.error %}<span class="muted">{{ song.error }}</span>{% endif %}
+      </div>
+      <div class="song-tags">{% for tag in song.tags.all %}<span class="badge">{{ tag.name }}</span>{% endfor %}</div>
+      <div>{% if song.audio_url %}<audio controls preload="none" src="{{ song.audio_url }}" aria-label="{% blocktranslate with title=song.title %}Escuchar {{ title }}{% endblocktranslate %}"></audio>{% elif song.navidrome_id %}<audio controls preload="none" src="{% url 'music_preview' song.navidrome_id %}" aria-label="{% blocktranslate with title=song.title %}Escuchar 15 s de {{ title }}{% endblocktranslate %}"></audio>{% endif %}</div>
+      <div class="music-table-actions">
+        {% if song.status != "rejected" %}
+        <details class="music-song-tags">
+          <summary class="button small text">{% icon "label" %}<span>{% translate "Cambiar etiquetas" %}</span></summary>
+          <form method="post" action="{% url 'music_song' song.pk %}" class="stack">
+            {% csrf_token %}<input type="hidden" name="action" value="tags"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+            {% for tag in all_tags %}<label class="checkbox"><input type="checkbox" name="tag" value="{{ tag.pk }}"{% if tag in song.tags.all %} checked{% endif %}>{{ tag.name }}</label>{% endfor %}
+            <button type="submit" class="button small primary">{% translate "Guardar" %}</button>
+          </form>
+        </details>
+        {% if song.status == "failed" %}
+        <form method="post" action="{% url 'music_song' song.pk %}">{% csrf_token %}<input type="hidden" name="action" value="retry"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="button small">{% translate "Reintentar" %}</button></form>
+        {% endif %}
+        <form method="post" action="{% url 'music_song' song.pk %}"
+              data-confirm="{% blocktranslate with title=song.title %}¿Eliminar «{{ title }}»? Se quita de las playlists de PhotoTag, se borra el fichero y no se volverá a importar.{% endblocktranslate %}"
+              data-confirm-ok="{% translate 'Eliminar' %}" data-confirm-variant="danger">
+          {% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit" class="button small text danger">{% icon "delete" %}<span>{% translate "Eliminar" %}</span></button>
+        </form>
+        {% endif %}
+      </div>
+    </li>
+    {% empty %}
+    <li class="empty">{% translate "Todavía no hay canciones importadas." %}</li>
+    {% endfor %}
+  </ul>
+  {% if page.has_other_pages %}
+  <nav class="actions" aria-label="{% translate 'Páginas' %}">
+    {% if page.has_previous %}<a class="button" href="{% qs params 'page' page.previous_page_number %}">{% translate "Anteriores" %}</a>{% endif %}
+    {% if page.has_next %}<a class="button" href="{% qs params 'page' page.next_page_number %}">{% translate "Siguientes" %}</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

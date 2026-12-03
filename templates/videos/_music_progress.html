@@ -1,0 +1,16 @@
+{% load i18n %}
+{# Download of an import batch; refreshed every 5 s while the worker works. #}
+<div class="stack music-progress" id="music-progress"{% if batch.status != "paused" %} hx-get="{% url 'music_progress' batch.pk %}" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
+  {% with done=batch_progress.0 total=batch_progress.1 %}
+  <p role="status">{% if batch.status == "paused" %}{% translate "En pausa" %}: {% elif batch.status == "done" %}{% translate "Terminada" %}: {% endif %}{% blocktranslate count counter=total %}{{ done }} de {{ counter }} canción{% plural %}{{ done }} de {{ counter }} canciones{% endblocktranslate %}</p>
+  <progress max="{{ total }}" value="{{ done }}"></progress>
+  {% endwith %}
+  {% if batch.status != "done" %}
+  <form method="post" action="{% url 'music_batch' batch.pk %}">
+    {% csrf_token %}
+    {% if batch.status == "paused" %}<input type="hidden" name="action" value="resume"><button type="submit" class="button">{% translate "Reanudar" %}</button>
+    {% else %}<input type="hidden" name="action" value="pause"><button type="submit" class="button">{% translate "Pausar" %}</button>{% endif %}
+  </form>
+  <p class="muted">{% translate "Se descargan de una en una y esperan mientras se genera un vídeo. Después, Navidrome tiene que verlas para que entren en sus playlists." %}</p>
+  {% endif %}
+</div>

@@ -1,10 +1,23 @@
 from django.urls import path
 
-from . import views
+from . import music_views, views
 
 urlpatterns = [
     path("", views.video_list, name="video_list"),
     path("admin/", views.video_admin, name="video_admin"),
+    # Administración → Música (docs/spec/music-tags.md)
+    path("admin/music/", music_views.music_admin, name="music_admin"),
+    path("admin/music/tags/new/", music_views.music_tag_edit, name="music_tag_new"),
+    path("admin/music/tags/<int:pk>/", music_views.music_tag_edit, name="music_tag_edit"),
+    path("admin/music/import/", music_views.music_import_start, name="music_import_start"),
+    path(
+        "admin/music/import/preview/", music_views.music_import_preview, name="music_import_preview"
+    ),
+    path("admin/music/batches/<int:pk>/", music_views.music_batch, name="music_batch"),
+    path(
+        "admin/music/batches/<int:pk>/progress/", music_views.music_progress, name="music_progress"
+    ),
+    path("admin/music/songs/<int:pk>/", music_views.music_song, name="music_song"),
     path("new/person/<int:pk>/", views.new_person_video, name="new_person_video"),
     path("new/person/<int:pk>/preview/", views.person_video_preview, name="person_video_preview"),
     path("new/event/<int:type_pk>/", views.new_event_video, name="new_event_video"),

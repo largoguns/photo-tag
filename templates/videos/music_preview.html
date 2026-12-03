@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% load i18n catalog_tags video_tags %}
+{% block title %}{% translate "Importar música" %}{% endblock %}
+{% block content %}
+{% translate "Importar música" as page_title %}{% translate "Volver a Música" as back_label %}{% url 'music_admin' as back_url %}
+{% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
+<p class="muted">{% blocktranslate count counter=count with size=estimated|filesizeformat free=free|filesizeformat %}{{ counter }} canción candidata (unos {{ size }}; quedan {{ free }} libres). Todas se pueden descargar y su licencia permite usarlas en vídeos. Quita las que no quieras y confirma.{% plural %}{{ counter }} canciones candidatas (unos {{ size }}; quedan {{ free }} libres). Todas se pueden descargar y su licencia permite usarlas en vídeos. Quita las que no quieras y confirma.{% endblocktranslate %}</p>
+<form method="post" class="stack music-preview">
+  {% csrf_token %}
+  {% for tag, songs in groups %}
+  <section class="stack" aria-label="{{ tag.name|default:'—' }}">
+    <h2>{{ tag.name|default:"—" }}{% if tag.missing is not None %} <span class="muted">· {% blocktranslate with count=tag.count target=tag.target %}tiene {{ count }} de {{ target }}{% endblocktranslate %}</span>{% endif %}</h2>
+    <ul class="music-table">
+      {% for song in songs %}
+      <li class="music-table-row">
+        <label class="checkbox music-pick"><input type="checkbox" name="song" value="{{ song.pk }}" checked>
+          <span class="music-song-main"><strong>{{ song.title|default:"—" }}</strong><span class="muted">{{ song.artist }} · {{ song.duration|video_duration }} · {{ song.license_name }}</span></span></label>
+        <div class="song-tags">{% for each in song.tags.all %}<span class="badge">{{ each.name }}</span>{% endfor %}</div>
+        <div>{% if song.audio_url %}<audio controls preload="none" src="{{ song.audio_url }}" aria-label="{% blocktranslate with title=song.title %}Escuchar {{ title }}{% endblocktranslate %}"></audio>{% endif %}</div>
+        <div class="music-table-actions">{% if song.page_url %}<a class="button small text" href="{{ song.page_url }}" target="_blank" rel="noopener">{% translate "Ver en Jamendo" %}</a>{% endif %}</div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+  <div class="actions music-preview-actions">
+    <button type="submit" name="action" value="discard" class="button text" formnovalidate>{% translate "Descartar" %}</button>
+    <button type="submit" name="action" value="confirm" class="button primary">{% icon "cloud_download" %}<span>{% translate "Descargar las elegidas" %}</span></button>
+  </div>
+</form>
+{% endblock %}
