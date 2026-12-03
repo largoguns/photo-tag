@@ -390,3 +390,131 @@ def test_editor_opens_in_perspective_mode_for_a_perspective_crop(client, scanned
     content = client.get(reverse("crop_photo", args=[scanned.pk])).content.decode()
     assert 'data-mode="quad"' in content
     assert re.search(r'value="box" data-crop-mode\s+disabled', content)
+
+
+# --- Crops over other photos of the scan ----------------------------------------------
+
+# One print the detection split in two: two halves with a white strip between them.
+SPLIT_PHOTO = [((440, 870), (360, 500), 0), ((840, 870), (360, 500), 0)]
+
+
+@pytest.fixture
+def halves(db, data_dirs, settings):
+    put_scan(settings.SCANS_INBOX_DIR, specs=SPLIT_PHOTO)
+    (scan,) = pipeline.process_inbox()
+    left, right = sorted(scan.photos.all(), key=lambda p: p.crop_rect["cx"])
+    return left, right
+
+
+def box_reaching(photo, other, share=1.0):
+    """View box of `photo` widened to the right over `share` of the width of `other`."""
+    rect, margin = photo.crop_rect, recrop.inset(photo)
+    corners = recrop.rect_quad(other.crop_rect, recrop.inset(other))
+    right = min(x for x, _ in corners[1:3]) * share + max(x for x, _ in corners[::3]) * (1 - share)
+    x1, _ = recrop.scan_to_view(rect, margin, photo.rotation, right, rect["cy"])
+    return 0, 0, x1, photo.height
+
+
+def crop(client, photo, box):
+    x0, y0, x1, y1 = box
+    data = {"x0": x0, "y0": y0, "x1": x1, "y1": y1, "angle": photo.crop_rect["angle"]}
+    return client.post(reverse("crop_photo", args=[photo.pk]), data)
+
+
+def test_a_crop_over_another_photo_is_accepted_and_applied(client, halves, admin_user):
+    left, right = halves
+    client.force_login(admin_user)
+    assert crop(client, left, box_reaching(left, right)).status_code == 302
+    assert recrop.apply_pending_crops() == 1
+    left.refresh_from_db()
+    assert left.width > 700  # both halves and the strip between them
+    assert left.crop_covers == right
+
+
+def test_a_crop_outside_the_scan_is_still_refused(client, halves, admin_user):
+    left, _ = halves
+    client.force_login(admin_user)
+    response = crop(client, left, (-2000, 0, left.width, left.height))
+    assert response.status_code == 400
+    left.refresh_from_db()
+    assert left.pending_crop is None
+
+
+def test_the_photo_view_suggests_deleting_the_covered_half(client, halves, admin_user, alice):
+    left, right = halves
+    client.force_login(admin_user)
+    crop(client, left, box_reaching(left, right))
+    recrop.apply_pending_crops()
+
+    content = client.get(reverse("photo_detail", args=[left.pk]), {"edit": 1}).content.decode()
+    assert "incluye casi entera" in content
+    assert f'href="{reverse("photo_detail", args=[right.pk])}"' in content
+    assert Photo.objects.filter(pk=right.pk).exists()  # nothing is deleted on its own
+
+    client.force_login(alice)
+    content = client.get(reverse("photo_detail", args=[left.pk]), {"edit": 1}).content.decode()
+    assert "incluye casi entera" not in content
+
+
+def test_no_notice_when_the_other_photo_is_only_partly_covered(client, halves, admin_user):
+    left, right = halves
+    client.force_login(admin_user)
+    assert crop(client, left, box_reaching(left, right, share=0.5)).status_code == 302
+    assert recrop.apply_pending_crops() == 1
+    left.refresh_from_db()
+    assert 500 < left.width < 700  # half of the other one
+    assert left.crop_covers is None
+    content = client.get(reverse("photo_detail", args=[left.pk]), {"edit": 1}).content.decode()
+    assert "incluye casi entera" not in content
+
+
+def test_the_notice_goes_when_the_covered_photo_is_deleted(client, halves, admin_user):
+    from scanner.services import deletion
+
+    left, right = halves
+    client.force_login(admin_user)
+    crop(client, left, box_reaching(left, right))
+    recrop.apply_pending_crops()
+
+    deletion.delete_photo(admin_user, right)
+    left.refresh_from_db()
+    assert left.crop_covers is None
+    content = client.get(reverse("photo_detail", args=[left.pk]), {"edit": 1}).content.decode()
+    assert "incluye casi entera" not in content
+
+
+def test_the_notice_can_be_closed(client, halves, admin_user, alice):
+    left, right = halves
+    client.force_login(admin_user)
+    crop(client, left, box_reaching(left, right))
+    recrop.apply_pending_crops()
+    url = reverse("dismiss_crop_covers", args=[left.pk])
+
+    client.force_login(alice)
+    assert client.post(url).status_code == 403
+    client.force_login(admin_user)
+    content = client.post(url, HTTP_HX_REQUEST="true").content.decode()
+    assert "incluye casi entera" not in content
+    left.refresh_from_db()
+    assert left.crop_covers is None
+    assert Photo.objects.filter(pk=right.pk).exists()
+
+
+def test_editor_is_limited_by_the_scan_not_the_view(client, scanned, admin_user):
+    # No JS test runner in the project: check the editor's limits in its source, and its
+    # behaviour with scripts/agents/ui_check.mjs.
+    from django.conf import settings
+
+    js = (settings.BASE_DIR / "static" / "js" / "app.js").read_text()
+    editor = js.split("function initCropEditor(root)", 1)[1].split("\n  }\n", 1)[0]
+    valid = editor.split("function valid(b, deg) {", 1)[1].split("\n    }\n", 1)[0]
+    view_limit = valid.index("b.x1 > (width - ox) / k")
+    assert valid.index("if (!data.scanWidth)") < view_limit < valid.index("return [[b.x0")
+    assert "Math.max(1, Math.min(MAX_ZOOM" not in editor  # it zooms out below the photo
+    assert "Math.max(low, Math.min(MAX_ZOOM" in editor and "function minZoom()" in editor
+    assert "function autoScrollStep()" in editor and "EDGE_ZONE = 32" in editor
+
+    client.force_login(admin_user)
+    content = client.get(reverse("crop_photo", args=[scanned.pk])).content.decode()
+    assert 'data-label-scan="Ver todo el escaneo"' in content
+    assert 'data-label-photo="Ajustar a la foto"' in content
