@@ -26,7 +26,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         libimage-exiftool-perl postgresql-client tzdata libgl1 libglib2.0-0 \
         sane-utils sane-airscan \
-        ffmpeg fonts-roboto \
+        ffmpeg fonts-roboto rclone \
     && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd --system --gid 1000 phototag \
