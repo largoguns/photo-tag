@@ -27,6 +27,7 @@ from scanner.services import (
     scene,
     uploads,
 )
+from scanner.services.color import ColorResult
 
 logger = logging.getLogger("scanner")
 
@@ -46,7 +47,7 @@ class ProcessedPhoto:
     crop: cropping.Crop
     faces: list[faces.DetectedFace]
     rotation: int = 0  # clockwise degrees applied to fix a sideways/upside-down photo
-    color: color.ColorResult | None = None
+    color: ColorResult | None = None
 
 
 def sha256_of(data):
