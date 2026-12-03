@@ -36,6 +36,7 @@ include = ["phototag*", "accounts*", "catalog*", "scanner*", "exporter*"]
 DJANGO_SETTINGS_MODULE = "phototag.settings_test"
 testpaths = ["tests"]
 addopts = "-ra"
+markers = ["slow: runs a real model (seconds); skipped when the model file is missing"]
 
 [tool.ruff]
 line-length = 100

@@ -23,6 +23,8 @@ x-app: &app
     COLOR_MONO_MAX_HUE_SPREAD: ${COLOR_MONO_MAX_HUE_SPREAD:-15}
     COLOR_SEPIA_HUE_MIN: ${COLOR_SEPIA_HUE_MIN:-30}
     COLOR_SEPIA_HUE_MAX: ${COLOR_SEPIA_HUE_MAX:-95}
+    # Colorizing engine (zhang2016): the web offers what the worker can run.
+    COLORIZE_ENGINE: ${COLORIZE_ENGINE:-zhang2016}
     # Music for the memory videos: Navidrome (Subsonic API), read only. Empty = no music.
     NAVIDROME_URL: ${NAVIDROME_URL:-}
     NAVIDROME_USER: ${NAVIDROME_USER:-}
