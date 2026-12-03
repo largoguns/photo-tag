@@ -268,6 +268,39 @@ async function colorModeFlows(page, variant, problems) {
   }
 }
 
+// Rotate left/right (docs/spec/screens.md): both buttons in the photo toolbar, in that
+// order and thumb-sized, without overflow at 320 px; left then right cancels out.
+async function rotateFlows(page, variant, problems) {
+  const photo = await page.evaluate(async () => {
+    const html = await (await fetch("/gallery/")).text();
+    return html.match(/href="(\/photos\/\d+\/)"/)?.[1];
+  });
+  if (!photo) {
+    problems.push({ variant: variant.name, url: "rotate", issues: ["no photo in the demo data"] });
+    return;
+  }
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (issue) => problems.push({ variant: variant.name, width, url: "rotate", issues: [issue] });
+    await page.goto(`${base}${photo}?edit=1`, { waitUntil: "networkidle" });
+    const left = page.locator('.rotate-actions button[value="left"]');
+    const right = page.locator('.rotate-actions button[value="right"]');
+    const [a, b] = [await left.boundingBox(), await right.boundingBox()];
+    if (!a || !b) { fail("rotate buttons missing"); continue; }
+    if (a.x >= b.x) fail("left button is not before the right one");
+    for (const box of [a, b]) if (box.width < 44 || box.height < 44) fail(`touch target ${box.width}x${box.height}`);
+    const issues = await findIssues(page);
+    if (issues.length) problems.push({ variant: variant.name, width, url: "rotate", issues });
+    await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-rotate.png`) });
+    await left.click();
+    await page.waitForSelector('.photo-stage .message use[href$="#i-rotate_left"]', { timeout: 5000 }).catch(() => fail("no left-turn notice"));
+    await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-rotate-pending.png`) });
+    await page.locator('.rotate-actions button[value="right"]').click();
+    await page.waitForTimeout(500);
+    if (await page.getByText(/Aplicando el giro|Rotating…/).count()) fail("notice left hanging after left + right");
+  }
+}
+
 // Colour versions (docs/spec/colorize.md 4.1): the «Generar» sheet of a tinted photo, the
 // progress of a queued one, the colour view with its notice and panel, and the gallery mark.
 async function colorizeFlows(page, variant, problems) {
@@ -488,6 +521,7 @@ for (const variant of variants) {
   await vetoFlows(page, variant, problems);
   await eventPeopleFlows(page, variant, problems);
   await colorModeFlows(page, variant, problems);
+  await rotateFlows(page, variant, problems);
   await colorizeFlows(page, variant, problems);
   await colorizeBatchFlows(page, variant, problems);
   await context.close();
