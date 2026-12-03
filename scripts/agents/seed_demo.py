@@ -28,6 +28,7 @@ import django  # noqa: E402
 django.setup()
 
 from django.conf import settings  # noqa: E402
+from django.utils import timezone  # noqa: E402
 
 from accounts.models import Role, User  # noqa: E402
 from catalog.models import EventType, Face, Person, Photo  # noqa: E402
@@ -264,6 +265,7 @@ def main():
     seed_event_video(demo)
     seed_theme_videos(rosa)
     seed_covering_crop(demo)
+    seed_backups(demo)
     print(
         f"Seeded {Photo.objects.count()} photos. Users: demo / maria / pablo / lucia, "
         f"password {PASSWORD}"
@@ -287,6 +289,38 @@ def seed_covering_crop(demo):
     box = (0, min(0, *ys), max(xs), max(left.height, *ys))
     recrop.request_crop(demo, left, box, left.crop_rect["angle"])
     recrop.apply_pending_crops()  # no worker in the demo
+
+
+def seed_backups(demo):
+    """«Copias de seguridad» card (remote-backup.md): a good night, then a failed upload,
+    and a connection test that found a revoked token."""
+    from exporter.models import BackupRequest, BackupRun
+
+    now = timezone.now()
+    for days, remote_status, error in (
+        (2, BackupRun.Result.OK, ""),
+        (1, BackupRun.Result.OK, ""),
+        (0, BackupRun.Result.FAILED, 'Get "https://www.googleapis.com/drive/v3/files": dial tcp'),
+    ):
+        stamp = timezone.localtime(now - datetime.timedelta(days=days))
+        BackupRun.objects.create(
+            created_at=stamp,
+            file_name=f"phototag-{stamp:%Y%m%d}-030000.dump",
+            size=48_300_000 + days,
+            remote="gdrive:PhotoTag/backups",
+            remote_count=2,
+            remote_status=remote_status,
+            attempts=2 if error else 1,
+            error=error,
+        )
+    BackupRequest.objects.create(
+        kind=BackupRequest.Kind.CHECK,
+        status=BackupRequest.Status.FAILED,
+        requested_by=demo,
+        finished_at=now,
+        message="El token de Google ha caducado o se ha revocado: repite la autorización "
+        "(guía de despliegue, sección 9).",
+    )
 
 
 def seed_color_modes():
