@@ -325,7 +325,8 @@ Recalcula todo desde el historial y no envía avisos. Se puede repetir sin riesg
 ## 9. Copias de seguridad
 
 - El `worker` hace un volcado diario de la base de datos a las 03:00 en `phototag/backups/` (`phototag-AAAAMMDD-HHMMSS.dump`) y conserva 14 días.
-- Copia inmediata: Portainer → `phototag-worker-1` → **Console** → `python manage.py backup_db`.
+- Copia inmediata: Portainer → `phototag-worker-1` → **Console** → `python manage.py backup_db`, o el botón **«Hacer copia ahora»** de la tarjeta «Copias de seguridad» de Administración (superadmin).
+- **Copia externa** (opcional, recomendada): tras cada volcado, el `worker` sube una copia a Google Drive con rclone y allí deja siempre las dos últimas. Si la subida falla, la copia local se hace igual, la anterior de Drive no se borra y los superadmin reciben un aviso. Está desactivada hasta que pongas `BACKUP_REMOTE_ENABLED=true`; mientras, solo se hacen las copias locales. Se configura una sola vez con la guía de la sección 9.1. Especificación: [remote-backup.md](spec/remote-backup.md).
 - El volumen Docker `tailscale-state` guarda la identidad del NAS en Tailscale y la configuración de Funnel. Si se pierde, repite los pasos 3.2 y 5.1 (con una clave nueva).
 - Incluye la carpeta compartida `phototag` en tu copia de seguridad de OMV (por ejemplo, con el plugin *rsnapshot* o *borgbackup* de omv-extras): `photos`, `scans/processed` y `backups` son lo importante.
 
@@ -335,6 +336,41 @@ Restaurar una copia (por SSH en el NAS):
 docker exec -i phototag-db-1 pg_restore -U phototag -d phototag --clean --if-exists \
   < /srv/mergerfs/storage/phototag/backups/phototag-AAAAMMDD-HHMMSS.dump
 ```
+
+### 9.1 Autorizar Google Drive para la copia externa
+
+Se hace **una sola vez**, en un ordenador con navegador (el NAS no tiene).
+
+1. **Descarga rclone en tu PC** (Windows): https://rclone.org/downloads/ → «Windows, Intel/AMD 64 bit». Descomprime el ZIP en una carpeta, por ejemplo `C:\rclone`.
+2. **Abre PowerShell** en esa carpeta y ejecuta `.\rclone.exe config`.
+3. Responde a las preguntas:
+   - `n` (nuevo remoto) y como nombre, `gdrive`.
+   - Tipo de almacenamiento: escribe `drive` (Google Drive).
+   - `client_id` y `client_secret`: déjalos vacíos (Intro).
+   - `scope`: elige **`drive.file`** («Access to files created by rclone only»). Así rclone no puede ver ni tocar el resto de tu Drive.
+   - `service_account_file`: vacío. Configuración avanzada: `n`.
+   - «Use web browser to automatically authenticate?»: `y`. Se abre el navegador: entra con tu cuenta de Google y pulsa **Permitir**. Al terminar, el navegador dice «Success».
+   - «Configure this as a Shared Drive?»: `n`. Confirma con `y` y sal con `q`.
+4. **Copia el token**: ejecuta `.\rclone.exe config show gdrive` y copia el valor de la línea `token = {...}`: todo el JSON, desde `{` hasta `}`, en una sola línea.
+5. **Pruébalo en el PC**: `.\rclone.exe mkdir gdrive:PhotoTag/backups` y comprueba en https://drive.google.com que aparece la carpeta `PhotoTag/backups`.
+6. **En Portainer**, en las variables del stack, añade:
+   ```
+   BACKUP_REMOTE_ENABLED=true
+   BACKUP_REMOTE=gdrive:PhotoTag/backups
+   RCLONE_CONFIG_GDRIVE_TYPE=drive
+   RCLONE_CONFIG_GDRIVE_SCOPE=drive.file
+   RCLONE_CONFIG_GDRIVE_TOKEN={"access_token":"…","token_type":"Bearer","refresh_token":"…","expiry":"…"}
+   ```
+   El token tal cual, sin comillas alrededor. Si prefieres probar antes de activar la subida, deja `BACKUP_REMOTE_ENABLED=false` hasta que el paso 7 dé «Conexión correcta». Vuelve a desplegar el stack.
+7. **Comprueba** en Portainer → `phototag-worker-1` → **Console**: `python manage.py backup_remote_check` (o el botón **«Probar conexión»** de Administración), y después `python manage.py backup_db` para hacer la primera copia. Debe aparecer en la carpeta de Drive y en la tarjeta «Copias de seguridad» de Administración.
+8. **Borra la configuración del PC** si no vas a usar más rclone allí: `.\rclone.exe config delete gdrive`. El token da acceso a los ficheros que crea rclone en tu Drive: trátalo como una contraseña.
+
+Notas:
+
+- El token se renueva solo; no hay que repetir el proceso salvo que se revoque el acceso (https://myaccount.google.com/permissions → rclone → Quitar acceso) o se cambie la contraseña de la cuenta. Si eso pasa, la copia externa falla, llega el aviso y basta con repetir los pasos 2–6.
+- Si en el futuro se usa un `client_id` propio de Google Cloud en lugar del de rclone, el proyecto debe estar **publicado** («En producción»): en modo «Prueba» Google caduca el token a los 7 días y la copia dejaría de funcionar.
+- Otro destino (OneDrive, R2, B2…) solo requiere cambiar las variables: `BACKUP_REMOTE` y las `RCLONE_CONFIG_<NOMBRE>_*` de ese remoto.
+- **Restaurar desde Drive**: descarga el `.dump` desde la carpeta `PhotoTag/backups` de Drive, cópialo a la carpeta `backups` del NAS y sigue el procedimiento de restauración de arriba.
 
 ---
 

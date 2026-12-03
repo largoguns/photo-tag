@@ -50,6 +50,11 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `VAPID_SUBJECT` | web, worker | `mailto:admin@midominio.com` |
 | `NOTIFY_POLL_MINUTES` / `NOTIFY_MIN_INTERVAL_MINUTES` / `NOTIFY_QUIET_HOURS` | worker | `10` / `60` / `22-9` |
 | `NOTIFY_CHALLENGE_DAYS` | worker | `3` (días mínimos entre retos para subir de nivel) |
+| `BACKUP_REMOTE_ENABLED` | worker | `false` (activa la subida de la [copia externa](remote-backup.md); desactivada = solo copias locales) |
+| `BACKUP_REMOTE` | worker | (vacía) · `gdrive:PhotoTag/backups` (destino de rclone de la copia externa) |
+| `BACKUP_REMOTE_KEEP` / `BACKUP_REMOTE_TIMEOUT_SECONDS` | worker | `2` / `600` |
+| `RCLONE_CONFIG_GDRIVE_TYPE` / `RCLONE_CONFIG_GDRIVE_SCOPE` | worker | `drive` / `drive.file` |
+| `RCLONE_CONFIG_GDRIVE_TOKEN` | worker | Token de Google en JSON, una línea (**secreto**: solo en Portainer) |
 
 ## Requisitos del stack
 
@@ -57,4 +62,4 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 - Dockerfile multi-stage; usuario no root; incluye `exiftool` y los modelos YuNet, SFace y MobileNetV2.
 - `healthcheck` en `db` y `web`; `web` y `worker` dependen de `db` sano.
 - `web` ejecuta migraciones, `collectstatic` y la creación del superadmin al arrancar.
-- Copia de seguridad: `pg_dump` diario a `/data/backups` con retención de 14 días, programado en `worker`.
+- Copia de seguridad: `pg_dump` diario a `/data/backups` con retención de 14 días, programado en `worker`, y [copia externa](remote-backup.md) con rclone de las dos últimas (paquete `rclone` en la imagen).

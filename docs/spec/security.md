@@ -1,6 +1,6 @@
 # Seguridad (exposición pública vía Tailscale Funnel)
 
-- Solo `web` es alcanzable desde `tailscale`. `db` y `worker` no publican puertos y están en una red Docker interna. El `worker` tiene además una red `egress` solo de salida para entregar las notificaciones push; `db` no tiene salida.
+- Solo `web` es alcanzable desde `tailscale`. `db` y `worker` no publican puertos y están en una red Docker interna. El `worker` tiene además una red `egress` solo de salida para entregar las notificaciones push y subir la [copia externa](remote-backup.md) de la base de datos; `db` no tiene salida.
 - `web` tampoco publica puertos en el host: `tailscale` accede por la red interna de Docker. No se abren puertos en el router.
 - Configuración Django detrás de proxy: `SECURE_PROXY_SSL_HEADER`, `CSRF_TRUSTED_ORIGINS`, `ALLOWED_HOSTS` con el dominio público, cookies `Secure` y `HttpOnly`, `DEBUG=False`.
 - Limitar intentos de login (`django-axes`: bloqueo tras 5 fallos durante 30 minutos).
