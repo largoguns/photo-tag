@@ -26,7 +26,7 @@ Coordenadas de las caras en píxeles de la foto recortada (esquina superior izqu
 Tipos de propuesta (`kind`):
 
 - `face_identity`: asigna una `Person` (existente o nueva) a una `Face`.
-- `event`: tipo de evento + descripción libre opcional («Boda de Luis y Ana»). En los tipos con protagonistas, la descripción se forma con las personas elegidas, que la propuesta guarda en orden; al aceptarse quedan en `PhotoEventPerson` (foto, persona, posición) ([eventos](events.md)).
+- `event`: tipo de evento + descripción libre opcional («Boda de Luis y Ana»), con una acción: **añadir** un evento, **cambiar** o **quitar** uno de los eventos aceptados de la foto (`event_action`: `add`/`replace`/`remove`, y `target_event` en las dos últimas). Una foto tiene de 0 a `PHOTO_MAX_EVENTS` eventos aceptados (`PhotoEvent`: foto, tipo, descripción, descripción normalizada, propuesta que lo aceptó, fecha de aceptación), ver [varios eventos por foto](multiple-events.md). En los tipos con protagonistas, la descripción se forma con las personas elegidas, que la propuesta guarda en orden; al aceptarse quedan en `PhotoEventPerson` (evento de la foto, persona, posición) ([eventos](events.md)).
 - `date`: fecha aproximada con precisión variable (año, década o fecha exacta).
 - `location`: ubicación de la foto, una `Location` existente o nueva.
 - `add_face`: nueva cara dibujada manualmente (el detector no la encontró).

@@ -50,6 +50,7 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `VAPID_SUBJECT` | web, worker | `mailto:admin@midominio.com` |
 | `NOTIFY_POLL_MINUTES` / `NOTIFY_MIN_INTERVAL_MINUTES` / `NOTIFY_QUIET_HOURS` | worker | `10` / `60` / `22-9` |
 | `NOTIFY_CHALLENGE_DAYS` | worker | `3` (días mínimos entre retos para subir de nivel) |
+| `PHOTO_MAX_EVENTS` | web, worker | `3` (eventos aceptados como máximo por foto, [varios eventos por foto](multiple-events.md)) |
 | `BACKUP_REMOTE_ENABLED` | worker | `false` (activa la subida de la [copia externa](remote-backup.md); desactivada = solo copias locales) |
 | `BACKUP_REMOTE` | worker | (vacía) · `gdrive:PhotoTag/backups` (destino de rclone de la copia externa) |
 | `BACKUP_REMOTE_KEEP` / `BACKUP_REMOTE_TIMEOUT_SECONDS` | worker | `2` / `600` |

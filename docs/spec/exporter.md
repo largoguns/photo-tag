@@ -6,7 +6,7 @@
   - La imagen JPG.
   - Un sidecar `<fichero>.jpg.xmp` con:
     - **Regiones de cara** en formato MWG (`mwg-rs:Regions`), con `mwg-rs:Name` = nombre a mostrar de la persona (sin honorífico, [honorífico y apodos](people.md#honorífico-y-apodos)) y `mwg-rs:Type` = `Face`, o `Pet` si es una mascota ([mascotas](people.md#mascotas)). Coordenadas **normalizadas (0–1) y centradas** (`stArea:x` y `stArea:y` son el centro), junto con `mwg-rs:AppliedToDimensions`.
-    - `dc:subject` y `digiKam:TagsList` con el evento (por ejemplo, `Eventos/Boda`) y la descripción libre.
+    - `dc:subject` y `digiKam:TagsList` con **cada evento** de la foto (por ejemplo, `Eventos/Boda`) y su descripción libre; `dc:Description` une las descripciones con « · » ([varios eventos por foto](multiple-events.md)). Añadir, cambiar o quitar un evento cuenta como cambio de catalogación.
     - La ubicación aceptada en `Iptc4xmpCore:Location` y como etiqueta `Ubicaciones/<nombre>` en `dc:subject` y `digiKam:TagsList`. Aceptar otra ubicación, renombrarla o fusionarla cuenta como cambio de catalogación.
     - `exif:DateTimeOriginal` cuando la fecha aceptada tenga precisión suficiente. Si es solo un año, usar el 1 de enero de ese año y añadir la etiqueta `Fecha/aproximada`.
 - Immich debe tener `/data/export` montado como **biblioteca externa** y activada la importación de caras desde metadatos (Administración → Ajustes de metadatos). Debe documentarse en el README.

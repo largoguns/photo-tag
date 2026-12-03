@@ -71,14 +71,14 @@ Mínimo de caras en años distintos: `VIDEO_MANUAL_MIN_YEARS` (por defecto 2) en
 
 ### 4.2 Evento (fotos)
 
-- Fotos con ese evento aceptado.
+- Fotos con ese evento aceptado (una foto con varios eventos entra en el vídeo de cada uno, [varios eventos por foto](multiple-events.md)).
 - Orden: por fecha si las fotos tienen fechas exactas distintas; si no, por orden de escaneo (escaneo y posición dentro del escaneo), que suele reflejar el orden del álbum.
 - Mínimo `VIDEO_MANUAL_MIN_PHOTOS` (por defecto 2) en los vídeos hechos a mano y `VIDEO_EVENT_MIN_PHOTOS` (por defecto 8) en los automáticos.
 - Máximo: a mano, las que caben en `VIDEO_MAX_DURATION_SECONDS` acelerando el ritmo (4.7); en los automáticos, `VIDEO_MAX_FRAMES`. Si sobran, se eligen las de mayor puntuación de foto (4.5) manteniendo el orden original.
 
 ### 4.3 Temática (tipo de evento a lo largo de los años)
 
-- Fotos cuyo evento aceptado sea de ese tipo (por ejemplo, Navidad).
+- Fotos con algún evento aceptado de ese tipo (por ejemplo, Navidad).
 - Se agrupan en **capítulos por año** (o por década, si la fecha es de década).
 - **Vídeos hechos a mano**: las fotos sin fecha aceptada también entran, en un último capítulo «Sin fecha». Mínimo `VIDEO_MANUAL_MIN_PHOTOS` (por defecto 2) fotos. Entran todas las que caben (4.7); si sobran, las de mayor puntuación, repartidas por igual entre los capítulos.
 - **Vídeos automáticos**: solo fotos con fecha aceptada; en cada capítulo, entre `VIDEO_THEME_MIN_PER_CHAPTER` y `VIDEO_THEME_MAX_PER_CHAPTER` fotos (por defecto 1 y 5), las de mayor puntuación; mínimo `VIDEO_THEME_MIN_YEARS` (por defecto 3) años distintos.
@@ -377,7 +377,7 @@ Incluyen el título del vídeo, el rango de años, «Creado con PhotoTag» y, si
 El repositorio no tiene todavía algunas piezas que este documento presupone. Mientras no existan, se aplica lo siguiente:
 
 - **Almacenamiento** (8.4 y 11): no hay almacenamiento federado ni `StoredObject`. Los vídeos y sus miniaturas se guardan en un volumen local `/data/videos` (`HOST_VIDEOS_DIR`; `worker` lectura y escritura, `web` solo lectura) con las mismas claves (`videos/<uuid>.mp4`, `videos/<uuid>.jpg`), a través del servicio `videos/services/storage.py`, que es lo único que habrá que cambiar al migrar. `VideoJob` guarda la clave y el tamaño en lugar de una FK. Se sirven con una vista Django que exige sesión y admite peticiones `Range` en lugar de URLs prefirmadas. El borrado lo hace el `worker` mediante `FileCleanup` de tipo `video`, porque `web` no puede escribir en el volumen.
-- **Evento** (4.2, 9.1): no hay una entidad «Evento». Un evento es la combinación del tipo de evento y la descripción libre aceptados en la foto (`Photo.event_type` + `Photo.event_description`, por ejemplo Boda — «Boda de Luis y Ana»), sin distinguir mayúsculas ni espacios en los extremos. Solo hay evento si la descripción no está vacía; un tipo sin descripción es una temática. Su página es `/events/<tipo>/?d=<descripción>`, enlazada desde el evento de cada foto. `VideoJob` guarda ambos.
+- **Evento** (4.2, 9.1): no hay una entidad «Evento». Un evento es la combinación del tipo de evento y la descripción libre aceptados en la foto (`PhotoEvent`: tipo + descripción, por ejemplo Boda — «Boda de Luis y Ana»; una foto puede tener varios), sin distinguir mayúsculas ni espacios en los extremos. Solo hay evento si la descripción no está vacía; un tipo sin descripción es una temática. Su página es `/events/<tipo>/?d=<descripción>`, enlazada desde el evento de cada foto. `VideoJob` guarda ambos.
 - **Hash perceptual** (4.5): se reutiliza el dHash de 64 bits que ya se calcula al procesar, girar o recortar cada foto y se guarda en `Photo.phash` (`scanner/services/dedupe.py`). No se añade la dependencia `imagehash`; `VIDEO_DUPLICATE_HAMMING` se aplica sobre ese hash. El comando para las fotos existentes es el ya existente `find_duplicates`.
 - **Nitidez de las fotos** (4.5): se calcula en el `worker` junto con la huella de escena (varianza del laplaciano sobre una copia de 400 px de ancho) y se guarda en `Photo.sharpness`; se recalcula al girar o recortar.
 - **Rótulos** (7.2): se dibujan con Pillow usando Roboto, la fuente de la interfaz, instalada en la imagen con el paquete `fonts-roboto` (ruta en `VIDEO_FONT_PATH`).

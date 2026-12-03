@@ -8,7 +8,7 @@ Llegar a cualquier evento o tipo de evento sin pasar por una de sus fotos, para 
 
 ## Qué es un evento
 
-No hay una entidad «Evento»: un evento es la combinación del **tipo de evento** y la **descripción libre** aceptados en la foto (por ejemplo Boda — «Boda de Luis y Ana»), sin distinguir mayúsculas ni espacios en los extremos. Solo hay evento si la descripción no está vacía; las fotos de un tipo sin descripción forman parte de su **temática** (el tipo de evento a lo largo de los años). Solo cuentan las fotos visibles (no descartadas) y los valores aceptados por votación ([votación](voting.md)).
+No hay una entidad «Evento»: un evento es la combinación del **tipo de evento** y la **descripción libre** aceptados en la foto (por ejemplo Boda — «Boda de Luis y Ana»), sin distinguir mayúsculas ni espacios en los extremos. Una foto puede tener varios eventos (`PhotoEvent`) y cuenta en cada uno de ellos ([varios eventos por foto](multiple-events.md)). Solo hay evento si la descripción no está vacía; las fotos de un tipo sin descripción forman parte de su **temática** (el tipo de evento a lo largo de los años). Solo cuentan las fotos visibles (no descartadas) y los valores aceptados por votación ([votación](voting.md)).
 
 ## Eventos de personas
 
@@ -47,8 +47,8 @@ Dentro de **Galería**, con un selector **«Fotos | Eventos»** arriba (como «P
 
 Solo **administradores**. En la página del evento, junto a sus datos, el botón **«Cambiar nombre»** abre una hoja (inferior en móvil, ventana centrada en escritorio, como las demás hojas) con el nombre (la descripción) y el tipo de evento, ya rellenos.
 
-- Al guardar, todas las fotos visibles del evento reciben el nuevo tipo y descripción como si el administrador las etiquetara en lote ([votación](voting.md)): una propuesta decidida por él en cada foto, aceptada al momento, que marca las fotos para volver a exportarlas.
+- Al guardar, ese evento de cada foto visible recibe el nuevo tipo y descripción (los demás eventos de la foto no cambian) con una propuesta de cambio decidida por el administrador en cada foto ([votación](voting.md)), aceptada al momento, que marca las fotos para volver a exportarlas. Si una foto no admite el nombre nuevo (ya tiene otro evento de ese tipo sin protagonistas), se salta y se avisa de cuántas.
 - Los vídeos del evento pasan al nombre nuevo (tipo y descripción de la tarea), para seguir apareciendo en su página y para que la generación automática no lo trate como un evento nuevo. El vídeo ya generado conserva el título con el que se hizo.
-- Si ya existe un evento con el nombre nuevo, los dos se unen y se avisa («ahora son uno solo, con N fotos»).
+- Si ya existe un evento con el nombre nuevo, los dos se unen y se avisa («ahora son uno solo, con N fotos»). Una foto que ya tenía los dos se queda con el de destino (y sus protagonistas).
 - Se registra en la auditoría como «Evento renombrado» (`event.rename`), con el nombre anterior, el nuevo, el nº de fotos y de vídeos.
 - Al terminar, se vuelve a la página del evento con su nombre nuevo. Un nombre vacío no se acepta.

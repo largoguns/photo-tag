@@ -8,7 +8,8 @@ Para animar a la familia a subir, proponer y votar. **Solo participan los colabo
 |---|---|
 | Foto subida y procesada (no si es posible duplicado; se retira si se descarta o se borra) | 5 |
 | Identidad aceptada (10 si venía de una sugerencia automática) | 20 |
-| Fecha, evento o ubicación aceptados | 10 |
+| Fecha, evento o ubicación aceptados (añadir o cambiar un evento) | 10 |
+| Evento quitado ([varios eventos por foto](multiple-events.md)) | 5 |
 | Cara nueva aceptada | 15 |
 | Falso positivo aceptado | 5 |
 | Relación aceptada (añadir o quitar, [árbol genealógico](family-tree.md)) | 10 |
