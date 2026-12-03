@@ -20,14 +20,14 @@
      - Muestra la foto, que se amplía y se desliza como siempre, con los recuadros de cara ocultos.
      - Ficha de solo lectura (al lado en escritorio, debajo en móvil):
        - **Quién sale**: chips con su cara, que llevan a su ficha y marcan su recuadro al pasar por encima o tocarlos;
-       - evento, fecha y ubicación, con su localidad.
+       - eventos (con los chips de sus protagonistas), fecha y ubicación, con su localidad.
      - Bajo la foto, **Compartir**, **Editar** y **Borrar**. Borrar es solo para administradores y siempre pide confirmación.
      - Sin herramientas de edición (dibujar cara, girar, recortar ni paneles).
      - «Editar» (`?edit=1`) abre la edición, que es lo descrito a continuación; desde ella, «Ver foto» vuelve al modo vista. Las acciones siempre responden con la edición, para no cambiar de modo a mitad.
      - Si falta cualquier dato, la foto se abre directamente en edición.
    - Imagen con recuadros de caras numerados superpuestos. Al pulsar un recuadro se abre su panel.
    - Por cada cara: persona aceptada o propuestas abiertas con botones 👍 / 👎, y opción de proponer otro nombre (autocompletado de personas existentes). Una cara **consolidada** (persona aceptada y nada abierto) empieza siempre plegada, aunque esté seleccionada, y su número se ve en verde.
-   - Panel de evento, fecha y ubicación con el mismo mecanismo. El campo de ubicación sugiere las del catálogo con la búsqueda laxa. El panel de evento lista **cada evento aceptado** con «Cambiar» y «Quitar», sus propuestas abiertas debajo y el botón «Añadir evento» ([varios eventos por foto](multiple-events.md)).
+   - Panel de evento, fecha y ubicación con el mismo mecanismo. El campo de ubicación sugiere las del catálogo con la búsqueda laxa. El panel de evento lista **cada evento aceptado** con «Cambiar» y «Quitar», sus propuestas abiertas debajo y el botón «Añadir evento» ([varios eventos por foto](multiple-events.md)). Bajo cada evento de un tipo con protagonistas se ven sus chips (cara y nombre, enlazados a su ficha, sin vetados) o, si no tiene, el aviso «Sin enlazar a sus personas» con el botón «Enlazar» ([eventos](events.md)).
    - Botón para dibujar una cara nueva y para marcar una cara como falso positivo.
    - En los paneles de Evento, Fecha y Ubicación sin valor aceptado: hasta 3 **sugerencias por fotos parecidas** ([sugerencias por parecido](photo-suggestions.md)), con la miniatura de la foto en que se basan.
    - Por cada cara sin persona aceptada: hasta 3 sugerencias automáticas («¿Es Abuela Carmen? · muy probable»). Pulsar una crea una propuesta normal con el voto del usuario.
