@@ -245,21 +245,23 @@ Los vídeos automáticos usan los estilos por defecto de su fuente, color natura
 
 ### 10.1 Integración
 
-Navidrome implementa la API de Subsonic (OpenSubsonic). PhotoTag la usa como cliente de solo lectura:
+Navidrome implementa la API de Subsonic (OpenSubsonic). PhotoTag la usa como cliente; solo escribe en sus propias playlists de etiquetas ([música etiquetada](music-tags.md)):
 
 - Autenticación por token: en cada petición se envían `u` (usuario), `s` (sal aleatoria), `t` = md5(contraseña + sal), `v` (versión de la API), `c=phototag` y `f=json`.
 - `getPlaylists` y `getPlaylist?id=…` para listar las canciones de una playlist.
 - `download?id=…` para descargar el fichero original de la canción elegida.
+- Para la [música etiquetada](music-tags.md): `createPlaylist`, `updatePlaylist`, `search3` y, si el usuario tiene permiso, `startScan`.
 - Cliente en un módulo propio, con tiempo de espera de 10 s y tests con respuestas simuladas.
 
 ### 10.2 Biblioteca y música automática
 
 - La biblioteca de música de PhotoTag es **una playlist de Navidrome** (`NAVIDROME_PLAYLIST`, por defecto «PhotoTag»). Las canciones se gestionan desde Navidrome.
-- **Playlists por tipo de evento** (opcional): si existe en Navidrome una playlist llamada `<NAVIDROME_PLAYLIST> – <tipo de evento>` (por ejemplo, «PhotoTag – Navidad»), se usa para los vídeos de ese tipo de evento.
-- **Música automática**: se elige al azar una canción de la playlist del tipo de evento si existe, o de la playlist general en caso contrario, priorizando las de duración más cercana a la duración natural del vídeo y evitando repetir la canción usada en el vídeo anterior de la misma fuente.
+- **Etiquetas** ([música etiquetada](music-tags.md)): toda playlist llamada `<NAVIDROME_PLAYLIST> – <etiqueta>` (por ejemplo, «PhotoTag – Emotivo» o «PhotoTag – Navidad») es una etiqueta; una canción puede estar en varias. Cada tipo de evento tiene sus etiquetas por orden de preferencia (Feria → Sevillanas, Festivo) y los vídeos de persona usan `VIDEO_PERSON_MUSIC_TAGS` (Emotivo). Un tipo sin etiquetas usa la playlist con su nombre, como antes.
+- **Música automática**: canciones con **todas** las etiquetas del vídeo (las de su tipo de evento, o las de los vídeos de persona); si no hay, las que tienen **la primera**; si tampoco, la playlist con el nombre del tipo y, al final, la playlist general. Entre ellas, al azar entre las 3 de duración más cercana a la duración natural del vídeo, evitando repetir la canción del vídeo anterior de la misma fuente.
 - Playlist opcional de música para compartir (`NAVIDROME_PLAYLIST_SHAREABLE`), solo con música Creative Commons compatible (CC0, CC BY, CC BY-SA o CC BY-NC; nunca ND), mostrada como grupo separado en el formulario. Nunca se usa para la música automática salvo que sea la única configurada.
 - **Elegir una canción concreta**: el formulario no lista las canciones (con una biblioteca grande sería inmanejable). Muestra la canción elegida en un chip y el botón «Elegir una canción» o «Cambiar canción», que abre una hoja (inferior en móvil, ventana centrada en escritorio, como las demás hojas) con un buscador por título o artista, sin distinguir acentos ni mayúsculas. Los resultados los da el servidor, 20 cada vez con «Ver más»: primero la playlist del tipo de evento, luego la general y aparte la de compartir. La canción elegida va siempre la primera, así que buscar otra cosa no la pierde.
-- Cada canción muestra título, artista y duración, con previsualización de audio de 15 segundos servida a través de PhotoTag (que exige sesión), nunca enlazando directamente a Navidrome.
+- En la hoja, **chips de etiquetas** encima del buscador, que se combinan (canciones con todas las elegidas) y vienen preseleccionados con las etiquetas del vídeo, con «Quitar filtros» ([música etiquetada](music-tags.md)).
+- Cada canción muestra título, artista, duración, sus etiquetas y su licencia (si es importada), con previsualización de audio de 15 segundos servida a través de PhotoTag (que exige sesión), nunca enlazando directamente a Navidrome.
 - Textos del formulario: «Automática» explica que «PhotoTag elige una canción de la playlist del evento (o de la general)»; la casilla «Que el vídeo dure lo mismo que la canción» aclara que cambia el tiempo de cada foto y que, si no se marca, la música se corta con un fundido al acabar el vídeo.
 - Las listas se cachean 10 minutos.
 
@@ -272,7 +274,7 @@ Navidrome implementa la API de Subsonic (OpenSubsonic). PhotoTag la usa como cli
 
 ### 10.4 Créditos
 
-Incluyen el título del vídeo, el rango de años, «Creado con PhotoTag» y, si hay música, «Música: *Título* — Artista». Si la canción viene de la playlist de música para compartir, se añade su licencia si figura en la etiqueta de comentario del fichero.
+Incluyen el título del vídeo, el rango de años, «Creado con PhotoTag» y, si hay música, «Música: *Título* — Artista». Se añade su licencia si figura en la etiqueta de comentario del fichero y la canción viene de la playlist de música para compartir o el comentario es una licencia (toda la música importada la lleva: las licencias BY obligan a citar al autor, [música etiquetada](music-tags.md)).
 
 ### 10.5 Robustez y conexión
 

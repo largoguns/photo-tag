@@ -289,6 +289,29 @@ Los vídeos de recuerdos pueden llevar música del **Navidrome** que ya tienes e
 
 Si Navidrome no responde o faltan las variables, el formulario solo ofrece «Sin música» y los vídeos se generan sin ella.
 
+## 7e. Música etiquetada: importador de Jamendo y carpetas de etiqueta
+
+Para tener música adecuada (emotiva, alegre, festiva, Navidad, sevillanas, chill out) y legal para los vídeos, PhotoTag descarga canciones Creative Commons de **Jamendo**, las deja en una carpeta que lee Navidrome y las reparte en playlists de etiquetas («PhotoTag – Emotivo»…). Especificación: [music-tags.md](spec/music-tags.md). Todo es opcional: sin estos pasos, los vídeos siguen como antes.
+
+**Carpeta de música compartida con Navidrome**
+
+1. Crea en el NAS una carpeta para la música de PhotoTag, por ejemplo **dentro** de la carpeta de música que ya lee Navidrome: `…/musica/PhotoTag`, con el mismo propietario que las demás carpetas de PhotoTag (paso 1). Así Navidrome la escanea sin cambiar su configuración. (Si prefieres que no se mezcle con tu biblioteca, Navidrome con varias bibliotecas permite tenerla aparte y darle acceso solo al usuario de PhotoTag.)
+2. En Portainer, `HOST_MUSIC_DIR=<esa ruta>`. El `worker` la monta en `/data/music` con permiso de escritura.
+3. Navidrome debe tener el escaneo periódico o la vigilancia de carpetas activados (lo normal) para ver los ficheros nuevos. Si el usuario `phototag` es administrador de Navidrome, PhotoTag pide además un escaneo al terminar cada importación; si no, espera al escaneo periódico (hasta `NAVIDROME_SCAN_WAIT_HOURS`, 24 h).
+
+**Client ID de Jamendo**
+
+1. Entra en el portal de desarrolladores de Jamendo (https://devportal.jamendo.com), crea una cuenta y una aplicación (nombre «PhotoTag», uso personal y no comercial).
+2. Copia su **Client ID** y ponlo en Portainer como `JAMENDO_CLIENT_ID` (lo usan `web` y `worker`; trátalo como un secreto) → **Update the stack**.
+3. Comprueba en Portainer → `phototag-worker-1` → **Console**: `python manage.py jamendo_check`. Muestra cuántas canciones descargables hay por etiqueta; si alguna sale con 0, cambia sus etiquetas de Jamendo en Administración → Música.
+
+**Uso**
+
+- **Administración → Música → «Importar música»**: verás las candidatas por etiqueta (con escucha previa) y, al confirmar, el `worker` las descarga de una en una. «Buscar más» completa las etiquetas que no llegan a su objetivo.
+- **Música de otras fuentes**: copia los ficheros en `Etiquetas/<etiqueta>/` dentro de esa carpeta (por ejemplo, `Etiquetas/Sevillanas/`). Cada noche se añaden a la playlist de esa etiqueta. La licencia es responsabilidad tuya; si la pones en el comentario del fichero, sale en los créditos del vídeo.
+- Las playlists de etiquetas son del usuario `phototag` y públicas. Si quitas una canción de una de ellas en Navidrome, PhotoTag no la vuelve a añadir.
+- Por consola: `python manage.py music_import --dry-run` (lista las candidatas) y `python manage.py music_link` (lo que se hace cada noche).
+
 ---
 
 ## 8. Actualizar PhotoTag

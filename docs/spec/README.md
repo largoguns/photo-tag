@@ -30,6 +30,7 @@ La especificación está dividida por capacidad: este índice recoge lo común a
 | [events.md](events.md) | `catalog` | Pantalla «Eventos»: todos los eventos y tipos de evento, con búsqueda, desde Galería; renombrar un evento; eventos de personas (cumpleaños, bodas…) |
 | [multiple-events.md](multiple-events.md) | `catalog` | Varios eventos por foto: `PhotoEvent`, propuestas para añadir, cambiar o quitar un evento, reglas, migración, panel, galería con varios tipos y lote |
 | [colorize.md](colorize.md) | `scanner`, `catalog` | Detección del modo de color (color, sepia, monocromo tintado, blanco y negro), calibración y coloreado de fotos monocromas con un modelo local |
+| [music-tags.md](music-tags.md) | `videos` | Música etiquetada para los vídeos: etiquetas como playlists de Navidrome, importador de Jamendo, carpetas de etiqueta, selector con chips y Administración → Música |
 | [videos.md](videos.md) | `videos` | Vídeos de recuerdos: selección, estilos, generación, música de Navidrome e interfaz (numeración propia) |
 | [exporter.md](exporter.md) | `exporter` | Exportación a Immich con XMP |
 | [security.md](security.md) | — | Exposición pública con Tailscale Funnel, redes, login y secretos |

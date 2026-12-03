@@ -6,6 +6,10 @@ El administrador ve los escaneos con `needs_review` junto a sus recortes y puede
 
 **Borrar** (solo administradores, con confirmación): una foto (desde la cola o la vista de foto) o un escaneo entero con todas sus fotos (cola o panel «Escaneo de origen»). Se eliminan caras, propuestas, votos y las personas, tipos de evento o ubicaciones provisionales que solo existían por ellas. Si la foto se exportó, se borran también su JPG y su `.xmp` de la exportación, para que Immich la retire. Al borrar un escaneo su original se aparta en `scans/deleted/` (nunca se borra), y ese fichero o un reescaneo se pueden volver a procesar. La web solo cambia la base de datos; los ficheros los limpia el `worker` desde una cola (`FileCleanup`). Todo queda en la auditoría.
 
+## Música
+
+**Administración → Música** (solo administradores): estado de Navidrome y Jamendo, espacio de la música importada, catálogo de etiquetas de música, importador de Jamendo (vista previa, confirmación, progreso con pausa) y canciones importadas (cambiar etiquetas, eliminar, reintentar). Ver [música etiquetada](music-tags.md). Queda en la auditoría: `music.import_start`, `music.song_delete`, `music.tag_edit`, `music.tag_rename`.
+
 ## Auditoría
 
 Toda creación de propuesta (también de relación, [árbol genealógico](family-tree.md)), voto, decisión de administrador, fusión de personas y acción de gestión de usuarios queda registrada con usuario y fecha (tabla `AuditLog`).

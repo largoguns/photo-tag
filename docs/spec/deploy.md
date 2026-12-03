@@ -8,9 +8,10 @@
 | `/data/photos` | Recortes, miniaturas y vistas previas de los escaneos (`previews`) | web (ro), worker (rw) |
 | `/data/export` | Salida para Immich | worker (rw); Immich lo monta como biblioteca externa (ro) |
 | `/data/backups` | Copias de la BD | worker (rw) |
+| `/data/music` | Música de PhotoTag compartida con Navidrome ([música etiquetada](music-tags.md)): `Jamendo/` (importada) y `Etiquetas/<etiqueta>/` | worker (rw); Navidrome la escanea |
 | `pgdata` | Datos de PostgreSQL | db |
 
-Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PHOTOS_DIR`, `HOST_EXPORT_DIR`, `HOST_BACKUPS_DIR`).
+Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PHOTOS_DIR`, `HOST_EXPORT_DIR`, `HOST_BACKUPS_DIR`, `HOST_MUSIC_DIR`). Sin `HOST_MUSIC_DIR`, la música va a un volumen Docker que Navidrome no ve.
 
 ## Variables de entorno
 
@@ -50,6 +51,10 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `VAPID_SUBJECT` | web, worker | `mailto:admin@midominio.com` |
 | `NOTIFY_POLL_MINUTES` / `NOTIFY_MIN_INTERVAL_MINUTES` / `NOTIFY_QUIET_HOURS` | worker | `10` / `60` / `22-9` |
 | `NOTIFY_CHALLENGE_DAYS` | worker | `3` (días mínimos entre retos para subir de nivel) |
+| `JAMENDO_CLIENT_ID` | web, worker | Client ID de la API de Jamendo (**secreto**; vacío = sin importador, [música etiquetada](music-tags.md)) |
+| `MUSIC_IMPORT_MAX_BYTES` / `MUSIC_IMPORT_LICENSES` | web, worker | `5368709120` / `cc0,by,by-sa,by-nc,by-nc-sa` (nunca ND) |
+| `MUSIC_IMPORT_DELAY_SECONDS` / `NAVIDROME_SCAN_WAIT_HOURS` | worker | `2` / `24` |
+| `VIDEO_PERSON_MUSIC_TAGS` | web, worker | `Emotivo` (etiquetas de la música de los vídeos de persona) |
 | `PHOTO_MAX_EVENTS` | web, worker | `3` (eventos aceptados como máximo por foto, [varios eventos por foto](multiple-events.md)) |
 | `BACKUP_REMOTE_ENABLED` | worker | `false` (activa la subida de la [copia externa](remote-backup.md); desactivada = solo copias locales) |
 | `BACKUP_REMOTE` | worker | (vacía) · `gdrive:PhotoTag/backups` (destino de rclone de la copia externa) |
