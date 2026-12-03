@@ -22,7 +22,7 @@ from django.utils import timezone
 from accounts.services import audit
 from catalog.models import Face, Photo, Proposal
 from catalog.services.voting import refresh_photo_status
-from scanner.services import cropping, dedupe, images, orientation, pipeline
+from scanner.services import color, cropping, dedupe, images, orientation, pipeline
 
 logger = logging.getLogger("scanner")
 
@@ -354,8 +354,10 @@ def _apply(photo, scan_image):
     photo.phash = dedupe.dhash(image)
     photo.scene_embedding = photo.print_features = photo.sharpness = None  # worker
     photo.catalog_changed_at = timezone.now()  # re-export the new crop
+    color_fields = color.assign(photo, color.classify(image))
     photo.save(
         update_fields=[
+            *color_fields,
             "width",
             "height",
             "crop_rect",

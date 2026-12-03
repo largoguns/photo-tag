@@ -96,6 +96,12 @@ docker compose exec worker python manage.py process_scans --force scan01.tif
 # Calcular las huellas de caras y de escena que falten (o todas con --all) para las sugerencias
 docker compose exec worker python manage.py compute_embeddings
 
+# Clasificar por modo de color las fotos sin clasificar (--all: todas; --only-unknown:
+# las desconocidas). Las correcciones manuales se respetan.
+docker compose exec worker python manage.py classify_color
+# Informe CSV para calibrar los umbrales COLOR_* (no guarda nada)
+docker compose exec worker python manage.py classify_color --report /data/export/colores.csv
+
 # Medir el acierto de las sugerencias de evento, año y ubicación (y de cada señal por separado)
 docker compose exec web python manage.py evaluate_suggestions --signals
 

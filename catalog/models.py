@@ -80,6 +80,13 @@ class Photo(models.Model):
         YEAR = "year", _("Año")
         DECADE = "decade", _("Década")
 
+    class ColorMode(models.TextChoices):
+        COLOR = "color", _("Color")
+        SEPIA = "sepia", _("Sepia")
+        TINTED = "tinted", _("Monocromo tintado")
+        GRAYSCALE = "grayscale", _("Blanco y negro")
+        UNKNOWN = "unknown", _("Desconocido")
+
     scan = models.ForeignKey(Scan, on_delete=models.CASCADE, related_name="photos")
     file_name = models.CharField(_("fichero"), max_length=255)
     index = models.PositiveSmallIntegerField(_("índice"))
@@ -119,6 +126,16 @@ class Photo(models.Model):
     print_features = models.JSONField(null=True, blank=True, editable=False)
     # Variance of the Laplacian on a 400 px wide copy (higher = sharper). Memory videos.
     sharpness = models.FloatField(null=True, blank=True, editable=False)
+    # Colour mode (docs/spec/colorize.md). Empty metrics mean "not classified yet".
+    color_mode = models.CharField(
+        _("modo de color"),
+        max_length=10,
+        choices=ColorMode.choices,
+        default=ColorMode.UNKNOWN,
+        db_index=True,
+    )
+    color_metrics = models.JSONField(null=True, blank=True, editable=False)
+    color_mode_manual = models.BooleanField(_("modo de color corregido a mano"), default=False)
 
     # Accepted cataloging values (set only by the voting service).
     event_type = models.ForeignKey(

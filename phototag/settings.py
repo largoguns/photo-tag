@@ -236,6 +236,12 @@ FACE_MESH_MODEL_PATH = Path(
 )
 SCENE_MATCH_THRESHOLD = float(env("SCENE_MATCH_THRESHOLD", "0.5"))
 SCENE_MATCH_STRONG = float(env("SCENE_MATCH_STRONG", "0.75"))
+# Colour mode of each photo (docs/spec/colorize.md): thresholds to calibrate with
+# `classify_color --report`.
+COLOR_GRAYSCALE_MAX_CHROMA = float(env("COLOR_GRAYSCALE_MAX_CHROMA", "6"))
+COLOR_MONO_MAX_HUE_SPREAD = float(env("COLOR_MONO_MAX_HUE_SPREAD", "15"))
+COLOR_SEPIA_HUE_MIN = float(env("COLOR_SEPIA_HUE_MIN", "30"))
+COLOR_SEPIA_HUE_MAX = float(env("COLOR_SEPIA_HUE_MAX", "95"))
 # Tagging several photos at once from the gallery (administrators).
 BATCH_MAX_PHOTOS = int(env("BATCH_MAX_PHOTOS", "200"))
 

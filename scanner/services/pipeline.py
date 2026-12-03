@@ -17,6 +17,7 @@ from django.utils import timezone
 from catalog.models import Face, FileCleanup, Photo, Scan, Upload
 from catalog.services.voting import refresh_photo_status
 from scanner.services import (
+    color,
     cropping,
     dedupe,
     embeddings,
@@ -45,6 +46,7 @@ class ProcessedPhoto:
     crop: cropping.Crop
     faces: list[faces.DetectedFace]
     rotation: int = 0  # clockwise degrees applied to fix a sideways/upside-down photo
+    color: color.ColorResult | None = None
 
 
 def sha256_of(data):
@@ -118,7 +120,12 @@ def analyse(image, single=False):
         if found.uncertain and {"code": "orientation"} not in reasons:
             reasons.append({"code": "orientation"})
         processed.append(
-            ProcessedPhoto(crop=crop, faces=_detect(crop.image), rotation=found.degrees)
+            ProcessedPhoto(
+                crop=crop,
+                faces=_detect(crop.image),
+                rotation=found.degrees,
+                color=color.classify(crop.image),
+            )
         )
     return processed, reasons
 
@@ -269,6 +276,8 @@ def _process(path, data, sha, upload):
                     angle=round(item.crop.angle, 2),
                     crop_rect=item.crop.rect,
                     rotation=item.rotation,
+                    color_mode=item.color.mode,
+                    color_metrics=item.color.metrics,
                 )
                 _create_faces(photo, item.faces)
                 created.append((item.crop.image, photo))
@@ -417,7 +426,9 @@ def _manual_item(image, photo):
         size=(rect["w"], rect["h"]),
         angle=rect["angle"],
     )
-    return ProcessedPhoto(crop=crop, faces=_detect(crop_image), rotation=0)
+    return ProcessedPhoto(
+        crop=crop, faces=_detect(crop_image), rotation=0, color=color.classify(crop_image)
+    )
 
 
 def reprocess(scan):
@@ -478,6 +489,8 @@ def reprocess(scan):
                     angle=round(item.crop.angle, 2),
                     crop_rect=item.crop.rect,
                     rotation=item.rotation,
+                    color_mode=item.color.mode,
+                    color_metrics=item.color.metrics,
                 )
                 _create_faces(photo, item.faces)
                 refreshed.append((item.crop.image, photo))
@@ -487,6 +500,7 @@ def reprocess(scan):
             old.angle = round(item.crop.angle, 2)
             old.crop_rect = item.crop.rect
             old.catalog_changed_at = now
+            color.assign(old, item.color)
             old.save()
             _refresh_faces(old, old_size, item.faces)
             refresh_photo_status(old)
