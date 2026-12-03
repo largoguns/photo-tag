@@ -517,8 +517,20 @@ button.option { width: 100%; border: 0; background: none; font: inherit; text-al
 .panel > summary::after { content: ""; width: .5rem; height: .5rem; margin-left: auto; flex: none; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .2s; }
 .panel[open] > summary::after { transform: rotate(-135deg); }
 .panel-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* Event panel: the title keeps its width, the list of types is cut with an ellipsis. */
+#event-panel > summary .panel-title { flex: none; }
+#event-panel > summary .event-summary { flex: 1; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .panel-body { padding: 0 1rem 1rem; }
 .panel-body p { margin: 0; }
+/* Several events per photo (docs/spec/multiple-events.md): one row each, with its actions. */
+.photo-events { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.photo-event { display: grid; gap: .25rem; padding: .5rem .75rem; border-radius: 12px; background: var(--md-surface-container-low); }
+.photo-event-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .5rem; }
+.photo-event-label { min-width: 0; flex: 1 1 12rem; overflow-wrap: anywhere; }
+.photo-event-actions { display: flex; gap: .25rem; margin-left: auto; }
+.photo-event-actions form { margin: 0; }
+.photo-event-links { font-size: .875rem; }
+.photo-event .proposals { margin-top: .25rem; }
 .face-panel.highlight { box-shadow: 0 0 0 2px var(--md-primary); }
 
 .proposals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
@@ -1333,6 +1345,7 @@ body.selecting .jitem-question { display: none; } /* the selection mark goes the
 .facts-list dt { display: flex; align-items: center; gap: .4rem; font-size: .8rem; color: var(--md-on-surface-variant); }
 .facts-list dt .icon { width: 18px; height: 18px; }
 .facts-list dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.facts-list dd .facts-event { display: block; }
 
 /* ------------------------------------------- Batch tagging (gallery, admins) -- */
 /* Mobile: bottom sheet with the save button fixed at the bottom, within thumb reach.

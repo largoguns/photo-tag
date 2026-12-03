@@ -15,7 +15,7 @@
   </section>
   {% endif %}
   <dl class="facts-list">
-    <div><dt>{% icon "event" %}{% translate "Evento" %}</dt><dd>{% if photo.event_type_id %}<a href="{% url 'event_type_detail' photo.event_type_id %}">{{ photo.event_type }}</a>{% if photo.event_description.strip %} · <a href="{% url 'event_detail' photo.event_type_id %}?d={{ photo.event_description.strip|urlencode }}">{{ photo.event_description }}</a>{% endif %}{% endif %}</dd></div>
+    <div><dt>{% icon "event" %}{% if photo_events|length > 1 %}{% translate "Eventos" %}{% else %}{% translate "Evento" %}{% endif %}</dt><dd>{% for event in photo_events %}<span class="facts-event"><a href="{% url 'event_type_detail' event.event_type_id %}">{{ event.event_type }}</a>{% if event.description.strip %} · <a href="{% url 'event_detail' event.event_type_id %}?d={{ event.description.strip|urlencode }}">{{ event.description }}</a>{% endif %}</span>{% endfor %}</dd></div>
     <div><dt>{% icon "calendar_month" %}{% translate "Fecha" %}</dt><dd>{{ photo.date_label }}</dd></div>
     <div><dt>{% icon "map" %}{% translate "Ubicación" %}</dt><dd>{{ photo.location }}{% if photo.location.locality %} · {{ photo.location.locality }}{% endif %}</dd></div>
   </dl>

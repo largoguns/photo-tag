@@ -13,7 +13,7 @@ from django.conf import settings
 from django.db import transaction
 
 from accounts.services import audit
-from catalog.models import FileCleanup, Photo, Proposal, Scan
+from catalog.models import FileCleanup, Person, Photo, Proposal, Scan
 from catalog.services import voting
 from scanner.services import images, pipeline
 
@@ -33,6 +33,13 @@ def _remove_photo(photo):
         "person", "event_type", "location"
     )
     provisional = [(p.person, p.event_type, p.location) for p in proposals]
+    # Protagonists typed for its event proposals (provisional persons of no other use).
+    event_persons = [
+        pk
+        for p in proposals
+        if p.kind == Proposal.Kind.EVENT
+        for pk in (p.value or {}).get("persons") or []
+    ]
     from gamification.services import scoring
 
     scoring.photo_removed(photo, deleted=True)
@@ -42,6 +49,8 @@ def _remove_photo(photo):
         voting.cleanup_provisional_person(person)
         voting._cleanup_provisional_event_type(event_type)
         voting.cleanup_provisional_location(location)
+    for person in Person.objects.filter(pk__in=event_persons, is_provisional=True):
+        voting.cleanup_provisional_person(person)
 
 
 def delete_photo(user, photo):

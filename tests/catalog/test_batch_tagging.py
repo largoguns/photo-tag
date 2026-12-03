@@ -7,11 +7,12 @@ from django.urls import reverse
 from accounts.models import AuditLog
 from catalog.models import EventType, Location, Photo, Proposal, Scan
 from catalog.services import batch_tagging
+from tests.helpers import add_event, event_type, events
 
 pytestmark = pytest.mark.django_db
 
 
-def make_photos(count, **accepted):
+def make_photos(count, event_type=None, description="", **accepted):
     scan = Scan.objects.create(sha256=f"{Scan.objects.count() + 1:064d}", file_name="s.png")
     photos = [
         Photo.objects.create(scan=scan, file_name=f"b{i}.jpg", index=i, width=800, height=600)
@@ -19,6 +20,9 @@ def make_photos(count, **accepted):
     ]
     if accepted:
         Photo.objects.filter(pk__in=[p.pk for p in photos]).update(**accepted)
+    if event_type is not None:
+        for photo in photos:
+            add_event(photo, event_type, description)
     return photos
 
 
@@ -50,7 +54,7 @@ def test_an_admin_saves_event_date_and_location_in_every_photo(admin_user, navid
     casa = Location.objects.get(name="Casa de los abuelos")
     assert casa.locality == "Sevilla" and not casa.is_provisional
     for photo in Photo.objects.filter(pk__in=ids(photos)):
-        assert photo.event_type == navidad and photo.event_description == "Nochebuena 1985"
+        assert events(photo) == [(navidad, "Nochebuena 1985")]
         assert photo.date_value == datetime.date(1985, 1, 1) and photo.date_precision == "year"
         assert photo.location == casa
     assert Proposal.objects.filter(status=Proposal.Status.ACCEPTED).count() == 9
@@ -58,21 +62,27 @@ def test_an_admin_saves_event_date_and_location_in_every_photo(admin_user, navid
     assert log.details["ids"] == ids(photos) and log.details["event"]["saved"] == 3
 
 
-def test_photos_with_another_value_are_skipped_unless_asked(admin_user, boda, navidad):
-    fresh = make_photos(2)
-    same = make_photos(1, event_type=navidad)
-    other = make_photos(1, event_type=boda)
-    selection = ids(fresh + same + other)
+def test_the_event_is_added_to_the_ones_each_photo_has(admin_user, boda, navidad, settings):
+    """docs/spec/multiple-events.md: added; already there; another of that type (left alone
+    unless «Cambiarlo también»); no room left."""
+    settings.PHOTO_MAX_EVENTS = 2
+    fresh = make_photos(1)
+    with_boda = make_photos(1, event_type=boda, description="Boda de Luis")
+    same = make_photos(1, event_type=navidad, description="Nochebuena")
+    other = make_photos(1, event_type=navidad, description="Cena de Navidad")
+    full = make_photos(1, event_type=boda, description="Boda de Ana")
+    add_event(full[0], EventType.objects.get(name="Vacaciones"), "Playa")
+    selection = ids(fresh + with_boda + same + other + full)
+    nochebuena = {"event_type": navidad, "description": "Nochebuena"}
 
-    result = batch_tagging.apply(admin_user, selection, event={"event_type": navidad})["event"]
-    assert (result.saved, result.already, result.other) == (2, 1, 1)
-    assert Photo.objects.get(pk=other[0].pk).event_type == boda
+    result = batch_tagging.apply(admin_user, selection, event=nochebuena)["event"]
+    assert (result.saved, result.already, result.other, result.full) == (2, 1, 1, 1)
+    assert events(with_boda[0]) == [(boda, "Boda de Luis"), (navidad, "Nochebuena")]
+    assert events(other[0]) == [(navidad, "Cena de Navidad")]
 
-    result = batch_tagging.apply(
-        admin_user, selection, event={"event_type": navidad}, overwrite=True
-    )["event"]
-    assert (result.saved, result.already, result.other) == (1, 3, 0)
-    assert Photo.objects.get(pk=other[0].pk).event_type == navidad
+    result = batch_tagging.apply(admin_user, selection, event=nochebuena, overwrite=True)["event"]
+    assert (result.saved, result.already, result.other, result.full) == (1, 3, 0, 1)
+    assert events(other[0]) == [(navidad, "Nochebuena")]
 
 
 def test_a_new_event_type_is_created_once(admin_user):
@@ -82,7 +92,7 @@ def test_a_new_event_type_is_created_once(admin_user):
 
     graduation = EventType.objects.get(name="Graduación")
     assert not graduation.is_provisional
-    assert Photo.objects.filter(event_type=graduation).count() == 3
+    assert Photo.objects.with_event_type(graduation).count() == 3
 
 
 def test_only_administrators_tag_in_batch(alice):
@@ -135,7 +145,7 @@ def test_sheet_suggests_values_for_the_selection(client, admin_user, navidad, da
 
     assert 'data-batch-fill="event"' in html and f'data-event-type="{navidad.pk}"' in html
     assert "Ya la tienen 1 de las seleccionadas" in html
-    assert "1 ya tiene evento." in html
+    assert "1 ya tiene algún evento" in html
 
 
 def test_posting_the_sheet_saves_and_returns_to_the_gallery(client, admin_user, navidad):
@@ -157,9 +167,9 @@ def test_posting_the_sheet_saves_and_returns_to_the_gallery(client, admin_user, 
     )
 
     assert response.redirect_chain[-1][0] == "/gallery/?decade=1980"
-    assert "Evento: guardado en 2. Fecha: guardado en 2." in response.content.decode()
+    assert "Evento: añadido en 2. Fecha: guardado en 2." in response.content.decode()
     for photo in Photo.objects.filter(pk__in=ids(photos)):
-        assert photo.event_type == navidad and photo.date_label() == "Década de 1980"
+        assert event_type(photo) == navidad and photo.date_label() == "Década de 1980"
         assert photo.location is None
 
 

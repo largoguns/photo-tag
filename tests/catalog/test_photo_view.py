@@ -9,6 +9,7 @@ from django.utils import translation
 from catalog.models import EventType, Face, Location, Person, Photo, Proposal
 from catalog.services import questions, voting
 from catalog.services.names import name_key
+from tests.helpers import add_event
 
 pytestmark = pytest.mark.django_db
 
@@ -28,11 +29,11 @@ def complete(photo):
     home = Location.objects.create(name="Casa", name_key=name_key("Casa"), locality="Sevilla")
     Photo.objects.filter(pk=photo.pk).update(
         status=Photo.Status.CATALOGED,
-        event_type=EventType.objects.get(name="Boda"),
         date_value=datetime.date(1992, 6, 14),
         date_precision=Photo.DatePrecision.EXACT,
         location=home,
     )
+    add_event(photo, EventType.objects.get(name="Boda"))
     photo.refresh_from_db()
     return photo
 

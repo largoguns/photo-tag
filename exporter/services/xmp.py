@@ -56,12 +56,18 @@ def face_regions(photo):
     return regions
 
 
+def _events(photo):
+    return list(photo.events.all())  # prefetched by the export
+
+
 def tags(photo):
+    """Every event of the photo (docs/spec/multiple-events.md), its location and date."""
     result = []
-    if photo.event_type_id:
-        event_tag = f"{EVENT_TAG_ROOT}/{_tag_part(photo.event_type.name)}"
-        result.append(event_tag)
-        description = _tag_part(photo.event_description)
+    for event in _events(photo):
+        event_tag = f"{EVENT_TAG_ROOT}/{_tag_part(event.event_type.name)}"
+        if event_tag not in result:
+            result.append(event_tag)
+        description = _tag_part(event.description)
         if description:
             result.append(f"{event_tag}/{description}")
     if photo.location_id:
@@ -114,8 +120,10 @@ def exiftool_args(photo, output_path):
     for tag in tags(photo):
         args.append(f"-XMP-dc:Subject={tag}")
         args.append(f"-XMP-digiKam:TagsList={tag}")
-    if photo.event_description:
-        args.append(f"-XMP-dc:Description={photo.event_description}")
+    descriptions = [event.description.strip() for event in _events(photo)]
+    description = " · ".join(text for text in descriptions if text)
+    if description:
+        args.append(f"-XMP-dc:Description={description}")
     if photo.location_id:
         args.append(f"-XMP-iptcCore:Location={photo.location.name}")
     date = date_time_original(photo)

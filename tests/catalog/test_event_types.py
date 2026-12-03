@@ -8,9 +8,10 @@ from django.apps import apps
 from django.urls import reverse
 
 from accounts.models import AuditLog
-from catalog.models import EventType, Location, Photo, Proposal, Vote
+from catalog.models import EventType, Location, Proposal, Vote
 from catalog.services import catalog_review, voting
 from catalog.services.names import normalize_label
+from tests.helpers import add_event, event_type
 
 pytestmark = pytest.mark.django_db
 Status = Proposal.Status
@@ -86,7 +87,7 @@ def test_accept_as_typed(photo, alice, admin_user):
     proposal.refresh_from_db()
     photo.refresh_from_db()
     assert proposal.status == Status.ACCEPTED and proposal.decided_by == admin_user
-    assert photo.event_type.name == "Graduación" and not photo.event_type.is_provisional
+    assert event_type(photo).name == "Graduación" and not event_type(photo).is_provisional
     assert AuditLog.objects.filter(action="event_type.accept").exists()
 
 
@@ -94,7 +95,7 @@ def test_accept_with_a_better_text_renames(photo, alice, admin_user):
     proposal = propose(alice, photo, "graduacion del cole")
     catalog_review.accept(admin_user, proposal.event_type, "Fiesta escolar")
     photo.refresh_from_db()
-    assert photo.event_type.name == "Fiesta escolar"
+    assert event_type(photo).name == "Fiesta escolar"
 
 
 def test_accept_with_an_existing_text_merges(photo, alice, admin_user, boda):
@@ -102,7 +103,7 @@ def test_accept_with_an_existing_text_merges(photo, alice, admin_user, boda):
     provisional = proposal.event_type
     catalog_review.accept(admin_user, provisional, "boda")
     photo.refresh_from_db()
-    assert photo.event_type == boda
+    assert event_type(photo) == boda
     assert not EventType.objects.filter(pk=provisional.pk).exists()
 
 
@@ -118,10 +119,10 @@ def test_reject(photo, alice, admin_user):
 
 def test_reject_old_junk_already_on_photos(photo, alice, admin_user):
     junk = EventType.objects.create(name="Visita", created_by=alice, is_provisional=True)
-    Photo.objects.filter(pk=photo.pk).update(event_type=junk)
+    add_event(photo, junk)
     catalog_review.reject(admin_user, junk)
     photo.refresh_from_db()
-    assert photo.event_type is None
+    assert event_type(photo) is None
 
 
 def test_it_was_a_place(photo, alice, admin_user):

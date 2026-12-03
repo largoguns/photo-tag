@@ -219,12 +219,12 @@ def select(event_type=None, person=None, manual=False):
         raise ValueError("A theme needs an event type, a person or both")
     typed = Photo.objects.visible()
     if event_type is not None:
-        typed = typed.filter(event_type=event_type)
+        typed = typed.with_event_type(event_type)
     person_faces = {}
     if person is not None:
         faces = Face.objects.filter(person=person, status=Face.Status.ACTIVE)
         if event_type is not None:
-            faces = faces.filter(photo__event_type=event_type)
+            faces = faces.filter(photo__in=Photo.objects.with_event_type(event_type))
         for photo_id, face_id in faces.order_by("-h", "pk").values_list("photo_id", "pk"):
             person_faces.setdefault(photo_id, face_id)  # the biggest face of the person
         typed = typed.filter(pk__in=list(person_faces))

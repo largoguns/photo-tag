@@ -233,39 +233,66 @@
     {% endfor %}
 
     <details class="panel" id="event-panel"{% if open_panel == "event" %} open{% endif %}>
-      <summary><span class="panel-title">{% translate "Evento" %}</span>
-        {% if photo.event_type %}<span class="muted">· {{ photo.event_type }}</span>{% endif %}
+      <summary><span class="panel-title">{% if photo_events|length > 1 %}{% translate "Eventos" %}{% else %}{% translate "Evento" %}{% endif %}</span>
+        {% if photo_events %}<span class="muted event-summary">· {{ event_summary }}</span>{% endif %}
         {% if event_proposals %}<span class="badge">{{ event_proposals|length }}</span>{% endif %}
       </summary>
       <div class="panel-body stack">
-        {% if photo.event_type %}<p>{% translate "Aceptado:" %} <strong>{{ photo.event_type }}</strong>{% if photo.event_description %} — {{ photo.event_description }}{% endif %}{% if photo.event_description.strip %} · <a href="{% url 'event_detail' photo.event_type_id %}?d={{ photo.event_description.strip|urlencode }}">{% translate "Ver el evento" %}</a>{% endif %} · <a href="{% url 'event_type_detail' photo.event_type_id %}">{% blocktranslate with name=photo.event_type %}Todo «{{ name }}»{% endblocktranslate %}</a></p>{% endif %}
-        {% if event_proposals %}<ul class="proposals">{% for proposal in event_proposals %}{% include "catalog/_proposal.html" with face=None panel="event" %}{% endfor %}</ul>{% endif %}
         {% url 'propose_event' photo.pk as propose_event_url %}
-        {% include "catalog/_field_suggestions.html" with suggestions=event_suggestions field="event" action=propose_event_url %}
-        <form method="post" class="stack" action="{% url 'propose_event' photo.pk %}" hx-post="{% url 'propose_event' photo.pk %}">
-          {% csrf_token %}<input type="hidden" name="panel" value="event">
-          <div class="field">
-            <label for="event-type">{% translate "Tipo de evento" %}</label>
-            <select id="event-type" name="event_type" data-event-type required>
-              <option value="">{% translate "— Elige —" %}</option>
-              {% for event in event_types %}<option value="{{ event.pk }}" data-subjects="{{ event.subjects }}" data-name="{{ event.name }}">{{ event }}</option>{% endfor %}
-              <option value="new">{% translate "Otro…" %}</option>
-            </select>
-          </div>
-          <div class="field" data-event-name>
-            <label for="event-name">{% translate "¿Qué evento es?" %}</label>
-            <input type="text" id="event-name" name="event_name" maxlength="100" autocomplete="off" placeholder="{% translate 'Graduación' %}">
-            <span class="helptext">{% if user.is_catalog_admin %}{% translate "Se añadirá a la lista de eventos." %}{% else %}{% translate "Si no está en la lista. Lo revisará un administrador antes de añadirlo; los lugares van en Ubicación." %}{% endif %}</span>
-          </div>
-          <div class="field" data-event-description>
-            <label for="event-description">{% translate "Descripción (opcional)" %}</label>
-            <input type="text" id="event-description" name="description" maxlength="255" placeholder="{% translate 'Boda de Luis y Ana' %}">
-          </div>
-          {% include "catalog/_event_subjects.html" with id="event" subjects=None %}
-          <button type="submit" class="button primary">{% if user.is_catalog_admin %}{% translate "Guardar evento" %}{% else %}{% translate "Proponer evento" %}{% endif %}</button>
-        </form>
+        {% if photo_events %}
+        {# A photo may have several events (docs/spec/multiple-events.md): each one can be changed or removed. #}
+        <ul class="photo-events">
+          {% for event in photo_events %}
+          <li class="photo-event">
+            <div class="photo-event-head">
+              <p class="photo-event-label"><strong>{{ event.event_type }}</strong>{% if event.description %} — {{ event.description }}{% endif %}</p>
+              <div class="photo-event-actions">
+                <button type="button" class="button small text" data-open-sheet="event-sheet-{{ event.pk }}" aria-haspopup="dialog">{% icon "edit" %}<span>{% translate "Cambiar" %}</span></button>
+                <form method="post" action="{{ propose_event_url }}" hx-post="{{ propose_event_url }}"
+                      hx-confirm="{% if user.is_catalog_admin %}{% blocktranslate with event=event %}¿Quitar el evento «{{ event }}» de esta foto?{% endblocktranslate %}{% else %}{% blocktranslate with event=event %}¿Proponer quitar el evento «{{ event }}» de esta foto? Se votará como cualquier otra propuesta.{% endblocktranslate %}{% endif %}"
+                      data-confirm-ok="{% if user.is_catalog_admin %}{% translate 'Quitar' %}{% else %}{% translate 'Proponer' %}{% endif %}" data-confirm-variant="danger">
+                  {% csrf_token %}<input type="hidden" name="panel" value="event"><input type="hidden" name="action" value="remove"><input type="hidden" name="target" value="{{ event.pk }}">
+                  <button type="submit" class="button small text danger">{% icon "delete" %}<span>{% translate "Quitar" %}</span></button>
+                </form>
+              </div>
+            </div>
+            <p class="muted photo-event-links">{% if event.description.strip %}<a href="{% url 'event_detail' event.event_type_id %}?d={{ event.description.strip|urlencode }}">{% translate "Ver el evento" %}</a> · {% endif %}<a href="{% url 'event_type_detail' event.event_type_id %}">{% blocktranslate with name=event.event_type %}Todo «{{ name }}»{% endblocktranslate %}</a></p>
+            {% if event.open_proposals %}<ul class="proposals">{% for proposal in event.open_proposals %}{% include "catalog/_proposal.html" with face=None panel="event" %}{% endfor %}</ul>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        {% if add_event_proposals %}<ul class="proposals">{% for proposal in add_event_proposals %}{% include "catalog/_proposal.html" with face=None panel="event" %}{% endfor %}</ul>{% endif %}
+        {% if event_room %}{% include "catalog/_field_suggestions.html" with suggestions=event_suggestions field="event" action=propose_event_url %}{% endif %}
+        {% if not photo_events %}
+        {% include "catalog/_event_form.html" with form_id="event" event_action="add" target=None %}
+        {% elif event_room %}
+        <button type="button" class="button" data-open-sheet="event-sheet-add" aria-haspopup="dialog">{% icon "add" %}<span>{% translate "Añadir evento" %}</span></button>
+        {% else %}
+        <p class="muted">{% blocktranslate count counter=max_events %}La foto ya tiene el máximo de {{ counter }} evento: cambia o quita uno para añadir otro.{% plural %}La foto ya tiene el máximo de {{ counter }} eventos: cambia o quita uno para añadir otro.{% endblocktranslate %}</p>
+        {% endif %}
       </div>
     </details>
+    {% for event in photo_events %}
+    <dialog class="sheet" id="event-sheet-{{ event.pk }}" aria-labelledby="event-sheet-{{ event.pk }}-title">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 id="event-sheet-{{ event.pk }}-title">{% blocktranslate with event=event %}Cambiar «{{ event }}»{% endblocktranslate %}</h2>
+        <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+      </div>
+      <div class="sheet-body sheet-form stack">{% include "catalog/_event_form.html" with form_id=event.form_id event_action="replace" target=event %}</div>
+    </dialog>
+    {% endfor %}
+    {% if photo_events and event_room %}
+    <dialog class="sheet" id="event-sheet-add" aria-labelledby="event-sheet-add-title">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 id="event-sheet-add-title">{% translate "Añadir evento" %}</h2>
+        <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+      </div>
+      <div class="sheet-body sheet-form stack">{% include "catalog/_event_form.html" with form_id="event-add" event_action="add" target=None %}</div>
+    </dialog>
+    {% endif %}
 
     <details class="panel" id="date-panel"{% if open_panel == "date" %} open{% endif %}>
       <summary><span class="panel-title">{% translate "Fecha" %}</span>

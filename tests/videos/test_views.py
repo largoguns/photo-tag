@@ -6,6 +6,7 @@ from django.utils import translation
 
 from accounts.models import AuditLog
 from catalog.models import FileCleanup, Person
+from tests.helpers import add_event
 from tests.videos.conftest import make_face, make_job
 from videos.http import RANGE_CHUNK, parse_range
 from videos.models import VideoJob
@@ -279,9 +280,8 @@ def _event_url(name, boda):
 
 def test_photo_links_to_its_event_page(client, alice, wedding, photo):
     boda, rows = wedding
-    from catalog.models import Photo
 
-    Photo.objects.filter(pk=photo.pk).update(event_type=boda, event_description=WEDDING)
+    add_event(photo, boda, WEDDING)
     html = _login(client, alice).get(reverse("photo_detail", args=[photo.pk])).content.decode()
     assert reverse("event_detail", args=[boda.pk]) + "?d=Boda%20de%20Luis%20y%20Ana" in html
 
@@ -390,7 +390,6 @@ def _theme_data(rows, **extra):
 
 def test_event_type_page_and_links(client, alice, christmases, photo):
     navidad, rosa, rows = christmases
-    from catalog.models import Photo
 
     client = _login(client, alice)
     html = client.get(reverse("event_type_detail", args=[navidad.pk])).content.decode()
@@ -398,7 +397,7 @@ def test_event_type_page_and_links(client, alice, christmases, photo):
     assert reverse("new_theme_video", args=[navidad.pk]) in html
     assert all(reverse("photo_detail", args=[r.pk]) in html for r in rows)
 
-    Photo.objects.filter(pk=photo.pk).update(event_type=navidad, event_description="Cena")
+    add_event(photo, navidad, "Cena")
     photo_page = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
     assert reverse("event_type_detail", args=[navidad.pk]) in photo_page
     event_page = client.get(reverse("event_detail", args=[navidad.pk]) + "?d=Cena").content.decode()

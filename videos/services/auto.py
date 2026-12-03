@@ -14,10 +14,10 @@ from datetime import datetime, time, timedelta
 
 from django.conf import settings
 from django.db.models import Count
-from django.db.models.functions import ExtractYear, Lower, Trim
+from django.db.models.functions import ExtractYear, Trim
 from django.utils import timezone
 
-from catalog.models import EventType, Face, Person, Photo
+from catalog.models import EventType, Face, Person, PhotoEvent
 from videos.models import VideoJob, VideoSettings
 from videos.services import creation, engine, freshness, queue, storage, timing
 from videos.services.sources import event as event_source
@@ -193,13 +193,12 @@ def _candidate(source_type, found, jobs, **target):
 
 def _event_candidates():
     rows = (
-        Photo.objects.visible()
-        .exclude(event_type__isnull=True)
-        .annotate(description_key=Lower(Trim("event_description")))
+        PhotoEvent.objects.filter(photo__discarded=False)
         .exclude(description_key="")
         .values("event_type", "description_key")
-        .annotate(photos=Count("pk"))
+        .annotate(photos=Count("photo", distinct=True))
         .filter(photos__gte=settings.VIDEO_EVENT_MIN_PHOTOS)
+        .order_by("event_type", "description_key")
     )
     types = EventType.objects.in_bulk({row["event_type"] for row in rows})
     for row in rows:
@@ -214,12 +213,11 @@ def _event_candidates():
 
 def _theme_candidates():
     rows = (
-        Photo.objects.visible()
-        .exclude(event_type__isnull=True)
-        .exclude(date_value__isnull=True)
+        PhotoEvent.objects.filter(photo__discarded=False, photo__date_value__isnull=False)
         .values("event_type")
-        .annotate(years=Count(ExtractYear("date_value"), distinct=True))
+        .annotate(years=Count(ExtractYear("photo__date_value"), distinct=True))
         .filter(years__gte=settings.VIDEO_THEME_MIN_YEARS)
+        .order_by("event_type")
     )
     for event_type in EventType.objects.filter(pk__in=[row["event_type"] for row in rows]):
         found = theme_source.select(event_type)

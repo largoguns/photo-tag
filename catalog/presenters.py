@@ -3,7 +3,7 @@
 from django.db.models import Count, OuterRef, Q, Subquery
 
 from catalog.models import Face, Photo, Proposal, Vote
-from catalog.services import photo_suggestions, vetoes
+from catalog.services import photo_events, photo_suggestions, vetoes
 from catalog.services.similarity import IdentityIndex
 
 
@@ -61,15 +61,35 @@ def photo_context(photo, user, selected_face=None):
             for suggestion in (index.suggestions_for_face(face) if index else [])
             if suggestion.person.pk not in vetoed
         ]
+    events = photo_events.events_of(photo)
+    event_proposals = [p for p in open_proposals if p.kind == Proposal.Kind.EVENT]
+    for event in events:
+        # «Cambiar por…» and «Quitar este evento», under the event they are about.
+        event.open_proposals = [p for p in event_proposals if p.target_event_id == event.pk]
+        event.subjects = photo_events.persons_of(event)  # to fill «Cambiar»
+        event.form_id = f"event-{event.pk}"
+    room = photo_events.has_room(photo, events)
     scene = {field: [] for field in photo_suggestions.FIELDS}
-    if not (photo.event_type_id and photo.date_value and photo.location_id):
+    if room or not (photo.date_value and photo.location_id):
         scene = photo_suggestions.suggestions_for_photo(photo, photo_suggestions.SceneIndex())
         photo_suggestions.attach_references(scene)
     return {
         "photo": photo,
         "faces": faces,
         "selected_face": selected_face,
-        "event_proposals": [p for p in open_proposals if p.kind == Proposal.Kind.EVENT],
+        "event_proposals": event_proposals,
+        "photo_events": events,
+        "event_summary": ", ".join(dict.fromkeys(str(event.event_type) for event in events)),
+        # Proposals to add an event (the others are shown under their event).
+        "add_event_proposals": [p for p in event_proposals if not p.target_event_id],
+        "event_room": room,
+        "max_events": photo_events.max_events(),
+        # Types without protagonists the photo has: choosing one changes that event.
+        "event_replaces": {
+            event.event_type_id: photo_events.label(event)
+            for event in events
+            if not event.event_type.subjects
+        },
         "date_proposals": [p for p in open_proposals if p.kind == Proposal.Kind.DATE],
         "location_proposals": [p for p in open_proposals if p.kind == Proposal.Kind.LOCATION],
         "event_suggestions": scene[photo_suggestions.EVENT],

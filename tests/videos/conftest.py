@@ -97,6 +97,8 @@ def make_face(person, year=None, precision="year", h=120, turn=0.0, sharpness=50
 
     n = next(_scan_counter)
     scan = Scan.objects.create(sha256=f"{n:064d}", file_name=f"scan{n}.jpg")
+    event_type = photo.pop("event_type", None)
+    description = photo.pop("event_description", "")
     picture = Photo.objects.create(
         scan=scan,
         file_name=f"{n:012d}_00.jpg",
@@ -107,6 +109,10 @@ def make_face(person, year=None, precision="year", h=120, turn=0.0, sharpness=50
         date_precision=precision if year else "",
         **photo,
     )
+    if event_type is not None:
+        from tests.helpers import add_event
+
+        add_event(picture, event_type, description)
     x, y, w = 100, 100, h
     landmarks = frontal_landmarks(x, y, w, h, turn)
     return Face.objects.create(
@@ -152,14 +158,16 @@ def make_photo(
         index=index,
         width=size[0],
         height=size[1],
-        event_type=event_type,
-        event_description=description,
         date_value=date,
         date_precision=precision if date else "",
         phash=phash,
         sharpness=sharpness,
         **fields,
     )
+    if event_type is not None:
+        from tests.helpers import add_event
+
+        add_event(photo, event_type, description)
     for x, y, w, h, person in faces:
         Face.objects.create(photo=photo, x=x, y=y, w=w, h=h, score=0.9, person=person)
     return photo

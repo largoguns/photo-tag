@@ -25,6 +25,8 @@ x-app: &app
     COLOR_SEPIA_HUE_MAX: ${COLOR_SEPIA_HUE_MAX:-95}
     # Colorizing engine (zhang2016): the web offers what the worker can run.
     COLORIZE_ENGINE: ${COLORIZE_ENGINE:-zhang2016}
+    # Accepted events a photo may have at once (docs/spec/multiple-events.md).
+    PHOTO_MAX_EVENTS: ${PHOTO_MAX_EVENTS:-3}
     # Music for the memory videos: Navidrome (Subsonic API), read only. Empty = no music.
     NAVIDROME_URL: ${NAVIDROME_URL:-}
     NAVIDROME_USER: ${NAVIDROME_USER:-}

@@ -9,6 +9,7 @@ from catalog.services import catalog_review, locations, voting
 from exporter.services import xmp
 from gamification.models import ScoreEvent
 from scanner.services import deletion
+from tests.helpers import add_event
 
 pytestmark = pytest.mark.django_db
 
@@ -185,8 +186,8 @@ def test_admin_screens(client, admin_user, alice):
 
 def test_export_writes_the_location(photo, boda):
     photo.location = Location.objects.create(name="Casa / campo", name_key="casa / campo")
-    photo.event_type = boda
     photo.save()
+    add_event(photo, boda)
 
     assert "Ubicaciones/Casa - campo" in xmp.tags(photo)
     args = xmp.exiftool_args(photo, "out.xmp")

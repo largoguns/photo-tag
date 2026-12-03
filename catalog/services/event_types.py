@@ -7,7 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.services import audit
-from catalog.models import EventType, Photo, Proposal
+from catalog.models import EventType, Photo, PhotoEvent, Proposal
 from catalog.services import voting
 
 
@@ -27,9 +27,9 @@ def to_location(admin, event_type):
     if location.is_provisional:
         location.is_provisional = False
         location.save(update_fields=["is_provisional"])
-    photo_ids = list(event_type.photos.values_list("pk", flat=True))
+    photo_ids = list(event_type.photo_events.values_list("photo_id", flat=True).distinct())
     Photo.objects.filter(pk__in=photo_ids, location__isnull=True).update(location=location)
-    Photo.objects.filter(pk__in=photo_ids).update(event_type=None, event_description="")
+    event_type.photo_events.all().delete()  # with their protagonists
     event_type.proposals.update(
         kind=Proposal.Kind.LOCATION,
         event_type=None,
@@ -49,8 +49,16 @@ def merge(admin, event_type, target):
     if target.pk == event_type.pk:
         raise ValueError("Cannot merge an event type into itself")
     event_type = EventType.objects.select_for_update().get(pk=event_type.pk)
-    photo_ids = list(event_type.photos.values_list("pk", flat=True))
-    Photo.objects.filter(pk__in=photo_ids).update(event_type=target)
+    photo_ids = list(event_type.photo_events.values_list("photo_id", flat=True).distinct())
+    for event in event_type.photo_events.all():
+        twin = PhotoEvent.objects.filter(
+            photo_id=event.photo_id, event_type=target, description_key=event.description_key
+        ).exists()
+        if twin:
+            event.delete()  # the photo already had that event in `target`: they become one
+        else:
+            event.event_type = target
+            event.save(update_fields=["event_type"])
     for proposal in event_type.proposals.all():
         proposal.event_type = target
         proposal.value = {**proposal.value, "event_name": target.name}

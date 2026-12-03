@@ -56,7 +56,17 @@ def zoom(frame, factor, center):
     return cv2.warpAffine(frame, matrix, (width, height), flags=cv2.INTER_LINEAR)
 
 
-def _caption(face, item, show_event):
+def _event_text(photo, event_type_id=None):
+    """The photo's event for the caption: the one of the video's type, else the first."""
+    events = list(photo.events.all())  # prefetched
+    chosen = next((e for e in events if e.event_type_id == event_type_id), None)
+    chosen = chosen or (events[0] if events else None)
+    if chosen is None:
+        return ""
+    return chosen.description or str(chosen.event_type)
+
+
+def _caption(face, item, show_event, event_type_id=None):
     from videos.services.sources.person import decade_label
 
     if item.decade:
@@ -64,8 +74,7 @@ def _caption(face, item, show_event):
     else:
         label = item.label or (str(item.year) if item.year else "")
     if show_event:
-        photo = face.photo
-        event = photo.event_description or (str(photo.event_type) if photo.event_type else "")
+        event = _event_text(face.photo, event_type_id)
         if event:
             label = f"{label} · {event}" if label else event
     return label
@@ -99,9 +108,12 @@ class YearsStyle:
         show_event = bool(ctx.option("show_event", False))
 
         items = selection.items
-        by_pk = Face.objects.select_related("photo", "photo__event_type").in_bulk(
-            [item.pk for item in items]
+        by_pk = (
+            Face.objects.select_related("photo")
+            .prefetch_related("photo__events__event_type")
+            .in_bulk([item.pk for item in items])
         )
+        chapter_type = ctx.option("chapter_type", None)
         missing = [item.pk for item in items if item.pk not in by_pk]
         if missing:
             raise ValueError(f"Faces no longer exist: {missing}")
@@ -114,7 +126,7 @@ class YearsStyle:
         zoom_center = (points[:2, 0].mean(), points[:, 1].mean())
         overlays = []
         for item in items:
-            label = _caption(by_pk[item.pk], item, show_event)
+            label = _caption(by_pk[item.pk], item, show_event, chapter_type)
             overlays.append(text.caption(label, canvas) if label else None)
 
         def finish(frame, overlay):

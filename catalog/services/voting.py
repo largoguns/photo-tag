@@ -21,11 +21,12 @@ from catalog.models import (
     Proposal,
     Vote,
 )
-from catalog.services import event_people
+from catalog.services import event_people, photo_events
 from catalog.services.names import name_key, normalize_label, normalize_name, split_honorific
 
 Kind = Proposal.Kind
 Status = Proposal.Status
+EventAction = Proposal.EventAction
 
 
 # ---------------------------------------------------------------------------
@@ -135,17 +136,21 @@ def _same_field(proposal):
     return qs
 
 
-def _find_duplicate(photo, kind, face, person, event_type, value, location=None):
+def _find_duplicate(
+    photo, kind, face, person, event_type, value, location=None, action=None, target=None
+):
     qs = Proposal.objects.filter(photo=photo, kind=kind, face=face, status=Status.OPEN)
     if kind == Kind.FACE_IDENTITY:
         return qs.filter(person=person).first()
     if kind == Kind.EVENT:
         description = value.get("description", "")
+        persons = value.get("persons") or []
         return next(
             (
                 p
-                for p in qs.filter(event_type=event_type)
+                for p in qs.filter(event_type=event_type, event_action=action, target_event=target)
                 if p.value.get("description", "") == description
+                and (p.value.get("persons") or []) == persons
             ),
             None,
         )
@@ -171,6 +176,8 @@ def create_proposal(
     event_type=None,
     event_name=None,
     event_persons=None,
+    event_action=EventAction.ADD,
+    target_event=None,
     location=None,
     location_name=None,
     locality="",
@@ -180,6 +187,8 @@ def create_proposal(
 
     If an identical open proposal already exists, the user's +1 is added to it instead.
     event_persons: the protagonists of an event type that has them (docs/spec/events.md).
+    event_action / target_event: add an event, or replace or remove `target_event`, one of
+    the photo's accepted events (docs/spec/multiple-events.md).
     """
     value = dict(value or {})
     photo = Photo.objects.select_for_update().get(pk=photo.pk)
@@ -196,33 +205,9 @@ def create_proposal(
             if face.person_id == person.pk:
                 raise ValidationError(_("Esa persona ya está aceptada para esta cara."))
     elif kind == Kind.EVENT:
-        # «Otro…» with a name: an existing type, or a new one that an administrator
-        # reviews (accepts, rejects or rewrites) before anyone can choose it.
-        if event_name and event_name.strip():
-            event_type = resolve_event_type(event_name, user)
-        if event_type is None:
-            raise ValidationError(_("Elige un tipo de evento."))
-        description = " ".join(value.get("description", "").split())[:255]
-        value = {
-            "description": description,
-            # Kept so the proposal still reads well if a provisional type is removed.
-            "event_name": event_type.name,
-        }
-        if event_people.needs_persons(event_type):
-            # Made from the protagonists, never typed; a known event (from a suggestion)
-            # brings its own.
-            persons = list(event_persons or []) or event_people.existing(event_type, description)
-            persons = [person.resolved() for person in persons]
-            event_people.check(event_type, persons)
-            value["description"] = event_people.describe(event_type, persons)
-            value["persons"] = [person.pk for person in persons]
-        accepted_persons = list(photo.event_people.values_list("person_id", flat=True))
-        if (
-            photo.event_type_id == event_type.pk
-            and photo.event_description == value["description"]
-            and value.get("persons", []) == accepted_persons
-        ):
-            raise ValidationError(_("Ese evento ya está aceptado."))
+        event_type, value, event_action, target_event = _event_proposal(
+            user, photo, event_type, event_name, event_persons, value, event_action, target_event
+        )
     elif kind == Kind.DATE:
         value = normalize_date(
             value.get("precision"), value.get("year"), value.get("month"), value.get("day")
@@ -243,7 +228,11 @@ def create_proposal(
     else:
         raise ValidationError(_("Tipo de propuesta desconocido."))
 
-    duplicate = _find_duplicate(photo, kind, face, person, event_type, value, location)
+    if kind != Kind.EVENT:
+        event_action, target_event = EventAction.ADD, None
+    duplicate = _find_duplicate(
+        photo, kind, face, person, event_type, value, location, event_action, target_event
+    )
     if duplicate:
         return _settle_by_admin(user, cast_vote(user, duplicate, Vote.UP))
 
@@ -254,19 +243,67 @@ def create_proposal(
         value=value,
         person=person,
         event_type=event_type,
+        event_action=event_action,
+        target_event=target_event,
         location=location,
         author=user,
     )
     Vote.objects.create(proposal=proposal, user=user, value=Vote.UP)
-    audit.log(
-        user, "proposal.create", proposal, kind=kind, photo_id=photo.pk, label=proposal.label()
-    )
+    details = {"kind": kind, "photo_id": photo.pk, "label": proposal.label()}
+    if kind == Kind.EVENT:
+        details.update(event_action=event_action, target_event=getattr(target_event, "pk", None))
+    audit.log(user, "proposal.create", proposal, **details)
     if photo.status == Photo.Status.PENDING:
         photo.status = Photo.Status.IN_PROGRESS
         photo.save(update_fields=["status"])
     evaluate(proposal)
     proposal.refresh_from_db()
     return _settle_by_admin(user, proposal)
+
+
+def _event_proposal(user, photo, event_type, event_name, persons, value, action, target):
+    """(event type, value, action, target) of an event proposal, checked against the
+    photo's events: an «add» may become a «replace» (docs/spec/multiple-events.md)."""
+    if action not in EventAction.values:
+        raise ValidationError(_("Acción no válida."))
+    if action == EventAction.REMOVE:
+        if target is None or target.photo_id != photo.pk:
+            raise ValidationError(_("Ese evento ya no está en la foto."))
+        # What is removed, so the proposal still reads well once the event is gone.
+        event_type = target.event_type
+        value = {"description": target.description, "event_name": event_type.name}
+        ids = photo_events.person_ids(target)
+        if ids:
+            value["persons"] = ids
+        action, target = photo_events.plan(
+            photo, action, event_type, value["description"], ids, target
+        )
+        return event_type, value, action, target
+
+    # «Otro…» with a name: an existing type, or a new one that an administrator reviews
+    # (accepts, rejects or rewrites) before anyone can choose it.
+    if event_name and event_name.strip():
+        event_type = resolve_event_type(event_name, user)
+    if event_type is None:
+        raise ValidationError(_("Elige un tipo de evento."))
+    description = " ".join(value.get("description", "").split())[:255]
+    value = {
+        "description": description,
+        # Kept so the proposal still reads well if a provisional type is removed.
+        "event_name": event_type.name,
+    }
+    if event_people.needs_persons(event_type):
+        # Made from the protagonists, never typed; a known event (from a suggestion)
+        # brings its own.
+        persons = list(persons or []) or event_people.existing(event_type, description)
+        persons = [person.resolved() for person in persons]
+        event_people.check(event_type, persons)
+        value["description"] = event_people.describe(event_type, persons)
+        value["persons"] = [person.pk for person in persons]
+    action, target = photo_events.plan(
+        photo, action, event_type, value["description"], value.get("persons") or [], target
+    )
+    return event_type, value, action, target
 
 
 def _settle_by_admin(user, proposal):
@@ -396,14 +433,26 @@ def _accept(proposal):
             person.is_provisional = False
             person.save(update_fields=["is_provisional"])
     elif proposal.kind == Kind.EVENT:
-        photo.event_type = proposal.event_type
-        photo.event_description = proposal.value.get("description", "")
+        if photo_events.conflict(photo, proposal):
+            # Another proposal took its place meanwhile (the last free place, the same
+            # type, or its event is gone): it no longer applies.
+            _close(proposal, Status.SUPERSEDED)
+            _cleanup_event_persons(proposal)
+            _cleanup_provisional_event_type(proposal.event_type)
+            refresh_photo_status(photo)
+            return
+        losers = list(photo_events.competitors(proposal))
+        previous = photo_events.apply(proposal)
+        if previous is not None and previous.status == Status.ACCEPTED:
+            losers.append(previous)  # the event it made was changed or removed
         protagonists = proposal.value.get("persons") or []
-        event_people.set_for_photo(photo, protagonists)
-        Person.objects.filter(pk__in=protagonists, is_provisional=True).update(is_provisional=False)
-        if proposal.event_type.is_provisional:
-            proposal.event_type.is_provisional = False
-            proposal.event_type.save(update_fields=["is_provisional"])
+        if proposal.event_action != EventAction.REMOVE:
+            Person.objects.filter(pk__in=protagonists, is_provisional=True).update(
+                is_provisional=False
+            )
+            if proposal.event_type.is_provisional:
+                proposal.event_type.is_provisional = False
+                proposal.event_type.save(update_fields=["is_provisional"])
     elif proposal.kind == Kind.LOCATION:
         photo.location = proposal.location
         if proposal.location.is_provisional:
@@ -428,7 +477,9 @@ def _accept(proposal):
         .exclude(pk=proposal.pk)
         .filter(status__in=[Status.OPEN, Status.ACCEPTED])
     )
-    if proposal.kind == Kind.REMOVE_FACE:
+    if proposal.kind == Kind.EVENT:
+        others = losers
+    elif proposal.kind == Kind.REMOVE_FACE:
         others = Proposal.objects.filter(face=face, status=Status.OPEN).exclude(pk=proposal.pk)
     for other in others:
         _close(other, Status.SUPERSEDED)
@@ -490,7 +541,7 @@ def _cleanup_provisional_event_type(event_type):
         return
     event_type.refresh_from_db()
     in_use = (
-        event_type.photos.exists()
+        event_type.photo_events.exists()
         or event_type.proposals.filter(status__in=[Status.OPEN, Status.ACCEPTED]).exists()
     )
     if not in_use:
@@ -520,8 +571,6 @@ def _mark_changed(photo):
     refresh_photo_status(
         photo,
         extra_fields=[
-            "event_type",
-            "event_description",
             "date_precision",
             "date_value",
             "location",
@@ -531,7 +580,7 @@ def _mark_changed(photo):
 
 
 def is_cataloged(photo):
-    if not photo.event_type_id:
+    if not photo.events.exists():  # at least one accepted event
         return False
     faces = photo.faces.filter(status=Face.Status.ACTIVE)
     return not faces.filter(person__isnull=True).exists()

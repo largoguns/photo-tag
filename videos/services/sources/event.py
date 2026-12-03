@@ -2,6 +2,7 @@
 
 An event is the accepted event type plus the accepted free description of its photos
 («Boda» + «Boda de Luis y Ana»); there is no Event entity (docs/spec/videos.md, section 18).
+A photo with several events (PhotoEvent) is in the video of each one.
 """
 
 from collections import Counter
@@ -9,10 +10,9 @@ from dataclasses import dataclass, field
 
 from django.conf import settings
 from django.db.models import Count, Q
-from django.db.models.functions import Trim
 from django.utils.translation import gettext as _
 
-from catalog.models import Face, Photo
+from catalog.models import Face, Photo, PhotoEvent, event_key
 from videos.services import engine, photos
 from videos.services.styles import ken_burns
 
@@ -27,16 +27,10 @@ def most_photos(manual):
 
 
 def event_photos(event_type, description):
-    """Visible photos whose accepted event is this type and description (any case)."""
-    description = (description or "").strip()
-    if not description:
+    """Visible photos with this accepted event: type and description (any case)."""
+    if not event_key(description):
         return Photo.objects.none()
-    return (
-        Photo.objects.visible()
-        .filter(event_type=event_type)
-        .alias(description_key=Trim("event_description"))
-        .filter(description_key__iexact=description)
-    )
+    return Photo.objects.visible().with_event(event_type, description)
 
 
 def in_order(rows):
@@ -131,7 +125,12 @@ def select(event_type, description, manual=False):
             )
         )
     )
-    titles = Counter(p.event_description.strip() for p in rows)
+    titles = Counter(
+        text.strip()
+        for text in PhotoEvent.objects.filter(
+            photo__in=rows, event_type=event_type, description_key=event_key(description)
+        ).values_list("description", flat=True)
+    )
     title = titles.most_common(1)[0][0] if titles else (description or "").strip()
     ordered = in_order(rows)
     scores = photos.score(ordered)

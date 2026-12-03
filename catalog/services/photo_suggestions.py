@@ -21,7 +21,7 @@ from django.conf import settings
 from django.db.models import Q
 from django.utils.translation import gettext as _
 
-from catalog.models import EventType, Face, Location, Photo, Proposal
+from catalog.models import EventType, Face, Location, Photo, PhotoEvent, Proposal, event_key
 
 EVENT, DATE, LOCATION = "event", "date", "location"
 FIELDS = (EVENT, DATE, LOCATION)
@@ -120,7 +120,8 @@ class Entry:
     vector: np.ndarray | None
     features: dict | None
     people: frozenset = field(default_factory=frozenset)
-    event: tuple | None = None
+    # Accepted events: (type id, description) each (docs/spec/multiple-events.md).
+    events: frozenset = field(default_factory=frozenset)
     location_id: int | None = None
     date: tuple | None = None
 
@@ -130,8 +131,6 @@ _COLUMNS = (
     "scan_id",
     "scene_embedding",
     "print_features",
-    "event_type_id",
-    "event_description",
     "date_precision",
     "date_value",
     "location_id",
@@ -146,8 +145,14 @@ def _entries(queryset):
     )
     for photo_id, person_id in faces.values_list("photo_id", "person_id"):
         people[photo_id].add(person_id)
+    events = defaultdict(set)
+    accepted = PhotoEvent.objects.filter(photo_id__in=[r[0] for r in rows])
+    for photo_id, type_id, description in accepted.values_list(
+        "photo_id", "event_type_id", "description"
+    ):
+        events[photo_id].add((type_id, description))
     entries = []
-    for pk, scan_id, blob, features, type_id, description, precision, day, location_id in rows:
+    for pk, scan_id, blob, features, precision, day, location_id in rows:
         entries.append(
             Entry(
                 pk=pk,
@@ -157,7 +162,7 @@ def _entries(queryset):
                 else None,
                 features=features or None,
                 people=frozenset(people[pk]),
-                event=(type_id, description) if type_id else None,
+                events=frozenset(events[pk]),
                 location_id=location_id,
                 date=(precision, day.year) if day else None,
             )
@@ -177,7 +182,9 @@ class SceneIndex:
 
     def __init__(self):
         catalogued = Photo.objects.visible().filter(
-            Q(event_type__isnull=False) | Q(date_value__isnull=False) | Q(location__isnull=False)
+            Q(pk__in=PhotoEvent.objects.values("photo_id"))
+            | Q(date_value__isnull=False)
+            | Q(location__isnull=False)
         )
         self.references = _entries(catalogued)
         self.by_pk = {e.pk: i for i, e in enumerate(self.references)}
@@ -243,32 +250,31 @@ class SceneIndex:
 
     # --- per field -----------------------------------------------------------------------
 
-    def _best_by_value(self, scores, reasons, value_of):
+    def _best_by_value(self, scores, reasons, values_of):
         best = {}
         for i, entry in enumerate(self.references):
-            value = value_of(entry)
-            if value is None or scores[i] <= 0:
+            if scores[i] <= 0:
                 continue
-            if value not in best or scores[i] > best[value][0]:
-                best[value] = (float(scores[i]), reasons[i], entry.pk)
+            for value in values_of(entry):
+                if value not in best or scores[i] > best[value][0]:
+                    best[value] = (float(scores[i]), reasons[i], entry.pk)
         return best
 
-    def _event_value(self, entry):
-        if entry.event and entry.event[0] in self.event_types:
-            return entry.event
-        return None
+    def _event_values(self, entry):
+        """A photo brings every one of its events (several per photo)."""
+        return [event for event in entry.events if event[0] in self.event_types]
 
-    def _location_value(self, entry):
+    def _location_values(self, entry):
         location = self.locations.get(entry.location_id)
-        return location.pk if location else None
+        return [location.pk] if location else []
 
     def event_scores(self, target, weights=None):
         scores, reasons = self.combine(self.signals(target), (weights or WEIGHTS)[EVENT])
-        return self._best_by_value(scores, reasons, self._event_value)
+        return self._best_by_value(scores, reasons, self._event_values)
 
     def location_scores(self, target, weights=None):
         scores, reasons = self.combine(self.signals(target), (weights or WEIGHTS)[LOCATION])
-        return self._best_by_value(scores, reasons, self._location_value)
+        return self._best_by_value(scores, reasons, self._location_values)
 
     def date_neighbours(self, target, weights=None):
         """The most similar dated photos: [(score, reason, reference pk, (precision, year))]."""
@@ -405,9 +411,18 @@ def suggestions_for_photo(photo, index, limit=3, hide_accepted=False, weights=No
         return result
     taken = _open_values(photo) if not hide_accepted else {f: set() for f in FIELDS}
 
-    if hide_accepted or not photo.event_type_id:
+    if hide_accepted or len(target.events) < settings.PHOTO_MAX_EVENTS:
+        # While the photo has room: never an event it has, nor a type without protagonists
+        # it has (that would change its event, not add one).
+        own = set() if hide_accepted else target.events
+        own_keys = {(type_id, event_key(description)) for type_id, description in own}
+        own_types = {type_id for type_id, _d in own}
         best = {
-            k: v for k, v in index.event_scores(target, weights).items() if k not in taken[EVENT]
+            k: v
+            for k, v in index.event_scores(target, weights).items()
+            if k not in taken[EVENT]
+            and (k[0], event_key(k[1])) not in own_keys
+            and (k[0] not in own_types or index.event_types[k[0]].subjects)
         }
         result[EVENT] = _to_suggestions(index, EVENT, best, limit)
     if hide_accepted or not photo.location_id:
@@ -439,16 +454,16 @@ def suggestions_for_selection(photos, index, limit=3):
         if target is None:
             continue
         own = {
-            EVENT: index._event_value(target),
-            LOCATION: index._location_value(target),
+            EVENT: index._event_values(target),
+            LOCATION: index._location_values(target),
         }
         for field_name, scores in (
             (EVENT, index.event_scores(target)),
             (LOCATION, index.location_scores(target)),
         ):
-            if own[field_name] is not None:
-                scores = {**scores, own[field_name]: (1.0, "selected", photo.pk)}
-                have[field_name][own[field_name]] += 1
+            for value in own[field_name]:
+                scores = {**scores, value: (1.0, "selected", photo.pk)}
+                have[field_name][value] += 1
             for value, entry in scores.items():
                 per_field[field_name][value].append(entry)
         if target.date:

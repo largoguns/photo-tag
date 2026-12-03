@@ -129,11 +129,11 @@ def _combine_context(person):
     """«Combinar con»: every photo of the person, then each event type they appear in."""
     faces = Face.objects.filter(person=person, status=Face.Status.ACTIVE, photo__discarded=False)
     rows = (
-        faces.filter(photo__event_type__isnull=False)
-        .values("photo__event_type")
+        faces.filter(photo__events__isnull=False)
+        .values("photo__events__event_type")
         .annotate(photos=Count("photo", distinct=True))
     )
-    counts = {row["photo__event_type"]: row["photos"] for row in rows}
+    counts = {row["photo__events__event_type"]: row["photos"] for row in rows}
     return {
         "combine_all": faces.values("photo").distinct().count(),
         "combine_choices": [(t, counts[t.pk]) for t in EventType.objects.filter(pk__in=counts)],

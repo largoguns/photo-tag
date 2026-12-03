@@ -12,7 +12,7 @@ from django.utils.translation import gettext as _
 
 from accounts.services import audit
 from catalog.models import Photo, Proposal
-from catalog.services import event_people, voting
+from catalog.services import event_people, photo_events, voting
 
 FIELDS = ("event", "date", "location")
 
@@ -21,7 +21,8 @@ FIELDS = ("event", "date", "location")
 class FieldResult:
     saved: int = 0
     already: int = 0  # the photo already had this value
-    other: int = 0  # the photo had another value and was left alone
+    other: int = 0  # the photo had another value (event: of that type) and was left alone
+    full: int = 0  # event: the photo had no room for another one
     failed: list = field(default_factory=list)
 
 
@@ -41,27 +42,17 @@ def parse_ids(raw, limit=None):
 
 
 def photos_for(ids):
-    by_pk = Photo.objects.visible().select_related("event_type", "location").in_bulk(ids)
+    by_pk = Photo.objects.visible().select_related("location").in_bulk(ids)
     return [by_pk[pk] for pk in ids if pk in by_pk]
 
 
 def _has_value(photo, field_name):
-    if field_name == "event":
-        return bool(photo.event_type_id)
     if field_name == "date":
         return bool(photo.date_value)
     return bool(photo.location_id)
 
 
 def _same_value(photo, field_name, values):
-    if field_name == "event":
-        return (
-            photo.event_type_id == values["event_type"].pk
-            and photo.event_description == values["description"]
-            # A free-text event with the same words gets its protagonists linked.
-            and [p.pk for p in values.get("persons") or []]
-            == list(photo.event_people.values_list("person_id", flat=True))
-        )
     if field_name == "location":
         return photo.location_id == values["location"].pk
     date = values["date"]
@@ -117,17 +108,43 @@ def resolve(user, *, event=None, date=None, location=None):
     return values
 
 
-def _save(user, photo, field_name, values):
-    if field_name == "event":
-        voting.create_proposal(
-            user,
+def _event_outcome(photo, values, overwrite):
+    """(what happens, target) when adding the event to `photo` (multiple-events.md):
+    "already", "full", "other" (another event of that type, left alone) or "save"."""
+    try:
+        action, target = photo_events.plan(
             photo,
-            Proposal.Kind.EVENT,
-            event_type=values["event_type"],
-            event_persons=values.get("persons"),
-            value={"description": values["description"]},
+            Proposal.EventAction.ADD,
+            values["event_type"],
+            values["description"],
+            [person.pk for person in values.get("persons") or []],
         )
-    elif field_name == "date":
+    except photo_events.EventExists:
+        return "already", None
+    except photo_events.NoRoom:
+        return "full", None
+    if action == Proposal.EventAction.REPLACE and not overwrite:
+        # Another event of that type (or the same one with other protagonists).
+        return "other", None
+    return "save", target
+
+
+def _save_event(user, photo, values, target):
+    action = Proposal.EventAction.REPLACE if target else Proposal.EventAction.ADD
+    voting.create_proposal(
+        user,
+        photo,
+        Proposal.Kind.EVENT,
+        event_type=values["event_type"],
+        event_persons=values.get("persons"),
+        event_action=action,
+        target_event=target,
+        value={"description": values["description"]},
+    )
+
+
+def _save(user, photo, field_name, values):
+    if field_name == "date":
         voting.create_proposal(user, photo, Proposal.Kind.DATE, value=values["date"])
     else:
         voting.create_proposal(user, photo, Proposal.Kind.LOCATION, location=values["location"])
@@ -136,7 +153,9 @@ def _save(user, photo, field_name, values):
 def apply(user, photo_ids, *, event=None, date=None, location=None, overwrite=False):
     """Save the given values in every photo. Returns {field: FieldResult}.
 
-    Photos with another accepted value are left alone unless `overwrite`.
+    Photos with another accepted value are left alone unless `overwrite`. The event is
+    added to each photo; `overwrite` replaces another event of the same type instead of
+    skipping the photo (docs/spec/multiple-events.md).
     """
     if not user.is_catalog_admin:
         raise PermissionDenied
@@ -150,15 +169,19 @@ def apply(user, photo_ids, *, event=None, date=None, location=None, overwrite=Fa
             continue
         result = results[field_name] = FieldResult()
         for photo in photos:
-            photo.refresh_from_db(
-                fields=[
-                    "event_type",
-                    "event_description",
-                    "date_precision",
-                    "date_value",
-                    "location",
-                ]
-            )
+            if field_name == "event":
+                outcome, target = _event_outcome(photo, values["event"], overwrite)
+                if outcome == "save":
+                    try:
+                        _save_event(user, photo, values["event"], target)
+                    except ValidationError:
+                        result.failed.append(photo.pk)
+                        continue
+                    result.saved += 1
+                else:
+                    setattr(result, outcome, getattr(result, outcome) + 1)
+                continue
+            photo.refresh_from_db(fields=["date_precision", "date_value", "location"])
             if _same_value(photo, field_name, values[field_name]):
                 result.already += 1
                 continue
@@ -178,7 +201,7 @@ def apply(user, photo_ids, *, event=None, date=None, location=None, overwrite=Fa
         ids=[p.pk for p in photos],
         overwrite=overwrite,
         **{
-            name: {"saved": r.saved, "already": r.already, "other": r.other}
+            name: {"saved": r.saved, "already": r.already, "other": r.other, "full": r.full}
             for name, r in results.items()
         },
     )

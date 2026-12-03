@@ -18,15 +18,17 @@ from catalog.services.names import name_key, normalize_label
 OPEN = Proposal.Status.OPEN
 
 
-def _counts(queryset):
+def _counts(queryset, photos="photos"):
     return queryset.select_related("created_by").annotate(
-        photo_count=Count("photos", filter=Q(photos__discarded=False), distinct=True),
+        photo_count=Count(photos, filter=Q(**{f"{photos}__discarded": False}), distinct=True),
         open_count=Count("proposals", filter=Q(proposals__status=OPEN), distinct=True),
     )
 
 
 def pending_event_types():
-    return _counts(EventType.objects.filter(is_provisional=True)).order_by("name")
+    return _counts(EventType.objects.filter(is_provisional=True), "photo_events__photo").order_by(
+        "name"
+    )
 
 
 def pending_locations():
@@ -81,7 +83,7 @@ def accept(admin, entry, text=None, locality=None):
             old = entry.name
             entry.name = normalize_label(text)[:100]
             entry.save(update_fields=["name"])
-            Photo.objects.filter(event_type=entry).update(catalog_changed_at=timezone.now())
+            Photo.objects.with_event_type(entry).update(catalog_changed_at=timezone.now())
             audit.log(admin, "event_type.update", entry, name=entry.name, old=old)
         else:
             locations.rename_location(admin, entry, text)
@@ -107,12 +109,13 @@ def reject(admin, entry):
     name = entry.name
     ids = _open_ids(entry)
     _decide_open(admin, ids, accept=False)
-    photo_ids = list(entry.photos.values_list("pk", flat=True))
     if is_event:
-        Photo.objects.filter(pk__in=photo_ids).update(event_type=None, event_description="")
+        photo_ids = list(entry.photo_events.values_list("photo_id", flat=True).distinct())
+        entry.photo_events.all().delete()  # that event (and its protagonists) only
         Proposal.objects.filter(event_type=entry).update(event_type=None)
         model = EventType
     else:
+        photo_ids = list(entry.photos.values_list("pk", flat=True))
         Photo.objects.filter(pk__in=photo_ids).update(location=None)
         Proposal.objects.filter(location=entry).update(location=None)
         model = Location

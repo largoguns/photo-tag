@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from django.utils import translation
 
-from catalog.models import EventType, Person, Photo
+from catalog.models import EventType, Person, PhotoEvent
 from tests.videos.conftest import load_synthetic, make_face, make_job
 from videos.models import VideoJob
 from videos.services import canvas, encoder, engine, montage, queue, runner
@@ -75,7 +75,7 @@ def test_caption_shows_the_year_and_optionally_the_event(carmen):
     item = engine.Item(engine.FACE, face.pk, 1975, "1975")
     assert years._caption(face, item, show_event=False) == "1975"
     assert years._caption(face, item, show_event=True) == "1975 · Boda de Luis y Ana"
-    Photo.objects.filter(pk=face.photo_id).update(event_description="")
+    PhotoEvent.objects.filter(photo_id=face.photo_id).update(description="")
     face.refresh_from_db()
     with translation.override("es"):
         assert years._caption(face, item, show_event=True) == "1975 · Boda"

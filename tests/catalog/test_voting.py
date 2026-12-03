@@ -5,6 +5,7 @@ from accounts.models import AuditLog
 from catalog.models import CatalogSettings, Face, Person, Photo, Proposal, Vote
 from catalog.services import voting
 from catalog.services.persons import merge_persons
+from tests.helpers import description, event_type
 
 pytestmark = pytest.mark.django_db
 
@@ -140,7 +141,7 @@ def test_admin_can_accept_directly_and_it_is_logged(photo, alice, admin_user, bo
     photo.refresh_from_db()
     assert proposal.status == Status.ACCEPTED
     assert proposal.decided_by == admin_user
-    assert photo.event_type == boda
+    assert event_type(photo) == boda
     assert AuditLog.objects.filter(action="proposal.admin_accept", user=admin_user).exists()
 
 
@@ -201,7 +202,7 @@ def test_photo_becomes_cataloged_with_all_faces_and_event(photo, alice, bob, bod
 
     photo.refresh_from_db()
     assert photo.status == Photo.Status.CATALOGED
-    assert photo.event_description == "Boda de Luis y Ana"
+    assert description(photo) == "Boda de Luis y Ana"
     assert photo.catalog_changed_at is not None
 
 

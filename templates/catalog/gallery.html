@@ -12,8 +12,8 @@
     <button type="button" class="chip{% if chosen_people %} selected{% endif %}" data-open-sheet="sheet-person" aria-haspopup="dialog">
       {% if chosen_people %}{% icon "check" %}{{ chosen_people.0 }}{% if chosen_people|length > 1 %} +{{ chosen_people|length|add:"-1" }}{% endif %}{% else %}{% translate "Persona" %}{% endif %}{% icon "keyboard_arrow_down" %}
     </button>
-    <button type="button" class="chip{% if selected_event %} selected{% endif %}" data-open-sheet="sheet-event" aria-haspopup="dialog">
-      {% if selected_event %}{% icon "check" %}{{ selected_event }}{% else %}{% translate "Evento" %}{% endif %}{% icon "keyboard_arrow_down" %}
+    <button type="button" class="chip{% if chosen_events %} selected{% endif %}" data-open-sheet="sheet-event" aria-haspopup="dialog">
+      {% if chosen_events %}{% icon "check" %}{{ chosen_events.0 }}{% if chosen_events|length > 1 %} +{{ chosen_events|length|add:"-1" }}{% endif %}{% else %}{% translate "Evento" %}{% endif %}{% icon "keyboard_arrow_down" %}
     </button>
     <button type="button" class="chip{% if selected_location %} selected{% endif %}" data-open-sheet="sheet-location" aria-haspopup="dialog">
       {% if selected_location %}{% icon "check" %}{{ selected_location }}{% else %}{% translate "Ubicación" %}{% endif %}{% icon "keyboard_arrow_down" %}
@@ -61,8 +61,7 @@
   {% sheet_options statuses as status_options %}
   {% include "catalog/_filter_sheet.html" with key="status" title=t_status all_label=t_all options=status_options current=params.status searchable=False %}
   {% include "catalog/_person_sheet.html" %}
-  {% sheet_options event_types "event" as event_options %}
-  {% include "catalog/_filter_sheet.html" with key="event" title=t_event all_label=t_all options=event_options current=params.event searchable=False %}
+  {% include "catalog/_event_sheet.html" %}
   {% sheet_options locations "location" as location_options %}
   {% include "catalog/_filter_sheet.html" with key="location" title=t_location all_label=t_all_f options=location_options current=location_param searchable=True no_avatars=True %}
   {% sheet_options decades "decade" as decade_options %}

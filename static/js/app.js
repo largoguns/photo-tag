@@ -478,6 +478,13 @@
     }
     const option = select.selectedOptions[0];
     const subjects = Number((option && option.dataset.subjects) || 0);
+    // A type without protagonists the photo already has: the new one replaces it.
+    const replaces = form.querySelector("[data-event-replaces]");
+    if (replaces) {
+      const replaced = (option && option.dataset.replaces) || "";
+      replaces.hidden = !replaced;
+      replaces.textContent = replaced ? replaces.dataset.template.replace("%s", replaced) : "";
+    }
     const description = form.querySelector("[data-event-description]");
     if (description) {
       description.hidden = subjects > 0;
@@ -754,8 +761,9 @@
     const opener = event.target.closest("[data-open-sheet]");
     if (opener) {
       const sheet = document.getElementById(opener.dataset.openSheet);
-      // Opened from a menu (the person's ⋮): the menu closes behind the sheet.
-      const menu = opener.closest("details[open]");
+      // Opened from a menu (the person's ⋮): the menu closes behind the sheet. A panel of
+      // the photo (events: «Cambiar», «Añadir evento») stays open.
+      const menu = opener.closest("details[open]:not(.panel)");
       if (menu) menu.removeAttribute("open");
       if (sheet && typeof sheet.showModal === "function") sheet.showModal();
       // «+ Apodo»: straight to the field.

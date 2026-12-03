@@ -30,12 +30,16 @@ PROPOSAL_POINTS = {
     "remove_face": ("proposal.remove_face", 5),
 }
 SUGGESTED_IDENTITY = ("proposal.identity_suggested", 10)
+# Removing an accepted event (docs/spec/multiple-events.md); adding or changing one is
+# PROPOSAL_POINTS["event"].
+EVENT_REMOVED = ("proposal.event_remove", 5)
 
 REASONS = {
     "photo": _("Foto subida"),
     "proposal.identity": _("Identidad aceptada"),
     "proposal.identity_suggested": _("Sugerencia confirmada"),
     "proposal.event": _("Evento aceptado"),
+    "proposal.event_remove": _("Evento quitado"),
     "proposal.date": _("Fecha aceptada"),
     "proposal.location": _("Ubicación aceptada"),
     "proposal.add_face": _("Cara nueva aceptada"),
@@ -140,7 +144,10 @@ def proposal_closed(proposal, previous_status, notify=True):
     when = proposal.decided_at or timezone.now()
     if proposal.status == Status.SUPERSEDED and previous_status == Status.ACCEPTED:
         # Someone corrected it later: it was not right after all.
-        revoke(proposal, [r for r, _p in PROPOSAL_POINTS.values()] + [SUGGESTED_IDENTITY[0]])
+        revoke(
+            proposal,
+            [r for r, _p in PROPOSAL_POINTS.values()] + [SUGGESTED_IDENTITY[0], EVENT_REMOVED[0]],
+        )
         return
     if proposal.status not in (Status.ACCEPTED, Status.REJECTED):
         return
@@ -150,6 +157,11 @@ def proposal_closed(proposal, previous_status, notify=True):
         reason, points = PROPOSAL_POINTS[proposal.kind]
         if proposal.kind == Proposal.Kind.FACE_IDENTITY and proposal.value.get("suggested"):
             reason, points = SUGGESTED_IDENTITY
+        if (
+            proposal.kind == Proposal.Kind.EVENT
+            and proposal.event_action == Proposal.EventAction.REMOVE
+        ):
+            reason, points = EVENT_REMOVED
         award(author, reason, points, proposal, when, notify)
         if proposal.kind == Proposal.Kind.FACE_IDENTITY and proposal.person_id:
             person = proposal.person.resolved()

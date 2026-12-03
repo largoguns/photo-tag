@@ -35,6 +35,18 @@ def selected_people(params, user=None):
     return people
 
 
+def selected_event_types(params):
+    """Event types chosen in the filter (?event=3&event=7), in order, without duplicates."""
+    from catalog.models import EventType
+
+    ids = []
+    for value in params.getlist("event"):
+        if str(value).isdigit() and int(value) not in ids:
+            ids.append(int(value))
+    found = EventType.objects.in_bulk(ids)
+    return [found[pk] for pk in ids if pk in found]
+
+
 def selected_location(params):
     """The location chosen in the filter (a merged one resolved to its target), or None."""
     value = params.get("location", "")
@@ -97,8 +109,10 @@ def gallery_queryset(params, user):
                 filter=Q(faces__person__in=ids, faces__status=Face.Status.ACTIVE),
             )
         ).filter(chosen=len(ids))
-    if params.get("event", "").isdigit():
-        photos = photos.filter(event_type_id=params["event"])
+    event_types = selected_event_types(params)
+    if event_types:
+        # Every chosen type, together or with other events (multiple-events.md).
+        photos = photos.with_event_types(event_types)
     if params.get("location", "").isdigit():
         location = selected_location(params)
         photos = photos.filter(location=location) if location else photos.none()
@@ -171,7 +185,7 @@ def sections(all_blocks):
 
 def block_photos(block, user):
     """The photos of one block, in gallery order, ready for the justified grid."""
-    by_pk = Photo.objects.select_related("event_type").in_bulk(block.ids)
+    by_pk = Photo.objects.prefetch_related("events__event_type").in_bulk(block.ids)
     photos = [by_pk[pk] for pk in block.ids if pk in by_pk]
     pending = set(
         voting.photos_pending_for_user(user).filter(pk__in=block.ids).values_list("pk", flat=True)

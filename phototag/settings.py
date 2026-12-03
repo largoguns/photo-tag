@@ -248,6 +248,8 @@ COLORIZE_MODELS_DIR = Path(env("COLORIZE_MODELS_DIR", str(BASE_DIR / "models")))
 COLORIZE_JOB_TIMEOUT_SECONDS = int(env("COLORIZE_JOB_TIMEOUT_SECONDS", "180"))
 # Tagging several photos at once from the gallery (administrators).
 BATCH_MAX_PHOTOS = int(env("BATCH_MAX_PHOTOS", "200"))
+# Accepted events a photo may have at once (docs/spec/multiple-events.md).
+PHOTO_MAX_EVENTS = max(1, int(env("PHOTO_MAX_EVENTS", "3")))
 
 # Accounts
 SUPERADMIN_USERNAME = env("SUPERADMIN_USERNAME", "admin")

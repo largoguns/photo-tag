@@ -16,6 +16,14 @@ from catalog.models import EventType
 EVENTS_PER_PAGE = 60
 
 
+def _with_events(photos):
+    """Photos with their events loaded (the cards name them)."""
+    from django.db.models import prefetch_related_objects
+
+    prefetch_related_objects(photos, "events__event_type")
+    return photos
+
+
 def events(request):
     """«Eventos»: every event and event type, to reach their pages and videos."""
     from catalog.services import events as events_service
@@ -66,7 +74,7 @@ def event_detail(request, type_pk):
             "people_json": presenters.people_json(user=request.user) if is_admin else None,
             "event_type": event_type,
             "description": found.title,
-            "photos": event_source.in_order(found.photos + found.duplicates),
+            "photos": _with_events(event_source.in_order(found.photos + found.duplicates)),
             "year_from": years[0] if years else None,
             "year_to": years[-1] if years else None,
             "videos": listing.for_event(event_type, found.title),
@@ -132,6 +140,16 @@ def event_rename(request, type_pk):
         )
     else:
         messages.success(request, _("Evento renombrado."))
+    if renamed.skipped:
+        messages.warning(
+            request,
+            ngettext(
+                "%(count)d foto no se ha cambiado: ya tenía otro evento de ese tipo.",
+                "%(count)d fotos no se han cambiado: ya tenían otro evento de ese tipo.",
+                renamed.skipped,
+            )
+            % {"count": renamed.skipped},
+        )
     return redirect(renamed.url)
 
 
@@ -146,7 +164,7 @@ def event_type_detail(request, pk):
     from videos.services import listing
 
     event_type = get_object_or_404(EventType, pk=pk)
-    photos = Photo.objects.visible().filter(event_type=event_type)
+    photos = Photo.objects.visible().with_event_type(event_type)
     years = photos.exclude(date_value__isnull=True).aggregate(
         first=Min("date_value"), last=Max("date_value")
     )
@@ -156,7 +174,7 @@ def event_type_detail(request, pk):
         "catalog/event_type_detail.html",
         {
             "event_type": event_type,
-            "photos": list(preview[:TYPE_PREVIEW_PHOTOS]),
+            "photos": _with_events(list(preview[:TYPE_PREVIEW_PHOTOS])),
             "photo_count": photos.count(),
             "year_from": years["first"].year if years["first"] else None,
             "year_to": years["last"].year if years["last"] else None,

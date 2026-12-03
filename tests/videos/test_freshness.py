@@ -1,7 +1,7 @@
 import pytest
 from django.core.exceptions import PermissionDenied
 
-from catalog.models import EventType, Face, Person, Photo
+from catalog.models import EventType, Face, Person, Photo, PhotoEvent
 from tests.videos.conftest import make_face, make_photo
 from videos.models import VideoJob
 from videos.services import auto, creation, freshness
@@ -36,7 +36,7 @@ def test_new_photos_make_a_video_outdated(alice, boda):
 
 def test_a_photo_leaving_the_event_or_a_date_change(alice, boda):
     job, rows = _event_video(alice, boda, count=9)
-    Photo.objects.filter(pk=rows[0].pk).update(event_description="Otra")
+    PhotoEvent.objects.filter(photo=rows[0]).update(description="Otra", description_key="otra")
     assert freshness.is_stale(job)
 
     navidad = EventType.objects.get(name="Navidad")
@@ -44,7 +44,7 @@ def test_a_photo_leaving_the_event_or_a_date_change(alice, boda):
         make_photo(navidad, year=year)
     theme = creation.create_theme_video(None, navidad, {}, origin=VideoJob.Origin.AUTO)
     assert not freshness.is_stale(theme)
-    photo = Photo.objects.filter(event_type=navidad).first()
+    photo = Photo.objects.with_event_type(navidad).first()
     Photo.objects.filter(pk=photo.pk).update(date_value=photo.date_value.replace(year=1975))
     assert freshness.is_stale(theme)
 

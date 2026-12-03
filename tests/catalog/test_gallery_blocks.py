@@ -153,6 +153,7 @@ def test_people_chip_and_sheet(client, alice, family):
     client.force_login(alice)
     content = client.get(reverse("gallery") + f"?person={ana.pk}&person={luis.pk}").content.decode()
     assert "Ana +1" in content
-    assert content.count('name="person"') == 2 and "checked" in content
+    sheet = content.split('id="sheet-person"', 1)[1].split("</dialog>", 1)[0]
+    assert sheet.count('name="person"') == 2 and "checked" in sheet
     assert f"?person={luis.pk}" in content  # removing Ana keeps Luis
     assert "1 foto" in content

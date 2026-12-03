@@ -11,6 +11,7 @@ from catalog.services import colorize_batches, colorize_jobs
 from catalog.services.colorize_jobs import MAX_ACTIVE_PER_USER, ColorizeError
 from scanner.services import colorize
 from tests.catalog.test_colorize_jobs import FakeEngine
+from tests.helpers import add_event
 
 pytestmark = pytest.mark.django_db
 Mode = Photo.ColorMode
@@ -255,8 +256,9 @@ def test_the_selection_bar_offers_colorizing_to_administrators(client, photo, ad
 @pytest.fixture
 def event(photo):
     boda = EventType.objects.get(name="Navidad")
-    photos = copies(photo, 2, event_type=boda, event_description="Navidad en casa")
-    Photo.objects.filter(pk=photo.pk).update(event_type=boda, event_description="Navidad en casa")
+    photos = copies(photo, 2)
+    for each in (photo, *photos):
+        add_event(each, boda, "Navidad en casa")
     return boda, photos
 
 

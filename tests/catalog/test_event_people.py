@@ -7,6 +7,7 @@ from django.urls import reverse
 from catalog.models import EventType, Person, Photo, PhotoEventPerson, Proposal
 from catalog.services import batch_tagging, event_people, events, voting
 from catalog.services.persons import merge_persons, rename_person
+from tests.helpers import description, event, persons
 from tests.videos.conftest import make_job, make_photo
 from videos.models import VideoJob
 
@@ -84,8 +85,8 @@ def test_proposal_makes_the_description_and_acceptance_links_the_persons(
     assert proposal.value["description"] == "Boda de Luis y Ana"
     assert proposal.value["persons"] == [luis.pk, ana.pk]
     photo.refresh_from_db()
-    assert (photo.event_type, photo.event_description) == (types["Boda"], "Boda de Luis y Ana")
-    assert event_people.persons_of(photo) == [luis, ana]
+    assert event(photo) == (types["Boda"], "Boda de Luis y Ana")
+    assert persons(photo) == [luis, ana]
     with pytest.raises(ValidationError, match="ya está aceptado"):
         _wedding(admin_user, photo, couple, types)
 
@@ -128,7 +129,7 @@ def test_provisional_protagonists_follow_the_proposal(types, alice, bob, photo):
     )
     voting.admin_decide(make_admin("admin3"), proposal, accept=True)
     rosa.refresh_from_db()
-    assert not rosa.is_provisional and event_people.persons_of(photo) == [rosa]
+    assert not rosa.is_provisional and persons(photo) == [rosa]
 
 
 def make_admin(username="admin2"):
@@ -158,7 +159,7 @@ def test_renaming_a_person_rewrites_photos_proposals_and_videos(
     photo.refresh_from_db()
     open_one.refresh_from_db()
     job.refresh_from_db()
-    assert photo.event_description == "Boda de Luis y Ana María"
+    assert description(photo) == "Boda de Luis y Ana María"
     assert photo.catalog_changed_at is not None  # exported again
     assert open_one.value["description"] == "Cumpleaños de Ana María"
     assert job.event_description == "Boda de Luis y Ana María"
@@ -176,8 +177,8 @@ def test_merging_a_person_moves_the_protagonist(types, couple, admin_user, alice
     merge_persons(admin_user, copy, ana)
     photo.refresh_from_db()
     pending.refresh_from_db()
-    assert event_people.persons_of(photo) == [luis, ana]
-    assert photo.event_description == "Boda de Luis y Ana"
+    assert persons(photo) == [luis, ana]
+    assert description(photo) == "Boda de Luis y Ana"
     assert pending.value["persons"] == [ana.pk]
     assert pending.value["description"] == "Comunión de Ana"
 
@@ -201,8 +202,8 @@ def test_batch_tagging_with_persons(types, couple, admin_user):
     )
     for photo in rows:
         photo.refresh_from_db()
-        assert photo.event_description == "Cumpleaños de Ana"
-        assert event_people.persons_of(photo) == [couple[1]]
+        assert description(photo) == "Cumpleaños de Ana"
+        assert persons(photo) == [couple[1]]
 
 
 def test_renaming_a_free_text_event_links_its_persons(types, couple, admin_user):
@@ -212,7 +213,7 @@ def test_renaming_a_free_text_event_links_its_persons(types, couple, admin_user)
         admin_user, types["Boda"], "Boda de Luis y Ana", types["Boda"], "", [luis, ana]
     )
     assert renamed.description == "Boda de Luis y Ana"
-    assert all(event_people.persons_of(photo) == [luis, ana] for photo in rows)
+    assert all(persons(photo) == [luis, ana] for photo in rows)
     assert PhotoEventPerson.objects.count() == 4
 
 
@@ -244,8 +245,8 @@ def test_propose_from_the_photo_page(client, types, couple, admin_user, photo):
         },
     )
     photo.refresh_from_db()
-    assert photo.event_description == "Boda de Luis y Ana"
-    assert event_people.persons_of(photo) == [luis, ana]
+    assert description(photo) == "Boda de Luis y Ana"
+    assert persons(photo) == [luis, ana]
 
 
 def test_event_and_person_pages_link_each_other(client, types, couple, admin_user, alice, photo):

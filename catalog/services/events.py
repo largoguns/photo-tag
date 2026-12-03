@@ -2,8 +2,10 @@
 
 An event is an accepted event type plus a non-empty accepted description, compared
 without case or surrounding spaces («Boda» + «Boda de Luis y Ana»); there is no Event
-entity. Grouping is done in Python over one query: a family album has a few thousand
-photos at most, and SQLite and PostgreSQL disagree on accent-insensitive matching.
+entity: each photo has its own (PhotoEvent), and a photo with two events counts in both
+(docs/spec/multiple-events.md). Grouping is done in Python over one query: a family album
+has a few thousand photos at most, and SQLite and PostgreSQL disagree on accent-insensitive
+matching.
 """
 
 from collections import Counter
@@ -16,8 +18,7 @@ from django.utils.http import urlencode
 from django.utils.translation import gettext as _
 
 from accounts.services import audit
-from catalog.models import EventType, Photo
-from catalog.services import batch_tagging
+from catalog.models import EventType, PhotoEvent, Proposal, event_key
 from catalog.services.names import matches
 
 
@@ -53,18 +54,22 @@ class TypeRow:
         return reverse("event_type_detail", args=[self.event_type.pk])
 
 
-def _key(description):
-    return (description or "").strip().casefold()
+_key = event_key
 
 
 def _photos():
+    """One row per accepted event of a visible photo."""
     return (
-        Photo.objects.visible()
-        .exclude(event_type__isnull=True)
+        PhotoEvent.objects.filter(photo__discarded=False)
         .values_list(
-            "pk", "event_type_id", "event_description", "date_value", "sharpness", "image_version"
+            "photo_id",
+            "event_type_id",
+            "description",
+            "photo__date_value",
+            "photo__sharpness",
+            "photo__image_version",
         )
-        .order_by("pk")
+        .order_by("photo_id", "pk")
     )
 
 
@@ -108,12 +113,14 @@ def _newest_first(rows, name):
 def collect():
     """(events, types) with photos, newest first."""
     types = EventType.objects.in_bulk()
-    events, by_type = {}, {}
+    events, by_type, counted = {}, {}, set()
     for pk, type_id, description, date, sharpness, version in _photos():
         type_row = by_type.setdefault(type_id, TypeRow(types[type_id]))
-        type_row.photo_count += 1
-        _years(type_row, date)
-        type_row.cover = _better_cover(type_row.cover, sharpness, pk, version)
+        if (type_id, pk) not in counted:  # two birthdays in one photo: one photo of the type
+            counted.add((type_id, pk))
+            type_row.photo_count += 1
+            _years(type_row, date)
+            type_row.cover = _better_cover(type_row.cover, sharpness, pk, version)
         key = _key(description)
         if not key:
             continue
@@ -172,7 +179,8 @@ class Renamed:
     event_type: EventType
     description: str
     photos: int  # photos of the event that now have the new name
-    merged: int = 0  # photos that already had the new name (another event, now joined)
+    merged: int = 0  # other photos that already had the new name (that event, now joined)
+    skipped: int = 0  # photos where the new name does not fit (another event of that type)
 
     @property
     def url(self):
@@ -183,14 +191,15 @@ class Renamed:
 def rename(user, event_type, description, new_type, new_description, new_persons=None):
     """Give every photo of an event another type and description (docs/spec/events.md).
 
-    Each photo gets a proposal decided by the administrator (as in batch tagging), so
-    the change is accepted at once and the photos are exported again. The event's videos
-    move with it. If an event already had the new name, both become one (`merged`).
+    Only that event of each photo changes, the photo's other events stay
+    (docs/spec/multiple-events.md). Each photo gets a proposal decided by the
+    administrator, so the change is accepted at once and the photos are exported again.
+    The event's videos move with it. A photo that already had the new name keeps that
+    event (and its protagonists) and loses the old one: both become one (`merged`).
     A type with protagonists takes them in `new_persons` and makes the name from them.
     """
-    from catalog.services import event_people
+    from catalog.services import event_people, voting
     from videos.models import VideoJob
-    from videos.services.sources.event import event_photos
 
     if not user.is_catalog_admin:
         raise PermissionDenied
@@ -201,20 +210,57 @@ def rename(user, event_type, description, new_type, new_description, new_persons
         new_description = event_people.describe(new_type, new_persons)
     if not new_description:
         raise ValidationError(_("Escribe el nombre del evento."))
-    ids = list(event_photos(event_type, description).values_list("pk", flat=True))
-    if not ids:
+    old_events = list(
+        PhotoEvent.objects.filter(
+            photo__discarded=False,
+            event_type=event_type,
+            description_key=_key(description),
+        ).select_related("photo")
+    )
+    if not old_events or not _key(description):
         raise ValidationError(_("Este evento ya no tiene fotos."))
+    same_event = (new_type.pk, _key(new_description)) == (event_type.pk, _key(description))
     merged = (
-        event_photos(new_type, new_description).exclude(pk__in=ids).count()
-        if (new_type.pk, _key(new_description)) != (event_type.pk, _key(description))
-        else 0
+        0
+        if same_event
+        else PhotoEvent.objects.filter(
+            photo__discarded=False, event_type=new_type, description_key=_key(new_description)
+        )
+        .exclude(photo_id__in=[old.photo_id for old in old_events])
+        .count()
     )
-    batch_tagging.apply(
-        user,
-        ids,
-        event={"event_type": new_type, "description": new_description, "persons": new_persons},
-        overwrite=True,
-    )
+    changed = skipped = 0
+    for old in old_events:
+        twin = (
+            PhotoEvent.objects.filter(
+                photo_id=old.photo_id, event_type=new_type, description_key=_key(new_description)
+            )
+            .exclude(pk=old.pk)
+            .exists()
+        )
+        try:
+            if twin:
+                voting.create_proposal(
+                    user,
+                    old.photo,
+                    Proposal.Kind.EVENT,
+                    event_action=Proposal.EventAction.REMOVE,
+                    target_event=old,
+                )
+            else:
+                voting.create_proposal(
+                    user,
+                    old.photo,
+                    Proposal.Kind.EVENT,
+                    event_type=new_type,
+                    event_persons=new_persons,
+                    event_action=Proposal.EventAction.REPLACE,
+                    target_event=old,
+                    value={"description": new_description},
+                )
+            changed += 1
+        except ValidationError:
+            skipped += 1  # the same name, or another event of that type in the photo
     moved = (
         VideoJob.objects.filter(source_type=VideoJob.SourceType.EVENT, event_type=event_type)
         .alias(description_key=Trim("event_description"))
@@ -229,8 +275,9 @@ def rename(user, event_type, description, new_type, new_description, new_persons
         old=description.strip(),
         new_type=new_type.pk,
         new=new_description,
-        photos=len(ids),
+        photos=changed,
         merged=merged,
+        skipped=skipped,
         videos=moved,
     )
-    return Renamed(new_type, new_description, len(ids), merged)
+    return Renamed(new_type, new_description, changed, merged, skipped)

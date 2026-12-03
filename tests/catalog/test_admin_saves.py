@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from catalog.models import Face, Proposal
 from catalog.services import voting
+from tests.helpers import event_type
 
 pytestmark = pytest.mark.django_db
 Kind = Proposal.Kind
@@ -31,7 +32,7 @@ def test_each_kind_saved_by_an_admin_is_accepted(photo, admin_user, superadmin, 
         assert proposal.decided_by is not None
     photo.refresh_from_db()
     face.refresh_from_db()
-    assert face.person.display_name == "Ana" and photo.event_type == boda
+    assert face.person.display_name == "Ana" and event_type(photo) == boda
     assert photo.date_value.year == 1985 and photo.location.name == "Casa Greco"
     assert Face.objects.get(pk=drawn.face_id).status == Face.Status.ACTIVE
 

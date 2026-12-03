@@ -2,8 +2,8 @@
 
 An event type with protagonists (`EventType.subjects`, one or two) gets its description
 from the persons chosen, never typed: «Cumpleaños de Carmen», «Boda de Luis y Ana». The
-accepted event of a photo keeps who they are (`PhotoEventPerson`), so renaming or
-merging a person rewrites the events they are part of.
+accepted event of a photo (`PhotoEvent`) keeps who they are (`PhotoEventPerson`), so
+renaming or merging a person rewrites the events they are part of.
 """
 
 from django.core.exceptions import ValidationError
@@ -11,7 +11,15 @@ from django.db.models.functions import Trim
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from catalog.models import EventType, Person, Photo, PhotoEventPerson, Proposal
+from catalog.models import (
+    EventType,
+    Person,
+    Photo,
+    PhotoEvent,
+    PhotoEventPerson,
+    Proposal,
+    event_key,
+)
 
 FIELDS = ("subject1", "subject2")  # form fields of the protagonists, in order
 
@@ -71,48 +79,34 @@ def from_form(data, event_type, user, prefix=""):
 
 def existing(event_type, description):
     """Protagonists of an already accepted event with this type and description, or []."""
-    description = (description or "").strip()
-    if not needs_persons(event_type) or not description:
+    from catalog.services import photo_events
+
+    if not needs_persons(event_type) or not (description or "").strip():
         return []
-    photo = (
-        Photo.objects.filter(event_type=event_type, event_people__isnull=False)
-        .alias(description_key=Trim("event_description"))
-        .filter(description_key__iexact=description)
+    event = (
+        PhotoEvent.objects.filter(
+            event_type=event_type,
+            description_key=event_key(description),
+            people__isnull=False,
+        )
         .order_by("pk")
         .first()
     )
-    return persons_of(photo) if photo else []
-
-
-def persons_of(photo):
-    return [
-        row.person for row in PhotoEventPerson.objects.filter(photo=photo).select_related("person")
-    ]
-
-
-def set_for_photo(photo, person_ids):
-    """The photo's protagonists become `person_ids` (in order); none clears them."""
-    PhotoEventPerson.objects.filter(photo=photo).delete()
-    PhotoEventPerson.objects.bulk_create(
-        PhotoEventPerson(photo=photo, person_id=pk, position=index)
-        for index, pk in enumerate(person_ids)
-    )
+    return photo_events.persons_of(event) if event else []
 
 
 def events_of(person):
     """[(event_type, description)] of the events where `person` is a protagonist."""
     rows = (
-        Photo.objects.visible()
-        .filter(event_people__person=person)
-        .select_related("event_type")
-        .order_by("event_type__order", "event_description")
-        .values_list("event_type", "event_description")
+        PhotoEvent.objects.filter(photo__discarded=False, people__person=person)
+        .order_by("event_type__order", "description")
+        .values_list("event_type", "description")
         .distinct()
     )
     types = EventType.objects.in_bulk({type_id for type_id, _d in rows})
     seen, events = set(), []
     for type_id, description in rows:
-        key = (type_id, description.strip().casefold())
+        key = (type_id, event_key(description))
         if type_id in types and key not in seen:
             seen.add(key)
             events.append((types[type_id], description.strip()))
@@ -122,21 +116,34 @@ def events_of(person):
 def refresh_for(person):
     """Rewrite the events where `person` is a protagonist (after a rename or a merge):
     photos (exported again), open proposals and the videos of each event."""
+    from catalog.services import photo_events
     from videos.models import VideoJob
 
-    photo_ids = set(
-        PhotoEventPerson.objects.filter(person=person).values_list("photo_id", flat=True)
+    event_ids = set(
+        PhotoEventPerson.objects.filter(person=person).values_list("photo_event_id", flat=True)
     )
     moved = {}  # (type id, old description) → new description
-    for photo in Photo.objects.filter(pk__in=photo_ids).select_related("event_type"):
-        if photo.event_type is None:
+    now = timezone.now()
+    for event in PhotoEvent.objects.filter(pk__in=event_ids).select_related("event_type"):
+        new = describe(event.event_type, photo_events.persons_of(event))
+        if new == event.description:
             continue
-        new = describe(photo.event_type, persons_of(photo))
-        if new != photo.event_description:
-            moved[(photo.event_type_id, photo.event_description.strip())] = new
-            photo.event_description = new
-            photo.catalog_changed_at = timezone.now()
-            photo.save(update_fields=["event_description", "catalog_changed_at"])
+        moved[(event.event_type_id, event.description.strip())] = new
+        twin = (
+            PhotoEvent.objects.filter(
+                photo_id=event.photo_id,
+                event_type_id=event.event_type_id,
+                description_key=event_key(new),
+            )
+            .exclude(pk=event.pk)
+            .exists()
+        )
+        if twin:
+            event.delete()  # the photo already had the renamed event: they become one
+        else:
+            event.description = new
+            event.save(update_fields=["description"])
+        Photo.objects.filter(pk=event.photo_id).update(catalog_changed_at=now)
     for proposal in Proposal.objects.filter(
         kind=Proposal.Kind.EVENT, status=Proposal.Status.OPEN
     ).select_related("event_type"):

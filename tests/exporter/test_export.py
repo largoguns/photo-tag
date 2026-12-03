@@ -11,6 +11,7 @@ from django.urls import reverse
 from catalog.models import Face, Person, Photo
 from exporter.models import ExportRequest
 from exporter.services import backup, export, xmp
+from tests.helpers import add_event
 
 pytestmark = pytest.mark.django_db
 
@@ -25,8 +26,7 @@ def cataloged(photo, boda):
     first.save()
     second.person = Person.objects.create(display_name="Ana")
     second.save()
-    photo.event_type = boda
-    photo.event_description = "Boda de Luis y Ana"
+    add_event(photo, boda, "Boda de Luis y Ana")
     photo.date_precision = Photo.DatePrecision.YEAR
     photo.date_value = datetime.date(1985, 1, 1)
     photo.status = Photo.Status.CATALOGED
@@ -129,6 +129,34 @@ def test_exported_xmp_contains_mwg_regions(cataloged, settings):
     cataloged.refresh_from_db()
     assert cataloged.exported_at is not None
     assert cataloged.export_path == f"1985/{cataloged.file_name}"
+
+
+@needs_exiftool
+def test_exported_xmp_has_every_event(cataloged, settings):
+    """docs/spec/multiple-events.md: tags of both events, descriptions joined with « · »."""
+    from catalog.models import EventType
+
+    settings.EXIFTOOL_PATH = EXIFTOOL
+    add_event(cataloged, EventType.objects.get(name="Vacaciones"), "Vacaciones en Benidorm")
+    ExportRequest.objects.create()
+    assert export.run_pending_requests() == 1
+    sidecar = settings.EXPORT_DIR / "1985" / f"{cataloged.file_name}.xmp"
+    data = json.loads(
+        subprocess.run(
+            [EXIFTOOL, "-j", "-XMP:all", str(sidecar)], capture_output=True, check=True, text=True
+        ).stdout
+    )[0]
+    for tag in (
+        "Eventos/Boda",
+        "Eventos/Boda/Boda de Luis y Ana",
+        "Eventos/Vacaciones",
+        "Eventos/Vacaciones/Vacaciones en Benidorm",
+    ):
+        assert tag in data["Subject"] and tag in data["TagsList"]
+    assert data["Description"] in (
+        "Boda de Luis y Ana · Vacaciones en Benidorm",
+        "Vacaciones en Benidorm · Boda de Luis y Ana",
+    )
 
 
 @needs_exiftool

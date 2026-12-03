@@ -3,6 +3,7 @@ from django.urls import reverse
 
 from catalog.models import EventType
 from catalog.services import events
+from tests.helpers import event
 from tests.videos.conftest import make_job, make_photo
 from videos.models import VideoJob
 
@@ -176,10 +177,8 @@ def test_rename_changes_every_photo_moves_videos_and_is_audited(types, admin_use
         0,
     )
     for photo in rows:
-        photo.refresh_from_db()
-        assert (photo.event_type, photo.event_description) == (boda, renamed.description)
-    other.refresh_from_db()
-    assert other.event_description == "Otra boda"
+        assert event(photo) == (boda, renamed.description)
+    assert event(other) == (boda, "Otra boda")
     job.refresh_from_db()
     assert job.event_description == renamed.description
     log = AuditLog.objects.get(action="event.rename")

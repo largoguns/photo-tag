@@ -10,6 +10,7 @@ from catalog.models import EventType, Face, Location, Person, Photo, Proposal, S
 from catalog.services import photo_suggestions as ps
 from catalog.services import voting
 from scanner.services import scene
+from tests.helpers import add_event
 
 pytestmark = pytest.mark.django_db
 
@@ -40,9 +41,13 @@ def make_photo(scan=None, embedding=None, features=None, **accepted):
         precision = accepted.pop("precision", Photo.DatePrecision.YEAR)
         accepted["date_precision"] = precision
         accepted["date_value"] = datetime.date(accepted.pop("year"), 1, 1)
+    event_type = accepted.pop("event_type", None)
+    description = accepted.pop("event_description", "")
     if accepted:
         Photo.objects.filter(pk=photo.pk).update(**accepted)
         photo.refresh_from_db()
+    if event_type is not None:
+        add_event(photo, event_type, description)
     return photo
 
 

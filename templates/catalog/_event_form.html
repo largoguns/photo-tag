@@ -1,0 +1,28 @@
+{% load i18n %}
+{# The event form (docs/spec/multiple-events.md): add an event, or change `target`. #}
+{# form_id: prefix of the ids (several forms on the page); event_action: add | replace. #}
+<form method="post" class="stack event-form" action="{% url 'propose_event' photo.pk %}" hx-post="{% url 'propose_event' photo.pk %}">
+  {% csrf_token %}<input type="hidden" name="panel" value="event">
+  <input type="hidden" name="action" value="{{ event_action }}">
+  {% if target %}<input type="hidden" name="target" value="{{ target.pk }}">{% endif %}
+  <div class="field">
+    <label for="{{ form_id }}-type">{% translate "Tipo de evento" %}</label>
+    <select id="{{ form_id }}-type" name="event_type" data-event-type required>
+      <option value="">{% translate "— Elige —" %}</option>
+      {% for event_type in event_types %}<option value="{{ event_type.pk }}" data-subjects="{{ event_type.subjects }}" data-name="{{ event_type.name }}"{% if not target and event_type.replaces %} data-replaces="{{ event_type.replaces }}"{% endif %}{% if target.event_type_id == event_type.pk %} selected{% endif %}>{{ event_type }}</option>{% endfor %}
+      <option value="new">{% translate "Otro…" %}</option>
+    </select>
+  </div>
+  {% if not target %}<p class="message message-warning" data-event-replaces data-template="{% translate 'Cambiará el evento «%s»: una foto tiene como mucho un evento de cada tipo.' %}" hidden></p>{% endif %}
+  <div class="field" data-event-name>
+    <label for="{{ form_id }}-name">{% translate "¿Qué evento es?" %}</label>
+    <input type="text" id="{{ form_id }}-name" name="event_name" maxlength="100" autocomplete="off" placeholder="{% translate 'Graduación' %}">
+    <span class="helptext">{% if user.is_catalog_admin %}{% translate "Se añadirá a la lista de eventos." %}{% else %}{% translate "Si no está en la lista. Lo revisará un administrador antes de añadirlo; los lugares van en Ubicación." %}{% endif %}</span>
+  </div>
+  <div class="field" data-event-description>
+    <label for="{{ form_id }}-description">{% translate "Descripción (opcional)" %}</label>
+    <input type="text" id="{{ form_id }}-description" name="description" maxlength="255" placeholder="{% translate 'Boda de Luis y Ana' %}"{% if target %} value="{{ target.description }}"{% endif %}>
+  </div>
+  {% include "catalog/_event_subjects.html" with id=form_id subjects=target.subjects %}
+  <button type="submit" class="button primary">{% if target %}{% if user.is_catalog_admin %}{% translate "Guardar el cambio" %}{% else %}{% translate "Proponer el cambio" %}{% endif %}{% elif user.is_catalog_admin %}{% translate "Guardar evento" %}{% else %}{% translate "Proponer evento" %}{% endif %}</button>
+</form>

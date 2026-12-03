@@ -25,7 +25,17 @@ from accounts.models import User
 from accounts.permissions import admin_required
 from accounts.services import audit
 from catalog import presenters
-from catalog.models import EventType, Face, Person, Photo, Proposal, Question, Scan, Vote
+from catalog.models import (
+    EventType,
+    Face,
+    Person,
+    Photo,
+    PhotoEvent,
+    Proposal,
+    Question,
+    Scan,
+    Vote,
+)
 from catalog.services import (
     avatars,
     batch_tagging,
@@ -113,6 +123,7 @@ def gallery(request):
         person.search_text = " ".join([person.shown_name, *nicknames.get(person.pk, [])])
     chosen = gallery_service.selected_people(params, request.user)
     event_types = list(EventType.objects.filter(is_provisional=False))
+    chosen_events = gallery_service.selected_event_types(params)
     location = gallery_service.selected_location(params)
     decades = sorted(
         {d.year // 10 * 10 for d in Photo.objects.visible().dates("date_value", "year")},
@@ -147,7 +158,8 @@ def gallery(request):
             "selected_status": selected(
                 [*Photo.Status.choices, (QUESTIONS_STATUS, _("Con preguntas abiertas"))], "status"
             ),
-            "selected_event": selected([(e.pk, str(e)) for e in event_types], "event"),
+            "chosen_events": chosen_events,
+            "chosen_event_ids": [event_type.pk for event_type in chosen_events],
             "selected_location": location.name if location else None,
             "location_param": str(location.pk) if location else "",
             "selected_decade": selected([(d, f"{d}s") for d in decades], "decade"),
@@ -224,7 +236,7 @@ def person_detail(request, pk):
         "catalog/person_detail.html",
         {
             "person": person,
-            "photos": list(photos[:PERSON_PREVIEW_PHOTOS]),
+            "photos": list(photos.prefetch_related("events__event_type")[:PERSON_PREVIEW_PHOTOS]),
             "photo_count": photos.count(),
             "candidates": similarity.candidate_faces_for_person(person),
             "avatar_id": avatars.avatar_face_id(person),
@@ -313,7 +325,10 @@ def person_avatar(request, pk):
 def _render_photo(request, photo, status=200):
     selected = request.GET.get("face") or request.POST.get("selected_face")
     context = presenters.photo_context(photo, request.user, selected_face=selected)
-    context["event_types"] = voting.event_types()
+    # Adding an event of a type without protagonists the photo has changes that event.
+    context["event_types"] = list(voting.event_types())
+    for event_type in context["event_types"]:
+        event_type.replaces = context["event_replaces"].get(event_type.pk, "")
     # Panels start folded; the one just used stays open (its result or error shows).
     panel = request.POST.get("panel") or request.GET.get("panel", "")
     context["open_panel"] = panel if panel in ("event", "date", "location", "questions") else ""
@@ -461,6 +476,27 @@ def propose_event(request, pk):
     photo = get_object_or_404(Photo, pk=pk)
 
     def action():
+        # Add an event, or change / remove one of the photo's (multiple-events.md).
+        event_action = request.POST.get("action") or Proposal.EventAction.ADD
+        if event_action not in Proposal.EventAction.values:
+            raise ValidationError(_("Acción no válida."))
+        target_id = request.POST.get("target", "")
+        target = (
+            PhotoEvent.objects.filter(pk=target_id, photo=photo).first()
+            if target_id.isdigit()
+            else None
+        )
+        if event_action != Proposal.EventAction.ADD and target is None:
+            raise ValidationError(_("Ese evento ya no está en la foto."))
+        if event_action == Proposal.EventAction.REMOVE:
+            voting.create_proposal(
+                request.user,
+                photo,
+                Proposal.Kind.EVENT,
+                event_action=event_action,
+                target_event=target,
+            )
+            return
         # «Otro…» sends a typed name: an existing type or a new one for review.
         selected = request.POST.get("event_type", "")
         event_name = request.POST.get("event_name", "").strip() if selected == "new" else ""
@@ -475,6 +511,8 @@ def propose_event(request, pk):
             event_name=event_name,
             # Birthdays, weddings…: the persons chosen make the description.
             event_persons=event_people.from_form(request.POST, event_type, request.user),
+            event_action=event_action,
+            target_event=target,
             value={"description": request.POST.get("description", "")},
         )
 
@@ -535,7 +573,9 @@ def batch_tag(request):
         "catalog/_batch_sheet.html",
         {
             "photos": photos,
-            "with_event": sum(1 for p in photos if p.event_type_id),
+            "with_event": Photo.objects.filter(pk__in=[p.pk for p in photos])
+            .with_any_event()
+            .count(),
             "with_date": sum(1 for p in photos if p.date_value),
             "with_location": sum(1 for p in photos if p.location_id),
             "suggestions": suggestions,
@@ -581,13 +621,25 @@ def _batch_summary(results):
     labels = {"event": _("Evento"), "date": _("Fecha"), "location": _("Ubicación")}
     parts = []
     for name, result in results.items():
-        bits = [_("guardado en %(count)s") % {"count": result.saved}]
+        if name == "event":
+            bits = [_("añadido en %(count)s") % {"count": result.saved}]
+        else:
+            bits = [_("guardado en %(count)s") % {"count": result.saved}]
         if result.already:
             text = ngettext("%(count)s ya lo tenía", "%(count)s ya lo tenían", result.already)
             bits.append(text % {"count": result.already})
-        if result.other:
+        if result.other and name == "event":
+            text = ngettext(
+                "%(count)s tenía otro de ese tipo",
+                "%(count)s tenían otro de ese tipo",
+                result.other,
+            )
+            bits.append(text % {"count": result.other})
+        elif result.other:
             text = ngettext("%(count)s tiene otro", "%(count)s tienen otro", result.other)
             bits.append(text % {"count": result.other})
+        if result.full:
+            bits.append(_("%(count)s sin hueco") % {"count": result.full})
         if result.failed:
             bits.append(_("%(count)s con error") % {"count": len(result.failed)})
         parts.append(f"{labels[name]}: {', '.join(bits)}")

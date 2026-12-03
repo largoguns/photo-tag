@@ -1,0 +1,34 @@
+{% load i18n catalog_tags %}
+{# Several event types at once: photos that have all of them (docs/spec/multiple-events.md). #}
+<dialog class="sheet" id="sheet-event" aria-labelledby="sheet-event-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="sheet-event-title">{% translate "Evento" %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <form method="get" action="{% url 'gallery' %}" class="person-filter">
+    {% for key, value in params.lists %}{% if key != "event" and key != "anchor" and key != "block" %}{% for item in value %}<input type="hidden" name="{{ key }}" value="{{ item }}">{% endfor %}{% endif %}{% endfor %}
+    <p class="muted sheet-hint">{% translate "Elige uno o varios: verás las fotos que tienen todos (por ejemplo, unas vacaciones que también son un cumpleaños)." %}</p>
+    {% if chosen_events %}
+    <div class="chips chosen-people">
+      {% for event_type in chosen_events %}<a class="chip selected" href="{% qs_without params 'event' event_type.pk %}" aria-label="{% blocktranslate with name=event_type %}Quitar «{{ name }}»{% endblocktranslate %}">{{ event_type }}{% icon "close" %}</a>{% endfor %}
+    </div>
+    {% endif %}
+    <div class="sheet-body">
+      <ul class="option-list">
+        {% for event_type in event_types %}
+        <li>
+          <label class="option">
+            <input type="checkbox" name="event" value="{{ event_type.pk }}" {% if event_type.pk in chosen_event_ids %}checked{% endif %}>
+            <span>{{ event_type }}</span>
+          </label>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="sheet-actions">
+      {% if chosen_events %}<a class="button text" href="{% qs params 'event' %}">{% translate "Quitar todos" %}</a>{% endif %}
+      <button type="submit" class="button primary">{% translate "Aplicar" %}</button>
+    </div>
+  </form>
+</dialog>

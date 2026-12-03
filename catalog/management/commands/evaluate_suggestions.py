@@ -13,7 +13,7 @@ from catalog.services import photo_suggestions as ps
 
 def _truth(photo, entry):
     return {
-        ps.EVENT: entry.event,
+        ps.EVENT: entry.events or None,
         ps.LOCATION: entry.location_id,
         ps.DATE: entry.date,
     }
@@ -25,6 +25,8 @@ def _hit(field_name, suggestion, truth):
         if suggestion.precision == Photo.DatePrecision.DECADE:
             return year // 10 * 10 == suggestion.year
         return precision != Photo.DatePrecision.DECADE and year == suggestion.year
+    if field_name == ps.EVENT:
+        return suggestion.key in truth  # any of the photo's events
     return suggestion.key == truth
 
 

@@ -62,6 +62,29 @@ class PhotoQuerySet(models.QuerySet):
     def visible(self):
         return self.filter(discarded=False)
 
+    # Accepted events (PhotoEvent): through a subquery, so a photo never comes twice.
+    def with_event(self, event_type, description):
+        """Photos with this event: the type and the description (any case and spacing)."""
+        events = PhotoEvent.objects.filter(
+            event_type=event_type, description_key=event_key(description)
+        )
+        return self.filter(pk__in=events.values("photo_id"))
+
+    def with_event_type(self, event_type):
+        return self.filter(
+            pk__in=PhotoEvent.objects.filter(event_type=event_type).values("photo_id")
+        )
+
+    def with_event_types(self, event_types):
+        """Photos with every one of these types («Vacaciones» and «Cumpleaños»)."""
+        photos = self
+        for event_type in event_types:
+            photos = photos.with_event_type(event_type)
+        return photos
+
+    def with_any_event(self):
+        return self.filter(pk__in=PhotoEvent.objects.values("photo_id"))
+
 
 class PhotoManager(models.Manager.from_queryset(PhotoQuerySet)):
     def get_queryset(self):
@@ -147,11 +170,8 @@ class Photo(models.Model):
     color_metrics = models.JSONField(null=True, blank=True, editable=False)
     color_mode_manual = models.BooleanField(_("modo de color corregido a mano"), default=False)
 
-    # Accepted cataloging values (set only by the voting service).
-    event_type = models.ForeignKey(
-        "EventType", null=True, blank=True, on_delete=models.PROTECT, related_name="photos"
-    )
-    event_description = models.CharField(max_length=255, blank=True)
+    # Accepted cataloging values (set only by the voting service). The events are in
+    # PhotoEvent (`photo.events`): a photo may have several (docs/spec/multiple-events.md).
     date_precision = models.CharField(max_length=10, choices=DatePrecision.choices, blank=True)
     date_value = models.DateField(null=True, blank=True)
     location = models.ForeignKey(
@@ -389,21 +409,63 @@ class EventType(models.Model):
         return self.name
 
 
-class PhotoEventPerson(models.Model):
-    """A protagonist of the accepted event of a photo, in order («Luis» y «Ana»)."""
+def event_key(description):
+    """What makes two descriptions the same event: no surrounding spaces, any case."""
+    return " ".join((description or "").split()).casefold()
 
-    photo = models.ForeignKey(Photo, on_delete=models.CASCADE, related_name="event_people")
+
+class PhotoEvent(models.Model):
+    """An accepted event of a photo (docs/spec/multiple-events.md): a photo has from 0 to
+    PHOTO_MAX_EVENTS of them, one per type except for types with protagonists."""
+
+    photo = models.ForeignKey(Photo, on_delete=models.CASCADE, related_name="events")
+    event_type = models.ForeignKey(EventType, on_delete=models.PROTECT, related_name="photo_events")
+    description = models.CharField(max_length=255, blank=True)
+    # event_key(description), kept so lookups match the same way on SQLite and PostgreSQL.
+    description_key = models.CharField(max_length=255, blank=True, db_index=True)
+    proposal = models.ForeignKey(
+        "Proposal", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    accepted_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["event_type__order", "accepted_at", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["photo", "event_type", "description_key"], name="unique_photo_event"
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.event_type} — {self.description}" if self.description else str(self.event_type)
+        )
+
+    def save(self, *args, **kwargs):
+        self.description_key = event_key(self.description)
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None and "description" in update_fields:
+            kwargs["update_fields"] = {*update_fields, "description_key"}
+        super().save(*args, **kwargs)
+
+
+class PhotoEventPerson(models.Model):
+    """A protagonist of an accepted event of a photo, in order («Luis» y «Ana»)."""
+
+    photo_event = models.ForeignKey(PhotoEvent, on_delete=models.CASCADE, related_name="people")
     person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="event_roles")
     position = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
-        ordering = ["photo", "position"]
+        ordering = ["photo_event", "position"]
         constraints = [
-            models.UniqueConstraint(fields=["photo", "position"], name="unique_event_position")
+            models.UniqueConstraint(
+                fields=["photo_event", "position"], name="unique_event_person_position"
+            )
         ]
 
     def __str__(self):
-        return f"{self.photo_id} · {self.person}"
+        return f"{self.photo_event_id} · {self.person}"
 
 
 class LocationQuerySet(models.QuerySet):
@@ -475,6 +537,11 @@ class Proposal(models.Model):
         REJECTED = "rejected", _("Rechazada")
         SUPERSEDED = "superseded", _("Sustituida")
 
+    class EventAction(models.TextChoices):
+        ADD = "add", _("Añadir")
+        REPLACE = "replace", _("Cambiar")
+        REMOVE = "remove", _("Quitar")
+
     photo = models.ForeignKey(Photo, on_delete=models.CASCADE, related_name="proposals")
     face = models.ForeignKey(
         Face, null=True, blank=True, on_delete=models.CASCADE, related_name="proposals"
@@ -497,6 +564,13 @@ class Proposal(models.Model):
     created_at = models.DateTimeField(default=timezone.now)
     status = models.CharField(
         max_length=12, choices=Status.choices, default=Status.OPEN, db_index=True
+    )
+    # Event proposals (docs/spec/multiple-events.md): add an event, change one or remove one.
+    event_action = models.CharField(
+        max_length=10, choices=EventAction.choices, default=EventAction.ADD
+    )
+    target_event = models.ForeignKey(
+        PhotoEvent, null=True, blank=True, on_delete=models.SET_NULL, related_name="proposals"
     )
     decided_at = models.DateTimeField(null=True, blank=True)
     decided_by = models.ForeignKey(
@@ -527,14 +601,23 @@ class Proposal(models.Model):
             return self.location.is_provisional
         return False
 
+    def event_label(self):
+        """«Boda — Boda de Luis y Ana»: the event of an event proposal, without its action."""
+        name = str(self.event_type) if self.event_type else self.value.get("event_name", "?")
+        description = self.value.get("description")
+        return f"{name} — {description}" if description else name
+
     def label(self):
         """Human readable value in the active language."""
         if self.kind == self.Kind.FACE_IDENTITY:
             return self.person.shown_name if self.person else gettext("(persona eliminada)")
         if self.kind == self.Kind.EVENT:
-            name = str(self.event_type) if self.event_type else self.value.get("event_name", "?")
-            description = self.value.get("description")
-            return f"{name} — {description}" if description else name
+            event = self.event_label()
+            if self.event_action == self.EventAction.REMOVE:
+                return gettext("Quitar el evento %(event)s") % {"event": event}
+            if self.event_action == self.EventAction.REPLACE:
+                return gettext("Cambiar el evento por %(event)s") % {"event": event}
+            return event
         if self.kind == self.Kind.DATE:
             return date_label(self.value)
         if self.kind == self.Kind.LOCATION:
