@@ -125,6 +125,7 @@ Los escaneos dudosos (menos de 1 o más de 6 fotos, relación de aspecto mayor d
 Los modelos van en `models/` y se incluyen en la imagen; nunca se descargan en tiempo de ejecución. El origen, el sha256 y la licencia de los que no vienen de OpenCV Zoo ni de ONNX Model Zoo están en [models/NOTICE.md](models/NOTICE.md):
 
 - **Coloreado `zhang2016`** (`colorization_zhang2016.onnx`): «Colorful Image Colorization», Zhang, Isola y Efros (ECCV 2016), licencia BSD-2-Clause, © 2016 Richard Zhang, Phillip Isola, Alexei A. Efros. Convertido a ONNX desde los pesos de los autores con `scripts/agents/convert_zhang2016.py`.
+- **Coloreado `ddcolor`** (`colorization_ddcolor_tiny.onnx`, opcional): DDColor tiny, Kang et al. (ICCV 2023), licencia Apache-2.0 (código y pesos de piddnad). Convertido a ONNX con precisión mixta desde los pesos de los autores con `scripts/agents/convert_ddcolor.py`.
 - **Face Mesh** (`face_landmarks.onnx`): MediaPipe, Apache-2.0.
 
 ## Traducciones
