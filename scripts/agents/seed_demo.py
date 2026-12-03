@@ -263,10 +263,30 @@ def main():
     rosa = seed_person_video(demo)
     seed_event_video(demo)
     seed_theme_videos(rosa)
+    seed_covering_crop(demo)
     print(
         f"Seeded {Photo.objects.count()} photos. Users: demo / maria / pablo / lucia, "
         f"password {PASSWORD}"
     )
+
+
+def seed_covering_crop(demo):
+    """A crop widened over the next photo of its scan, as when the detection splits one
+    print in two: the photo view suggests deleting the covered one (scanner.md)."""
+    from catalog.models import Scan
+    from scanner.services import recrop
+
+    scan = Scan.objects.filter(photos__crop_rect__has_key="w").order_by("-pk").first()
+    top = sorted(scan.photos.order_by("pk")[:4], key=lambda p: p.crop_rect["cy"])[:2]
+    left, right = sorted(top, key=lambda p: p.crop_rect["cx"])
+    corners = [
+        recrop.scan_to_view(left.crop_rect, recrop.inset(left), left.rotation, x, y)
+        for x, y in recrop.rect_quad(right.crop_rect, recrop.inset(right))
+    ]
+    xs, ys = [x for x, _ in corners], [y for _, y in corners]
+    box = (0, min(0, *ys), max(xs), max(left.height, *ys))
+    recrop.request_crop(demo, left, box, left.crop_rect["angle"])
+    recrop.apply_pending_crops()  # no worker in the demo
 
 
 def seed_color_modes():

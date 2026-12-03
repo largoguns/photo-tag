@@ -301,6 +301,98 @@ async function rotateFlows(page, variant, problems) {
   }
 }
 
+// Crop editor (docs/spec/scanner.md, manual crop): «Ajustar» toggles between the photo and
+// the whole scan, and dragging an edge past the canvas scrolls the view and grows the box
+// beyond the old 25 % margin, over the rest of the scan.
+async function cropFlows(page, variant, problems) {
+  const photo = await page.evaluate(async () => {
+    for (let pk = 1; pk <= 60; pk++) {
+      const href = `/photos/${pk}/`;
+      const response = await fetch(`${href}crop/`);
+      if (!response.ok) continue;
+      const editor = await response.text();
+      const json = editor.match(/<script id="crop-data" type="application\/json">(.*?)<\/script>/s)?.[1];
+      if (!json || !editor.includes('data-mode="box"')) continue;
+      const crop = JSON.parse(json);
+      // A photo in the left half of its scan, upright: room to grow the box to the right.
+      if (crop.rotation === 0 && crop.cx < crop.scanWidth / 2) return href;
+    }
+    return null;
+  });
+  if (!photo) {
+    problems.push({ variant: variant.name, url: "crop", issues: ["no photo cut from a scan in the demo data"] });
+    return;
+  }
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (issue) => problems.push({ variant: variant.name, width, url: "crop", issues: [issue] });
+    const shot = (name) => page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-crop-${name}.png`) });
+    await page.goto(`${base}${photo}crop/`, { waitUntil: "networkidle" });
+    await page.waitForTimeout(300);
+    const fit = page.locator('[data-crop-zoom="fit"]');
+    const label = () => fit.getAttribute("aria-label");
+    const toScan = await label();
+    await shot("photo");
+    const issues = await findIssues(page);
+    if (issues.length) problems.push({ variant: variant.name, width, url: "crop", issues });
+    await fit.click();
+    if ((await label()) === toScan) fail("«Ajustar» did not switch to the whole scan");
+    await shot("scan");
+    await fit.click();
+    if ((await label()) !== toScan) fail("«Ajustar» did not go back to the photo");
+
+    // Grab the right edge of the box (the photo, fitted with a 25 % margin) and hold it
+    // in the auto-scroll zone at the right of the canvas.
+    const data = JSON.parse(await page.locator("#crop-data").textContent());
+    const canvas = await page.locator("[data-crop-canvas]").boundingBox();
+    const margin = 0.25 * Math.max(data.width, data.height);
+    const k = Math.min(canvas.width / (data.width + 2 * margin), canvas.height / (data.height + 2 * margin));
+    const edgeX = canvas.x + (canvas.width - k * data.width) / 2 + data.width * k;
+    const edgeY = canvas.y + canvas.height / 2;
+    await page.mouse.move(edgeX, edgeY);
+    await page.mouse.down();
+    await page.mouse.move(canvas.x + canvas.width - 4, edgeY, { steps: 5 });
+    await page.waitForTimeout(1200);
+    await shot("dragged");
+    await page.mouse.up();
+    const x1 = await page.evaluate(() => {
+      const form = document.querySelector("[data-crop-editor] form");
+      form.dispatchEvent(new Event("submit")); // fills the fields; a synthetic event does not send
+      return Number(form.querySelector('[data-crop-field="x1"]').value);
+    });
+    if (!(x1 > data.width + margin)) fail(`the box did not grow past the old margin (x1=${x1}, photo width ${data.width})`);
+    if (await page.locator("[data-crop-save]").isDisabled()) fail("save disabled after growing the box");
+  }
+}
+
+// «This crop covers photo N» notice (seed_demo: a crop widened over the next photo of its
+// scan): its link and a thumb-sized close button, without overflow.
+async function cropCoversFlows(page, variant, problems) {
+  const photo = await page.evaluate(async () => {
+    for (let pk = 1; pk <= 60; pk++) {
+      const response = await fetch(`/photos/${pk}/?edit=1`);
+      if (response.ok && (await response.text()).includes("crop-covers")) return `/photos/${pk}/`;
+    }
+    return null;
+  });
+  if (!photo) {
+    problems.push({ variant: variant.name, url: "crop-covers", issues: ["no covering crop in the demo data"] });
+    return;
+  }
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (issue) => problems.push({ variant: variant.name, width, url: "crop-covers", issues: [issue] });
+    await page.goto(`${base}${photo}?edit=1`, { waitUntil: "networkidle" });
+    const notice = page.locator(".crop-covers");
+    if (!(await notice.locator("a").count())) fail("no link to the covered photo");
+    const close = await notice.locator("button").boundingBox();
+    if (!close || close.width < 44 || close.height < 44) fail(`close button ${close?.width}x${close?.height}`);
+    const issues = await findIssues(page);
+    if (issues.length) problems.push({ variant: variant.name, width, url: "crop-covers", issues });
+    await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-crop-covers.png`) });
+  }
+}
+
 // Colour versions (docs/spec/colorize.md 4.1): the «Generar» sheet of a tinted photo, the
 // progress of a queued one, the colour view with its notice and panel, and the gallery mark.
 async function colorizeFlows(page, variant, problems) {
@@ -522,6 +614,8 @@ for (const variant of variants) {
   await eventPeopleFlows(page, variant, problems);
   await colorModeFlows(page, variant, problems);
   await rotateFlows(page, variant, problems);
+  await cropFlows(page, variant, problems);
+  await cropCoversFlows(page, variant, problems);
   await colorizeFlows(page, variant, problems);
   await colorizeBatchFlows(page, variant, problems);
   await context.close();
