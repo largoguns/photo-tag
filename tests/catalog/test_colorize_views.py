@@ -312,3 +312,31 @@ def test_gallery_filters_colorized_photos_and_marks_them(client, mono, colorized
     everything = client.get(reverse("gallery")).content.decode()
     assert everything.count('class="jitem-color"') == 1
     assert "color=colorized" in everything and "Coloreadas" in everything  # the filter option
+
+
+def test_both_real_engines_are_offered_with_their_labels(client, mono, alice, monkeypatch):
+    zhang = type("Z", (FakeEngine,), {"name": "zhang2016", "label": "Natural (Zhang 2016)"})
+    ddcolor = type("D", (FakeEngine,), {"name": "ddcolor", "label": "Más vivo (DDColor)"})
+    monkeypatch.setattr(colorize, "ENGINES", {"zhang2016": zhang, "ddcolor": ddcolor})
+    client.force_login(alice)
+
+    found = box(page(client, mono))
+
+    assert 'value="zhang2016">Natural (Zhang 2016)' in found
+    assert 'value="ddcolor">Más vivo (DDColor)' in found
+    request_colour(client, mono, engine="ddcolor")
+    assert ColorizeJob.objects.get().engine == "ddcolor"
+
+
+def test_the_newest_colour_version_is_shown(client, mono, colorized, alice, monkeypatch):
+    other = type("O", (FakeEngine,), {"name": "other"})
+    monkeypatch.setattr(colorize, "ENGINES", {"fake": FakeEngine, "other": other})
+    colorize_jobs.enqueue(alice, mono, engine="other")
+    colorize_jobs.run_next()
+    client.force_login(alice)
+
+    content = page(client, mono, v="color")
+
+    newest = PhotoVariant.objects.get(engine="other")
+    assert PhotoVariant.objects.count() == 2
+    assert f"?v=c{newest.pk}-" in content  # the stage shows the newest variant

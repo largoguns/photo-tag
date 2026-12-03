@@ -178,3 +178,88 @@ def test_zhang2016_gives_the_same_colours_to_a_sepia_and_its_grey_version():
     from_sepia = colorize.colorize(tint(base, 8, 20), engine).astype(int)
 
     assert np.abs(from_gray - from_sepia).mean() < 1
+
+
+# --- DDColor -----------------------------------------------------------------------------
+
+
+class RecordingNet:
+    """Stands in for the DDColor network: keeps the input, answers constant a and b."""
+
+    def __init__(self):
+        self.blob = None
+
+    def setInput(self, blob):  # noqa: N802 (OpenCV's name)
+        self.blob = blob
+
+    def forward(self):
+        out = np.zeros((1, 2, 512, 512), np.float32)
+        out[0, 0], out[0, 1] = 12, -7
+        return out
+
+
+def test_ddcolor_is_unavailable_without_its_model(settings, tmp_path):
+    settings.COLORIZE_MODELS_DIR = tmp_path
+
+    assert not colorize.DDColor.available()
+    assert "ddcolor" not in colorize.available_engines()
+
+
+def test_ddcolor_gets_the_lightness_as_a_grey_rgb_image(monkeypatch):
+    net = RecordingNet()
+    monkeypatch.setattr(colorize, "_network", lambda path: net)
+    image = tint(picture(size=(300, 400)), 8, 20)  # sepia: the tint must not reach the model
+
+    lab = colorize.colorize_lab(image, colorize.DDColor())
+
+    assert net.blob.shape == (1, 3, 512, 512) and net.blob.dtype == np.float32
+    red, green, blue = net.blob[0]
+    assert np.abs(red - green).max() < 0.01 and np.abs(green - blue).max() < 0.01
+    expected = cv2.resize(lab_of(image)[..., 0], (512, 512), interpolation=cv2.INTER_AREA)
+    seen = cv2.cvtColor(net.blob[0].transpose(1, 2, 0), cv2.COLOR_RGB2Lab)[..., 0]
+    assert np.abs(seen - expected).max() < 0.5
+    assert lab.shape == (300, 400, 3)
+    assert np.allclose(lab[..., 1], 12, atol=1e-3) and np.allclose(lab[..., 2], -7, atol=1e-3)
+
+
+def test_engines_have_readable_labels():
+    assert colorize.engine_choices(["zhang2016", "ddcolor", "nope"]) == [
+        ("zhang2016", "Natural (Zhang 2016)"),
+        ("ddcolor", "Más vivo (DDColor)"),
+    ]
+    assert colorize.engine_label("nope") == "nope"
+
+
+needs_ddcolor = pytest.mark.skipif(
+    not colorize.DDColor.available(), reason="models/colorization_ddcolor_tiny.onnx missing"
+)
+
+
+@pytest.mark.slow
+@needs_ddcolor
+def test_ddcolor_colorizes_a_black_and_white_photo():
+    image = gray(picture(size=(480, 640)))
+
+    result = colorize.colorize(image, colorize.get_engine("ddcolor"))
+
+    assert result.shape == image.shape
+    assert chroma(image) < 1 and chroma(result) > 5
+    # Its vivid colours fall out of the sRGB gamut more often: clipping moves L a little.
+    difference = np.abs(lab_of(result)[..., 0] - lab_of(image)[..., 0])
+    assert difference.mean() < 0.5 and np.percentile(difference, 99) <= 2
+
+
+@pytest.mark.slow
+@needs_ddcolor
+def test_ddcolor_gives_the_same_colours_to_a_sepia_and_its_grey_version():
+    base = gray(picture(size=(240, 320)))
+    engine = colorize.get_engine("ddcolor")
+
+    sepia = tint(base, 8, 20)
+    from_gray = colorize.colorize(base, engine).astype(int)
+    from_sepia = colorize.colorize(sepia, engine).astype(int)
+
+    # DDColor reacts to the ±1 of L left by the 8-bit rounding of making the sepia, but the
+    # results stay far closer than the inputs: the brown never reaches the model.
+    inputs = np.abs(base.astype(int) - sepia.astype(int)).mean()
+    assert np.abs(from_gray - from_sepia).mean() < min(4, inputs / 4)
