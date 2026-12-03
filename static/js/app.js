@@ -1878,12 +1878,33 @@
       return [data.cx + u * Math.cos(a) - v * Math.sin(a), data.cy + u * Math.sin(a) + v * Math.cos(a)];
     }
 
+    // Inverse of toScan: view point of a scan point.
+    function fromScan(X, Y, deg) {
+      const a = rad(deg), dx = X - data.cx, dy = Y - data.cy;
+      const ux = dx * Math.cos(a) + dy * Math.sin(a) - data.inset + data.w / 2;
+      const uy = -dx * Math.sin(a) + dy * Math.cos(a) - data.inset + data.h / 2;
+      if (r === 90) return [W - uy, ux];
+      if (r === 180) return [W - ux, H - uy];
+      if (r === 270) return [uy, H - ux];
+      return [ux, uy];
+    }
+
+    // Bounding box, in view coordinates, of the whole scan turned like the photo.
+    function scanBounds(deg) {
+      const points = [[0, 0], [SW, 0], [SW, SH], [0, SH]].map(([X, Y]) => fromScan(X, Y, deg));
+      const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
+      return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+    }
+
+    // The box may go anywhere on the scan (even over another detected photo: detection is
+    // only a help); the view follows with zoom, pan and auto-scroll.
     function valid(b, deg) {
       if (b.x1 - b.x0 < data.minSide || b.y1 - b.y0 < data.minSide) return false;
-      // Stay within what the canvas shows, so every edge can still be grabbed.
-      const { k, ox, oy, width, height } = view;
-      if (b.x0 < -ox / k || b.y0 < -oy / k || b.x1 > (width - ox) / k || b.y1 > (height - oy) / k) return false;
-      if (!data.scanWidth) return true;
+      if (!data.scanWidth) {
+        // Scan size unknown: stay within what the canvas shows, so every edge can be grabbed.
+        const { k, ox, oy, width, height } = view;
+        return !(b.x0 < -ox / k || b.y0 < -oy / k || b.x1 > (width - ox) / k || b.y1 > (height - oy) / k);
+      }
       return [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]].every(([x, y]) => {
         const [sx, sy] = toScan(x, y, deg);
         return sx >= -1 && sy >= -1 && sx <= data.scanWidth + 1 && sy <= data.scanHeight + 1;
@@ -1900,6 +1921,7 @@
       const pad = 16;
       const kf = Math.min((width - 2 * pad) / TW, (height - 2 * pad) / TH);
       full = { k: kf, ox: (width - kf * TW) / 2, oy: (height - kf * TH) / 2 };
+      keepInRange();
       draw();
     }
 
@@ -1923,15 +1945,67 @@
       return { k: fitted.k * zoom, ox: cx + (fitted.ox - cx) * zoom + pan[0], oy: cy + (fitted.oy - cy) * zoom + pan[1] };
     }
 
-    function zoomAt(factor, px, py) {
-      const next = Math.max(1, Math.min(MAX_ZOOM, zoom * factor));
+    // In box mode the zoom goes below the fitted view (1) until the whole scan fits.
+    function minZoom() {
+      if (mode !== "box" || !view.width) return 1;
+      const b = scanBounds(angle()), pad = 16;
+      const fit = Math.min(
+        (view.width - 2 * pad) / ((b.x1 - b.x0) * view.k),
+        (view.height - 2 * pad) / ((b.y1 - b.y0) * view.k),
+      );
+      return Math.max(0.02, Math.min(1, fit));
+    }
+
+    // Pan that puts the centre of the scan in the middle of the canvas at zoom `z`.
+    function scanCentrePan(z) {
+      const b = scanBounds(angle());
+      const bx = (b.x0 + b.x1) / 2, by = (b.y0 + b.y1) / 2;
+      return [-(view.ox - view.width / 2 + bx * view.k) * z, -(view.oy - view.height / 2 + by * view.k) * z];
+    }
+
+    // Box mode: the middle of the canvas never leaves the scan.
+    function clampPan() {
+      if (mode !== "box") return;
+      const b = scanBounds(angle()), e = eff(view);
       const cx = view.width / 2, cy = view.height / 2;
-      pan = next === 1 ? [0, 0] : [
+      const sx0 = e.ox + b.x0 * e.k, sx1 = e.ox + b.x1 * e.k;
+      const sy0 = e.oy + b.y0 * e.k, sy1 = e.oy + b.y1 * e.k;
+      if (sx0 > cx) pan[0] -= sx0 - cx; else if (sx1 < cx) pan[0] += cx - sx1;
+      if (sy0 > cy) pan[1] -= sy0 - cy; else if (sy1 < cy) pan[1] += cy - sy1;
+    }
+
+    function keepInRange() {
+      const low = minZoom();
+      if (zoom < low) { zoom = low; pan = scanCentrePan(low); }
+      clampPan();
+    }
+
+    function zoomAt(factor, px, py) {
+      const low = minZoom();
+      const next = Math.max(low, Math.min(MAX_ZOOM, zoom * factor));
+      const cx = view.width / 2, cy = view.height / 2;
+      if (mode === "quad" && next === 1) pan = [0, 0];
+      else if (mode === "box" && next === low && low < 1) pan = scanCentrePan(next);
+      else pan = [
         px - cx - (px - cx - pan[0]) * (next / zoom),
         py - cy - (py - cy - pan[1]) * (next / zoom),
       ];
       zoom = next;
+      clampPan();
       draw();
+    }
+
+    // «Ajustar» toggles between the photo (as the editor opens) and the whole scan.
+    const atPhoto = () => zoom === 1 && pan[0] === 0 && pan[1] === 0;
+    function framePhoto() { zoom = 1; pan = [0, 0]; draw(); }
+    function frameScan() { zoom = minZoom(); pan = scanCentrePan(zoom); clampPan(); draw(); }
+    const fitButton = root.querySelector('[data-crop-zoom="fit"]');
+    function syncFitButton() {
+      if (!fitButton) return;
+      const labels = fitButton.dataset;
+      const label = mode !== "box" ? labels.labelScreen : atPhoto() ? labels.labelScan : labels.labelPhoto;
+      fitButton.setAttribute("aria-label", label);
+      fitButton.title = label;
     }
 
     const toCanvas = ([X, Y]) => {
@@ -2019,7 +2093,10 @@
       return best;
     }
 
-    function draw() { if (mode === "quad") drawQuad(); else drawBox(); }
+    function draw() {
+      if (mode === "quad") drawQuad(); else drawBox();
+      syncFitButton();
+    }
 
     function drawBox() {
       const { dpr, width, height } = view;
@@ -2096,6 +2173,7 @@
         return;
       }
       badQuad.hidden = true;
+      keepInRange();
       const ok = valid(box, angle());
       outside.hidden = ok;
       save.disabled = !ok;
@@ -2142,7 +2220,7 @@
     }
 
     function startPan(event) {
-      if (zoom <= 1) return;
+      if (mode === "quad" && zoom <= 1) return; // box mode: the scan goes on beyond the view
       panning = { x: event.clientX, y: event.clientY, pan: [...pan] };
       canvas.setPointerCapture(event.pointerId);
       canvas.style.cursor = "grabbing";
@@ -2184,6 +2262,7 @@
       }
       if (panning) {
         pan = [panning.pan[0] + event.clientX - panning.x, panning.pan[1] + event.clientY - panning.y];
+        clampPan();
         draw();
         return;
       }
@@ -2199,14 +2278,20 @@
       }
       if (!drag) {
         const edges = hit(...pointerView(event));
-        const cursor = !edges ? "default" : edges.move ? "move"
+        const cursor = !edges ? "grab" : edges.move ? "move"
           : (edges.x0 && edges.y0) || (edges.x1 && edges.y1) ? "nwse-resize"
           : (edges.x1 && edges.y0) || (edges.x0 && edges.y1) ? "nesw-resize"
           : edges.x0 || edges.x1 ? "ew-resize" : "ns-resize";
         canvas.style.cursor = cursor;
         return;
       }
-      const [x, y] = pointerView(event);
+      lastPointer = { clientX: event.clientX, clientY: event.clientY };
+      dragTo(lastPointer);
+      if (!autoScroll) autoScroll = requestAnimationFrame(autoScrollStep);
+    });
+
+    function dragTo(point) {
+      const [x, y] = pointerView(point);
       const dx = x - drag.x, dy = y - drag.y;
       // Go as far as possible towards the pointer without leaving the scan.
       let lo = 0, hi = 1;
@@ -2218,13 +2303,49 @@
       const candidate = moved(drag.start, drag.edges, dx * lo, dy * lo);
       if (valid(candidate, angle()) || !valid(drag.start, angle())) box = candidate;
       sync();
-    });
+    }
+
+    // Dragging near the edge of the canvas scrolls the view that way, faster the closer the
+    // pointer gets, so an edge of the box can be taken beyond what the canvas shows.
+    const EDGE_ZONE = 32, MAX_SCROLL = 14; // px, px per frame
+    let autoScroll = null, lastPointer = null;
+    function edgeSpeed(p, size) {
+      if (p < EDGE_ZONE) return -MAX_SCROLL * Math.min(1, (EDGE_ZONE - p) / EDGE_ZONE);
+      if (p > size - EDGE_ZONE) return MAX_SCROLL * Math.min(1, (p - size + EDGE_ZONE) / EDGE_ZONE);
+      return 0;
+    }
+    function autoScrollStep() {
+      autoScroll = null;
+      if (!drag || mode !== "box" || !lastPointer || pinch) return;
+      const rect = canvas.getBoundingClientRect();
+      const vx = edgeSpeed(lastPointer.clientX - rect.left, rect.width);
+      const vy = edgeSpeed(lastPointer.clientY - rect.top, rect.height);
+      if (!vx && !vy) return;
+      const before = [...pan], previous = { ...box };
+      pan = [pan[0] - vx, pan[1] - vy];
+      clampPan();
+      if (Math.abs(pan[0] - before[0]) < 0.01 && Math.abs(pan[1] - before[1]) < 0.01) return;
+      dragTo(lastPointer);
+      // Barely moved with the view (only the rounding of dragTo's search): the box is
+      // against the edge of the scan, so stop where it is.
+      const grown = Math.max(...["x0", "y0", "x1", "y1"].map((key) => Math.abs(box[key] - previous[key])));
+      if (grown * eff(view).k < 0.5 * Math.max(Math.abs(vx), Math.abs(vy))) {
+        box = previous;
+        pan = before;
+        sync();
+        return;
+      }
+      autoScroll = requestAnimationFrame(autoScrollStep);
+    }
+
     const endDrag = (event) => {
       pointers.delete(event.pointerId);
       if (pointers.size < 2) pinch = null;
       panning = null;
       if (drag && mode === "box") base = { ...box };
       drag = null;
+      if (autoScroll) cancelAnimationFrame(autoScroll);
+      autoScroll = lastPointer = null;
       draw();
     };
     canvas.addEventListener("wheel", (event) => {
@@ -2254,7 +2375,11 @@
       const zoomButton = event.target.closest("[data-crop-zoom]");
       if (zoomButton) {
         const action = zoomButton.dataset.cropZoom;
-        if (action === "fit") { zoom = 1; pan = [0, 0]; draw(); }
+        if (action === "fit") {
+          if (mode === "box" && !atPhoto()) framePhoto();
+          else if (mode === "box") frameScan();
+          else { zoom = 1; pan = [0, 0]; draw(); }
+        }
         else zoomAt(action === "in" ? 1.5 : 1 / 1.5, view.width / 2, view.height / 2);
       }
       const detect = event.target.closest("[data-crop-detect]");
