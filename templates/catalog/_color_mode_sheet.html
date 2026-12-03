@@ -1,0 +1,29 @@
+{% load catalog_tags i18n %}
+{# An administrator corrects the detected colour mode (docs/spec/colorize.md 2.4). #}
+<dialog class="sheet" id="color-mode-sheet" aria-labelledby="color-mode-sheet-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="color-mode-sheet-title">{% translate "Modo de color" %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <form class="sheet-body" method="post" action="{% url 'set_color_mode' photo.pk %}" hx-post="{% url 'set_color_mode' photo.pk %}">
+    {% csrf_token %}
+    <ul class="option-list">
+      <li>
+        <button type="submit" name="mode" value="auto" class="option"{% if not photo.color_mode_manual %} aria-current="true"{% endif %}>
+          <span>{% translate "Automático" %}</span>
+          {% if color_detected %}<span class="option-count">{{ color_detected }}</span>{% endif %}
+          {% if not photo.color_mode_manual %}{% icon "check" %}{% endif %}
+        </button>
+      </li>
+      {% for value, label in color_modes %}
+      <li>
+        <button type="submit" name="mode" value="{{ value }}" class="option"{% if photo.color_mode_manual and photo.color_mode == value %} aria-current="true"{% endif %}>
+          <span>{{ label }}</span>
+          {% if photo.color_mode_manual and photo.color_mode == value %}{% icon "check" %}{% endif %}
+        </button>
+      </li>
+      {% endfor %}
+    </ul>
+  </form>
+</dialog>

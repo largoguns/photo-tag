@@ -63,7 +63,7 @@ def measure(image):
         "hue_mean": None,
     }
     if valid.sum() < max(MIN_PIXELS, MIN_VALID_RATIO * analysed):
-        return metrics, False
+        return metrics  # not enough pixels: no chroma, so the mode is unknown
     chroma = np.hypot(a, b)
     metrics["chroma_p90"] = round(float(np.percentile(chroma, 90)), 2)
     chromatic = chroma >= MIN_HUE_CHROMA
@@ -74,24 +74,29 @@ def measure(image):
         length = min(max(length, 1e-12), 1.0)
         metrics["hue_spread"] = round(math.degrees(math.sqrt(-2 * math.log(length))), 2)
         metrics["hue_mean"] = round(math.degrees(math.atan2(sum_b, sum_a)) % 360, 2)
-    return metrics, True
+    return metrics
 
 
-def classify(image):
-    """Colour mode of a BGR image, with the metrics it was decided on."""
-    metrics, enough = measure(image)
-    if not enough:
-        return ColorResult(Photo.ColorMode.UNKNOWN, metrics)
+def decide(metrics):
+    """Colour mode from measured metrics, with the current thresholds."""
+    if not metrics or metrics.get("chroma_p90") is None:
+        return str(Photo.ColorMode.UNKNOWN)
     if metrics["chroma_p90"] < settings.COLOR_GRAYSCALE_MAX_CHROMA:
         mode = Photo.ColorMode.GRAYSCALE
-    elif metrics["hue_spread"] is None:
+    elif metrics.get("hue_spread") is None:
         mode = Photo.ColorMode.COLOR  # chroma without a measurable hue: nothing monochrome
     elif metrics["hue_spread"] < settings.COLOR_MONO_MAX_HUE_SPREAD:
         sepia = settings.COLOR_SEPIA_HUE_MIN <= metrics["hue_mean"] <= settings.COLOR_SEPIA_HUE_MAX
         mode = Photo.ColorMode.SEPIA if sepia else Photo.ColorMode.TINTED
     else:
         mode = Photo.ColorMode.COLOR
-    return ColorResult(str(mode), metrics)
+    return str(mode)
+
+
+def classify(image):
+    """Colour mode of a BGR image, with the metrics it was decided on."""
+    metrics = measure(image)
+    return ColorResult(decide(metrics), metrics)
 
 
 def assign(photo, result):
@@ -109,6 +114,31 @@ def apply(photo, image):
     fields = assign(photo, result)
     Photo.objects.filter(pk=photo.pk).update(**{f: getattr(photo, f) for f in fields})
     return result
+
+
+def set_manual(photo, mode):
+    """An administrator's correction: kept when the photo is classified again."""
+    photo.color_mode, photo.color_mode_manual = mode, True
+    Photo.objects.filter(pk=photo.pk).update(color_mode=mode, color_mode_manual=True)
+
+
+def automatic_mode(photo):
+    """What the detection says about the photo (from its stored metrics), or None."""
+    return decide(photo.color_metrics) if photo.color_metrics is not None else None
+
+
+def set_automatic(photo):
+    """Drop a manual correction and go back to the detected mode."""
+    photo.color_mode_manual = False
+    mode = automatic_mode(photo)
+    if mode is None:  # never classified: measure the file (None if it cannot be read)
+        image = read(photo)
+        if image is not None:
+            apply(photo, image)
+        Photo.objects.filter(pk=photo.pk).update(color_mode_manual=False)
+        return
+    photo.color_mode = mode
+    Photo.objects.filter(pk=photo.pk).update(color_mode=mode, color_mode_manual=False)
 
 
 def read(photo):

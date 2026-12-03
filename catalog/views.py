@@ -79,6 +79,10 @@ def home(request):
     )
 
 
+# Gallery filters besides the people: any of them shows «Borrar filtros».
+FILTER_PARAMS = ("status", "event", "location", "decade", "color", "mine")
+
+
 def gallery(request):
     """Skeleton of every block; the browser loads each block near the screen (?block=i)."""
     from catalog.services import gallery as gallery_service
@@ -147,10 +151,11 @@ def gallery(request):
             "selected_location": location.name if location else None,
             "location_param": str(location.pk) if location else "",
             "selected_decade": selected([(d, f"{d}s") for d in decades], "decade"),
+            "color_modes": gallery_service.color_options(),
+            "selected_color": selected(gallery_service.color_options(), "color"),
             "share_max": settings.SHARE_MAX_PHOTOS,
             "batch_max": settings.BATCH_MAX_PHOTOS,
-            "has_filters": bool(chosen)
-            or any(params.get(k) for k in ("status", "event", "location", "decade", "mine")),
+            "has_filters": bool(chosen) or any(params.get(k) for k in FILTER_PARAMS),
         },
     )
 
@@ -340,6 +345,14 @@ def _render_photo(request, photo, status=200):
             {"name": name} for name in voting.locations().values_list("name", flat=True)
         ]
     context["date_precisions"] = Photo.DatePrecision.choices
+    if request.user.is_catalog_admin:
+        from scanner.services import color
+
+        context["color_modes"] = [
+            choice for choice in Photo.ColorMode.choices if choice[0] != Photo.ColorMode.UNKNOWN
+        ]
+        detected = color.automatic_mode(photo)
+        context["color_detected"] = Photo.ColorMode(detected).label if detected else ""
     template = "catalog/_photo_workspace.html" if request.htmx_partial else "catalog/photo.html"
     return render(request, template, context, status=status)
 
@@ -619,6 +632,24 @@ def log_share(request):
     if ids:
         audit.log(request.user, "photo.share", None, count=len(ids), ids=ids)
     return HttpResponse(status=204)
+
+
+@admin_required
+@require_POST
+def set_color_mode(request, pk):
+    """An administrator corrects the detected colour mode, or goes back to it."""
+    from scanner.services import color
+
+    photo = get_object_or_404(Photo, pk=pk)
+    mode = request.POST.get("mode", "")
+    if mode == "auto":
+        color.set_automatic(photo)
+    elif mode in Photo.ColorMode.values and mode != Photo.ColorMode.UNKNOWN:
+        color.set_manual(photo, mode)
+    else:
+        return _after_action(request, photo, error=_("Modo de color no válido."))
+    audit.log(request.user, "photo.color_mode", photo, mode=mode)
+    return _after_action(request, photo)
 
 
 @require_POST

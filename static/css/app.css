@@ -430,6 +430,7 @@ body.selecting .fab { display: none; }
   display: flex; align-items: center; gap: .75rem; min-height: 52px; padding: 0 1rem; border-radius: 28px;
   color: var(--md-on-surface); text-decoration: none;
 }
+button.option { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
 .option:hover { background: color-mix(in srgb, var(--md-on-surface) 8%, transparent); }
 .option[aria-current="true"] { background: var(--md-secondary-container); color: var(--md-on-secondary-container); font-weight: 500; }
 .option img, .option .avatar-mini { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex: none; }

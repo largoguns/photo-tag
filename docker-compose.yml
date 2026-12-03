@@ -17,6 +17,12 @@ x-app: &app
     VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.com}
     # Network scanner (eSCL), e.g. http://192.168.1.50/eSCL. Empty hides "Scan".
     SCANNER_URL: ${SCANNER_URL:-}
+    # Colour mode of each photo (black and white, sepia, tinted or colour): the worker
+    # classifies, the web applies them when an administrator goes back to "automatic".
+    COLOR_GRAYSCALE_MAX_CHROMA: ${COLOR_GRAYSCALE_MAX_CHROMA:-6}
+    COLOR_MONO_MAX_HUE_SPREAD: ${COLOR_MONO_MAX_HUE_SPREAD:-15}
+    COLOR_SEPIA_HUE_MIN: ${COLOR_SEPIA_HUE_MIN:-30}
+    COLOR_SEPIA_HUE_MAX: ${COLOR_SEPIA_HUE_MAX:-95}
     # Music for the memory videos: Navidrome (Subsonic API), read only. Empty = no music.
     NAVIDROME_URL: ${NAVIDROME_URL:-}
     NAVIDROME_USER: ${NAVIDROME_USER:-}
@@ -93,11 +99,6 @@ services:
       MIN_PHOTO_AREA_RATIO: ${MIN_PHOTO_AREA_RATIO:-0.03}
       FACE_SCORE_THRESHOLD: ${FACE_SCORE_THRESHOLD:-0.7}
       EMBEDDING_POLL_SECONDS: ${EMBEDDING_POLL_SECONDS:-60}
-      # Colour mode of each photo: black and white, sepia or tinted monochrome, or colour.
-      COLOR_GRAYSCALE_MAX_CHROMA: ${COLOR_GRAYSCALE_MAX_CHROMA:-6}
-      COLOR_MONO_MAX_HUE_SPREAD: ${COLOR_MONO_MAX_HUE_SPREAD:-15}
-      COLOR_SEPIA_HUE_MIN: ${COLOR_SEPIA_HUE_MIN:-30}
-      COLOR_SEPIA_HUE_MAX: ${COLOR_SEPIA_HUE_MAX:-95}
       EXPORT_INTERVAL_HOURS: ${EXPORT_INTERVAL_HOURS:-0}
       NOTIFY_POLL_MINUTES: ${NOTIFY_POLL_MINUTES:-10}
       NOTIFY_MIN_INTERVAL_MINUTES: ${NOTIFY_MIN_INTERVAL_MINUTES:-60}

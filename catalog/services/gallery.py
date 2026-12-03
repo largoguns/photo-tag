@@ -51,6 +51,19 @@ def location_options():
     )
 
 
+# Colour modes offered by the gallery filter, in the order of docs/spec/colorize.md 4.2.
+COLOR_FILTERS = [
+    Photo.ColorMode.COLOR,
+    Photo.ColorMode.SEPIA,
+    Photo.ColorMode.GRAYSCALE,
+    Photo.ColorMode.TINTED,
+]
+
+
+def color_options():
+    return [(mode.value, mode.label) for mode in COLOR_FILTERS]
+
+
 def gallery_queryset(params, user):
     """Visible photos, newest year first (decade-only after precise dates, undated last)."""
     photos = (
@@ -87,6 +100,8 @@ def gallery_queryset(params, user):
     if params.get("decade", "").isdigit():
         decade = int(params["decade"])
         photos = photos.filter(date_value__year__gte=decade, date_value__year__lt=decade + 10)
+    if params.get("color") in COLOR_FILTERS:
+        photos = photos.filter(color_mode=params["color"])
     if params.get("mine"):
         photos = photos.filter(pk__in=voting.photos_pending_for_user(user).values("pk"))
     return photos

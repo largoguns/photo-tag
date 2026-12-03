@@ -1,0 +1,1 @@
+{% load catalog_tags i18n %}{% with label=photo|color_label %}{% if label %}<span class="badge color-mode"{% if photo.color_mode_manual %} title="{% translate 'Modo de color corregido por un administrador' %}"{% endif %}>{{ label }}</span>{% endif %}{% endwith %}

@@ -95,3 +95,18 @@ def rotation_fit(photo):
         return "1"
     ratio = photo.width / photo.height
     return f"{min(ratio, 1 / ratio):.4f}"
+
+
+@register.filter
+def color_label(photo):
+    """Short label of a monochrome photo («Sepia», «B y N», «Monocromo»); "" otherwise."""
+    from django.utils.translation import gettext
+
+    from catalog.models import Photo
+
+    labels = {
+        Photo.ColorMode.SEPIA: gettext("Sepia"),
+        Photo.ColorMode.GRAYSCALE: gettext("B y N"),
+        Photo.ColorMode.TINTED: gettext("Monocromo"),
+    }
+    return labels.get(photo.color_mode, "")

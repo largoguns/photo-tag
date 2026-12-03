@@ -21,6 +21,9 @@
     <button type="button" class="chip{% if selected_decade %} selected{% endif %}" data-open-sheet="sheet-decade" aria-haspopup="dialog">
       {% if selected_decade %}{% icon "check" %}{{ selected_decade }}{% else %}{% translate "Década" %}{% endif %}{% icon "keyboard_arrow_down" %}
     </button>
+    <button type="button" class="chip{% if selected_color %} selected{% endif %}" data-open-sheet="sheet-color" aria-haspopup="dialog">
+      {% if selected_color %}{% icon "check" %}{{ selected_color }}{% else %}{% translate "Modo de color" %}{% endif %}{% icon "keyboard_arrow_down" %}
+    </button>
     <a class="chip{% if params.mine %} selected{% endif %}" href="{% if params.mine %}{% qs params 'mine' %}{% else %}{% qs params 'mine' '1' %}{% endif %}" aria-pressed="{% if params.mine %}true{% else %}false{% endif %}">
       {% if params.mine %}{% icon "check" %}{% else %}{% icon "how_to_vote" %}{% endif %}{% translate "Pendientes de mi voto" %}
     </a>
@@ -64,6 +67,8 @@
   {% include "catalog/_filter_sheet.html" with key="location" title=t_location all_label=t_all_f options=location_options current=location_param searchable=True no_avatars=True %}
   {% sheet_options decades "decade" as decade_options %}
   {% include "catalog/_filter_sheet.html" with key="decade" title=t_decade all_label=t_all_f options=decade_options current=params.decade searchable=False %}
+  {% translate "Modo de color" as t_color %}{% sheet_options color_modes as color_options %}
+  {% include "catalog/_filter_sheet.html" with key="color" title=t_color all_label=t_all options=color_options current=params.color searchable=False %}
 </div>
 <div class="selection-bar" id="selection-bar" hidden
      data-max="{% if user.is_catalog_admin %}{{ batch_max }}{% else %}{{ share_max }}{% endif %}" data-share-max="{{ share_max }}"

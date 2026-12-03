@@ -112,6 +112,7 @@
   <aside class="photo-panels" aria-label="{% translate 'Catalogación' %}">
     <div class="photo-status">
       <span class="badge status-{{ photo.status }}">{{ photo.get_status_display }}</span>
+      {% include "catalog/_color_mode_badge.html" %}
       {% if photo_complete %}<a class="button small" href="{% url 'photo_detail' photo.pk %}" hx-boost="false">{% icon "visibility" %}{% translate "Ver foto" %}</a>{% endif %}
       <span class="muted">{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %} · {% blocktranslate count counter=faces|length %}{{ counter }} cara{% plural %}{{ counter }} caras{% endblocktranslate %}</span>
       <span class="status-actions">
@@ -123,6 +124,7 @@
           <button type="submit" class="button text icon-only" aria-label="{% translate 'Girar 90° a la derecha' %}" title="{% translate 'Girar 90° a la derecha' %}">{% icon "rotate_right" %}</button>
         </form>
         {% if user.is_catalog_admin %}<a class="button text icon-only" href="{% url 'crop_photo' photo.pk %}" aria-label="{% translate 'Recortar' %}" title="{% translate 'Recortar' %}">{% icon "crop" %}</a>{% endif %}
+        {% if user.is_catalog_admin %}<button type="button" class="button text icon-only" data-open-sheet="color-mode-sheet" aria-haspopup="dialog" aria-label="{% translate 'Modo de color' %}" title="{% translate 'Modo de color' %}">{% icon "palette" %}</button>{% endif %}
         {% if user.is_catalog_admin %}
         <form method="post" action="{% url 'admin_photo_delete' photo.pk %}"
               data-confirm="{% translate '¿Borrar esta foto? Se eliminan sus caras, propuestas y votos. No se puede deshacer.' %}"
@@ -132,6 +134,7 @@
         </form>
         {% endif %}
       </span>
+      {% if user.is_catalog_admin %}{% include "catalog/_color_mode_sheet.html" %}{% endif %}
     </div>
 
     {% for face in faces %}

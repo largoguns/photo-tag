@@ -1,7 +1,7 @@
 {% load i18n catalog_tags %}
 {# View mode (spec 5.5): what is known about the photo, read only. #}
 <aside class="photo-facts" aria-label="{% translate 'Datos de la foto' %}">
-  <p class="muted">{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}</p>
+  <p class="muted">{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %} {% include "catalog/_color_mode_badge.html" %}</p>
   {% if faces %}
   <section class="stack" aria-labelledby="facts-people">
     <h2 id="facts-people" class="facts-title">{% translate "Quién sale" %}</h2>

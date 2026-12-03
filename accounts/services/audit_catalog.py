@@ -43,6 +43,7 @@ EVENTS = {
     "photo.discard": ("photos", _("Recorte descartado")),
     "photo.restore": ("photos", _("Recorte restaurado")),
     "photo.not_duplicate": ("photos", _("Marcada como no duplicada")),
+    "photo.color_mode": ("photos", _("Modo de color corregido")),
     "photo.share": ("photos", _("Fotos compartidas")),
     "photo.download": ("photos", _("Fotos descargadas")),
     "photo.batch_tag": ("catalog", _("Fotos etiquetadas en lote")),
