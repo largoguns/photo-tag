@@ -4,7 +4,7 @@ import pytest
 from django.urls import reverse
 
 from accounts.models import AuditLog
-from catalog.models import Photo, Proposal
+from catalog.models import Face, Photo, Proposal
 from catalog.services import voting
 from scanner.services import faces, images, orientation, pipeline
 from scanner.services.rotation import apply_pending_rotations, request_rotation
@@ -141,6 +141,83 @@ def test_four_turns_do_nothing(photo, alice):
 def test_rotate_requires_login(client, photo):
     assert client.post(reverse("rotate_photo", args=[photo.pk])).status_code == 302
     assert Photo.objects.get(pk=photo.pk).pending_rotation == 0
+
+
+def rotate(client, photo, **data):
+    return client.post(reverse("rotate_photo", args=[photo.pk]), data, HTTP_HX_REQUEST="true")
+
+
+@pytest.mark.parametrize(("data", "pending"), [({"direction": "left"}, 270), ({}, 90)])
+def test_rotate_direction(client, photo, alice, data, pending):
+    client.force_login(alice)
+    assert rotate(client, photo, **data).status_code == 200
+    photo.refresh_from_db()
+    assert photo.pending_rotation == pending
+
+
+def test_rotate_left_and_right_cancel_out(client, photo, alice):
+    client.force_login(alice)
+    rotate(client, photo, direction="left")
+    content = rotate(client, photo, direction="right").content.decode()
+    photo.refresh_from_db()
+    assert photo.pending_rotation == 0
+    assert "Aplicando el giro" not in content
+    assert 'hx-trigger="every 3s"' not in content
+    assert apply_pending_rotations() == 0
+
+
+def test_pending_left_turn_shows_its_icon(client, photo, alice):
+    client.force_login(alice)
+    content = rotate(client, photo, direction="left").content.decode()
+    notice = content.split("Aplicando el giro")[0].rsplit('<p class="message"', 1)[1]
+    assert "#i-rotate_left" in notice
+
+
+def test_rotate_rejects_an_unknown_direction(client, photo, alice):
+    client.force_login(alice)
+    assert rotate(client, photo, direction="up").status_code == 400
+    assert Photo.objects.get(pk=photo.pk).pending_rotation == 0
+    assert not AuditLog.objects.filter(action="photo.rotate").exists()
+
+
+def test_photo_toolbar_has_both_rotate_buttons(client, photo, alice):
+    client.force_login(alice)
+    content = client.get(reverse("photo_detail", args=[photo.pk]), {"edit": 1}).content.decode()
+    left = content.index('name="direction" value="left"')
+    right = content.index('name="direction" value="right"')
+    assert left < right
+    assert "Girar 90° a la izquierda" in content and "#i-rotate_left" in content
+
+
+def test_left_turn_rotates_file_and_faces_counterclockwise(photo, alice):
+    images.save_photo(marked_image(), photo.file_name)  # 400x300, red block top-left
+    photo.width, photo.height = 400, 300
+    photo.save(update_fields=["width", "height"])
+    photo.faces.all().delete()
+    face = Face.objects.create(photo=photo, x=10, y=20, w=50, h=60, score=0.9)
+
+    request_rotation(alice, photo, "left")
+    assert apply_pending_rotations() == 1
+
+    photo.refresh_from_db()
+    face.refresh_from_db()
+    assert (photo.rotation, photo.width, photo.height) == (270, 300, 400)
+    # Counterclockwise: the top-left corner ends up bottom-left.
+    assert (face.x, face.y, face.w, face.h) == (20, 400 - 10 - 50, 60, 50)
+    stored = cv2.imread(str(images.photo_path(photo.file_name)))
+    assert stored.shape[:2] == (400, 300)
+    assert stored[380, 30][2] > 200  # red block, bottom-left
+    assert stored[10, 10][2] < 200
+
+
+def test_rotate_audit_records_the_direction(client, photo, alice, superadmin):
+    client.force_login(alice)
+    rotate(client, photo, direction="left")
+    entry = AuditLog.objects.get(action="photo.rotate")
+    assert entry.details == {"degrees": 270, "direction": "left"}
+    client.force_login(superadmin)
+    content = client.get(reverse("audit")).content.decode()
+    assert "<dt>direction</dt><dd>a la izquierda</dd>" in content
 
 
 def test_reprocess_keeps_manual_rotation(data_dirs, settings, alice):
