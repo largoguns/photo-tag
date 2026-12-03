@@ -292,6 +292,24 @@ def seed_colorized(maria):
     colorize_jobs.run_next()
     grey = Photo.objects.filter(color_mode=Photo.ColorMode.GRAYSCALE).order_by("pk").first()
     colorize_jobs.enqueue(maria, grey)  # stays queued: no worker runs in the demo
+    seed_colorize_batch()
+
+
+def seed_colorize_batch():
+    """A batch half done (Administration → Coloreado): a few more monochrome photos, two
+    colorized with the real model and the rest still waiting (colorize.md 4.3)."""
+    from accounts.models import User
+    from catalog.services import colorize_batches, colorize_jobs
+
+    extra = list(Photo.objects.order_by("pk")[4:10])  # after those of seed_color_modes()
+    Photo.objects.filter(pk__in=[p.pk for p in extra]).update(color_mode=Photo.ColorMode.SEPIA)
+    demo = User.objects.get(username="demo")
+    colorize_batches.create(
+        demo, Photo.objects.filter(pk__in=[p.pk for p in extra]), "Navidad 1985"
+    )
+    colorize_jobs.run_next()  # runs maria's queued job first, then feeds the batch
+    colorize_jobs.run_next()
+    colorize_jobs.run_next()
 
 
 def seed_locations(maria, demo):

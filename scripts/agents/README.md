@@ -9,6 +9,7 @@ Utilidades de desarrollo que usan los agentes (y cualquiera) para tareas repetit
 | `seed_demo.py` | Rellena una base de datos local desechable con usuarios, escaneos, fechas y propuestas de ejemplo. |
 | `fake_navidrome.py` | Navidrome falso (API de Subsonic) que sirve las canciones de una carpeta, para probar la música de los vídeos sin el servidor real. |
 | `colorize_file.py` | Colorea un fichero con el motor de coloreado (`--saturation`, `--engine`) para probarlo con fotos reales. |
+| `convert_ddcolor.py` | Regenera `models/colorization_ddcolor_tiny.onnx` (motor opcional `ddcolor`, precisión mixta) desde el código y los pesos de los autores, en un contenedor desechable con PyTorch (ver su cabecera). |
 | `convert_zhang2016.py` | Regenera `models/colorization_zhang2016.onnx` desde los pesos de los autores, en un contenedor desechable con PyTorch (ver su cabecera). |
 | `ui_check.mjs` | Recorre las pantallas con Playwright a 320–1440 px, en claro/oscuro y es/en: hace capturas y detecta scroll horizontal y textos cortados. |
 

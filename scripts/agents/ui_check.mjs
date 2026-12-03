@@ -40,7 +40,8 @@ async function findIssues(page) {
       if (r.right > vw + 1 || r.left < -1) found.push(`outside viewport: ${el.tagName.toLowerCase()}.${[...el.classList].join(".")} "${(el.textContent || "").trim().slice(0, 40)}"`);
       const clips = el.scrollWidth > el.clientWidth + 1 && style.overflowX !== "visible" && style.textOverflow !== "ellipsis" && !["auto", "scroll"].includes(style.overflowX);
       // Editable fields scroll their own value: a long value is not cut text.
-      if (clips && el.children.length === 0 && !["INPUT", "TEXTAREA"].includes(el.tagName)) found.push(`text cut: ${el.tagName.toLowerCase()}.${[...el.classList].join(".")} "${el.textContent.trim().slice(0, 40)}"`);
+      // Only text can be cut: an empty element that clips (an animated bar) is fine.
+      if (clips && el.children.length === 0 && el.textContent.trim() && !["INPUT", "TEXTAREA"].includes(el.tagName)) found.push(`text cut: ${el.tagName.toLowerCase()}.${[...el.classList].join(".")} "${el.textContent.trim().slice(0, 40)}"`);
     }
     return [...new Set(found)].slice(0, 10);
   });
@@ -312,6 +313,43 @@ async function colorizeFlows(page, variant, problems) {
   }
 }
 
+// Colorize batches (docs/spec/colorize.md 4.3): the Coloreado admin screen, the batch sheet
+// of an event and the one of a gallery selection.
+async function colorizeBatchFlows(page, variant, problems) {
+  const event = await page.evaluate(async () => {
+    const events = await (await fetch("/events/")).text();
+    for (const match of events.matchAll(/href="(\/events\/\d+\/\?d=[^"]+)"/g)) {
+      const url = match[1].replace(/&amp;/g, "&");
+      if ((await (await fetch(url)).text()).includes("sheet-colorize-batch")) return url;
+    }
+    return null;
+  });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-batch-${name}.png`), fullPage: name === "admin" });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `batch-${name}`, issues });
+    };
+    await page.goto(`${base}/admin/colorize/`, { waitUntil: "networkidle" });
+    await check("admin");
+    if (event) {
+      await page.goto(base + event, { waitUntil: "networkidle" });
+      await page.click('[data-open-sheet="sheet-colorize-batch"]');
+      await page.waitForTimeout(200);
+      await check("event-sheet");
+    }
+    await page.goto(`${base}/gallery/?color=sepia`, { waitUntil: "networkidle" });
+    await page.click('[data-selection="start"]');
+    const items = page.locator(".jitem a");
+    for (let i = 0; i < Math.min(3, await items.count()); i++) await items.nth(i).click();
+    await page.click('[data-selection="colorize"]');
+    await page.waitForSelector("#batch-sheet[open] .colorize-form, #batch-sheet[open] .sheet-body", { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(200);
+    await check("selection-sheet");
+  }
+}
+
 fs.mkdirSync(outDir, { recursive: true });
 const browser = await chromium.launch();
 const problems = [];
@@ -451,6 +489,7 @@ for (const variant of variants) {
   await eventPeopleFlows(page, variant, problems);
   await colorModeFlows(page, variant, problems);
   await colorizeFlows(page, variant, problems);
+  await colorizeBatchFlows(page, variant, problems);
   await context.close();
 }
 await browser.close();
