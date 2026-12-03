@@ -1,0 +1,314 @@
+"""Colour version on the photo page: generate, follow, view, download, delete; gallery."""
+
+import cv2
+import numpy as np
+import pytest
+from django.urls import reverse
+from django.utils import translation
+
+from accounts.models import AuditLog
+from catalog.models import ColorizeJob, Face, Person, Photo, PhotoVariant
+from catalog.services import colorize_jobs, vetoes
+from scanner.services import colorize
+from tests.catalog.test_colorize_jobs import FakeEngine, another_photo
+from tests.catalog.test_photo_view import complete, is_view_mode, page  # noqa: F401
+
+pytestmark = pytest.mark.django_db
+Mode = Photo.ColorMode
+Status = ColorizeJob.Status
+
+
+@pytest.fixture(autouse=True)
+def spanish():
+    with translation.override("es"):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def fake_engine(settings, monkeypatch):
+    monkeypatch.setattr(colorize, "ENGINES", {"fake": FakeEngine})
+    settings.COLORIZE_ENGINE = "fake"
+
+
+@pytest.fixture
+def mono(photo):
+    Photo.objects.filter(pk=photo.pk).update(color_mode=Mode.SEPIA)
+    photo.refresh_from_db()
+    return photo
+
+
+@pytest.fixture
+def colorized(mono, alice):
+    colorize_jobs.enqueue(alice, mono)
+    job = colorize_jobs.run_next()
+    job.refresh_from_db()
+    assert job.status == Status.DONE
+    return job.variant
+
+
+def box(content):
+    if 'id="colorize-box"' not in content:
+        return None
+    return content.split('id="colorize-box"', 1)[1].split("</dialog>", 1)[0]
+
+
+# --- The «Generar» button -------------------------------------------------------------
+
+
+def test_monochrome_photos_offer_a_colour_version(client, mono, alice):
+    client.force_login(alice)
+
+    found = box(page(client, mono))
+
+    assert "Generar versión en color" in found and 'id="colorize-sheet"' in found
+    assert 'name="saturation"' in found and 'min="0.5"' in found and 'max="1.5"' in found
+    assert 'name="engine"' not in found  # a single engine: nothing to choose
+
+
+def test_the_button_is_in_view_mode_too(client, complete, alice):  # noqa: F811
+    Photo.objects.filter(pk=complete.pk).update(color_mode=Mode.GRAYSCALE)
+    client.force_login(alice)
+    content = page(client, complete)
+
+    assert is_view_mode(content) and "Generar versión en color" in content
+
+
+@pytest.mark.parametrize("mode", [Mode.COLOR, Mode.UNKNOWN])
+def test_colour_photos_have_no_button(client, photo, alice, mode):
+    Photo.objects.filter(pk=photo.pk).update(color_mode=mode)
+    client.force_login(alice)
+
+    assert box(page(client, photo)) is None
+
+
+def test_no_button_without_an_engine(client, mono, alice, monkeypatch):
+    monkeypatch.setattr(colorize, "ENGINES", {})
+    client.force_login(alice)
+
+    assert box(page(client, mono)) is None
+
+
+def test_the_engine_is_chosen_when_there_are_several(client, mono, alice, monkeypatch):
+    class Other(FakeEngine):
+        name = "other"
+
+    monkeypatch.setattr(colorize, "ENGINES", {"fake": FakeEngine, "other": Other})
+    client.force_login(alice)
+
+    found = box(page(client, mono))
+
+    assert 'name="engine"' in found and 'value="other"' in found
+
+
+# --- Requesting and following -----------------------------------------------------------
+
+
+def request_colour(client, photo, **data):
+    url = reverse("colorize_box", args=[photo.pk])
+    return client.post(url, {"saturation": "1.2", **data}, HTTP_HX_REQUEST="true")
+
+
+def test_requesting_queues_a_job_and_shows_its_progress(client, mono, alice):
+    client.force_login(alice)
+
+    content = request_colour(client, mono).content.decode()
+
+    job = ColorizeJob.objects.get()
+    assert job.requested_by == alice and job.options == {"saturation": 1.2}
+    assert "en cola (posición 1)" in content and f"?job={job.pk}" in content
+    assert 'hx-trigger="every 3s"' in content and "Cancelar" in content
+
+
+def test_a_bad_request_shows_the_error_and_queues_nothing(client, mono, alice):
+    client.force_login(alice)
+
+    content = request_colour(client, mono, saturation="7").content.decode()
+
+    assert "entre 0,5 y 1,5" in content and not ColorizeJob.objects.exists()
+
+
+def test_the_sixth_request_is_refused(client, mono, alice):
+    for index in range(1, 6):
+        colorize_jobs.enqueue(alice, another_photo(mono, index))
+    client.force_login(alice)
+
+    content = request_colour(client, mono).content.decode()
+
+    assert "Espera a que terminen" in content
+    assert not ColorizeJob.objects.filter(photo=mono).exists()
+
+
+def test_without_htmx_the_request_goes_back_to_the_photo(client, mono, alice):
+    client.force_login(alice)
+
+    response = client.post(reverse("colorize_box", args=[mono.pk]), {"saturation": "1"})
+
+    assert response.status_code == 302 and ColorizeJob.objects.count() == 1
+
+
+def test_running_jobs_say_so(client, mono, alice, bob):
+    job = colorize_jobs.enqueue(alice, mono)
+    colorize_jobs.claim_next()
+    client.force_login(bob)
+
+    found = box(page(client, mono))
+
+    assert "Coloreando la foto" in found and f"?job={job.pk}" in found
+    assert reverse("colorize_cancel", args=[job.pk]) not in found  # bob did not ask for it
+    assert "Generar versión en color" not in found
+
+
+def test_polling_moves_to_the_colour_version_when_done(client, mono, alice):
+    job = colorize_jobs.enqueue(alice, mono)
+    client.force_login(alice)
+    url = reverse("colorize_box", args=[mono.pk])
+
+    waiting = client.get(url, {"job": job.pk}, HTTP_HX_REQUEST="true")
+    assert waiting.status_code == 200 and "en cola" in waiting.content.decode()
+
+    colorize_jobs.run_next()
+    done = client.get(url, {"job": job.pk}, HTTP_HX_REQUEST="true")
+    assert done["HX-Redirect"] == f"{reverse('photo_detail', args=[mono.pk])}?v=color"
+
+
+def test_a_failed_job_shows_its_error_and_lets_retry(client, mono, alice):
+    job = colorize_jobs.enqueue(alice, mono)
+    ColorizeJob.objects.filter(pk=job.pk).update(status=Status.FAILED, error="Tardó demasiado.")
+    client.force_login(alice)
+
+    found = box(page(client, mono))
+
+    assert "Tardó demasiado." in found and "Generar versión en color" in found
+
+
+def test_cancelling_from_the_page(client, mono, alice, bob):
+    job = colorize_jobs.enqueue(alice, mono)
+    url = reverse("colorize_cancel", args=[job.pk])
+
+    client.force_login(bob)
+    assert client.post(url, HTTP_HX_REQUEST="true").status_code == 403
+    client.force_login(alice)
+    content = client.post(url, HTTP_HX_REQUEST="true").content.decode()
+
+    job.refresh_from_db()
+    assert job.status == Status.CANCELLED and "Generar versión en color" in content
+
+
+# --- Viewing the colour version ---------------------------------------------------------
+
+
+def test_the_original_is_shown_by_default(client, mono, colorized, alice):
+    client.force_login(alice)
+    content = page(client, mono)
+
+    assert 'class="segmented color-switch"' in content
+    switch = content.split("color-switch", 1)[1].split("</nav>", 1)[0]
+    assert switch.split("?v=color")[0].count('aria-current="page"') == 1  # «Original»
+    assert "Coloreada automáticamente" not in content
+    assert 'class="face-box' in content
+
+
+def test_the_colour_view_hides_cataloging(client, mono, colorized, alice):
+    client.force_login(alice)
+    content = page(client, mono, v="color")
+
+    assert 'class="photo-layout color-mode"' in content
+    assert "Coloreada automáticamente: los colores son una aproximación" in content
+    assert reverse("color_image", args=[mono.pk, "1600"]) in content
+    assert reverse("photo_image", args=[mono.pk, "1600"]) not in content
+    assert 'class="face-box' not in content and 'data-action="draw-face"' not in content
+    assert 'id="event-panel"' not in content and "propose_add_face" not in content
+    assert 'class="photo-facts colorized-panel"' in content and "Descargar" in content
+    switch = content.split("color-switch", 1)[1].split("</nav>", 1)[0]
+    assert switch.split("?v=color", 1)[1].count('aria-current="page"') == 1  # «Color»
+
+
+def test_the_colour_view_without_a_variant_shows_the_original(client, mono, alice):
+    client.force_login(alice)
+    content = page(client, mono, v="color")
+
+    assert "Coloreada automáticamente" not in content and 'class="face-box' in content
+
+
+def test_the_colour_image_is_served_with_a_session(client, mono, colorized, alice):
+    url = reverse("color_image", args=[mono.pk, "full"])
+    assert client.get(url).status_code == 302  # login first
+
+    client.force_login(alice)
+    for size in ("400", "1600", "full"):
+        response = client.get(reverse("color_image", args=[mono.pk, size]))
+        assert response.status_code == 200 and response["Content-Type"] == "image/jpeg"
+    data = b"".join(client.get(url).streaming_content)
+    image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    assert image.shape == (mono.height, mono.width, 3)
+    assert client.get(reverse("color_image", args=[mono.pk, "999"])).status_code == 404
+
+
+def test_no_variant_no_image(client, mono, alice):
+    client.force_login(alice)
+
+    assert client.get(reverse("color_image", args=[mono.pk, "full"])).status_code == 404
+    assert client.get(reverse("color_download", args=[mono.pk])).status_code == 404
+
+
+def test_vetoed_faces_are_blurred_in_the_colour_version_too(client, mono, colorized, alice):
+    face = mono.faces.first()
+    person = Person.objects.create(display_name="Vetada")
+    Face.objects.filter(pk=face.pk).update(person=person)
+    vetoes.veto(alice, person)
+    client.force_login(alice)
+
+    response = client.get(reverse("color_image", args=[mono.pk, "full"]))
+
+    assert response.status_code == 200 and not hasattr(response, "streaming_content")
+
+
+def test_downloading_the_colour_version(client, mono, colorized, alice):
+    client.force_login(alice)
+
+    response = client.get(reverse("color_download", args=[mono.pk]))
+
+    assert response.status_code == 200
+    assert f"PhotoTag-sin-fecha-{mono.pk}-color.jpg" in response["Content-Disposition"]
+    assert "attachment" in response["Content-Disposition"]
+    entry = AuditLog.objects.get(action="photo.download")
+    assert entry.details["color"] is True and entry.details["ids"] == [mono.pk]
+
+
+def test_deleting_is_for_its_creator_or_an_administrator(client, mono, colorized, bob, alice):
+    url = reverse("color_delete", args=[mono.pk])
+
+    client.force_login(bob)
+    assert client.post(url).status_code == 403
+    assert PhotoVariant.objects.exists()
+
+    client.force_login(alice)
+    response = client.post(url)
+
+    assert response.status_code == 302 and response["Location"] == reverse(
+        "photo_detail", args=[mono.pk]
+    )
+    assert not PhotoVariant.objects.exists()
+
+
+def test_the_delete_button_shows_only_to_who_can(client, mono, colorized, bob, admin_user):
+    client.force_login(bob)
+    assert "Borrar versión en color" not in page(client, mono, v="color")
+    client.force_login(admin_user)
+    assert "Borrar versión en color" in page(client, mono, v="color")
+
+
+# --- Gallery ----------------------------------------------------------------------------
+
+
+def test_gallery_filters_colorized_photos_and_marks_them(client, mono, colorized, alice):
+    other = another_photo(mono, 1)
+    client.force_login(alice)
+
+    content = client.get(reverse("gallery"), {"color": "colorized"}).content.decode()
+
+    assert f"/photos/{mono.pk}/" in content and f"/photos/{other.pk}/" not in content
+    assert content.count('class="jitem-color"') == 1
+    everything = client.get(reverse("gallery")).content.decode()
+    assert everything.count('class="jitem-color"') == 1
+    assert "color=colorized" in everything and "Coloreadas" in everything  # the filter option
