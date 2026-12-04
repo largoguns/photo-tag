@@ -94,6 +94,16 @@ class Track:
         )
 
 
+def looks_like_a_page(data):
+    """True when a download is an HTML or JSON answer (an error page) instead of audio.
+
+    Judged by the content, not by Content-Type: Jamendo's storage sends its MP3 files as
+    «text/html».
+    """
+    start = data.lstrip()[:20].lower()
+    return start.startswith((b"<", b"{", b"[")) and not data.startswith(b"ID3")
+
+
 class Client:
     def __init__(self, client_id, url=None, timeout=20):
         self.client_id = client_id or ""
@@ -157,10 +167,11 @@ class Client:
         over `max_bytes` or comes empty."""
         written = 0
         with self._open(url, "download") as response, open(path, "wb") as output:
-            content_type = response.headers.get("Content-Type", "")
-            if content_type.startswith(("application/json", "text/")):
-                raise JamendoError("download: the server answered with an error")
+            first = True
             while block := response.read(CHUNK):
+                if first and looks_like_a_page(block):
+                    raise JamendoError("download: the server answered with an error")
+                first = False
                 written += len(block)
                 if written > max_bytes:
                     raise JamendoError("download: no room left for the music")

@@ -178,6 +178,15 @@ def test_confirm_downloads_the_chosen_ones(net, admin_user, copy_tags, settings)
     assert music_import.used_bytes() == downloaded.size
 
 
+def test_an_error_page_is_not_saved_as_a_song(net, copy_tags, settings):
+    net.files["1"] = b"<!DOCTYPE html><html><body>Track not available</body></html>"
+    _confirmed(net, track(1))
+    music_import.download_next()
+    failed = ImportedSong.objects.get(jamendo_id="1")
+    assert failed.status == Status.FAILED
+    assert not [p for p in Path(settings.MUSIC_DIR).rglob("*") if p.is_file()]
+
+
 def test_a_broken_download_leaves_no_file(net, copy_tags, settings):
     net.cut.add("1")
     _confirmed(net, track(1))

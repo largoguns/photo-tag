@@ -58,7 +58,9 @@ class FakeJamendo:
             track_id = parsed.path.rsplit("/", 1)[-1]
             if track_id in self.cut:
                 return _Broken(b"ID3" + b"x" * 1000, "audio/mpeg")
-            return FakeResponse(self.files.get(track_id, b"ID3" + b"m" * 4000), "audio/mpeg")
+            # Like Jamendo's storage: the MP3 arrives labelled as «text/html».
+            data = self.files.get(track_id, b"ID3" + b"m" * 4000)
+            return FakeResponse(data, "text/html; charset=UTF-8")
         if not parsed.path.endswith("/tracks/"):
             raise urllib.error.HTTPError(url, 404, "not found", {}, io.BytesIO())
         found = self.tracks
