@@ -272,10 +272,179 @@ def main():
     seed_backups(demo)
     seed_complete_photos()
     seed_missed_photo(demo)
+    seed_stories(demo, maria)
+    seed_life_dates(demo, maria)
+    seed_then_now(demo)
+    seed_restored(demo)
     print(
         f"Seeded {Photo.objects.count()} photos. Users: demo / maria / pablo / lucia, "
         f"password {PASSWORD}"
     )
+
+
+def tone_wav(seconds=4.0, silence=0.5):
+    """A short WAV (a tone between silences) standing for a recorded voice story."""
+    import io
+    import wave
+
+    rate = 22050
+    t = np.arange(int(rate * seconds)) / rate
+    voice = (0.3 * np.sin(2 * np.pi * 220 * t) * 32767).astype(np.int16)
+    quiet = np.zeros(int(rate * silence), np.int16)
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(rate)
+        out.writeframes(np.concatenate([quiet, voice, quiet]).tobytes())
+    return buffer.getvalue()
+
+
+def seed_restored(demo):
+    """Restored versions (docs/spec/restore.md): the colorized sepia photo also restored
+    (three versions), a colour photo with a magenta cast and dust restored, and another
+    one «Para restaurar» with its suggestion."""
+    from catalog.models import PhotoVariant
+    from catalog.services import colorize_jobs
+    from scanner.services import color, images
+
+    def run(photo, options=None):
+        colorize_jobs.enqueue_restore(demo, photo, options)
+        colorize_jobs.run_next_restore()
+
+    colorized = PhotoVariant.objects.filter(kind="colorized").order_by("pk").first()
+    if colorized is not None:
+        run(colorized.photo)
+    rng = np.random.default_rng(7)
+    used = set(PhotoVariant.objects.values_list("photo_id", flat=True))
+    # The synthetic scans are mostly «unknown»: two of them become colour prints.
+    faded = list(
+        Photo.objects.filter(color_mode__in=[Photo.ColorMode.COLOR, Photo.ColorMode.UNKNOWN])
+        .exclude(pk__in=used)
+        .order_by("pk")[:2]
+    )
+    for photo in faded:
+        photo.color_mode, photo.color_mode_manual = Photo.ColorMode.COLOR, True
+        Photo.objects.filter(pk=photo.pk).update(
+            color_mode=photo.color_mode, color_mode_manual=True
+        )
+        image = cv2.imread(str(images.photo_path(photo.file_name)))
+        lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB).astype(np.int16)
+        lab[..., 1] += 12  # the magenta of an old print
+        lab[..., 2] += 6
+        lab[..., 0] = (lab[..., 0] * 0.8 + 35).astype(np.int16)  # washed out
+        image = cv2.cvtColor(lab.clip(0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR)
+        height, width = image.shape[:2]
+        for _ in range(160):
+            x, y = int(rng.integers(5, width - 5)), int(rng.integers(5, height - 5))
+            value = 250 if rng.random() < 0.6 else 20
+            cv2.circle(image, (x, y), int(rng.integers(1, 3)), (value, value, value), -1)
+        cv2.line(image, (width // 5, 10), (width // 2, height - 10), (235, 235, 235), 1)
+        images.save_photo(image, photo.file_name)
+        images.make_thumbnails(photo.file_name)
+        Photo.objects.filter(pk=photo.pk).update(image_version=photo.image_version + 1)
+        color.apply(photo, image)
+    if faded:
+        run(faded[0])
+
+
+def seed_then_now(demo):
+    """Then and now (docs/spec/then-and-now.md): a photo of today of the first photo, taken
+    a little turned and closer, aligned by the worker (or by hand when the synthetic photo
+    has too little detail)."""
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from catalog.models import NowPhoto
+    from catalog.services import then_now
+    from scanner.services import images
+
+    photo = Photo.objects.order_by("pk").first()
+    old = cv2.imread(str(images.photo_path(photo.file_name)))
+    height, width = old.shape[:2]
+    matrix = cv2.getRotationMatrix2D((width / 2, height / 2), 6, 1.2)
+    today = cv2.warpAffine(old, matrix, (width, height), borderValue=(120, 160, 120))
+    today = cv2.convertScaleAbs(today, alpha=1.1, beta=15)  # «today's» light
+    ok, data = cv2.imencode(".jpg", today)
+    now = then_now.receive(
+        demo, photo, SimpleUploadedFile("hoy.jpg", data.tobytes(), content_type="image/jpeg")
+    )
+    then_now.process_pending()
+    now.refresh_from_db()
+    if now.alignment == NowPhoto.Alignment.NONE:
+        corners = [[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]]
+        then_points = [[x * width, y * height] for x, y in corners]
+        # Where each old point is in today's photo.
+        now_points = [
+            [matrix[0][0] * x + matrix[0][1] * y + matrix[0][2],
+             matrix[1][0] * x + matrix[1][1] * y + matrix[1][2]]
+            for x, y in then_points
+        ]  # fmt: skip
+        then_now.request_manual(demo, now, then_points, now_points)
+        then_now.process_pending()
+
+
+def seed_life_dates(demo, maria):
+    """Life dates (docs/spec/life-dates.md): Carmen's birthday is today (Inicio), Rosa is
+    gone, María proposes Luis's birth (open, to vote) and Sonia, born in 2000, is in a photo
+    dated earlier («Fechas incoherentes»)."""
+    from catalog.services import life_dates
+
+    today = timezone.localdate()
+    carmen = Person.objects.filter(display_name__icontains="carmen").first()
+    if carmen:
+        life_dates.propose(demo, carmen, "birth", "day", 1941, today.month, today.day)
+    rosa = Person.objects.filter(display_name="Rosa").first()
+    if rosa:
+        life_dates.propose(demo, rosa, "birth", "year", 1930)
+        life_dates.propose(demo, rosa, "death", "year", 2015)
+    luis = Person.objects.filter(display_name="Luis").first()
+    if luis:
+        life_dates.propose(maria, luis, "birth", "decade", 1955)
+    face = (
+        Face.objects.filter(
+            status=Face.Status.ACTIVE, person__isnull=True, photo__date_value__year__lt=2000
+        )
+        .select_related("photo")
+        .first()
+    )
+    if face:
+        sonia = Person.objects.create(display_name="Sonia")
+        life_dates.propose(demo, sonia, "birth", "year", 2000)
+        Face.objects.filter(pk=face.pk).update(person=sonia)
+
+
+def seed_stories(demo, maria):
+    """Voice stories (docs/spec/voice-stories.md): a recorded one told by the grandmother,
+    a written one and one recorded by Demo, on the first complete photo. Without ffmpeg they
+    stay «Preparando el audio…» until the worker job runs (stories.process_pending)."""
+    import shutil
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from catalog.services import stories
+
+    photo = Photo.objects.order_by("pk").first()
+    carmen = Person.objects.filter(display_name__icontains="carmen").first()
+    stories.create(
+        maria,
+        photo,
+        audio=SimpleUploadedFile("abuela.wav", tone_wav(6), content_type="audio/wav"),
+        text="El día que se rompió el coche volviendo de la Feria.",
+        told_by=carmen,
+    )
+    stories.create(
+        demo,
+        photo,
+        text=(
+            "Esa tarde llovió tanto que nos refugiamos en la caseta de los primos y acabamos "
+            "cantando sevillanas hasta las tantas. La abuela no paraba de reír."
+        ),
+    )
+    stories.create(
+        demo, photo, audio=SimpleUploadedFile("demo.wav", tone_wav(3), content_type="audio/wav")
+    )
+    if shutil.which("ffmpeg"):
+        stories.process_pending()
 
 
 def seed_missed_photo(demo):
@@ -521,9 +690,21 @@ def seed_colorized(maria):
     if not colorize.available_engines():
         print("No colorization model: skipping the colour versions.")
         return
+    from catalog.services import colorize_engines
+
+    # The engines measured here, as the worker does (docs/spec/colorize-engines.md).
+    colorize_engines.measure_pending()
     sepia = Photo.objects.filter(color_mode=Photo.ColorMode.SEPIA).order_by("pk").first()
     colorize_jobs.enqueue(maria, sepia)
     colorize_jobs.run_next()
+    if colorize.Zhang2017.available():  # a second style, «Guiado» with two hints
+        demo = User.objects.get(username="demo")
+        hints = [
+            colorize.hint_from_hex(0.3, 0.4, "#1565c0"),
+            colorize.hint_from_hex(0.7, 0.6, "#c62828"),
+        ]
+        colorize_jobs.enqueue(demo, sepia, engine="zhang2017", hints=hints)
+        colorize_jobs.run_next()
     grey = Photo.objects.filter(color_mode=Photo.ColorMode.GRAYSCALE).order_by("pk").first()
     colorize_jobs.enqueue(maria, grey)  # stays queued: no worker runs in the demo
     seed_colorize_batch()

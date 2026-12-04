@@ -537,7 +537,14 @@ async function musicFlows(page, variant, problems) {
 async function colorizeFlows(page, variant, problems) {
   const found = await page.evaluate(async () => {
     const first = async (query) => (await (await fetch(`/gallery/?${query}`)).text()).match(/href="(\/photos\/\d+\/)[?"]/)?.[1];
-    return { colorized: await first("color=colorized"), queued: await first("color=grayscale"), tinted: await first("color=tinted") };
+    // The colour version with several styles, if there is one (colorize-engines.md).
+    const html = await (await fetch("/gallery/?color=colorized")).text();
+    let colorized = html.match(/href="(\/photos\/\d+\/)[?"]/)?.[1];
+    for (let id = 1; id <= 30; id++) {
+      const response = await fetch(`/photos/${id}/?v=color&edit=1`);
+      if (response.ok && (await response.text()).includes("data-color-engine")) { colorized = `/photos/${id}/`; break; }
+    }
+    return { colorized, queued: await first("color=grayscale"), tinted: await first("color=tinted") };
   });
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
@@ -559,6 +566,25 @@ async function colorizeFlows(page, variant, problems) {
       await page.click(".colorize-start");
       await page.waitForTimeout(200);
       await check("sheet");
+      // «Guiado» (colorize-engines.md): the photo to tap and the palette.
+      const guided = page.locator('#colorize-sheet label.colorize-style:has([data-hints-style])');
+      if (await guided.count()) {
+        await guided.click();
+        await page.waitForTimeout(200);
+        const stage = page.locator("#colorize-sheet [data-hints-stage]");
+        const box = await stage.boundingBox();
+        if (!box) problems.push({ variant: variant.name, width, url: "colorize-hints", issues: ["no hints stage"] });
+        else {
+          await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.5);
+          await page.click('#colorize-sheet .colorize-swatch:nth-child(5)');
+          await page.mouse.click(box.x + box.width * 0.7, box.y + box.height * 0.3);
+          const count = await page.locator("#colorize-sheet .colorize-hint").count();
+          if (count !== 2) problems.push({ variant: variant.name, width, url: "colorize-hints", issues: [`${count} hints after two taps`] });
+          await tap("#colorize-sheet .colorize-swatch", "swatch");
+          await check("hints");
+        }
+      } else problems.push({ variant: variant.name, width, url: "colorize-hints", issues: ["no «Guiado» style offered"] });
+      await page.keyboard.press("Escape");
     }
     if (found.queued) {
       await page.goto(`${base}${found.queued}?edit=1`, { waitUntil: "networkidle" });
@@ -566,11 +592,20 @@ async function colorizeFlows(page, variant, problems) {
       await check("progress");
     }
     if (found.colorized) {
-      await page.goto(`${base}${found.colorized}?v=color`, { waitUntil: "networkidle" });
+      await page.goto(`${base}${found.colorized}?v=color&edit=1`, { waitUntil: "networkidle" });
       await tap(".color-switch a", "switch");
       await check("color-view");
       await page.locator(".colorized-panel").scrollIntoViewIfNeeded();
       await check("color-panel");
+      // Comparing styles: the chips fade to the other version and the URL follows.
+      const chips = page.locator(".colorize-style-chips .chip");
+      if ((await chips.count()) > 1) {
+        await tap(".colorize-style-chips .chip", "chips");
+        await chips.nth(1).click();
+        await page.waitForTimeout(900);
+        if (!page.url().includes("engine=")) problems.push({ variant: variant.name, width, url: "colorize-styles", issues: ["the URL does not keep the style"] });
+        await check("styles");
+      }
     }
     await page.goto(`${base}/gallery/?color=colorized`, { waitUntil: "networkidle" });
     await check("gallery");
@@ -754,8 +789,8 @@ async function immersiveFlows(page, variant, problems) {
     // Editing: the switch fades and HTMX brings the colour layout, keeping the images.
     await page.goto(`${base}${photo}?edit=1`, { waitUntil: "networkidle" });
     await page.evaluate(() => { document.querySelectorAll("#photo-frame img").forEach((img) => { img.dataset.kept = "1"; }); });
-    await page.locator("#colorize-box").scrollIntoViewIfNeeded();
-    await page.click('#colorize-box [data-color-version="color"]');
+    await page.locator("#photo-workspace .color-switch").scrollIntoViewIfNeeded();
+    await page.click('#photo-workspace .color-switch [data-color-version="color"]');
     await page.waitForTimeout(1200);
     const editor = await page.evaluate(() => ({
       layout: document.getElementById("photo-workspace").className,
@@ -821,8 +856,257 @@ async function galleryNavFlows(page, variant, problems) {
   await page.screenshot({ path: path.join(outDir, `${variant.name}-1440-gallery-nav.png`) });
 }
 
+// Voice stories (docs/spec/voice-stories.md): the stories of a complete photo from the
+// indicator of the immersive view, the player, the recording sheet (with Chromium's fake
+// microphone: record, stop, listen and save, first variant only) and the writing mode.
+async function storiesFlows(page, variant, problems) {
+  const photo = await page.evaluate(async () => {
+    for (let id = 1; id <= 120; id++) {
+      const response = await fetch(`/photos/${id}/`);
+      if (!response.ok) continue;
+      const html = await response.text();
+      if (html.includes('id="photo-immersive"') && html.includes("immersive-stories")) return `/photos/${id}/`;
+    }
+    return null;
+  });
+  if (!photo) {
+    problems.push({ variant: variant.name, url: "stories", issues: ["no complete photo with stories in the demo data"] });
+    return;
+  }
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (name, issue) => problems.push({ variant: variant.name, width, url: `stories-${name}`, issues: [issue] });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-stories-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `stories-${name}`, issues });
+    };
+    const big = async (selector, name, min = 56) => {
+      const box = await page.locator(selector).first().boundingBox();
+      if (!box) fail(name, `missing ${selector}`);
+      else if (box.height < min) fail(name, `${selector} ${Math.round(box.width)}x${Math.round(box.height)}`);
+    };
+    await page.goto(base + photo, { waitUntil: "networkidle" });
+    await page.click(".immersive-stories");
+    await page.waitForTimeout(600);
+    if (!(await page.locator("#photo-immersive.info-open").count())) fail("indicator", "the indicator did not open the information");
+    await page.locator("#stories").scrollIntoViewIfNeeded();
+    await check("view");
+    if (await page.locator("[data-story-player]").count()) await big("[data-story-play]", "play");
+    await page.click("#stories .story-tell");
+    await page.waitForTimeout(300);
+    await big("[data-story-record]", "record", 90);
+    await check("sheet");
+    // Record with the fake microphone, stop, listen.
+    await page.click("[data-story-record]");
+    await page.waitForTimeout(2500);
+    if (!(await page.locator('#story-sheet [data-story-state="recording"]').isVisible())) fail("record", "not recording");
+    await check("recording");
+    await page.click("[data-story-stop]");
+    await page.waitForTimeout(800);
+    if (!(await page.locator('#story-sheet [data-story-state="recorded"]').isVisible())) fail("record", "no recording to listen to");
+    if (await page.locator("[data-story-save]").isDisabled()) fail("record", "«Guardar» disabled after recording");
+    await check("recorded");
+    if (width === 1440 && variant.name === variants[0].name) {
+      const before = await page.locator("#stories .story-card").count();
+      await page.click("[data-story-save]");
+      await page.waitForTimeout(1500);
+      if (await page.locator("#story-sheet[open]").count()) fail("save", "the sheet stayed open");
+      if ((await page.locator("#stories .story-card").count()) !== before + 1) fail("save", "the new story is not listed");
+      await check("saved");
+    } else {
+      // Closing with a recording asks first.
+      await page.click("#story-sheet [data-story-close]");
+      await page.waitForTimeout(300);
+      if (!(await page.locator("#confirm-dialog[open]").count())) fail("discard", "no confirmation before discarding");
+      await page.click('#confirm-dialog [value="ok"]');
+      await page.waitForTimeout(300);
+    }
+    // Writing mode, in the editor.
+    await page.goto(`${base}${photo}?edit=1`, { waitUntil: "networkidle" });
+    await page.locator("#stories-panel").scrollIntoViewIfNeeded();
+    await check("panel");
+    await page.click("#stories .story-tell");
+    await page.click('.story-modes label:has([value="write"])');
+    await page.fill("[data-story-text]", "Una historia escrita.");
+    if (await page.locator("[data-story-save]").isDisabled()) fail("write", "«Guardar» disabled with a written story");
+    await check("write");
+  }
+}
+
+// Life dates (docs/spec/life-dates.md): the «Fechas» section of a person with a birthday
+// today (form by precision), the birthday card of Inicio, «Fechas incoherentes» and a
+// person proposal to vote from Inicio.
+async function lifeDatesFlows(page, variant, problems) {
+  const person = await page.evaluate(async () => {
+    const html = await (await fetch("/")).text();
+    return html.match(/class="birthday-person" href="(\/persons\/\d+\/)"/)?.[1] || null;
+  });
+  if (!person) {
+    problems.push({ variant: variant.name, url: "life-dates", issues: ["no birthday today in the demo data"] });
+    return;
+  }
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (name, issue) => problems.push({ variant: variant.name, width, url: `life-dates-${name}`, issues: [issue] });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-life-dates-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `life-dates-${name}`, issues });
+    };
+    await page.goto(`${base}/`, { waitUntil: "networkidle" });
+    await page.locator("#birthdays").scrollIntoViewIfNeeded();
+    await check("home");
+    await page.goto(base + person, { waitUntil: "networkidle" });
+    if (!(await page.locator(".person-life").count())) fail("person", "no dates under the name");
+    await page.locator("#life-dates").evaluate((el) => { el.open = true; });
+    await page.selectOption("[data-life-precision]", "day");
+    if (await page.locator('[data-life-field="day"]').isHidden()) fail("form", "no day field for precision day");
+    await page.locator("#life-dates").scrollIntoViewIfNeeded();
+    await check("person");
+    await page.goto(`${base}/admin/life-dates/`, { waitUntil: "networkidle" });
+    if (!(await page.locator(".incoherent-list .list-item:not(.empty)").count())) fail("admin", "no inconsistent photo listed");
+    await check("admin");
+  }
+}
+
+// Then and now (docs/spec/then-and-now.md): the comparator in its three modes, the camera
+// with the old photo over it (Chromium's fake camera: shoot and review, never saved) and
+// the manual alignment with its points.
+async function thenNowFlows(page, variant, problems) {
+  const view = await page.evaluate(async () => {
+    const html = await (await fetch("/")).text();
+    return html.match(/class="card home-now-card" href="([^"]+)"/)?.[1]?.replace(/&amp;/g, "&") || null;
+  });
+  if (!view) {
+    problems.push({ variant: variant.name, url: "then-now", issues: ["no then-and-now photo in the demo data"] });
+    return;
+  }
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (name, issue) => problems.push({ variant: variant.name, width, url: `then-now-${name}`, issues: [issue] });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-then-now-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `then-now-${name}`, issues });
+    };
+    await page.goto(base + view, { waitUntil: "networkidle" });
+    await check("slider");
+    const range = page.locator("[data-comparator-range]");
+    await range.focus();
+    await page.keyboard.press("ArrowRight");
+    const position = await page.locator("[data-comparator]").evaluate((el) => el.style.getPropertyValue("--pos"));
+    if (position === "50%") fail("keys", "← → do not move the slider");
+    await page.click('.comparator-modes label:has([value="fade"])');
+    await check("fade");
+    await page.click('.comparator-modes label:has([value="side"])');
+    await check("side");
+    // Manual alignment.
+    const align = page.locator('a[href*="/align/"]').first();
+    if (await align.count()) {
+      await align.click();
+      await page.waitForLoadState("networkidle");
+      const point = page.locator('[data-align-side="then"] .now-align-point').first();
+      const box = await point.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 40, box.y + 30, { steps: 4 });
+      if (!(await page.locator("[data-align-loupe]").isVisible())) fail("align", "no loupe while dragging");
+      await check("align");
+      await page.mouse.up();
+    }
+    // Camera with the ghost.
+    const photoId = view.match(/photos\/(\d+)/)[1];
+    await page.goto(`${base}/photos/${photoId}/now/new/`, { waitUntil: "networkidle" });
+    await page.waitForTimeout(1500);
+    if (!(await page.locator("[data-camera-stage]").isVisible())) fail("camera", "the camera did not start");
+    await check("camera");
+    await page.click('.now-ghost-mode label:has([value="edges"])');
+    await page.waitForTimeout(300);
+    await check("edges");
+    await page.click("[data-camera-shutter]");
+    await page.waitForTimeout(1200);
+    if (!(await page.locator("[data-camera-review]").isVisible())) fail("camera", "no review after shooting");
+    await check("review");
+  }
+}
+
+// Restored versions (docs/spec/restore.md): the suggestion and «Restaurar», the sheet with its
+// preview in the comparator (needs a worker taking the restore jobs: see the README of the
+// demo), «Ajustar», the three versions with their fade, the gallery filter and the admin.
+async function restoreFlows(page, variant, problems) {
+  const found = await page.evaluate(async () => {
+    const first = async (query) => (await (await fetch(`/gallery/?${query}`)).text()).match(/href="(\/photos\/\d+\/)[?"]/)?.[1];
+    return { toRestore: await first("color=to_restore") };
+  });
+  const three = await page.evaluate(async () => {
+    const html = await (await fetch("/gallery/?color=restored")).text();
+    for (const [, url] of html.matchAll(/href="(\/photos\/\d+\/)[?"]/g)) {
+      const photo = await (await fetch(`${url}?edit=1`)).text();
+      if (photo.includes("--count: 3")) return url;
+    }
+    return null;
+  });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (name, issue) => problems.push({ variant: variant.name, width, url: `restore-${name}`, issues: [issue] });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-restore-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `restore-${name}`, issues });
+    };
+    const tap = async (selector, name) => {
+      const box = await page.locator(selector).first().boundingBox();
+      if (!box) fail(name, `missing ${selector}`);
+      else if (box.height < 44) fail(name, `touch target ${Math.round(box.width)}x${Math.round(box.height)}`);
+    };
+    if (!found.toRestore) fail("data", "no photo «Para restaurar» in the demo data");
+    else {
+      await page.goto(`${base}${found.toRestore}?edit=1`, { waitUntil: "networkidle" });
+      await page.locator("#restore-box").scrollIntoViewIfNeeded();
+      if (!(await page.locator(".restore-suggestion").count())) fail("suggestion", "no suggestion");
+      await tap("#restore-box .colorize-start", "button");
+      await check("box");
+      await page.click("#restore-box .colorize-start");
+      try {
+        await page.locator("#restore-sheet [data-comparator]").waitFor({ timeout: 20000 });
+      } catch (error) {
+        fail("preview", "no preview within 20 s (is a worker taking the restore jobs?)");
+      }
+      await page.waitForTimeout(400);
+      await check("sheet");
+      await page.click('#restore-sheet label:has([data-restore-preset][value="custom"])');
+      await page.waitForTimeout(200);
+      await tap('#restore-sheet [data-restore-options] .checkbox', "option");
+      await page.locator("#restore-sheet .restore-form .actions").scrollIntoViewIfNeeded();
+      await check("adjust");
+      await page.keyboard.press("Escape");
+    }
+    if (three) {
+      await page.goto(`${base}${three}?edit=1&v=restored`, { waitUntil: "networkidle" });
+      await tap(".color-switch a", "switch");
+      await check("three-versions");
+      await page.click('.color-switch [data-color-version="color"]');
+      await page.waitForTimeout(900);
+      if (!page.url().includes("v=color")) fail("switch", "the URL does not follow the version");
+      if (!(await page.locator("#photo-frame.show-color").count())) fail("switch", "the colour version is not shown");
+      await page.click('.color-switch [data-color-version="restored"]');
+      await page.waitForTimeout(900);
+      if (!(await page.locator("#photo-frame.show-restored").count())) fail("switch", "the restored version is not shown");
+      await page.locator(".restored-panel").scrollIntoViewIfNeeded();
+      await check("restored-panel");
+    } else fail("data", "no photo with three versions in the demo data");
+    await page.goto(`${base}/gallery/?color=restored`, { waitUntil: "networkidle" });
+    await check("gallery");
+    await page.goto(`${base}/admin/colorize/`, { waitUntil: "networkidle" });
+    await check("admin");
+  }
+}
+
 fs.mkdirSync(outDir, { recursive: true });
-const browser = await chromium.launch();
+// A fake microphone for the voice stories (and no permission prompt).
+// (and camera: then and now).
+const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const problems = [];
 
 for (const variant of variants) {
@@ -839,7 +1123,8 @@ for (const variant of variants) {
     colorMode: colorModeFlows, rotate: rotateFlows, crop: cropFlows, cropCovers: cropCoversFlows,
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
-    addPhoto: addPhotoFlows, galleryNav: galleryNavFlows,
+    addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
+    thenNow: thenNowFlows, restore: restoreFlows,
   };
   if (onlyFlows.length) {
     for (const name of onlyFlows) await flows[name](page, variant, problems);
