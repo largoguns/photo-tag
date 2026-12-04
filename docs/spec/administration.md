@@ -2,7 +2,7 @@
 
 ## Cola de revisión
 
-El administrador ve los escaneos con `needs_review` junto a sus recortes y puede marcarlos como correctos o descartar recortes erróneos. Un recorte concreto se corrige con el editor de recorte ([ajuste manual del recorte](scanner.md#ajuste-manual-del-recorte)); para rehacer todo el escaneo, el botón «Reprocesar» (o `process_scans --force`).
+El administrador ve los escaneos con `needs_review` junto a sus recortes y puede marcarlos como correctos o descartar recortes erróneos. Un recorte concreto se corrige con el editor de recorte ([ajuste manual del recorte](scanner.md#ajuste-manual-del-recorte)); una foto que la detección no encontró se añade con «Añadir foto» ([añadir una foto a mano](scanner.md#añadir-una-foto-a-mano)); para rehacer todo el escaneo, el botón «Reprocesar» (o `process_scans --force`).
 
 **Borrar** (solo administradores, con confirmación): una foto (desde la cola o la vista de foto) o un escaneo entero con todas sus fotos (cola o panel «Escaneo de origen»). Se eliminan caras, propuestas, votos y las personas, tipos de evento o ubicaciones provisionales que solo existían por ellas. Si la foto se exportó, se borran también su JPG y su `.xmp` de la exportación, para que Immich la retire. Al borrar un escaneo su original se aparta en `scans/deleted/` (nunca se borra), y ese fichero o un reescaneo se pueden volver a procesar. La web solo cambia la base de datos; los ficheros los limpia el `worker` desde una cola (`FileCleanup`). Todo queda en la auditoría.
 

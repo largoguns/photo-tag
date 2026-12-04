@@ -69,6 +69,16 @@ Cuando el recorte automático no acierta (bordes de anchura variable, esquinas r
 - El recorte queda marcado como manual (`Photo.crop_manual`) y **se respeta al reprocesar** el escaneo con `--force`.
 - Queda en la auditoría (`photo.crop`).
 
+## Añadir una foto a mano
+
+La detección es una ayuda: si se deja alguna foto de un escaneo (por ejemplo, detecta 3 de 4), un **administrador** la añade a mano con el botón **«Añadir foto»**.
+
+- **Dónde**: en la pantalla **Escanear**, bajo el resultado («¿Falta alguna foto?», también si no se detectó ninguna); en el panel **«Escaneo de origen»** de la edición de cualquier foto del escaneo; y en la **cola de revisión**, en cada escaneo (también en los que no tienen fotos).
+- **Editor**: el mismo del ajuste manual del recorte (Recuadro con «Enderezar», o Perspectiva), sobre la vista previa del escaneo. Arranca mostrando el **escaneo entero**, con las fotos ya extraídas marcadas (contorno y «Foto N») y un recuadro en la **zona libre más grande** (lejos de esas fotos); en un escaneo sin fotos, casi todo el escaneo. Mismas reglas: dentro del escaneo, lados de al menos 64 px, ±10° al enderezar. «Detectar esquinas» no se ofrece.
+- **Aplicación**: la web registra la petición (`PhotoAddition`: escaneo, recorte en píxeles del escaneo, quién y cuándo) y el `worker` crea la foto en unos segundos desde el original: la orienta como en el procesado (6b), detecta caras, color, huellas y posibles duplicados, y le da el siguiente índice del escaneo. Queda como **recorte manual** (`crop_manual`), así que se respeta al reprocesar.
+- **Estado**: donde se pidió se ve «Añadiendo N fotos…» y, al terminar, un enlace a la foto nueva (durante 30 minutos). Si falla (por ejemplo, falta el original), se muestra el error y no se reintenta.
+- Queda en la auditoría (`scan.add_photo`).
+
 ## Huella de escena y rasgos de la copia
 
 Para sugerir evento, año y ubicación por parecido entre fotos ([sugerencias por parecido](photo-suggestions.md)), el `worker` calcula de cada foto dos huellas. Solo sirven para sugerir; nunca asignan nada.
