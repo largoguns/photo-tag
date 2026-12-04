@@ -271,9 +271,28 @@ def main():
     seed_music()
     seed_backups(demo)
     seed_complete_photos()
+    seed_missed_photo(demo)
     print(
         f"Seeded {Photo.objects.count()} photos. Users: demo / maria / pablo / lucia, "
         f"password {PASSWORD}"
+    )
+
+
+def seed_missed_photo(demo):
+    """A scan of four photos where the detection «missed» one (docs/spec/scanner.md, «Añadir
+    una foto a mano»): it is in the review queue and its last photo is gone."""
+    from catalog.models import Scan
+    from scanner.services import images
+
+    path = Path(settings.SCANS_INBOX_DIR) / "demo-scan-missed.png"
+    cv2.imwrite(str(path), synthetic_scan(99))
+    os.utime(path, (0, 0))
+    (scan,) = pipeline.process_inbox()
+    lost = scan.photos.order_by("-index").first()
+    images.delete_photo_files(lost.file_name)
+    lost.delete()
+    Scan.objects.filter(pk=scan.pk).update(
+        needs_review=True, reviewed=False, review_reasons=[{"code": "photo_count", "count": 3}]
     )
 
 

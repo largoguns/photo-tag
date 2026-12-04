@@ -194,7 +194,7 @@ async function vetoFlows(page, variant, problems) {
 async function eventPeopleFlows(page, variant, problems) {
   const found = await page.evaluate(async () => {
     const gallery = await (await fetch("/gallery/")).text();
-    const photo = gallery.match(/href="(\/photos\/\d+\/)"/)?.[1];
+    const photo = gallery.match(/href="(\/photos\/\d+\/)[?"]/)?.[1];
     const events = await (await fetch("/events/")).text();
     let event = null;
     for (const match of events.matchAll(/href="(\/events\/\d+\/\?d=[^"]+)"/g)) {
@@ -241,7 +241,7 @@ async function eventPeopleFlows(page, variant, problems) {
 async function colorModeFlows(page, variant, problems) {
   const photo = await page.evaluate(async () => {
     const html = await (await fetch("/gallery/?color=sepia")).text();
-    return html.match(/href="(\/photos\/\d+\/)"/)?.[1];
+    return html.match(/href="(\/photos\/\d+\/)[?"]/)?.[1];
   });
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
@@ -275,7 +275,7 @@ async function colorModeFlows(page, variant, problems) {
 async function rotateFlows(page, variant, problems) {
   const photo = await page.evaluate(async () => {
     const html = await (await fetch("/gallery/")).text();
-    return html.match(/href="(\/photos\/\d+\/)"/)?.[1];
+    return html.match(/href="(\/photos\/\d+\/)[?"]/)?.[1];
   });
   if (!photo) {
     problems.push({ variant: variant.name, url: "rotate", issues: ["no photo in the demo data"] });
@@ -536,7 +536,7 @@ async function musicFlows(page, variant, problems) {
 // progress of a queued one, the colour view with its notice and panel, and the gallery mark.
 async function colorizeFlows(page, variant, problems) {
   const found = await page.evaluate(async () => {
-    const first = async (query) => (await (await fetch(`/gallery/?${query}`)).text()).match(/href="(\/photos\/\d+\/)"/)?.[1];
+    const first = async (query) => (await (await fetch(`/gallery/?${query}`)).text()).match(/href="(\/photos\/\d+\/)[?"]/)?.[1];
     return { colorized: await first("color=colorized"), queued: await first("color=grayscale"), tinted: await first("color=tinted") };
   });
   for (const width of [390, 1440]) {
@@ -768,6 +768,59 @@ async function immersiveFlows(page, variant, problems) {
   }
 }
 
+// Adding by hand a photo the detection missed (docs/spec/scanner.md): the editor over the
+// whole scan with the photos already cut marked, saving (first variant only, it changes the
+// data) and the «Añadiendo…» status in the review queue and the photo's scan panel.
+async function addPhotoFlows(page, variant, problems) {
+  const found = await page.evaluate(async () => {
+    const html = await (await fetch("/admin/review/")).text();
+    return html.match(/href="(\/scans\/\d+\/add-photo\/)\?/)?.[1] || null;
+  });
+  if (!found) {
+    problems.push({ variant: variant.name, url: "add-photo", issues: ["no scan in the review queue of the demo data"] });
+    return;
+  }
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (name, issue) => problems.push({ variant: variant.name, width, url: `add-photo-${name}`, issues: [issue] });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-add-photo-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `add-photo-${name}`, issues });
+    };
+    await page.goto(`${base}${found}?next=/admin/review/`, { waitUntil: "networkidle" });
+    await page.waitForTimeout(300);
+    await check("editor");
+    const save = await page.locator("[data-crop-save]").boundingBox();
+    if (!save || save.height < 44) fail("save", `«Añadir foto» ${save ? Math.round(save.height) : "missing"} px high`);
+    if (await page.locator("[data-crop-save]").isDisabled()) fail("save", "the starting box is not valid");
+    if (width === 1440 && variant.name === variants[0].name) {
+      await Promise.all([page.waitForNavigation(), page.click("[data-crop-save]")]);
+      await page.waitForTimeout(500);
+      if (!page.url().includes("/admin/review/")) fail("saved", `went to ${page.url()}`);
+      if (!(await page.locator(".scan-additions .message").count())) fail("saved", "no «Añadiendo…» status");
+      await check("queue");
+    }
+    await page.goto(`${base}/admin/review/`, { waitUntil: "networkidle" });
+    await check("review");
+  }
+}
+
+// Anterior/siguiente from the filtered gallery (docs/spec/screens.md): the photo keeps the
+// filters (?g=…) and the next photo is the next one of the gallery, not of the ids.
+async function galleryNavFlows(page, variant, problems) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const fail = (issue) => problems.push({ variant: variant.name, width: 1440, url: "gallery-nav", issues: [issue] });
+  await page.goto(`${base}/gallery/?status=pending`, { waitUntil: "networkidle" });
+  const links = await page.locator(".jitem a").evaluateAll((items) => items.slice(0, 3).map((a) => a.getAttribute("href")));
+  if (links.length < 2) { fail("fewer than two pending photos"); return; }
+  if (!links.every((href) => href.includes("?g=status%3Dpending"))) fail(`gallery links without the filters: ${links.join(" ")}`);
+  await Promise.all([page.waitForNavigation(), page.click(".jitem a")]);
+  const next = await page.evaluate(() => document.querySelector("[data-next-url]")?.dataset.nextUrl || "");
+  if (next !== links[1]) fail(`next photo ${next} is not the gallery's ${links[1]}`);
+  await page.screenshot({ path: path.join(outDir, `${variant.name}-1440-gallery-nav.png`) });
+}
+
 fs.mkdirSync(outDir, { recursive: true });
 const browser = await chromium.launch();
 const problems = [];
@@ -786,6 +839,7 @@ for (const variant of variants) {
     colorMode: colorModeFlows, rotate: rotateFlows, crop: cropFlows, cropCovers: cropCoversFlows,
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
+    addPhoto: addPhotoFlows, galleryNav: galleryNavFlows,
   };
   if (onlyFlows.length) {
     for (const name of onlyFlows) await flows[name](page, variant, problems);
@@ -794,7 +848,7 @@ for (const variant of variants) {
   }
   const photoLink = await page.evaluate(async () => {
     const html = await (await fetch("/gallery/")).text();
-    const match = html.match(/href="(\/photos\/\d+\/)"/);
+    const match = html.match(/href="(\/photos\/\d+\/)[?"]/);
     return match ? match[1] : null;
   });
   // The photo and its crop editor (spec 3.6), which must fit the screen without scrolling.
@@ -843,7 +897,7 @@ for (const variant of variants) {
   // A photo whose event, date or location panel shows suggestions from similar photos.
   const suggestedPhoto = await page.evaluate(async () => {
     const gallery = await (await fetch("/gallery/")).text();
-    const links = [...new Set([...gallery.matchAll(/href="(\/photos\/\d+\/)"/g)].map((m) => m[1]))];
+    const links = [...new Set([...gallery.matchAll(/href="(\/photos\/\d+\/)[?"]/g)].map((m) => m[1]))];
     for (const url of links.slice(0, 40)) {
       const html = await (await fetch(url)).text();
       const panel = ["event", "date", "location"].find((name) => {
