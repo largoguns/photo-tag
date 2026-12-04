@@ -59,7 +59,9 @@ def test_synthetic_images_are_classified(make, expected):
     result = color.classify(make())
 
     assert result.mode == expected
-    assert set(result.metrics) == {"chroma_p90", "hue_spread", "hue_mean", "valid_ratio"}
+    # And the restoring metrics (docs/spec/restore.md).
+    assert set(result.metrics) == {"chroma_p90", "hue_spread", "hue_mean", "valid_ratio", "restore"}
+    assert set(result.metrics["restore"]) == {"cast", "chroma", "dust_per_mp"}
 
 
 def test_sepia_hue_and_spread_are_measured():

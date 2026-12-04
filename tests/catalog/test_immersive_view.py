@@ -191,7 +191,9 @@ def test_the_editor_frame_keeps_both_images_across_swaps(client, colorized, alic
     assert 'class="photo-layout color-mode"' not in full
 
 
-def test_the_colour_box_of_the_immersive_view_keeps_out_the_switch(client, colorized, alice):
+def test_the_colour_box_keeps_out_the_switch(client, colorized, alice):
+    """The switch is on the page (the top bar, or above the boxes when editing): the box,
+    swapped by itself, never holds it (docs/spec/restore.md, three versions)."""
     photo = colorized.photo
     client.force_login(alice)
     url = reverse("colorize_box", args=[photo.pk])
@@ -200,4 +202,9 @@ def test_the_colour_box_of_the_immersive_view_keeps_out_the_switch(client, color
     editor = client.get(url, HTTP_HX_REQUEST="true").content.decode()
 
     assert "color-switch" not in inside and "in=view" in inside
-    assert "color-switch" in editor and "in=view" not in editor
+    assert "color-switch" not in editor and "in=view" not in editor
+    assert content_has_one_switch(page(client, photo, edit="1"))
+
+
+def content_has_one_switch(content):
+    return content.count('class="segmented color-switch"') == 1

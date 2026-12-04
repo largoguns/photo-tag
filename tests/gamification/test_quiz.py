@@ -64,7 +64,12 @@ def album(alice):
             date_value=datetime.date(1960 + 3 * index, 1, 1),
             location=places[index % len(places)],
         )
-        person = Person.objects.create(display_name=name)
+        # Born 20 to 31 years before their photo (the «Edades» quiz, life-dates.md).
+        person = Person.objects.create(
+            display_name=name,
+            birth_date=datetime.date(1940 + 2 * index, 1, 1),
+            birth_precision="year",
+        )
         Face.objects.create(photo=photo, x=10, y=10, w=50, h=50, person=person)
         if index < 10:
             text = f"Mote {index}"

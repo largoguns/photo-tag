@@ -62,7 +62,9 @@ def test_monochrome_photos_offer_a_colour_version(client, mono, alice):
 
     assert "Generar versión en color" in found and 'id="colorize-sheet"' in found
     assert 'name="saturation"' in found and 'min="0.5"' in found and 'max="1.5"' in found
-    assert 'name="engine"' not in found  # a single engine: nothing to choose
+    assert 'type="radio" name="engine"' not in found  # a single engine: nothing to choose
+    # The retouches, on by default (docs/spec/colorize-engines.md).
+    assert 'name="clean" value="1" checked' in found and 'name="skin" value="1" checked' in found
 
 
 def test_the_button_is_in_view_mode_too(client, complete, alice):  # noqa: F811
@@ -88,11 +90,12 @@ def test_no_button_without_an_engine(client, mono, alice, monkeypatch):
     assert box(page(client, mono)) is None
 
 
-def test_the_engine_is_chosen_when_there_are_several(client, mono, alice, monkeypatch):
+def test_the_engine_is_chosen_when_there_are_several(client, mono, alice, monkeypatch, settings):
     class Other(FakeEngine):
         name = "other"
 
     monkeypatch.setattr(colorize, "ENGINES", {"fake": FakeEngine, "other": Other})
+    settings.COLORIZE_ENGINES = ["fake", "other"]
     client.force_login(alice)
 
     found = box(page(client, mono))
@@ -114,7 +117,11 @@ def test_requesting_queues_a_job_and_shows_its_progress(client, mono, alice):
     content = request_colour(client, mono).content.decode()
 
     job = ColorizeJob.objects.get()
-    assert job.requested_by == alice and job.options == {"saturation": 1.2}
+    assert job.requested_by == alice and job.options == {
+        "saturation": 1.2,
+        "clean": True,
+        "skin": True,
+    }
     assert "en cola (posición 1)" in content and f"?job={job.pk}" in content
     assert 'hx-trigger="every 3s"' in content and "Cancelar" in content
 
@@ -168,7 +175,8 @@ def test_polling_moves_to_the_colour_version_when_done(client, mono, alice):
 
     colorize_jobs.run_next()
     done = client.get(url, {"job": job.pk}, HTTP_HX_REQUEST="true")
-    assert done["HX-Redirect"] == f"{reverse('photo_detail', args=[mono.pk])}?v=color"
+    url = reverse("photo_detail", args=[mono.pk])
+    assert done["HX-Redirect"] == f"{url}?v=color&engine=fake"  # the style just made
 
 
 def test_a_failed_job_shows_its_error_and_lets_retry(client, mono, alice):
@@ -319,23 +327,28 @@ def test_gallery_filters_colorized_photos_and_marks_them(client, mono, colorized
     assert "color=colorized" in everything and "Coloreadas" in everything  # the filter option
 
 
-def test_both_real_engines_are_offered_with_their_labels(client, mono, alice, monkeypatch):
-    zhang = type("Z", (FakeEngine,), {"name": "zhang2016", "label": "Natural (Zhang 2016)"})
-    ddcolor = type("D", (FakeEngine,), {"name": "ddcolor", "label": "Más vivo (DDColor)"})
+def test_both_real_engines_are_offered_with_their_labels(
+    client, mono, alice, monkeypatch, settings
+):
+    zhang = type("Z", (FakeEngine,), {"name": "zhang2016", "label": "Natural"})
+    ddcolor = type("D", (FakeEngine,), {"name": "ddcolor", "label": "Más vivo"})
     monkeypatch.setattr(colorize, "ENGINES", {"zhang2016": zhang, "ddcolor": ddcolor})
+    settings.COLORIZE_ENGINE, settings.COLORIZE_ENGINES = "zhang2016", ["zhang2016", "ddcolor"]
     client.force_login(alice)
 
     found = box(page(client, mono))
 
-    assert 'value="zhang2016">Natural (Zhang 2016)' in found
-    assert 'value="ddcolor">Más vivo (DDColor)' in found
+    assert 'value="zhang2016" checked' in found and 'value="ddcolor">' in found
+    assert '<span class="colorize-style-name">Natural</span>' in found
+    assert '<span class="colorize-style-name">Más vivo</span>' in found
     request_colour(client, mono, engine="ddcolor")
     assert ColorizeJob.objects.get().engine == "ddcolor"
 
 
-def test_the_newest_colour_version_is_shown(client, mono, colorized, alice, monkeypatch):
+def test_the_newest_colour_version_is_shown(client, mono, colorized, alice, monkeypatch, settings):
     other = type("O", (FakeEngine,), {"name": "other"})
     monkeypatch.setattr(colorize, "ENGINES", {"fake": FakeEngine, "other": other})
+    settings.COLORIZE_ENGINES = ["fake", "other"]
     colorize_jobs.enqueue(alice, mono, engine="other")
     colorize_jobs.run_next()
     client.force_login(alice)

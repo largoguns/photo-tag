@@ -85,7 +85,10 @@ def test_a_job_keeps_its_engine_options_and_requester(mono, alice):
     job = colorize_jobs.enqueue(alice, mono, saturation="1.25")
 
     assert job.status == Status.QUEUED and job.engine == "fake"
-    assert job.options == {"saturation": 1.25} and job.requested_by == alice
+    assert (
+        job.options == {"saturation": 1.25, "clean": True, "skin": True}
+        and job.requested_by == alice
+    )
     entry = AuditLog.objects.get(action="colorize.request")
     assert entry.user == alice and entry.details == {"engine": "fake", "saturation": 1.25}
 
@@ -136,7 +139,11 @@ def test_a_job_stores_the_colorized_variant(mono, alice):
     assert job.status == Status.DONE and job.finished_at and job.error == ""
     variant = job.variant
     assert variant.photo == mono and variant.kind == PhotoVariant.Kind.COLORIZED
-    assert variant.engine == "fake" and variant.options == {"saturation": 1.2}
+    assert variant.engine == "fake" and variant.options == {
+        "saturation": 1.2,
+        "clean": True,
+        "skin": True,
+    }
     assert variant.created_by == alice
     assert variant.image_key.startswith("colorized/") and variant.image_key.endswith(".jpg")
     path = variant_storage.path(variant.image_key)
@@ -157,7 +164,11 @@ def test_regenerating_with_the_same_engine_replaces_the_variant(mono, alice, bob
     second = run(bob, mono, saturation=1.5).variant
 
     assert PhotoVariant.objects.count() == 1 and second.pk == first.pk
-    assert second.created_by == bob and second.options == {"saturation": 1.5}
+    assert second.created_by == bob and second.options == {
+        "saturation": 1.5,
+        "clean": True,
+        "skin": True,
+    }
     assert second.image_key != first.image_key
     assert FileCleanup.objects.filter(kind=FileCleanup.Kind.PHOTO, name=first.image_key).exists()
 

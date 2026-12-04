@@ -141,8 +141,11 @@ def test_unknown_engines_are_unavailable():
 def test_the_default_engine_comes_first(settings, monkeypatch):
     monkeypatch.setattr(colorize, "ENGINES", {"a": ConstantEngine, "b": LightnessEngine})
     settings.COLORIZE_ENGINE = "b"
+    settings.COLORIZE_ENGINES = ["a"]  # the default one is always configured
 
     assert colorize.available_engines() == ["b", "a"]
+    settings.COLORIZE_ENGINES = []
+    assert colorize.available_engines() == ["b"]  # «a» is there but not configured
     assert isinstance(colorize.get_engine(), LightnessEngine)
     assert isinstance(colorize.get_engine("a"), ConstantEngine)
 

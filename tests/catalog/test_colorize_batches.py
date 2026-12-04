@@ -90,7 +90,9 @@ def test_creating_a_batch_audits_once(photo, admin_user):
     batch = colorize_batches.create(admin_user, copies(photo, 3), "Boda", saturation=1.3)
 
     assert batch.total == 3 and batch.status == BatchStatus.ACTIVE
-    assert batch.options == {"saturation": 1.3} and batch.engine == "fake"
+    assert (
+        batch.options == {"saturation": 1.3, "clean": True, "skin": True} and batch.engine == "fake"
+    )
     assert AuditLog.objects.filter(action="colorize.batch").count() == 1
     assert not AuditLog.objects.filter(action="colorize.request").exists()
 
@@ -222,7 +224,11 @@ def test_a_batch_from_a_selection(client, photo, admin_user):
 
     assert response.status_code == 302 and response["Location"] == reverse("admin_colorize")
     batch = ColorizeBatch.objects.get()
-    assert batch.pending == [p.pk for p in photos] and batch.options == {"saturation": 0.8}
+    assert batch.pending == [p.pk for p in photos] and batch.options == {
+        "saturation": 0.8,
+        "clean": True,
+        "skin": True,
+    }
     assert batch.label == "Selección de 4 fotos"
 
 

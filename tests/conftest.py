@@ -6,6 +6,14 @@ from accounts.models import Role, User
 from catalog.models import EventType, Face, Photo, Scan
 
 
+@pytest.fixture(autouse=True)
+def colorize_engines_measured(settings):
+    """Most tests have no engine measurements: users may use every available engine. The
+    tests of the resource control turn the requirement back on
+    (docs/spec/colorize-engines.md)."""
+    settings.COLORIZE_REQUIRE_BENCHMARK = False
+
+
 @pytest.fixture
 def data_dirs(settings, tmp_path):
     """Point every data directory at a fresh temporary tree."""
@@ -16,6 +24,9 @@ def data_dirs(settings, tmp_path):
     settings.THUMBS_DIR = tmp_path / "photos" / "thumbs"
     settings.EXPORT_DIR = tmp_path / "export"
     settings.BACKUPS_DIR = tmp_path / "backups"
+    settings.INCOMING_DIR = tmp_path / "scans" / "incoming"
+    settings.STORIES_INCOMING_DIR = settings.INCOMING_DIR / "stories"
+    settings.NOW_INCOMING_DIR = settings.INCOMING_DIR / "now"
     for path in (
         settings.SCANS_INBOX_DIR,
         settings.SCANS_PROCESSED_DIR,
