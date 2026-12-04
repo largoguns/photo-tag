@@ -1,0 +1,46 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{# Then and now (docs/spec/then-and-now.md, «Ver»): the old photo and today's aligned. #}
+{% block title %}{% translate "Antes y ahora" %}{% endblock %}
+{% block theme_color %}<meta name="theme-color" content="#000000">{% endblock %}
+{% block shell_class %}now-page{% endblock %}
+{% block shell %}{% endblock %}
+{% block main_class %}now-main{% endblock %}
+{% block content %}
+<header class="now-bar">
+  <a class="immersive-icon" href="{{ back_url }}" aria-label="{% translate 'Volver a la foto' %}" title="{% translate 'Volver a la foto' %}">{% icon "arrow_back" %}</a>
+  <h1>{% translate "Antes y ahora" %}</h1>
+</header>
+{% if now.status == "processing" %}
+<p class="message now-status" role="status">{% icon "compare" %} {% translate "Alineando la foto de hoy con la antigua…" %}</p>
+<div hidden hx-get="{{ request.get_full_path }}" hx-trigger="every 3s" hx-swap="none"></div>
+{% elif now.status == "failed" %}
+<p class="message message-error now-status" role="alert">{{ now.error }}</p>
+{% else %}
+{% if now.alignment == "none" %}
+<p class="message message-warning now-status" role="note">{% translate "No se ha podido alinear automáticamente." %} {% if can_change %}<a href="{% url 'now_align' now.pk %}">{% translate "Alinear a mano" %}</a>{% endif %}</p>
+{% endif %}
+{% include "catalog/_comparator.html" with width=photo.width height=photo.height before_label=then_label after_label=now_label %}
+{% if others|length > 1 %}
+<ul class="chips now-dates" aria-label="{% translate 'Fotos de hoy' %}">
+  {% for other in others %}<li><a class="chip{% if other.pk == now.pk %} selected{% endif %}" href="?now={{ other.pk }}"{% if other.pk == now.pk %} aria-current="true"{% endif %}>{{ other.taken_at|date:"SHORT_DATE_FORMAT" }}</a></li>{% endfor %}
+</ul>
+{% endif %}
+<p class="now-author muted">{% if now.author %}{% blocktranslate with name=now.author.get_display_name %}Foto de hoy de {{ name }}{% endblocktranslate %} · {% endif %}{{ now.taken_at|date:"SHORT_DATE_FORMAT" }}</p>
+<div class="now-actions">
+  <button type="button" class="button" data-share-file="{% url 'now_image' now.pk 'share' 'full' %}" data-share-name="antes-y-ahora-{{ photo.pk }}.jpg" data-share-type="image/jpeg" data-download-url="{% url 'now_image' now.pk 'share' 'full' %}?download=1">{% icon "share" %}<span>{% translate "Compartir imagen" %}</span></button>
+  {% if now.video_key %}<button type="button" class="button" data-share-file="{% url 'now_video' now.pk %}" data-share-name="antes-y-ahora-{{ photo.pk }}.mp4" data-share-type="video/mp4" data-download-url="{% url 'now_video' now.pk %}?download=1">{% icon "movie" %}<span>{% translate "Compartir vídeo" %}</span></button>{% endif %}
+  {% if can_change %}<a class="button" href="{% url 'now_align' now.pk %}">{% icon "compare" %}<span>{% translate "Alinear a mano" %}</span></a>{% endif %}
+  <a class="button" href="{% url 'now_new' photo.pk %}">{% icon "photo_camera" %}<span>{% translate "Hacer otra" %}</span></a>
+  {% if can_change %}
+  <form method="post" action="{% url 'now_delete' now.pk %}" data-confirm="{% translate '¿Borrar esta foto de hoy? La foto antigua no cambia.' %}" data-confirm-ok="{% translate 'Borrar' %}" data-confirm-variant="danger">
+    {% csrf_token %}<button type="submit" class="button danger">{% icon "delete" %}<span>{% translate "Borrar" %}</span></button>
+  </form>
+  {% endif %}
+</div>
+{% if locate %}
+<form method="post" action="{% url 'now_locate' now.pk %}" class="now-locate" data-confirm="{% blocktranslate with place=photo.location.name %}¿Situar «{{ place }}» en el mapa con la posición de esta foto?{% endblocktranslate %}" data-confirm-ok="{% translate 'Situar' %}">
+  {% csrf_token %}<button type="submit" class="button tonal">{% icon "my_location" %}<span>{% blocktranslate with place=photo.location.name %}Usar esta posición para situar «{{ place }}»{% endblocktranslate %}</span></button>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

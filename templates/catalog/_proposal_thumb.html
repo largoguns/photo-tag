@@ -1,0 +1,9 @@
+{% load i18n catalog_tags %}
+{# Where a proposal is: its photo, or the person whose birth or death date it is (life-dates.md). #}
+{% if proposal.photo_id %}
+<a class="thumb-link" href="{% url 'photo_detail' proposal.photo_id %}{% if proposal.face_id %}?face={{ proposal.face_id }}{% endif %}">
+  <img src="{% url 'photo_image' proposal.photo_id 400 %}?v={{ proposal.photo.image_version }}{{ image_key }}" alt="{% blocktranslate with id=proposal.photo_id %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" width="80" height="60">
+</a>
+{% elif proposal.person_id %}
+<a class="thumb-link thumb-person" href="{% url 'person_detail' proposal.person_id %}#life-dates" aria-label="{{ proposal.person }}">{% icon "cake" %}<span>{{ proposal.person.display_name|first|upper }}</span></a>
+{% endif %}

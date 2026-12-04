@@ -47,6 +47,12 @@ class NotificationSettings(models.Model):
     reviews = models.BooleanField(_("Eventos y lugares nuevos para revisar"), default=True)
     # Questions for me and answers to my questions (spec 5.17).
     questions = models.BooleanField(_("Preguntas y respuestas"), default=True)
+    # Stories told about the photos by someone else (docs/spec/voice-stories.md).
+    stories = models.BooleanField(_("Historias nuevas"), default=True)
+    # Birthdays of the day (docs/spec/life-dates.md); those who are gone, only if asked.
+    birthdays = models.BooleanField(_("Cumpleaños"), default=True)
+    birthdays_deceased = models.BooleanField(_("Cumpleaños de quienes ya no están"), default=False)
+    birthdays_pets = models.BooleanField(_("Incluir mascotas en los cumpleaños"), default=False)
     # Start "now" so a new user is not notified about the whole history.
     new_photos_sent_at = models.DateTimeField(default=timezone.now)
     pending_votes_sent_at = models.DateTimeField(default=timezone.now)
@@ -55,6 +61,8 @@ class NotificationSettings(models.Model):
     reviews_sent_at = models.DateTimeField(default=timezone.now)
     questions_sent_at = models.DateTimeField(default=timezone.now)
     answers_sent_at = models.DateTimeField(default=timezone.now)
+    stories_sent_at = models.DateTimeField(default=timezone.now)
+    birthdays_sent_on = models.DateField(null=True, blank=True)  # once a day
 
     def __str__(self):
         return str(self.user)

@@ -66,6 +66,10 @@ def claim_next():
     """Mark the next queued job as running and return it (None if busy or empty)."""
     if VideoJob.objects.filter(status=Status.RUNNING).exists():
         return None
+    from catalog.services import colorize_jobs
+
+    if colorize_jobs.heavy_running():  # a heavy colorize engine (colorize-engines.md)
+        return None
     for job in queued()[:5]:
         claimed = VideoJob.objects.filter(pk=job.pk, status=Status.QUEUED).update(
             status=Status.RUNNING, started_at=timezone.now(), progress=0, error=""

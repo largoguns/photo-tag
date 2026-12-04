@@ -111,7 +111,7 @@ def add_relationship(request, pk):
         other = (
             get_object_or_404(Person.objects.active(), pk=other_id) if other_id.isdigit() else None
         )
-        relationships.add(
+        relationship = relationships.add(
             request.user,
             person,
             request.POST.get("role", ""),
@@ -120,6 +120,13 @@ def add_relationship(request, pk):
             new_person=request.POST.get("new_person") == "1",
             activity=request.POST.get("activity", ""),
         )
+        # A parent under 12 when the child was born: warned, never blocked (life-dates.md).
+        if relationship.kind == Relationship.Kind.PARENT:
+            from catalog.services import life_dates
+
+            warning = life_dates.parent_too_young(relationship.person_from, relationship.person_to)
+            if warning:
+                messages.warning(request, warning)
 
     return _run(request, person.pk, "family", action, _("Relación guardada."))
 

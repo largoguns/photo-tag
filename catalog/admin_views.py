@@ -16,7 +16,7 @@ from accounts.services import audit, audit_catalog
 from catalog import colorize_admin_views, presenters
 from catalog.forms import EventTypeForm, MergePersonsForm, ThresholdsForm
 from catalog.models import CatalogSettings, EventType, Location, Person, Photo, Scan
-from catalog.services import catalog_review, event_people, geo, person_details
+from catalog.services import catalog_review, event_people, geo, life_dates, person_details
 from catalog.services import locations as location_service
 from catalog.services.persons import merge_persons
 from exporter.services import remote_backup
@@ -124,6 +124,24 @@ def _videos_suspended():
 
 
 @admin_required
+def incoherent_dates(request):
+    """Photos whose accepted date does not fit who is in them (docs/spec/life-dates.md):
+    a wrong date or a wrong identity. Each one can be marked as reviewed."""
+    from catalog.models import LifeDateReview
+
+    if request.method == "POST":
+        photo = get_object_or_404(Photo, pk=request.POST.get("photo"))
+        LifeDateReview.objects.get_or_create(photo=photo, defaults={"reviewed_by": request.user})
+        audit.log(request.user, "photo.dates_reviewed", photo)
+        return redirect("admin_incoherent_dates")
+    return render(
+        request,
+        "catalog/admin/incoherent_dates.html",
+        {"rows": life_dates.incoherent_photos()},
+    )
+
+
+@admin_required
 def admin_home(request):
     return render(
         request,
@@ -136,6 +154,7 @@ def admin_home(request):
             ).count(),
             "honorifics_in_names": len(person_details.honorifics_in_names()),
             "unlinked_events": event_people.unlinked_count(),
+            "incoherent_dates": len(life_dates.incoherent_photos()),
             "music": music_counts(),
             "locations_unplaced": geo.unplaced_count(),
             "settings": CatalogSettings.load(),

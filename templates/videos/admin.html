@@ -24,6 +24,7 @@
       {% csrf_token %}
       <label class="checkbox"><input type="checkbox" name="auto_event" {% if video_settings.auto_event %}checked{% endif %}>{% translate "Eventos" %}</label>
       <label class="checkbox"><input type="checkbox" name="auto_event_type" {% if video_settings.auto_event_type %}checked{% endif %}>{% translate "Temáticas (tipos de evento)" %}</label>
+      <label class="checkbox"><input type="checkbox" name="auto_birthday" {% if video_settings.auto_birthday %}checked{% endif %}>{% translate "Cumpleaños (la noche anterior)" %}</label>
       <label class="checkbox"><input type="checkbox" name="auto_person" {% if video_settings.auto_person %}checked{% endif %}>{% translate "Personas" %}</label>
       <div><button type="submit" class="button primary">{% translate "Guardar" %}</button></div>
     </form>

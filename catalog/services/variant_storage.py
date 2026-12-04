@@ -14,14 +14,16 @@ from django.db.models import Sum
 from scanner.services import images
 
 PREFIX = "colorized"
+# Restored versions and the previews of the restore sheet (docs/spec/restore.md).
+PREFIXES = (PREFIX, "restored", "previews")
 
 
-def key_for(data):
-    return f"{PREFIX}/{hashlib.sha256(data).hexdigest()}.jpg"
+def key_for(data, prefix=PREFIX):
+    return f"{prefix}/{hashlib.sha256(data).hexdigest()}.jpg"
 
 
 def path(key):
-    if not key.startswith(f"{PREFIX}/") or ".." in key:
+    if not key.startswith(tuple(f"{p}/" for p in PREFIXES)) or ".." in key:
         raise ValueError(f"Invalid variant key: {key!r}")
     return images.photo_path(key)
 
@@ -31,9 +33,9 @@ def thumb_path(key, size):
     return images.thumb_path(key, size)
 
 
-def store(data):
+def store(data, prefix=PREFIX):
     """Write the JPEG bytes atomically, make its thumbnails; return (key, total bytes)."""
-    key = key_for(data)
+    key = key_for(data, prefix)
     target = path(key)
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_name(f".{target.name}.partial")

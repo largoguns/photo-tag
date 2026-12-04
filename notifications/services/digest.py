@@ -32,6 +32,10 @@ class Digest:
         return f"phototag-{self.kind}"
 
     def url(self):
+        if self.kind == "birthdays":
+            return self.counts["url"]
+        if self.kind == "stories":
+            return reverse("photo_detail", args=[self.counts["photo"]]) + "#stories"
         if self.kind == "questions":
             return reverse("questions")
         if self.kind == "answers":
@@ -50,9 +54,26 @@ class Digest:
         return reverse("home")
 
     def body(self):
-        """Generic text in the active language; never includes people's names."""
+        """Generic text in the active language; never includes people's names (but who
+        told the new stories, and whose birthday it is)."""
+        if self.kind == "birthdays":
+            return birthday_body(self.counts["people"])
         if self.kind == "challenge":
             return challenge_body(self.counts)
+        if self.kind == "stories":
+            n = self.counts["stories"]
+            # Who told them, when it is one person (docs/spec/voice-stories.md).
+            if self.counts.get("teller"):
+                return ngettext(
+                    "%(name)s ha contado %(count)s historia nueva",
+                    "%(name)s ha contado %(count)s historias nuevas",
+                    n,
+                ) % {"name": self.counts["teller"], "count": n}
+            return ngettext(
+                "%(count)s historia nueva sobre las fotos",
+                "%(count)s historias nuevas sobre las fotos",
+                n,
+            ) % {"count": n}
         if self.kind == "questions":
             n = self.counts["questions"]
             return ngettext(
@@ -223,6 +244,10 @@ def collect(user, prefs, now=None):
         answered = questions.answers_for(user, prefs.answers_sent_at)
         if answered:
             digests.append(Digest("answers", {"answers": answered}))
+    if prefs.stories:
+        found = stories_for(user, prefs.stories_sent_at)
+        if found:
+            digests.append(Digest("stories", found))
     if prefs.new_photos:
         photos = Photo.objects.visible().filter(created_at__gt=prefs.new_photos_sent_at).count()
         if photos:
@@ -243,6 +268,104 @@ def collect(user, prefs, now=None):
         if accepted or rejected:
             digests.append(Digest("resolved", {"accepted": accepted, "rejected": rejected}))
     return digests
+
+
+def birthday_body(people):
+    """«Hoy es el cumpleaños de la abuela Carmen: 85 años 🎂», «Hoy Carmen habría cumplido
+    90 años», or both names when there are several."""
+    from catalog.models import Person
+
+    persons = {p.pk: p for p in Person.objects.filter(pk__in=[pk for pk, _a, _d in people])}
+    if len(people) == 1:
+        pk, age, gone = people[0]
+        name = persons[pk].shown_name
+        if gone:
+            return gettext("Hoy %(name)s habría cumplido %(age)s años") % {"name": name, "age": age}
+        return gettext("Hoy es el cumpleaños de %(name)s: %(age)s años 🎂") % {
+            "name": name,
+            "age": age,
+        }
+    names = [persons[pk].shown_name for pk, _a, _d in people if pk in persons]
+    listed = gettext("%(names)s y %(last)s") % {"names": ", ".join(names[:-1]), "last": names[-1]}
+    return gettext("Hoy es el cumpleaños de %(names)s 🎂") % {"names": listed}
+
+
+def birthdays_for(user, prefs, today):
+    """Today's birthdays for `user`: never their own (Soy yo), nor persons they vetoed;
+    those who are gone and pets only with their preferences."""
+    from catalog.services import life_dates, vetoes
+    from videos.services import birthdays as birthday_videos
+
+    if not prefs.birthdays and not prefs.birthdays_deceased:
+        return None
+    own = list(user.__class__.objects.filter(pk=user.pk).values_list("person", flat=True))
+    exclude = {pk for pk in own if pk} | set(vetoes.vetoed_ids(user))
+    found = life_dates.birthdays_on(
+        today, deceased=prefs.birthdays_deceased, pets=prefs.birthdays_pets, exclude=exclude
+    )
+    if not prefs.birthdays:  # only the ones who are gone
+        found = [p for p in found if p.death_date]
+    if not found:
+        return None
+    people = [(p.pk, life_dates.age_on(p, today), bool(p.death_date)) for p in found]
+    url = reverse("home") + "#birthdays"
+    if len(found) == 1:
+        video = birthday_videos.video_for(found[0], today)
+        url = (
+            reverse("video_detail", args=[video.pk])
+            if video
+            else reverse("person_detail", args=[found[0].pk])
+        )
+    return {"people": people, "url": url}
+
+
+def send_birthdays(now=None):
+    """Worker job: the birthday notification of the day, once, after the quiet hours."""
+    if not push.is_enabled():
+        return 0
+    now = now or timezone.now()
+    if in_quiet_hours(now):
+        return 0
+    today = timezone.localdate(now)
+    sent = 0
+    users = (
+        get_user_model()
+        .objects.filter(is_active=True, must_change_password=False)
+        .filter(push_subscriptions__isnull=False)
+        .distinct()
+    )
+    for user in users:
+        prefs = NotificationSettings.for_user(user)
+        if prefs.birthdays_sent_on == today:
+            continue
+        found = birthdays_for(user, prefs, today)
+        prefs.birthdays_sent_on = today
+        prefs.save(update_fields=["birthdays_sent_on"])
+        if found and deliver(user, Digest("birthdays", found)):
+            sent += 1
+    return sent
+
+
+def stories_for(user, since):
+    """Stories ready since `since` told by others: how many, the first photo and who told
+    them when it is a single person (not one `user` vetoed)."""
+    from catalog.models import PhotoStory
+    from catalog.services import stories, vetoes
+
+    found = list(
+        PhotoStory.objects.filter(status=PhotoStory.Status.READY, ready_at__gt=since)
+        .exclude(author=user)
+        .select_related("author", "told_by")
+        .order_by("ready_at", "pk")
+    )
+    if not found:
+        return None
+    vetoed = vetoes.vetoed_ids(user)
+    tellers = {(s.told_by_id and f"p{s.told_by_id}") or f"u{s.author_id}" for s in found}
+    teller = ""
+    if len(tellers) == 1 and found[0].told_by_id not in vetoed:
+        teller = stories.teller_name(found[0])
+    return {"stories": len(found), "photo": found[0].photo_id, "teller": teller}
 
 
 def deliver(user, digest):

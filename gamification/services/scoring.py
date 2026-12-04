@@ -28,6 +28,9 @@ PROPOSAL_POINTS = {
     "location": ("proposal.location", 10),
     "add_face": ("proposal.add_face", 15),
     "remove_face": ("proposal.remove_face", 5),
+    # A person's birth or death date (docs/spec/life-dates.md), like a photo's date.
+    "person_birth": ("proposal.person_date", 10),
+    "person_death": ("proposal.person_date", 10),
 }
 SUGGESTED_IDENTITY = ("proposal.identity_suggested", 10)
 # Removing an accepted event (docs/spec/multiple-events.md); adding or changing one is
@@ -41,6 +44,7 @@ REASONS = {
     "proposal.event": _("Evento aceptado"),
     "proposal.event_remove": _("Evento quitado"),
     "proposal.date": _("Fecha aceptada"),
+    "proposal.person_date": _("Fecha de nacimiento o fallecimiento aceptada"),
     "proposal.location": _("Ubicación aceptada"),
     "proposal.add_face": _("Cara nueva aceptada"),
     "proposal.remove_face": _("Falso positivo aceptado"),
@@ -48,6 +52,8 @@ REASONS = {
     "vote": _("Voto acertado"),
     "tiebreak": _("Desempate"),
     "quiz": _("Aciertos en el quiz"),
+    "story": _("Historia contada"),
+    "then_now": _("Foto de antes y ahora"),
     "quiz_perfect_faces": _("Pleno en «¿Quién es?»"),
     "quiz_perfect_nicknames": _("Pleno en «Apodos»"),
     "quiz_perfect_dates": _("Pleno en «Fechas»"),
@@ -55,6 +61,7 @@ REASONS = {
     "quiz_perfect_locations": _("Pleno en «¿Dónde es?»"),
     "quiz_perfect_hidden": _("Pleno en «¿Quién se esconde?»"),
     "quiz_perfect_emojis": _("Pleno en «Emojis»"),
+    "quiz_perfect_ages": _("Pleno en «Edades»"),
 }
 
 

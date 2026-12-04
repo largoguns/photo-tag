@@ -1,0 +1,27 @@
+{% load catalog_tags i18n %}
+{# Restored version of a photo (docs/spec/restore.md): the suggestion, progress or «Restaurar». #}
+{% with r=restore %}
+<div id="restore-box" class="colorize-box restore-box" hx-target="this" hx-swap="outerHTML">
+  {% if restore_error %}<p class="message message-error" role="alert">{{ restore_error }}</p>{% endif %}
+  {% if r.job %}
+  <div class="colorize-progress" role="status">
+    <div class="colorize-progress-text">
+      <span>{% if r.position %}{% blocktranslate with position=r.position %}Restauración en cola (posición {{ position }})…{% endblocktranslate %}{% else %}{% translate "Restaurando la foto…" %}{% endif %}</span>
+      {% if r.can_cancel %}
+      <form method="post" action="{% url 'restore_cancel' r.job.pk %}" hx-post="{% url 'restore_cancel' r.job.pk %}{% if r.params %}?{{ r.params }}{% endif %}">
+        {% csrf_token %}
+        <button type="submit" class="button text">{% translate "Cancelar" %}</button>
+      </form>
+      {% endif %}
+    </div>
+    <div class="scan-progress" aria-hidden="true"></div>
+    <div hidden hx-get="{% url 'restore_box' photo.pk %}?job={{ r.job.pk }}{% if r.params %}&amp;{{ r.params }}{% endif %}" hx-trigger="every 3s"></div>
+  </div>
+  {% elif not r.variant %}
+  {% if r.failed %}<p class="message message-error">{% blocktranslate with error=r.failed %}No se pudo restaurar la foto: {{ error }}{% endblocktranslate %}</p>{% endif %}
+  {% if r.suggestion %}<p class="restore-suggestion muted">{% icon "healing" %}<span>{{ r.suggestion }}</span></p>{% endif %}
+  <button type="button" class="button {% if r.suggestion %}tonal{% else %}text{% endif %} colorize-start" data-open-sheet="restore-sheet" aria-haspopup="dialog">{% icon "wand_stars" %}{% translate "Restaurar" %}</button>
+  {% endif %}
+  {% if r.can_generate %}{% include "catalog/_restore_sheet.html" %}{% endif %}
+</div>
+{% endwith %}

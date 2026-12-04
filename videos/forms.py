@@ -71,6 +71,8 @@ class PersonVideoForm(MusicFields):
     show_event = forms.BooleanField(
         label=_("Mostrar el evento junto al año"), required=False, initial=False
     )
+    # The age instead of the year, when the birth date is known (life-dates.md).
+    show_age = forms.BooleanField(label=_("Mostrar la edad"), required=False, initial=True)
 
     def clean(self):
         data = super().clean()

@@ -66,13 +66,25 @@ def _event_text(photo, event_type_id=None):
     return chosen.description or str(chosen.event_type)
 
 
-def _caption(face, item, show_event, event_type_id=None):
+def _age(face):
+    """«2 años», «hacia 30»: the person's age in the photo, or "" (life-dates.md)."""
+    from catalog.services import life_dates
+
+    when = life_dates.photo_period(face.photo)
+    if face.person is None or when is None:
+        return ""
+    return life_dates.age_text(life_dates.age_range(face.person, when))
+
+
+def _caption(face, item, show_event, event_type_id=None, show_age=False):
     from videos.services.sources.person import decade_label
 
     if item.decade:
         label = decade_label(item.decade)
     else:
         label = item.label or (str(item.year) if item.year else "")
+    if show_age:  # the age instead of the year, when both dates are known
+        label = _age(face) or label
     if show_event:
         event = _event_text(face.photo, event_type_id)
         if event:
@@ -106,10 +118,11 @@ class YearsStyle:
         smooth = bool(ctx.option("smooth_motion", True))
         highlight = bool(ctx.option("highlight_face", True))
         show_event = bool(ctx.option("show_event", False))
+        show_age = bool(ctx.option("show_age", False))
 
         items = selection.items
         by_pk = (
-            Face.objects.select_related("photo")
+            Face.objects.select_related("photo", "person")
             .prefetch_related("photo__events__event_type")
             .in_bulk([item.pk for item in items])
         )
@@ -126,7 +139,7 @@ class YearsStyle:
         zoom_center = (points[:2, 0].mean(), points[:, 1].mean())
         overlays = []
         for item in items:
-            label = _caption(by_pk[item.pk], item, show_event, chapter_type)
+            label = _caption(by_pk[item.pk], item, show_event, chapter_type, show_age)
             overlays.append(text.caption(label, canvas) if label else None)
 
         def finish(frame, overlay):

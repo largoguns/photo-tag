@@ -190,6 +190,7 @@ def create_photo(scan, item, index, name, **extra):
         rotation=item.rotation,
         color_mode=item.color.mode,
         color_metrics=item.color.metrics,
+        needs_restore=color.needs_restore(item.color.mode, item.color.metrics),
         **extra,
     )
     _create_faces(photo, item.faces)

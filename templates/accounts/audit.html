@@ -67,7 +67,7 @@
 <ul class="list">
   {% for vote in page %}{% with proposal=vote.proposal %}
   <li class="list-item">
-    <a class="thumb-link" href="{% url 'photo_detail' proposal.photo_id %}"><img src="{% url 'photo_image' proposal.photo_id 400 %}?v={{ proposal.photo.image_version }}{{ image_key }}" alt="{% blocktranslate with id=proposal.photo_id %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" width="80" height="60"></a>
+    {% include "catalog/_proposal_thumb.html" %}
     <div class="list-main">
       <strong>{% if vote.value > 0 %}👍{% else %}👎{% endif %} {{ proposal.get_kind_display }}</strong>: {{ proposal.label }}
       <div class="meta"><span class="badge proposal-{{ proposal.status }}">{{ proposal.get_status_display }}</span> <span class="muted">{{ vote.created_at|date:"SHORT_DATETIME_FORMAT" }}</span></div>

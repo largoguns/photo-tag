@@ -376,7 +376,7 @@ def video_admin(request):
     """Queue, history, automatic generation and space (11, 8.4, 9.2)."""
     video_settings = VideoSettings.load()
     if request.method == "POST":
-        for field in ("auto_person", "auto_event", "auto_event_type"):
+        for field in ("auto_person", "auto_event", "auto_event_type", "auto_birthday"):
             setattr(video_settings, field, request.POST.get(field) == "on")
         video_settings.save()
         audit.log(
@@ -385,6 +385,7 @@ def video_admin(request):
             person=video_settings.auto_person,
             event=video_settings.auto_event,
             event_type=video_settings.auto_event_type,
+            birthday=video_settings.auto_birthday,
         )
         messages.success(request, _("Ajustes de los vídeos automáticos guardados."))
         return redirect("video_admin")

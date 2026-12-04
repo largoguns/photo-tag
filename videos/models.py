@@ -144,6 +144,8 @@ class VideoSettings(models.Model):
     auto_person = models.BooleanField(_("vídeos automáticos de personas"), default=True)
     auto_event = models.BooleanField(_("vídeos automáticos de eventos"), default=True)
     auto_event_type = models.BooleanField(_("vídeos automáticos de temáticas"), default=True)
+    # Birthday videos, made the night before (docs/spec/life-dates.md).
+    auto_birthday = models.BooleanField(_("vídeos de cumpleaños"), default=True)
     # When the nightly task last marked outdated videos (once per night).
     freshness_checked_at = models.DateTimeField(null=True, blank=True)
     # When PhotoTag last changed its Navidrome playlists (music-tags.md). Part of the cache

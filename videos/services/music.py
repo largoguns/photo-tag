@@ -241,7 +241,7 @@ def choices_for(found, event_type=None):
     return groups
 
 
-def automatic_song(found, event_type, natural_seconds, avoid_id=None, rng=random):
+def automatic_song(found, event_type, natural_seconds, avoid_id=None, rng=random, tags=None):
     """A song for a video of about `natural_seconds`, or None if there is no music.
 
     Songs with all the tags of the video (its event type's, or a person's), else with the
@@ -249,7 +249,8 @@ def automatic_song(found, event_type, natural_seconds, avoid_id=None, rng=random
     with songs). Among the closest in length, at random, avoiding the song used last for
     the same source.
     """
-    pool = found.tagged(video_tags(event_type), own_names(event_type)) or found.general
+    wanted = [normalize(tag) for tag in tags] if tags else video_tags(event_type)
+    pool = found.tagged(wanted, own_names(event_type)) or found.general
     if not pool and not any(found.by_tag.values()):
         pool = found.shareable
     if not pool:

@@ -171,6 +171,11 @@
         item.appendChild(link);
         thumbs.appendChild(item);
       });
+      const then = detail.querySelector("[data-map-now]");
+      if (then) {
+        then.hidden = !place.now;
+        if (place.now) { then.href = place.now.url; then.querySelector("img").src = place.now.thumb; }
+      }
       const gallery = detail.querySelector("[data-map-gallery]");
       gallery.href = place.gallery;
       detail.querySelector("[data-map-count]").textContent = `(${countLabel(element, place.count)})`;
@@ -186,9 +191,12 @@
       window.setTimeout(() => map.invalidateSize(), 0);
     }
 
+    const markers = [];
     places.forEach((place) => {
       const thumb = place.photos.length ? place.photos[0].thumb : "";
-      const html = `<span class="map-marker">${thumb ? `<img src="${thumb}" alt="">` : ""}<span class="map-count">${place.count}</span></span>`;
+      // «Antes y ahora» (then-and-now.md): a special mark on the places that have one.
+      const now = place.now ? '<span class="map-now-mark" aria-hidden="true">⇄</span>' : "";
+      const html = `<span class="map-marker${place.now ? " has-now" : ""}">${thumb ? `<img src="${thumb}" alt="">` : ""}<span class="map-count">${place.count}</span>${now}</span>`;
       const marker = L.marker([place.lat, place.lng], {
         icon: L.divIcon({ html, className: "map-marker-icon", iconSize: [56, 56], iconAnchor: [28, 28] }),
         title: `${place.name} · ${countLabel(element, place.count)}`,
@@ -196,8 +204,18 @@
         photoCount: place.count,
       });
       marker.on("click", () => showDetail(place));
+      marker.hasNow = !!place.now;
+      markers.push(marker);
       cluster.addLayer(marker);
     });
+    // The «Antes y ahora» layer: only the places that have one.
+    const nowLayer = document.querySelector("[data-map-now-layer]");
+    if (nowLayer) {
+      nowLayer.addEventListener("change", () => {
+        cluster.clearLayers();
+        markers.filter((m) => !nowLayer.checked || m.hasNow).forEach((m) => cluster.addLayer(m));
+      });
+    }
     map.addLayer(cluster);
     if (places.length === 1) map.setView([places[0].lat, places[0].lng], 15);
     else if (places.length) map.fitBounds(cluster.getBounds(), { padding: [40, 40], maxZoom: 15 });

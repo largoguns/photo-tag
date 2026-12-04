@@ -12,6 +12,7 @@
 <div class="page-header map-header">
   <h1>{% translate "Mapa" %}</h1>
   {% if places %}<p class="muted">{% blocktranslate count counter=places|length %}{{ counter }} lugar{% plural %}{{ counter }} lugares{% endblocktranslate %}</p>{% endif %}
+  {% if then_now_places %}<label class="chip map-now-toggle"><input type="checkbox" data-map-now-layer>{% icon "compare" %}<span>{% translate "Antes y ahora" %}</span></label>{% endif %}
 </div>
 {% if places %}
 <div class="map-layout">
@@ -25,6 +26,7 @@
       <button type="button" class="button text icon-only" data-map-close aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button>
     </div>
     <ul class="map-thumbs" data-map-thumbs></ul>
+    <a class="map-now" data-map-now hidden href="#"><img alt="" loading="lazy"><span>{% icon "compare" %}{% translate "Ver antes y ahora" %}</span></a>
     <a class="button primary" data-map-gallery href="#">{% translate "Ver en la galería" %} <span data-map-count></span></a>
   </aside>
 </div>

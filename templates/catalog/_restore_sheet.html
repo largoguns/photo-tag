@@ -1,0 +1,24 @@
+{% load catalog_tags i18n %}
+{# «Automático» or «Ajustar», with a preview in the comparator (docs/spec/restore.md). #}
+{# app.js [data-restore-form]: opening the sheet or changing an option asks for a preview. #}
+<dialog class="sheet restore-sheet" id="restore-sheet" aria-labelledby="restore-sheet-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="restore-sheet-title">{% if r.variant %}{% translate "Volver a restaurar" %}{% else %}{% translate "Restaurar la foto" %}{% endif %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <form class="sheet-body sheet-form stack restore-form" method="post" data-restore-form
+        action="{% url 'restore_box' photo.pk %}{% if r.params %}?{{ r.params }}{% endif %}"
+        hx-post="{% url 'restore_box' photo.pk %}{% if r.params %}?{{ r.params }}{% endif %}"
+        data-preview-url="{% url 'restore_preview' photo.pk %}">
+    {% csrf_token %}
+    <p class="muted">{% translate "Limpia el polvo y los arañazos y corrige los colores desvaídos, sin inventar nada. La foto original no cambia." %}</p>
+    <div class="restore-preview" data-restore-preview aria-live="polite">
+      <p class="restore-preview-wait muted">{% translate "Preparando la vista previa…" %}</p>
+    </div>
+    {% include "catalog/_restore_options.html" %}
+    <div class="actions">
+      <button type="submit" class="button primary">{% icon "wand_stars" %}{% translate "Guardar versión restaurada" %}</button>
+    </div>
+  </form>
+</dialog>

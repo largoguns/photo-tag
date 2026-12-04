@@ -21,9 +21,23 @@ logger = logging.getLogger("scanner")
 
 
 def _queue_photo_files(photo):
+    from catalog.models import PhotoStory
+    from catalog.services import story_storage
+
     tasks = [FileCleanup(kind=FileCleanup.Kind.PHOTO, name=photo.file_name)]
     if photo.export_path:
         tasks.append(FileCleanup(kind=FileCleanup.Kind.EXPORT, name=photo.export_path))
+    # Its voice stories go with it (docs/spec/voice-stories.md).
+    for key, incoming in PhotoStory.objects.filter(photo=photo).values_list(
+        "audio_key", "incoming_name"
+    ):
+        if key:
+            tasks.append(FileCleanup(kind=FileCleanup.Kind.STORY, name=key))
+        story_storage.delete_incoming(incoming)
+    # And its photos of today (docs/spec/then-and-now.md).
+    from catalog.services import then_now
+
+    tasks += then_now.queue_photo_files(photo)
     FileCleanup.objects.bulk_create(tasks)
 
 
@@ -112,6 +126,14 @@ def _run(task):
         from videos.services import storage
 
         storage.delete(task.name)
+    elif task.kind == FileCleanup.Kind.STORY:
+        from catalog.services import story_storage
+
+        story_storage.delete(task.name)
+    elif task.kind == FileCleanup.Kind.NOW:
+        from catalog.services import then_now
+
+        then_now.delete_files(task.name)
 
 
 def run_cleanups(limit=50):

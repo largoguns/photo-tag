@@ -1,0 +1,67 @@
+{% load i18n catalog_tags %}
+{# Tell the story of a photo (docs/spec/voice-stories.md): record (MediaRecorder), listen #}
+{# and decide; or write it, or upload an audio. app.js drives it; without JavaScript the #}
+{# form still sends a written story or an uploaded file. #}
+<dialog class="sheet story-sheet" id="story-sheet" aria-labelledby="story-sheet-title" data-story-sheet
+        data-max-seconds="{{ story_max_seconds }}"
+        data-discard="{% translate '¿Descartar la grabación sin guardarla?' %}" data-discard-ok="{% translate 'Descartar' %}"
+        data-error="{% translate 'No se ha podido guardar la historia. Inténtalo de nuevo.' %}">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <template id="story-chip-close">{% icon "close" %}</template>
+  <div class="sheet-header">
+    <h2 id="story-sheet-title">{% translate "Contar su historia" %}</h2>
+    <button type="button" class="button text icon-only" data-story-close aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button>
+  </div>
+  <form class="sheet-body sheet-form stack story-form" method="post" action="{% url 'story_create' photo.pk %}" enctype="multipart/form-data" data-story-form>
+    {% csrf_token %}
+    <div class="segmented story-modes" role="radiogroup" aria-label="{% translate 'Cómo contarla' %}">
+      <label><input type="radio" name="mode" value="record" checked data-story-mode><span><span>{% icon "mic" %}{% translate "Grabar" %}</span></span></label>
+      <label><input type="radio" name="mode" value="write" data-story-mode><span><span>{% icon "edit_note" %}{% translate "Escribir" %}</span></span></label>
+    </div>
+
+    <div class="story-recorder stack" data-story-for="record">
+      <div class="story-state stack" data-story-state="idle">
+        <button type="button" class="story-record" data-story-record>{% icon "mic-fill" %}<span>{% translate "Grabar" %}</span></button>
+        <p class="muted story-hint">{% blocktranslate with minutes=story_max_seconds|mmss %}Pulsa y cuenta qué pasó ese día (hasta {{ minutes }}).{% endblocktranslate %}</p>
+      </div>
+      <div class="story-state stack" data-story-state="recording" hidden>
+        <p class="story-clock" data-story-clock>0:00</p>
+        <div class="story-level" aria-hidden="true"><span data-story-level></span></div>
+        <p class="message message-warning" data-story-last-minute role="status" hidden>{% translate "Queda un minuto de grabación." %}</p>
+        <button type="button" class="story-record recording" data-story-stop>{% icon "stop-fill" %}<span>{% translate "Parar" %}</span></button>
+      </div>
+      <div class="story-state stack" data-story-state="recorded" hidden>
+        <audio controls data-story-preview></audio>
+        <button type="button" class="button" data-story-again>{% icon "replay" %}{% translate "Volver a grabar" %}</button>
+      </div>
+      <p class="message message-warning" data-story-unsupported hidden>{% translate "No se puede grabar aquí: el navegador no lo admite o no hay permiso para el micrófono. Puedes escribir la historia o subir un audio grabado con otra app." %}</p>
+      <label class="button text story-upload">{% icon "upload" %}<span>{% translate "Subir un audio" %}</span><input type="file" name="audio" accept="audio/*" class="visually-hidden" data-story-file></label>
+    </div>
+
+    <div class="field">
+      <label for="story-text" data-story-text-label data-label-record="{% translate 'De qué va (opcional)' %}" data-label-write="{% translate 'La historia' %}">{% translate "De qué va (opcional)" %}</label>
+      <textarea id="story-text" name="text" rows="2" maxlength="500" data-story-text data-max-record="500" data-max-write="5000"></textarea>
+    </div>
+
+    <fieldset class="plain-fieldset stack">
+      <legend>{% translate "¿Quién la cuenta?" %}</legend>
+      <div class="segmented" role="radiogroup">
+        <label><input type="radio" name="teller" value="me" checked data-story-teller><span><span>{% translate "Yo" %}</span></span></label>
+        <label><input type="radio" name="teller" value="person" data-story-teller><span><span>{% translate "Otra persona" %}</span></span></label>
+      </div>
+      <div class="combobox" data-story-teller-field hidden>
+        <input type="text" id="story-told-by" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="story-told-by-list"
+               data-person-combobox data-person-field="told_by" data-person-existing aria-label="{% translate 'Quién la cuenta' %}" placeholder="{% translate 'Nombre de quien la cuenta' %}">
+        <ul class="combobox-list" id="story-told-by-list" role="listbox" hidden></ul>
+      </div>
+    </fieldset>
+
+    {% include "catalog/_story_persons_field.html" with persons=story_persons id="new" %}
+
+    <p class="message message-error" data-story-error role="alert" hidden></p>
+    <div class="actions story-sheet-actions">
+      <button type="button" class="button text" data-story-close>{% translate "Cancelar" %}</button>
+      <button type="submit" class="button primary" data-story-save>{% icon "check" %}{% translate "Guardar" %}</button>
+    </div>
+  </form>
+</dialog>

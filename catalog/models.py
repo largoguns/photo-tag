@@ -169,6 +169,8 @@ class Photo(models.Model):
     )
     color_metrics = models.JSONField(null=True, blank=True, editable=False)
     color_mode_manual = models.BooleanField(_("modo de color corregido a mano"), default=False)
+    # Faded, with a cast or many specks (docs/spec/restore.md, «Detección automática»).
+    needs_restore = models.BooleanField(_("para restaurar"), default=False, db_index=True)
 
     # Accepted cataloging values (set only by the voting service). The events are in
     # PhotoEvent (`photo.events`): a photo may have several (docs/spec/multiple-events.md).
@@ -257,6 +259,129 @@ class PhotoAddition(models.Model):
         return f"{self.scan} +{self.pk}"
 
 
+class PhotoStory(models.Model):
+    """The story of a photo told by voice (or written) by someone of the family
+    (docs/spec/voice-stories.md). Not voted: it is the testimony of whoever tells it."""
+
+    class Status(models.TextChoices):
+        PROCESSING = "processing", _("Procesando")
+        READY = "ready", _("Lista")
+        FAILED = "failed", _("Con error")
+
+    photo = models.ForeignKey(Photo, on_delete=models.CASCADE, related_name="stories")
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="photo_stories",
+    )
+    # Someone of the catalogue who tells it, recorded by the author (a grandmother).
+    told_by = models.ForeignKey(
+        "Person", null=True, blank=True, on_delete=models.SET_NULL, related_name="told_stories"
+    )
+    audio_key = models.CharField(max_length=200, blank=True)  # stories/<uuid>.m4a
+    # The file received, waiting in STORIES_INCOMING_DIR for the worker (kept on failure,
+    # so it can be retried).
+    incoming_name = models.CharField(max_length=200, blank=True)
+    duration_seconds = models.FloatField(null=True, blank=True)
+    text = models.TextField(blank=True)
+    persons = models.ManyToManyField("Person", blank=True, related_name="mentioned_in_stories")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PROCESSING)
+    error = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    ready_at = models.DateTimeField(null=True, blank=True, db_index=True)  # for the digests
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return f"{self.photo} · {self.pk}"
+
+    @property
+    def has_audio(self):
+        return bool(self.audio_key or self.incoming_name)
+
+
+class LifePrecision(models.TextChoices):
+    """Precision of a person's birth or death date (docs/spec/life-dates.md)."""
+
+    DAY = "day", _("Día")
+    MONTH = "month", _("Mes")
+    YEAR = "year", _("Año")
+    DECADE = "decade", _("Década")
+
+
+class NowPhoto(models.Model):
+    """A photo taken today from the same spot as an old one, aligned with it to compare
+    them (docs/spec/then-and-now.md). Belongs to the old photo: not catalogued."""
+
+    class Alignment(models.TextChoices):
+        AUTO = "auto", _("Automática")
+        MANUAL = "manual", _("A mano")
+        NONE = "none", _("Sin alinear")
+
+    class Status(models.TextChoices):
+        PROCESSING = "processing", _("Procesando")
+        READY = "ready", _("Lista")
+        FAILED = "failed", _("Con error")
+
+    photo = models.ForeignKey(Photo, on_delete=models.CASCADE, related_name="now_photos")
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    taken_at = models.DateField(null=True, blank=True)  # EXIF date, else the upload's
+    incoming_name = models.CharField(max_length=200, blank=True)  # waiting for the worker
+    original_key = models.CharField(max_length=200, blank=True)  # now/<uuid>.jpg (no EXIF)
+    aligned_key = models.CharField(max_length=200, blank=True)  # same size as the old photo
+    share_key = models.CharField(max_length=200, blank=True)  # both side by side, labelled
+    video_key = models.CharField(max_length=200, blank=True)  # 6–8 s wipe and fade
+    homography = models.JSONField(null=True, blank=True)  # now photo → old photo (3×3)
+    alignment = models.CharField(max_length=8, choices=Alignment.choices, blank=True)
+    # 4 + 4 points marked by hand (old photo, now photo), waiting to be applied.
+    manual_points = models.JSONField(null=True, blank=True)
+    latitude = models.FloatField(null=True, blank=True)  # from the EXIF; never kept in files
+    longitude = models.FloatField(null=True, blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PROCESSING)
+    error = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-taken_at", "-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.photo} · {self.pk}"
+
+
+class LifeDateReview(models.Model):
+    """A photo whose date does not fit who is in it, marked as reviewed by an
+    administrator (docs/spec/life-dates.md, «Fechas incoherentes»)."""
+
+    photo = models.OneToOneField(Photo, on_delete=models.CASCADE, related_name="life_review")
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return str(self.photo)
+
+
+class FaceAge(models.Model):
+    """Apparent age of a face, estimated once by the optional age model (life-dates.md)."""
+
+    face = models.OneToOneField("Face", on_delete=models.CASCADE, related_name="apparent_age")
+    low = models.PositiveSmallIntegerField()
+    high = models.PositiveSmallIntegerField()
+    confidence = models.FloatField()
+    model_version = models.CharField(max_length=40)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.face_id}: {self.low}-{self.high}"
+
+
 class PersonQuerySet(models.QuerySet):
     def active(self):
         return self.filter(merged_into__isnull=True)
@@ -294,6 +419,12 @@ class Person(models.Model):
     avatar_face = models.ForeignKey(
         "Face", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
+    # Life dates (docs/spec/life-dates.md), accepted by vote: the start of the period
+    # (1 January of a year, of a decade…) and its precision.
+    birth_date = models.DateField(_("nacimiento"), null=True, blank=True)
+    birth_precision = models.CharField(max_length=10, choices=LifePrecision.choices, blank=True)
+    death_date = models.DateField(_("fallecimiento"), null=True, blank=True)
+    death_precision = models.CharField(max_length=10, choices=LifePrecision.choices, blank=True)
 
     objects = PersonQuerySet.as_manager()
 
@@ -598,6 +729,9 @@ class Proposal(models.Model):
         LOCATION = "location", _("Ubicación")
         ADD_FACE = "add_face", _("Nueva cara")
         REMOVE_FACE = "remove_face", _("Falso positivo")
+        # About a person, not a photo (docs/spec/life-dates.md): `person` is who, no photo.
+        PERSON_BIRTH = "person_birth", _("Fecha de nacimiento")
+        PERSON_DEATH = "person_death", _("Fecha de fallecimiento")
 
     class Status(models.TextChoices):
         OPEN = "open", _("Abierta")
@@ -610,7 +744,10 @@ class Proposal(models.Model):
         REPLACE = "replace", _("Cambiar")
         REMOVE = "remove", _("Quitar")
 
-    photo = models.ForeignKey(Photo, on_delete=models.CASCADE, related_name="proposals")
+    # Empty only in proposals about a person (their birth or death date).
+    photo = models.ForeignKey(
+        Photo, null=True, blank=True, on_delete=models.CASCADE, related_name="proposals"
+    )
     face = models.ForeignKey(
         Face, null=True, blank=True, on_delete=models.CASCADE, related_name="proposals"
     )
@@ -661,6 +798,11 @@ class Proposal(models.Model):
         return self.status == self.Status.OPEN
 
     @property
+    def about_person(self):
+        """A person's birth or death date: there is no photo."""
+        return self.kind in (self.Kind.PERSON_BIRTH, self.Kind.PERSON_DEATH)
+
+    @property
     def in_review(self):
         """A new event type or location: an administrator decides it, not the votes."""
         if self.kind == self.Kind.EVENT and self.event_type_id:
@@ -688,6 +830,10 @@ class Proposal(models.Model):
             return event
         if self.kind == self.Kind.DATE:
             return date_label(self.value)
+        if self.kind in (self.Kind.PERSON_BIRTH, self.Kind.PERSON_DEATH):
+            from catalog.services import life_dates
+
+            return life_dates.value_label(self.value)
         if self.kind == self.Kind.LOCATION:
             return self.location.name if self.location else self.value.get("location_name", "?")
         if self.kind == self.Kind.ADD_FACE:
@@ -814,6 +960,8 @@ class FileCleanup(models.Model):
         PREVIEW = "preview", "preview"  # scan preview, by sha256
         ORIGINAL = "original", "original"  # scans/processed/<name> → scans/deleted/
         VIDEO = "video", "video"  # memory video or thumbnail, by storage key
+        STORY = "story", "story"  # audio of a voice story, by storage key
+        NOW = "now", "now"  # file of a «then and now» photo (and its thumbnails), by key
 
     kind = models.CharField(max_length=10, choices=Kind.choices)
     name = models.CharField(max_length=500)
@@ -840,6 +988,7 @@ class PhotoVariant(models.Model):
 
     class Kind(models.TextChoices):
         COLORIZED = "colorized", _("Coloreada")
+        RESTORED = "restored", _("Restaurada")  # docs/spec/restore.md
 
     photo = models.ForeignKey(Photo, on_delete=models.CASCADE, related_name="variants")
     kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.COLORIZED)
@@ -868,6 +1017,25 @@ class PhotoVariant(models.Model):
         return f"{self.photo_id}:{self.kind}:{self.engine}"
 
 
+class ColorizeEngineBenchmark(models.Model):
+    """How long a colorize engine takes and how much memory it uses on this machine
+    (docs/spec/colorize-engines.md, «Control de recursos»): one row per measurement; the
+    latest of the engine's current model version decides whether it is offered."""
+
+    engine = models.CharField(max_length=40, db_index=True)
+    model_version = models.CharField(max_length=80)
+    seconds = models.FloatField(null=True, blank=True)
+    memory_mb = models.FloatField(null=True, blank=True)
+    error = models.TextField(blank=True)
+    measured_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-measured_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.engine} {self.seconds} s {self.memory_mb} MB"
+
+
 class ColorizeBatch(models.Model):
     """The monochrome photos of an event or a selection, colorized a few at a time.
 
@@ -888,6 +1056,8 @@ class ColorizeBatch(models.Model):
         related_name="colorize_batches",
     )
     label = models.CharField(max_length=255)
+    # «colorize» or «restore» (docs/spec/restore.md, «En lote»).
+    operation = models.CharField(max_length=16, default="colorize")
     engine = models.CharField(_("motor"), max_length=30)
     options = models.JSONField(default=dict, blank=True)
     pending = models.JSONField(default=list, blank=True)  # photo ids still to queue, in order
@@ -914,9 +1084,18 @@ class ColorizeJob(models.Model):
         FAILED = "failed", _("Error")
         CANCELLED = "cancelled", _("Cancelada")
 
+    class Operation(models.TextChoices):
+        COLORIZE = "colorize", _("Colorear")
+        # Restoring (docs/spec/restore.md): the same queue rules, its own turn.
+        RESTORE = "restore", _("Restaurar")
+        RESTORE_PREVIEW = "restore_preview", _("Vista previa de la restauración")
+
     ACTIVE_STATUSES = (Status.QUEUED, Status.RUNNING)
 
     photo = models.ForeignKey(Photo, on_delete=models.CASCADE, related_name="colorize_jobs")
+    operation = models.CharField(
+        max_length=16, choices=Operation.choices, default=Operation.COLORIZE, db_index=True
+    )
     engine = models.CharField(_("motor"), max_length=30)
     options = models.JSONField(default=dict, blank=True)
     requested_by = models.ForeignKey(

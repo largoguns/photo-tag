@@ -1,3 +1,4 @@
+import datetime
 from io import BytesIO
 from urllib.parse import urlencode
 
@@ -16,6 +17,7 @@ from django.http import (
 )
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import formats
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
@@ -29,6 +31,8 @@ from catalog import presenters
 from catalog.models import (
     EventType,
     Face,
+    LifePrecision,
+    NowPhoto,
     Person,
     Photo,
     PhotoEvent,
@@ -41,11 +45,14 @@ from catalog.services import (
     avatars,
     batch_tagging,
     event_people,
+    life_dates,
     person_details,
     photo_suggestions,
     questions,
     sharing,
     similarity,
+    stories,
+    then_now,
     vetoes,
     voting,
 )
@@ -86,12 +93,31 @@ def home(request):
             "pending": pending.order_by("created_at")[:10],
             "progress": progress,
             "new_videos": listing.new_videos(request.user),
+            "recent_stories": stories.recent(request.user),
+            # The newest «antes y ahora» (docs/spec/then-and-now.md).
+            "latest_now": NowPhoto.objects.filter(
+                status=NowPhoto.Status.READY, photo__discarded=False
+            )
+            .select_related("photo")
+            .order_by("-created_at")
+            .first(),
+            "birthdays": presenters.birthdays(request.user),
         },
     )
 
 
 # Gallery filters besides the people: any of them shows «Borrar filtros».
-FILTER_PARAMS = ("status", "event", "location", "decade", "color", "mine")
+FILTER_PARAMS = (
+    "status",
+    "event",
+    "location",
+    "decade",
+    "color",
+    "mine",
+    "stories",
+    "maybe_decade",
+    "then_now",
+)
 
 
 def gallery(request):
@@ -171,6 +197,12 @@ def gallery(request):
             "share_max": settings.SHARE_MAX_PHOTOS,
             "batch_max": settings.BATCH_MAX_PHOTOS,
             "has_filters": bool(chosen) or any(params.get(k) for k in FILTER_PARAMS),
+            # Undated photos that fit the chosen decade by who is in them (life-dates.md).
+            "maybe_in_decade": (
+                len(life_dates.possible_in_decade(int(params["decade"])))
+                if params.get("decade", "").isdigit()
+                else 0
+            ),
         },
     )
 
@@ -249,6 +281,17 @@ def person_detail(request, pk):
             "can_veto": not (person.user_id and person.user_id == request.user.pk),
             # Birthdays, weddings… of this person (docs/spec/events.md).
             "person_events": event_people.events_of(person),
+            # Birth and death dates (docs/spec/life-dates.md).
+            "life_label": life_dates.life_label(person),
+            "age_label": life_dates.current_age_label(person),
+            "life_proposals": life_dates.open_proposals(person, request.user),
+            "life_precisions": LifePrecision.choices,
+            "months": [
+                (number, formats.date_format(datetime.date(2000, number, 1), "F"))
+                for number in range(1, 13)
+            ],
+            # Voice stories that mention them or that they tell (voice-stories.md).
+            "person_stories": stories.about_person(person, request.user),
             **presenters.person_sheet_context(person, request.user),
         },
     )
@@ -377,28 +420,55 @@ def _render_photo(request, photo, status=200):
         and not request.htmx_partial
         and not request.GET.get("edit")
     )
-    if not request.htmx_partial and not context["view_mode"]:  # the editor's name fields
+    if not request.htmx_partial:  # name fields (editor, voice stories)
         context["people_json"] = presenters.people_json(user=request.user)
         context["locations_json"] = [
             {"name": name} for name in voting.locations().values_list("name", flat=True)
         ]
     context["date_precisions"] = Photo.DatePrecision.choices
+    # Voice stories (docs/spec/voice-stories.md).
+    context["stories"] = stories.for_photo(photo, request.user)
+    context["ready_stories"] = sum(1 for s in context["stories"] if s.status == "ready")
+    context["story_persons"] = stories.default_persons(photo, request.user)
+    context["story_max_seconds"] = settings.STORY_MAX_SECONDS
+    # Then and now (docs/spec/then-and-now.md).
+    context["now_photos"] = then_now.ready_for(photo)
     # Colour version (docs/spec/colorize.md 4.1): only on request (?v=color) and only to
     # look at it; actions (POST) always answer with the original, where cataloging is.
     # The page holds both images and app.js fades between them; when editing, the rest of
     # the page follows with an HTMX GET that keeps the images (hx-preserve).
+    # The restored version (docs/spec/restore.md) works the same way (?v=restored).
+    wanted = request.GET.get("v") if request.method == "GET" else None
     colorize = presenters.colorize_context(
         photo,
         request.user,
-        color_view=request.method == "GET" and request.GET.get("v") == "color",
+        color_view=wanted == "color",
         in_view=context["view_mode"],
+        engine=request.GET.get("engine") if request.method == "GET" else None,
+    )
+    restore = presenters.restore_context(
+        photo, request.user, restored_view=wanted == "restored", in_view=context["view_mode"]
     )
     context["colorize"] = colorize
+    context["restore"] = restore
+    context["versions"] = presenters.versions(photo, colorize, restore)
     context["color_view"] = colorize["color_view"]
+    context["restored_view"] = restore["restored_view"]
+    context["variant_view"] = context["versions"]["shown"] != "original"
     context["stage"] = presenters.stage_urls(photo, request.user)
     context["color_stage"] = (
         presenters.stage_urls(photo, request.user, colorize["variant"])
         if colorize["variant"]
+        else None
+    )
+    # Every style's colour version, to fade between them (colorize-engines.md).
+    context["color_stages"] = [
+        (variant, presenters.stage_urls(photo, request.user, variant))
+        for variant in colorize["variants"]
+    ]
+    context["restored_stage"] = (
+        presenters.stage_urls(photo, request.user, restore["variant"])
+        if restore["variant"]
         else None
     )
     if request.user.is_catalog_admin:
@@ -581,6 +651,13 @@ def propose_date(request, pk):
                 raise ValidationError(_("Indica la fecha completa."))
             value.update(year=parts[0], month=parts[1], day=parts[2])
         voting.create_proposal(request.user, photo, Proposal.Kind.DATE, value=value)
+        # Out of what who is in it allows: a warning, never a block (life-dates.md).
+        normalized = voting.normalize_date(
+            precision, value["year"], value.get("month"), value.get("day")
+        )
+        warning = life_dates.out_of_range_warning(photo, normalized)
+        if warning:
+            messages.warning(request, warning)
 
     return _run(request, photo, action)
 
@@ -986,11 +1063,23 @@ def scan_preview(request, pk):
     return response
 
 
+def _run_about_person(request, proposal, action):
+    """Votes and decisions on a person's dates go back to their page (life-dates.md)."""
+    try:
+        action()
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    return redirect(f"{reverse('person_detail', args=[proposal.person_id])}#life-dates")
+
+
 @require_POST
 def vote(request, pk):
     proposal = get_object_or_404(Proposal, pk=pk)
     value = Vote.UP if request.POST.get("value") == "up" else Vote.DOWN
-    return _run(request, proposal.photo, lambda: voting.cast_vote(request.user, proposal, value))
+    action = lambda: voting.cast_vote(request.user, proposal, value)  # noqa: E731
+    if proposal.about_person:
+        return _run_about_person(request, proposal, action)
+    return _run(request, proposal.photo, action)
 
 
 @admin_required
@@ -998,9 +1087,37 @@ def vote(request, pk):
 def decide(request, pk):
     proposal = get_object_or_404(Proposal, pk=pk)
     accept = request.POST.get("decision") == "accept"
-    return _run(
-        request, proposal.photo, lambda: voting.admin_decide(request.user, proposal, accept)
-    )
+    action = lambda: voting.admin_decide(request.user, proposal, accept)  # noqa: E731
+    if proposal.about_person:
+        return _run_about_person(request, proposal, action)
+    return _run(request, proposal.photo, action)
+
+
+@require_POST
+def propose_life_date(request, pk):
+    """Propose a person's birth or death date (docs/spec/life-dates.md)."""
+    person = get_object_or_404(Person.objects.active(), pk=pk)
+    if vetoes.person_hidden(request.user, person):
+        raise Http404
+    which = request.POST.get("which")
+    if which not in life_dates.KINDS:
+        return HttpResponseBadRequest()
+    try:
+        _proposal, warnings = life_dates.propose(
+            request.user,
+            person,
+            which,
+            request.POST.get("precision"),
+            request.POST.get("year"),
+            request.POST.get("month"),
+            request.POST.get("day"),
+        )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    else:
+        for warning in warnings:
+            messages.warning(request, warning)
+    return redirect(f"{reverse('person_detail', args=[person.pk])}#life-dates")
 
 
 # ---------------------------------------------------------------------------

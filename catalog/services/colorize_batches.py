@@ -48,11 +48,11 @@ def photos_of_event(event_type, description):
     return event_source.in_order(found.photos + found.duplicates)
 
 
-def create(user, photos, label, engine=None, saturation=1.0):
+def create(user, photos, label, engine=None, saturation=1.0, retouch=None):
     """A new batch with the candidates among `photos`. ColorizeError if there are none."""
     if not user.is_catalog_admin:
         raise PermissionDenied
-    engine, saturation = colorize_jobs.validated(engine, saturation)
+    engine, saturation = colorize_jobs.validated(engine, saturation, user)
     chosen = candidates(photos, engine)
     if not chosen:
         raise ColorizeError(_("No hay fotos en blanco y negro o monocromas sin versión en color."))
@@ -60,7 +60,7 @@ def create(user, photos, label, engine=None, saturation=1.0):
         created_by=user,
         label=label[:255],
         engine=engine,
-        options={"saturation": saturation},
+        options={"saturation": saturation, **(retouch or colorize_jobs.retouch_options())},
         pending=[photo.pk for photo in chosen],
         total=len(chosen),
     )
@@ -93,10 +93,17 @@ def _feed_one(batch_id):
         pending = list(batch.pending)
         queued = 0
         if user is not None and user.is_active:
+            operation = (
+                ColorizeJob.Operation.RESTORE
+                if batch.operation == "restore"
+                else ColorizeJob.Operation.COLORIZE
+            )
             room = (
                 MAX_ACTIVE_PER_USER
                 - ColorizeJob.objects.filter(
-                    requested_by=user, status__in=ColorizeJob.ACTIVE_STATUSES
+                    requested_by=user,
+                    operation=operation,
+                    status__in=ColorizeJob.ACTIVE_STATUSES,
                 ).count()
             )
             while pending and room > 0:
@@ -124,6 +131,9 @@ def _queue(batch, user, photo):
     """Queue one photo of the batch; False when it has to be skipped."""
     if photo is None or photo.discarded:
         return False
+    if batch.operation == "restore":
+        job = colorize_jobs.enqueue_restore(user, photo, batch.options, batch=batch, audit_it=False)
+        return job.batch_id == batch.pk
     try:
         job = colorize_jobs.enqueue(
             user,
@@ -132,6 +142,9 @@ def _queue(batch, user, photo):
             saturation=batch.options.get("saturation", 1.0),
             batch=batch,
             audit_it=False,
+            retouch=colorize_jobs.retouch_options(
+                batch.options.get("clean", True), batch.options.get("skin", True)
+            ),
         )
     except ColorizeError:  # no longer monochrome, engine gone…
         return False
@@ -173,3 +186,38 @@ def progress(batch):
         "total": batch.total,
         "percent": round(100 * finished / batch.total) if batch.total else 100,
     }
+
+
+def restore_candidates(photos):
+    """Of `photos`, the visible ones without a restored version (docs/spec/restore.md)."""
+    ids = [photo.pk for photo in photos]
+    done = set(
+        PhotoVariant.objects.filter(photo_id__in=ids, kind=PhotoVariant.Kind.RESTORED).values_list(
+            "photo_id", flat=True
+        )
+    )
+    visible = set(Photo.objects.visible().filter(pk__in=ids).values_list("pk", flat=True))
+    return [photo for photo in photos if photo.pk in visible and photo.pk not in done]
+
+
+def create_restore(user, photos, label, options=None):
+    """A batch restoring `photos` (those without a restored version), «Automático» or the
+    options chosen. ColorizeError if there are none."""
+    from scanner.services import restore
+
+    if not user.is_catalog_admin:
+        raise PermissionDenied
+    chosen = restore_candidates(photos)
+    if not chosen:
+        raise ColorizeError(_("Todas esas fotos ya tienen versión restaurada."))
+    batch = ColorizeBatch.objects.create(
+        created_by=user,
+        label=label[:255],
+        operation="restore",
+        engine=colorize_jobs.RESTORE_ENGINE,
+        options=restore.options_from(options or {}),
+        pending=[photo.pk for photo in chosen],
+        total=len(chosen),
+    )
+    audit.log(user, "restore.batch", batch, label=batch.label, count=batch.total)
+    return batch

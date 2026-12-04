@@ -83,7 +83,13 @@ def _music(job, workdir, style, selection):
         return Music(notice=_("Navidrome no respondió: el vídeo se generó sin música."))
     if choice == "auto":
         natural = timing.natural_seconds(style, selection, options)
-        song = music_library.automatic_song(found, job.event_type, natural, _previous_song(job))
+        song = music_library.automatic_song(
+            found,
+            job.event_type,
+            natural,
+            _previous_song(job),
+            tags=options.get("music_tags") or None,  # a birthday's (life-dates.md)
+        )
         if song is None:
             return Music(
                 notice=_("No hay canciones en las playlists: el vídeo se generó sin música.")

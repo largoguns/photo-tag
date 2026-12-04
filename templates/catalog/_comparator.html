@@ -1,0 +1,23 @@
+{% load i18n %}
+{# Two versions of the same frame compared (docs/spec/then-and-now.md, «Ver»; also restore): #}
+{# a slider to uncover one or the other (default), a fade, or side by side. app.js: #}
+{# [data-comparator]. The range covers the whole picture: drag anywhere, ← → with the keyboard. #}
+<div class="comparator" data-comparator data-mode="slider" style="--w: {{ width }}; --h: {{ height }}; --pos: 50%; --fade: .5;">
+  <div class="comparator-stage">
+    <figure class="comparator-side before">
+      <img class="comparator-img" src="{{ before_src }}" alt="{{ before_label }}" width="{{ width }}" height="{{ height }}" draggable="false">
+      <figcaption class="comparator-label">{{ before_label }}</figcaption>
+    </figure>
+    <figure class="comparator-side after">
+      <img class="comparator-img" src="{{ after_src }}" alt="{{ after_label }}" width="{{ width }}" height="{{ height }}" draggable="false">
+      <figcaption class="comparator-label">{{ after_label }}</figcaption>
+    </figure>
+    <div class="comparator-handle" aria-hidden="true"><span></span></div>
+    <input type="range" class="comparator-range" min="0" max="100" step="0.5" value="50" data-comparator-range aria-label="{% translate 'Deslizar entre las dos fotos' %}">
+  </div>
+  <div class="segmented comparator-modes" role="radiogroup" aria-label="{% translate 'Cómo comparar' %}">
+    <label><input type="radio" name="comparator-mode-{{ comparator_id|default:'1' }}" value="slider" checked data-comparator-mode><span><span>{% translate "Deslizador" %}</span></span></label>
+    <label><input type="radio" name="comparator-mode-{{ comparator_id|default:'1' }}" value="fade" data-comparator-mode><span><span>{% translate "Fundido" %}</span></span></label>
+    <label><input type="radio" name="comparator-mode-{{ comparator_id|default:'1' }}" value="side" data-comparator-mode><span><span>{% translate "Lado a lado" %}</span></span></label>
+  </div>
+</div>

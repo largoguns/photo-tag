@@ -1,5 +1,5 @@
 {% load catalog_tags i18n %}
-<div id="photo-workspace" class="photo-layout{% if color_view %} color-mode{% endif %}" hx-target="#photo-workspace" hx-swap="outerHTML">
+<div id="photo-workspace" class="photo-layout{% if variant_view %} color-mode{% endif %}" hx-target="#photo-workspace" hx-swap="outerHTML">
   <section class="photo-stage" aria-label="{% translate 'Foto' %}">
     {% if request.htmx_partial %}{% include "_messages.html" %}{% endif %}
     {% if photo.pending_rotation %}
@@ -13,7 +13,7 @@
     <p class="message" role="status">{% icon "restart_alt" %} {% translate "Reprocesando el escaneo…" %}</p>
     {% endif %}
     {% if photo.pending_rotation or photo.pending_crop or photo.scan.reprocess_requested %}
-    <div hidden hx-get="{% url 'photo_detail' photo.pk %}{% if color_view %}?v=color{% endif %}" hx-trigger="every 3s" hx-target="#photo-workspace" hx-swap="outerHTML"></div>
+    <div hidden hx-get="{% url 'photo_detail' photo.pk %}{% if variant_view %}?v={{ versions.shown }}{% endif %}" hx-trigger="every 3s" hx-target="#photo-workspace" hx-swap="outerHTML"></div>
     {% endif %}
     {% if user.is_catalog_admin and photo.crop_covers and not photo.crop_covers.discarded %}
     <div class="message message-warning crop-covers" role="note">
@@ -31,26 +31,36 @@
       {% url 'photo_detail' photo.duplicate_of_id as original_url %}{% blocktranslate with id=photo.duplicate_of_id %}Posible duplicado de la <a href="{{ original_url }}">foto {{ id }}</a>.{% endblocktranslate %}
     </p>
     {% endif %}
-    {# The original and, on top, its colour version: app.js fades between them (colorize.md 4.1). #}
+    {# The original and, on top, its restored and colour versions: app.js fades between them #}
+    {# (colorize.md 4.1, restore.md). #}
     {# Both keep their element across HTMX swaps (hx-preserve, ids that change with the image). #}
-    <div class="photo-frame{% if photo.pending_rotation %} rotating{% endif %}{% if color_view %} show-color{% endif %}" id="photo-frame" data-color-frame
+    <div class="photo-frame{% if photo.pending_rotation %} rotating{% endif %}{% if color_view %} show-color{% elif restored_view %} show-restored{% endif %}" id="photo-frame" data-color-frame
          style="aspect-ratio: {{ photo.width }} / {{ photo.height }};{% if photo.pending_rotation %} --pending: {% if photo.pending_rotation == 270 %}-90{% else %}{{ photo.pending_rotation }}{% endif %}deg; --fit: {{ photo|rotation_fit }};{% endif %}"
          data-width="{{ photo.width }}" data-height="{{ photo.height }}"
          data-src="{{ stage.1600 }}" data-full-url="{{ stage.full }}"
          {% if color_stage %}data-color-src="{{ color_stage.1600 }}" data-color-full-url="{{ color_stage.full }}"{% endif %}
+         {% if restored_stage %}data-restored-src="{{ restored_stage.1600 }}" data-restored-full-url="{{ restored_stage.full }}"{% endif %}
          title="{% translate 'Toca la foto para verla a pantalla completa' %}"
          {% if prev_photo %}data-prev-url="{{ prev_url }}"{% endif %}
          {% if next_photo %}data-next-url="{{ next_url }}"{% endif %}>
       <img id="photo-image-{{ photo.pk }}-{{ photo.image_version }}" hx-preserve class="photo-original" src="{{ stage.1600 }}"
            srcset="{{ stage.400 }} {{ photo|thumb_width:400 }}w, {{ stage.1600 }} {{ photo|thumb_width:1600 }}w"
            sizes="(min-width: 1024px) 62vw, 100vw"
-           alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if color_view %} aria-hidden="true"{% endif %}>
-      {% if color_stage %}
-      <img id="photo-color-{{ colorize.variant.pk }}" hx-preserve class="photo-color" src="{{ color_stage.1600 }}"
-           srcset="{{ color_stage.400 }} {{ photo|thumb_width:400 }}w, {{ color_stage.1600 }} {{ photo|thumb_width:1600 }}w"
+           alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if variant_view %} aria-hidden="true"{% endif %}>
+      {% if restored_stage %}
+      <img id="photo-restored-{{ restore.variant.pk }}" hx-preserve class="photo-restored" src="{{ restored_stage.1600 }}"
+           srcset="{{ restored_stage.400 }} {{ photo|thumb_width:400 }}w, {{ restored_stage.1600 }} {{ photo|thumb_width:1600 }}w"
            sizes="(min-width: 1024px) 62vw, 100vw" loading="eager" decoding="async"
-           alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}, coloreada automáticamente{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if not color_view %} aria-hidden="true"{% endif %}>
+           alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}, restaurada{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if not restored_view %} aria-hidden="true"{% endif %}>
       {% endif %}
+      {# One image per colour style; the current one is shown (colorize-engines.md). #}
+      {% for variant, vstage in color_stages %}
+      <img id="photo-color-{{ variant.pk }}" hx-preserve class="photo-color" src="{{ vstage.1600 }}"
+           srcset="{{ vstage.400 }} {{ photo|thumb_width:400 }}w, {{ vstage.1600 }} {{ photo|thumb_width:1600 }}w"
+           sizes="(min-width: 1024px) 62vw, 100vw" loading="eager" decoding="async"
+           data-engine="{{ variant.engine }}" data-full-url="{{ vstage.full }}"{% if variant.pk == colorize.variant.pk %} data-current{% endif %}
+           alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}, coloreada automáticamente{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if not color_view or variant.pk != colorize.variant.pk %} aria-hidden="true"{% endif %}>
+      {% endfor %}
       {# In the colour version the boxes fade out with the original (no cataloging there). #}
       {% for face in faces %}
       <button type="button" class="face-box status-{{ face.status }}{% if face.person %} known{% endif %}{% if selected_face == face.pk|stringformat:'s' %} selected{% endif %}"
@@ -63,10 +73,10 @@
       <div class="draw-rect" hidden></div>
     </div>
 
-    <dialog class="viewer{% if color_view %} color{% endif %}" id="photo-viewer" aria-label="{% translate 'Foto a pantalla completa' %}" data-width="{{ photo.width }}" data-height="{{ photo.height }}">
+    <dialog class="viewer{% if variant_view %} color{% endif %}" id="photo-viewer" aria-label="{% translate 'Foto a pantalla completa' %}" data-width="{{ photo.width }}" data-height="{{ photo.height }}">
       <div class="viewer-stage" data-viewer-stage>
         <div class="viewer-content" data-viewer-content>
-          <img src="{% if color_view %}{{ color_stage.1600 }}{% else %}{{ stage.1600 }}{% endif %}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false">
+          <img src="{% if color_view %}{{ color_stage.1600 }}{% elif restored_view %}{{ restored_stage.1600 }}{% else %}{{ stage.1600 }}{% endif %}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false">
           <div class="viewer-faces">
             {% for face in faces %}
             <button type="button" class="viewer-face{% if face.person %} known{% endif %}" data-face="{{ face.pk }}"
@@ -89,10 +99,15 @@
       </div>
     </dialog>
 
-    {% include "catalog/_colorize_box.html" %}
+    {% if versions.count > 1 %}{% include "catalog/_color_switch.html" %}{% endif %}
+    <div class="version-boxes">
+      {% include "catalog/_colorize_box.html" %}
+      {% include "catalog/_restore_box.html" %}
+    </div>
 
-    {% if color_view %}
-    {# Colour version (docs/spec/colorize.md 4.1): to look at it; cataloging is on the original. #}
+    {% if variant_view %}
+    {# Restored or colour version (colorize.md 4.1, restore.md): to look at it; cataloging is #}
+    {# on the original. #}
     <div class="photo-toolbar photo-actions">
       {% if prev_photo %}<a class="button icon-only" href="{{ prev_url }}" rel="prev" aria-label="{% translate 'Foto anterior' %}" title="{% translate 'Foto anterior' %}">{% icon "chevron_left" %}</a>{% else %}<span class="button icon-only disabled" aria-hidden="true">{% icon "chevron_left" %}</span>{% endif %}
       <button type="button" class="button grow" data-action="open-viewer" aria-label="{% translate 'Pantalla completa' %}" title="{% translate 'Pantalla completa' %}">{% icon "fullscreen" %}<span class="label">{% translate "Ampliar" %}</span></button>
@@ -100,7 +115,7 @@
       {% if next_photo %}<a class="button icon-only" href="{{ next_url }}" rel="next" aria-label="{% translate 'Foto siguiente' %}" title="{% translate 'Foto siguiente' %}">{% icon "chevron_right" %}</a>{% else %}<span class="button icon-only disabled" aria-hidden="true">{% icon "chevron_right" %}</span>{% endif %}
     </div>
   </section>
-  {% include "catalog/_colorized_panel.html" %}
+  {% if color_view %}{% include "catalog/_colorized_panel.html" %}{% else %}{% include "catalog/_restored_panel.html" %}{% endif %}
   {% else %}
     <form id="add-face-form" class="draw-form card" method="post" action="{% url 'propose_add_face' photo.pk %}" hx-post="{% url 'propose_add_face' photo.pk %}" hidden>
       {% csrf_token %}
@@ -163,7 +178,7 @@
       </summary>
       <div class="panel-body stack">
         {% if face.person %}
-        <p>{% translate "Persona aceptada:" %} <a href="{% url 'person_detail' face.person.pk %}">{{ face.person }}</a></p>
+        <p>{% translate "Persona aceptada:" %} <a href="{% url 'person_detail' face.person.pk %}">{{ face.person }}</a>{% if face.age_label %} <span class="muted">· {{ face.age_label }}</span>{% endif %}</p>
         {% endif %}
         {% if face.other_proposals %}
         <ul class="proposals">{% for proposal in face.other_proposals %}{% include "catalog/_proposal.html" %}{% endfor %}</ul>
@@ -299,6 +314,19 @@
         {% if photo.date_value %}<p>{% translate "Aceptada:" %} <strong>{{ photo.date_label }}</strong></p>{% endif %}
         {% if date_proposals %}<ul class="proposals">{% for proposal in date_proposals %}{% include "catalog/_proposal.html" with face=None panel="date" %}{% endfor %}</ul>{% endif %}
         {% url 'propose_date' photo.pk as propose_date_url %}
+        {% if life_suggestion %}
+        {# By who is in it (docs/spec/life-dates.md): a tap proposes the year or the decade. #}
+        <div class="life-suggestion">
+          <p>{% icon "cake" %}<span>{{ life_suggestion.text }}</span></p>
+          {% if life_suggestion.value %}
+          <form method="post" action="{{ propose_date_url }}" hx-post="{{ propose_date_url }}">
+            {% csrf_token %}<input type="hidden" name="panel" value="date">
+            <input type="hidden" name="precision" value="{{ life_suggestion.value.precision }}"><input type="hidden" name="year" value="{{ life_suggestion.value.year }}">
+            <button type="submit" class="button small">{% if life_suggestion.value.precision == "decade" %}{% blocktranslate with year=life_suggestion.value.year %}Proponer los años {{ year }}{% endblocktranslate %}{% else %}{% blocktranslate with year=life_suggestion.value.year %}Proponer {{ year }}{% endblocktranslate %}{% endif %}</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endif %}
         {% include "catalog/_field_suggestions.html" with suggestions=date_suggestions field="date" action=propose_date_url %}
         <form method="post" class="stack date-form" action="{% url 'propose_date' photo.pk %}" hx-post="{% url 'propose_date' photo.pk %}">
           {% csrf_token %}<input type="hidden" name="panel" value="date">
@@ -348,6 +376,25 @@
           </div>
           {% if not user.is_catalog_admin %}<span class="helptext">{% translate "Elige uno de la lista si ya existe. Un lugar nuevo lo revisará un administrador." %}</span>{% endif %}
         </form>
+      </div>
+    </details>
+
+    {# Voice stories (docs/spec/voice-stories.md): open when there are some. #}
+    <details class="panel stories-panel" id="stories-panel"{% if stories or open_panel == "stories" %} open{% endif %}>
+      <summary><span class="panel-title">{% icon "mic" %}{% translate "Historias" %}</span>{% if ready_stories %}<span class="badge">{{ ready_stories }}</span>{% endif %}</summary>
+      <div class="panel-body">{% include "catalog/_stories_section.html" %}</div>
+    </details>
+    {% include "catalog/_story_sheet.html" %}
+
+    {# Then and now (docs/spec/then-and-now.md). #}
+    <details class="panel now-panel" id="now-panel"{% if now_photos %} open{% endif %}>
+      <summary><span class="panel-title">{% icon "compare" %}{% translate "Antes y ahora" %}</span>{% if now_photos %}<span class="badge">{{ now_photos|length }}</span>{% endif %}</summary>
+      <div class="panel-body stack">
+        {% if now_photos %}
+        <a class="now-thumb" href="{% url 'now_view' photo.pk %}"><img src="{% url 'now_image' now_photos.0.pk 'share' '400' %}" alt="{% translate 'Antes y ahora' %}" loading="lazy"></a>
+        <a class="button" href="{% url 'now_view' photo.pk %}">{% icon "compare" %}<span>{% translate "Ver antes y ahora" %}</span></a>
+        {% else %}<p class="muted">{% translate "Haz hoy una foto desde el mismo sitio y compáralas con un deslizador." %}</p>{% endif %}
+        <a class="button tonal" href="{% url 'now_new' photo.pk %}">{% icon "photo_camera" %}<span>{% translate "Hacer la foto de hoy" %}</span></a>
       </div>
     </details>
 

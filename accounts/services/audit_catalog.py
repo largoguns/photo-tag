@@ -32,6 +32,13 @@ EVENTS = {
     "proposal.create": ("catalog", _("Propuesta creada")),
     "vote.cast": ("catalog", _("Voto")),
     "question.create": ("catalog", _("Pregunta hecha")),
+    "story.create": ("catalog", _("Historia contada")),
+    "now_photo.create": ("catalog", _("Foto de antes y ahora hecha")),
+    "now_photo.align": ("catalog", _("Foto de antes y ahora alineada a mano")),
+    "now_photo.delete": ("catalog", _("Foto de antes y ahora borrada")),
+    "photo.dates_reviewed": ("catalog", _("Fecha incoherente revisada")),
+    "story.edit": ("catalog", _("Historia editada")),
+    "story.delete": ("catalog", _("Historia borrada")),
     "question.answer": ("catalog", _("Pregunta respondida")),
     "question.resolve": ("catalog", _("Pregunta resuelta")),
     "question.reopen": ("catalog", _("Pregunta reabierta")),
@@ -46,7 +53,10 @@ EVENTS = {
     "photo.color_mode": ("photos", _("Modo de color corregido")),
     "colorize.request": ("photos", _("Versión en color pedida")),
     "colorize.cancel": ("photos", _("Versión en color cancelada")),
-    "variant.delete": ("photos", _("Versión en color borrada")),
+    "variant.delete": ("photos", _("Versión de una foto borrada")),
+    "restore.request": ("photos", _("Restauración pedida")),
+    "restore.cancel": ("photos", _("Restauración cancelada")),
+    "restore.batch": ("admin", _("Restauración en lote lanzada")),
     "colorize.batch": ("admin", _("Coloreado en lote lanzado")),
     "colorize.batch_cancel": ("admin", _("Coloreado en lote cancelado")),
     "photo.share": ("photos", _("Fotos compartidas")),
@@ -250,6 +260,9 @@ def _target_text_and_url(entry, targets):
     try:
         if kind == "catalog.photo":
             return str(_("Foto %(id)s") % {"id": obj.pk}), reverse("photo_detail", args=[obj.pk])
+        if kind == "catalog.proposal" and obj.about_person:  # a birth or death date
+            text = _("«%(label)s» de %(person)s") % {"label": obj.label(), "person": obj.person}
+            return str(text), reverse("person_detail", args=[obj.person_id])
         if kind == "catalog.proposal":
             text = _("«%(label)s» en la foto %(photo)s") % {
                 "label": obj.label(),

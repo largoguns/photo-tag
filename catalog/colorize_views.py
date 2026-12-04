@@ -17,6 +17,7 @@ from catalog import presenters
 from catalog.models import ColorizeJob, Photo
 from catalog.services import colorize_jobs, sharing, variant_storage, vetoes
 from catalog.views import IMAGE_CACHE
+from scanner.services import colorize
 
 
 def _box(request, photo, error=""):
@@ -25,6 +26,7 @@ def _box(request, photo, error=""):
         request.user,
         request.GET.get("v") == "color",
         in_view=request.GET.get("in") == "view",
+        engine=request.GET.get("engine"),
     )
     return render(
         request,
@@ -51,9 +53,28 @@ def colorize_box(request, pk):
         job = ColorizeJob.objects.filter(pk=followed, photo=photo).first()
         if job is not None and job.status == ColorizeJob.Status.DONE and job.variant_id:
             response = HttpResponse(status=204)
-            response["HX-Redirect"] = f"{reverse('photo_detail', args=[photo.pk])}?v=color"
+            url = reverse("photo_detail", args=[photo.pk])
+            response["HX-Redirect"] = f"{url}?v=color&engine={job.engine}"
             return response
     return _box(request, photo)
+
+
+def hints_from_post(post):
+    """The taps of the «Guiado» sheet: JSON [{x, y, color: "#rrggbb"}] → Lab hints."""
+    import json
+
+    try:
+        taps = json.loads(post.get("hints") or "[]")
+        return [colorize.hint_from_hex(t["x"], t["y"], t["color"]) for t in taps]
+    except (ValueError, TypeError, KeyError) as exc:
+        raise colorize_jobs.ColorizeError(_("Las pistas de color no son válidas.")) from exc
+
+
+def retouch_from_post(post):
+    """Both retouch boxes come with the form; a form without them keeps the defaults."""
+    if "retouch_sent" not in post:
+        return colorize_jobs.retouch_options()
+    return colorize_jobs.retouch_options(clean="clean" in post, skin="skin" in post)
 
 
 def colorize_request(request, photo):
@@ -63,6 +84,9 @@ def colorize_request(request, photo):
             photo,
             engine=request.POST.get("engine") or None,
             saturation=request.POST.get("saturation", "1"),
+            from_restored=bool(request.POST.get("from_restored")),
+            retouch=retouch_from_post(request.POST),
+            hints=hints_from_post(request.POST),
         )
     except colorize_jobs.ColorizeError as exc:
         if not request.htmx_partial:
@@ -84,8 +108,8 @@ def colorize_cancel(request, pk):
     return _box(request, job.photo)
 
 
-def _variant_or_404(photo):
-    variant = presenters.color_variant(photo)
+def _variant_or_404(photo, engine=None):
+    variant = presenters.color_variant(photo, engine)
     if variant is None:
         raise Http404
     return variant
@@ -93,7 +117,7 @@ def _variant_or_404(photo):
 
 def color_image(request, pk, size):
     photo = get_object_or_404(Photo, pk=pk)
-    variant = _variant_or_404(photo)
+    variant = _variant_or_404(photo, request.GET.get("engine"))
     if size == "full":
         path = variant_storage.path(variant.image_key)
     elif size in ("400", "1600"):
@@ -117,7 +141,7 @@ def color_image(request, pk, size):
 
 def color_download(request, pk):
     photo = get_object_or_404(Photo, pk=pk)
-    variant = _variant_or_404(photo)
+    variant = _variant_or_404(photo, request.GET.get("engine"))
     path = variant_storage.path(variant.image_key)
     if not path.exists():
         raise Http404
@@ -137,7 +161,7 @@ def color_download(request, pk):
 @require_POST
 def color_delete(request, pk):
     photo = get_object_or_404(Photo, pk=pk)
-    variant = _variant_or_404(photo)
+    variant = _variant_or_404(photo, request.POST.get("engine"))
     colorize_jobs.delete_variant(variant, request.user)  # PermissionDenied → 403
     messages.success(request, _("Versión en color borrada."))
     return redirect("photo_detail", pk=photo.pk)

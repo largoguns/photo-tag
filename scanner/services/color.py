@@ -94,18 +94,34 @@ def decide(metrics):
 
 
 def classify(image):
-    """Colour mode of a BGR image, with the metrics it was decided on."""
+    """Colour mode of a BGR image, with the metrics it was decided on (and those of
+    restoring: cast, chroma and specks, docs/spec/restore.md)."""
+    from scanner.services import restore
+
     metrics = measure(image)
+    try:
+        metrics["restore"] = restore.analyse(image)
+    except Exception:  # restoring metrics are only a hint
+        metrics["restore"] = None
     return ColorResult(decide(metrics), metrics)
+
+
+def needs_restore(mode, metrics):
+    """Faded or with a cast (colour photos), or with many specks (any photo)."""
+    from scanner.services import restore
+
+    return restore.needs_restore((metrics or {}).get("restore"), mode == Photo.ColorMode.COLOR)
 
 
 def assign(photo, result):
     """Set the result on the instance; a manual correction keeps its mode. Returns fields."""
     photo.color_metrics = result.metrics
+    if not photo.color_mode_manual:
+        photo.color_mode = result.mode
+    photo.needs_restore = needs_restore(photo.color_mode, result.metrics)
     if photo.color_mode_manual:
-        return ["color_metrics"]
-    photo.color_mode = result.mode
-    return ["color_mode", "color_metrics"]
+        return ["color_metrics", "needs_restore"]
+    return ["color_mode", "color_metrics", "needs_restore"]
 
 
 def apply(photo, image):

@@ -52,6 +52,21 @@ def write_sidecar(photo, sidecar_path, tool):
     tmp.replace(sidecar_path)
 
 
+def source_path(photo):
+    """The file to export: the original, or its restored version with RESTORE_EXPORT
+    (docs/spec/restore.md; same size, so the XMP does not change)."""
+    if settings.RESTORE_EXPORT:
+        from catalog.models import PhotoVariant
+        from catalog.services import variant_storage
+
+        restored = PhotoVariant.objects.filter(photo=photo, kind=PhotoVariant.Kind.RESTORED).first()
+        if restored is not None:
+            path = variant_storage.path(restored.image_key)
+            if path.exists():
+                return path
+    return photo_path(photo.file_name)
+
+
 def export_photo(photo, tool):
     folder = Path(settings.EXPORT_DIR) / xmp.export_folder(photo)
     folder.mkdir(parents=True, exist_ok=True)
@@ -59,7 +74,7 @@ def export_photo(photo, tool):
     relative = str(target.relative_to(settings.EXPORT_DIR))
 
     tmp = target.with_name(f".{target.name}.tmp")
-    shutil.copyfile(photo_path(photo.file_name), tmp)
+    shutil.copyfile(source_path(photo), tmp)
     tmp.replace(target)
     write_sidecar(photo, Path(f"{target}.xmp"), tool)
     _remove_previous(photo, relative)

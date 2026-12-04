@@ -1,0 +1,62 @@
+{% load i18n catalog_tags %}
+{# One voice story (docs/spec/voice-stories.md): who tells it, its player, text and persons. #}
+{# with_photo: the photo's thumbnail too (person page, Inicio). #}
+<article class="story-card{% if with_photo %} with-photo{% endif %}" id="story-{{ story.pk }}">
+  {% if with_photo %}
+  <a class="story-photo" href="{% url 'photo_detail' story.photo_id %}#stories"><img src="{% url 'photo_image' story.photo_id 400 %}?v={{ story.photo.image_version }}{{ image_key }}" alt="{% blocktranslate with id=story.photo_id %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" width="{{ story.photo.width }}" height="{{ story.photo.height }}"></a>
+  {% endif %}
+  <div class="story-main stack">
+    <header class="story-head">
+      <span class="story-icon" aria-hidden="true">{% icon "record_voice_over" %}</span>
+      <div class="story-who">
+        <strong>{% if story.told_by_id %}{% blocktranslate with name=story.teller %}Contada por {{ name }}{% endblocktranslate %}{% else %}{{ story.teller }}{% endif %}</strong>
+        <span class="muted">{% if story.recorded_by %}{% blocktranslate with name=story.recorded_by %}grabada por {{ name }}{% endblocktranslate %} · {% endif %}{{ story.created_at|date:"SHORT_DATE_FORMAT" }}{% if story.duration_seconds %} · {{ story.duration_seconds|mmss }}{% endif %}</span>
+      </div>
+    </header>
+    {% if story.status == "processing" %}
+    <p class="message" role="status">{% icon "mic" %} {% translate "Preparando el audio…" %}</p>
+    {% elif story.status == "failed" %}
+    <div class="message message-error story-failed" role="alert">
+      <p>{{ story.error|default:_("No se ha podido procesar el audio.") }}</p>
+      {% if story.editable and story.incoming_name %}
+      <form method="post" action="{% url 'story_retry' story.pk %}" hx-post="{% url 'story_retry' story.pk %}{% if in_view %}?in=view{% endif %}">{% csrf_token %}<button type="submit" class="button small">{% icon "replay" %}{% translate "Reintentar" %}</button></form>
+      {% endif %}
+    </div>
+    {% elif story.audio_key %}
+    <div class="story-player" data-story-player data-duration="{{ story.duration_seconds|default:0|stringformat:'s' }}">
+      <audio preload="none" src="{% url 'story_audio' story.pk %}"></audio>
+      <button type="button" class="story-play" data-story-play aria-label="{% translate 'Reproducir' %}" data-label-play="{% translate 'Reproducir' %}" data-label-pause="{% translate 'Pausa' %}">{% icon "play_arrow-fill" %}{% icon "pause-fill" %}</button>
+      <input type="range" class="story-seek" min="0" max="{{ story.duration_seconds|default:0|stringformat:'s' }}" step="0.1" value="0" data-story-seek aria-label="{% translate 'Posición' %}">
+      <span class="story-time" data-story-time>0:00 / {{ story.duration_seconds|mmss }}</span>
+      <button type="button" class="story-speed" data-story-speed aria-label="{% translate 'Velocidad' %}" title="{% translate 'Velocidad' %}">1×</button>
+    </div>
+    {% endif %}
+    {% if story.text %}<p class="story-text">{{ story.text|linebreaksbr }}</p>{% endif %}
+    {% if story.shown_persons %}
+    <ul class="chips story-mentions" aria-label="{% translate 'Personas mencionadas' %}">
+      {% for person in story.shown_persons %}<li><a class="chip" href="{% url 'person_detail' person.pk %}">{{ person.shown_name }}</a></li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% if story.editable and not with_photo %}
+    <div class="story-actions">
+      <details class="story-edit">
+        <summary class="button small">{% icon "edit" %}{% translate "Editar" %}</summary>
+        <form method="post" action="{% url 'story_edit' story.pk %}" hx-post="{% url 'story_edit' story.pk %}{% if in_view %}?in=view{% endif %}" class="stack">
+          {% csrf_token %}
+          <div class="field">
+            <label for="story-edit-{{ story.pk }}">{% if story.audio_key or story.incoming_name %}{% translate "De qué va" %}{% else %}{% translate "La historia" %}{% endif %}</label>
+            <textarea id="story-edit-{{ story.pk }}" name="text" rows="{% if story.audio_key %}2{% else %}6{% endif %}" maxlength="{% if story.audio_key or story.incoming_name %}500{% else %}5000{% endif %}">{{ story.text }}</textarea>
+          </div>
+          {% include "catalog/_story_persons_field.html" with persons=story.persons.all id=story.pk %}
+          <div class="actions"><button type="submit" class="button primary">{% translate "Guardar" %}</button></div>
+        </form>
+      </details>
+      <form method="post" action="{% url 'story_delete' story.pk %}" hx-post="{% url 'story_delete' story.pk %}{% if in_view %}?in=view{% endif %}"
+            hx-confirm="{% translate '¿Borrar esta historia? Se borra también su audio.' %}" data-confirm-ok="{% translate 'Borrar' %}" data-confirm-variant="danger">
+        {% csrf_token %}
+        <button type="submit" class="button small danger">{% icon "delete" %}{% translate "Borrar" %}</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</article>

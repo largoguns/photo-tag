@@ -1,6 +1,7 @@
 """Query helpers that shape catalog data for templates."""
 
 from django.db.models import Count, OuterRef, Q, Subquery
+from django.utils.translation import gettext as _
 
 from catalog.models import Face, Photo, Proposal, Vote
 from catalog.services import photo_events, photo_suggestions, vetoes
@@ -84,6 +85,16 @@ def photo_context(photo, user, selected_face=None, nav_query=""):
             for suggestion in (index.suggestions_for_face(face) if index else [])
             if suggestion.person.pk not in vetoed
         ]
+    # Age of each person in the photo, when both dates are known (life-dates.md).
+    from catalog.services import life_dates
+
+    when = life_dates.photo_period(photo)
+    for face in faces:
+        face.age_label = (
+            life_dates.age_text(life_dates.age_range(face.person, when))
+            if face.person and when
+            else ""
+        )
     events = photo_events.events_of(photo)
     event_proposals = [p for p in open_proposals if p.kind == Proposal.Kind.EVENT]
     for event in events:
@@ -115,6 +126,8 @@ def photo_context(photo, user, selected_face=None, nav_query=""):
             if not event.event_type.subjects
         },
         "date_proposals": [p for p in open_proposals if p.kind == Proposal.Kind.DATE],
+        # When it can be, by who is in it (docs/spec/life-dates.md).
+        "life_suggestion": life_dates.suggestion(photo),
         "location_proposals": [p for p in open_proposals if p.kind == Proposal.Kind.LOCATION],
         "event_suggestions": scene[photo_suggestions.EVENT],
         "date_suggestions": scene[photo_suggestions.DATE],
@@ -220,7 +233,6 @@ def proposal_activity(proposals, params, viewer):
 
 def family_milestone(percent):
     """The collective goal: a message at 25, 50, 75 and 100 % of the album catalogued."""
-    from django.utils.translation import gettext as _
 
     if percent >= 100:
         return _("¡La familia ha catalogado todo el álbum!")
@@ -279,7 +291,6 @@ def people_json(exclude=None, user=None):
 def person_sheet_context(person, user=None):
     """Nicknames and relationships shown in the person sheet (without persons `user`
     vetoed)."""
-    from django.utils.translation import gettext as _
 
     from catalog.services import kinship
 
@@ -310,16 +321,24 @@ def person_sheet_context(person, user=None):
 # ---------------------------------------------------------------------------
 
 
-def color_variant(photo):
-    """The colorized variant shown for `photo`: the newest one, so whoever has just made
-    one (with any engine) sees it."""
+def color_variants(photo):
+    """The colour versions of `photo`, one per style, the newest first."""
     from catalog.models import PhotoVariant
 
-    return (
-        PhotoVariant.objects.filter(photo=photo, kind=PhotoVariant.Kind.COLORIZED)
-        .order_by("-created_at", "-pk")
-        .first()
+    return list(
+        PhotoVariant.objects.filter(photo=photo, kind=PhotoVariant.Kind.COLORIZED).order_by(
+            "-created_at", "-pk"
+        )
     )
+
+
+def color_variant(photo, engine=None):
+    """The colorized variant shown for `photo`: the one of `engine` if it has one
+    (?engine=, docs/spec/colorize-engines.md, «Comparar estilos»), else the newest, so
+    whoever has just made one (with any engine) sees it."""
+    variants = color_variants(photo)
+    chosen = next((v for v in variants if engine and v.engine == engine), None)
+    return chosen or (variants[0] if variants else None)
 
 
 def stage_urls(photo, user, variant=None):
@@ -332,15 +351,17 @@ def stage_urls(photo, user, variant=None):
     if variant is None:
         name, version = "photo_image", f"{photo.image_version}{key}"
     else:
-        name = "color_image"
+        name = "restored_image" if variant.kind == "restored" else "color_image"
         version = f"c{variant.pk}-{int(variant.created_at.timestamp())}{key}"
+        if variant.kind == "colorized":
+            version += f"&engine={variant.engine}"
     return {
         size: f"{reverse(name, args=[photo.pk, size])}?v={version}"
         for size in ("400", "1600", "full")
     }
 
 
-def colorize_context(photo, user, color_view=False, in_view=False):
+def colorize_context(photo, user, color_view=False, in_view=False, engine=None):
     """Everything the colorize box of the photo page needs (docs/spec/colorize.md, 4.1).
 
     `in_view`: the box is in the information panel of the immersive view, whose top bar
@@ -349,26 +370,36 @@ def colorize_context(photo, user, color_view=False, in_view=False):
     from urllib.parse import urlencode
 
     from catalog.models import ColorizeJob
-    from catalog.services import colorize_jobs
+    from catalog.services import colorize_engines, colorize_jobs
     from scanner.services import colorize
 
-    variant = color_variant(photo)
-    jobs = ColorizeJob.objects.filter(photo=photo)
-    job = jobs.filter(status__in=ColorizeJob.ACTIVE_STATUSES).order_by("-created_at").first()
-    position = None
-    if job is not None and job.status == ColorizeJob.Status.QUEUED:
-        ahead = ColorizeJob.objects.filter(status=ColorizeJob.Status.QUEUED).filter(
-            Q(created_at__lt=job.created_at) | Q(created_at=job.created_at, pk__lt=job.pk)
-        )
-        position = ahead.count() + 1
-    latest = jobs.order_by("-created_at", "-pk").first()
-    failed = (
-        latest.error
-        if latest is not None and latest.status == ColorizeJob.Status.FAILED and not job
-        else ""
+    variants = color_variants(photo)
+    variant = color_variant(photo, engine)
+    job, position, failed = _job_state(photo, (ColorizeJob.Operation.COLORIZE,))
+    styles = colorize_engines.choices(user) if colorize_jobs.is_monochrome(photo) else []
+    engines = [style["name"] for style in styles]
+    made = {v.engine for v in variants}
+    restored = colorize_jobs.restored_variant(photo)
+    guided = next(
+        (v for v in variants if getattr(colorize.ENGINES.get(v.engine), "hints", False)), None
     )
-    engines = colorize.available_engines() if colorize_jobs.is_monochrome(photo) else []
+    options = (variant.options or {}) if variant else {}
     return {
+        # Several styles (docs/spec/colorize-engines.md): every colour version, the styles
+        # offered with their time, those the photo does not have yet, and the hints of
+        # the «Guiado» version to start from when making it again.
+        "variants": variants,
+        "styles": styles,
+        "missing_styles": [style for style in styles if style["name"] not in made],
+        "chosen_engine": variant.engine if variant else (engines[0] if engines else ""),
+        "hints": (guided.options or {}).get("hints", []) if guided else [],
+        "retouch": {"clean": options.get("clean", True), "skin": options.get("skin", True)},
+        "hint_palette": HINT_PALETTE(),
+        # «Usar la versión restaurada» (docs/spec/restore.md) and the stale notice.
+        "restored": restored,
+        "from_older_restoration": variant is not None
+        and colorize_jobs.from_older_restoration(variant, restored),
+        "from_restored": variant is not None and bool((variant.options or {}).get("restored_at")),
         "variant": variant,
         "job": job,
         "position": position,
@@ -383,6 +414,198 @@ def colorize_context(photo, user, color_view=False, in_view=False):
         "in_view": in_view,
         # Query string of the box's own requests: what it shows (colour, immersive view).
         "params": urlencode(
-            [("v", "color")] * bool(color_view and variant) + [("in", "view")] * bool(in_view)
+            [("v", "color")] * bool(color_view and variant)
+            + ([("engine", variant.engine)] if color_view and variant and len(variants) > 1 else [])
+            + [("in", "view")] * bool(in_view)
         ),
     }
+
+
+def _job_state(photo, operations):
+    """(active job, its place in the queue, error of the latest one if it failed)."""
+    from catalog.models import ColorizeJob
+
+    jobs = ColorizeJob.objects.filter(photo=photo, operation__in=operations)
+    job = jobs.filter(status__in=ColorizeJob.ACTIVE_STATUSES).order_by("-created_at").first()
+    position = None
+    if job is not None and job.status == ColorizeJob.Status.QUEUED:
+        ahead = ColorizeJob.objects.filter(
+            status=ColorizeJob.Status.QUEUED, operation__in=operations
+        ).filter(Q(created_at__lt=job.created_at) | Q(created_at=job.created_at, pk__lt=job.pk))
+        position = ahead.count() + 1
+    latest = jobs.order_by("-created_at", "-pk").first()
+    failed = (
+        latest.error
+        if latest is not None and latest.status == ColorizeJob.Status.FAILED and not job
+        else ""
+    )
+    return job, position, failed
+
+
+def HINT_PALETTE():  # noqa: N802 - a constant, translated when asked for
+    """Colours offered for a hint of the «Guiado» style (colorize-engines.md)."""
+    return [
+        ("#c62828", _("Rojo")),
+        ("#ef6c00", _("Naranja")),
+        ("#f9d71c", _("Amarillo")),
+        ("#2e7d32", _("Verde")),
+        ("#1565c0", _("Azul")),
+        ("#6a1b9a", _("Morado")),
+        ("#ec407a", _("Rosa")),
+        ("#6d4c41", _("Marrón")),
+        ("#111111", _("Negro")),
+        ("#f5f5f5", _("Blanco")),
+        ("#8a8a8a", _("Gris")),
+        ("#f1c8a8", _("Piel clara")),
+        ("#d19a72", _("Piel media")),
+        ("#8d5a3b", _("Piel oscura")),
+    ]
+
+
+def DUST_STRENGTHS():  # noqa: N802 - a constant, translated when asked for
+    return [("low", _("Baja")), ("medium", _("Media")), ("high", _("Alta"))]
+
+
+def restore_options(options):
+    """The steps a restoration applied, in one line, for the panel (docs/spec/restore.md)."""
+    from scanner.services import restore
+
+    options = restore.options_from(options or {})
+    strengths = {"low": _("baja"), "medium": _("media"), "high": _("alta")}
+    steps = []
+    if options["dust"]:
+        steps.append(
+            _("polvo y motas (intensidad %(strength)s)")
+            % {"strength": strengths[options["dust_strength"]]}
+        )
+    for key, label in (
+        ("scratches", _("arañazos")),
+        ("color", _("color")),
+        ("contrast", _("contraste")),
+        ("grain", _("grano")),
+        ("sharpen", _("nitidez")),
+    ):
+        if options[key]:
+            steps.append(label)
+    return (" · ".join(steps) or _("ninguno")).capitalize()
+
+
+def restore_context(photo, user, restored_view=False, in_view=False):
+    """Everything the restore box and the restored panel need (docs/spec/restore.md)."""
+    from urllib.parse import urlencode
+
+    from catalog.models import ColorizeJob
+    from catalog.services import colorize_jobs
+    from scanner.services import restore
+
+    variant = colorize_jobs.restored_variant(photo)
+    job, position, failed = _job_state(photo, (ColorizeJob.Operation.RESTORE,))
+    metrics = (photo.color_metrics or {}).get("restore") or {}
+    color_photo = not colorize_jobs.is_monochrome(photo)
+    suggestion = ""
+    if photo.needs_restore and variant is None and job is None:
+        many_specks = metrics.get("dust_per_mp", 0) > restore.DUST_MANY
+        faded = color_photo and (
+            metrics.get("cast", 0) > restore.CAST_MAX
+            or metrics.get("chroma", 99) < restore.LOW_CHROMA
+        )
+        suggestion = (
+            _("Esta foto parece desvaída. ¿Restaurarla?")
+            if faded or not many_specks
+            else _("Esta foto tiene muchas motas de polvo. ¿Restaurarla?")
+        )
+    return {
+        "variant": variant,
+        "job": job,
+        "position": position,
+        "failed": failed,
+        "suggestion": suggestion,
+        "color_photo": color_photo,
+        "options": restore.options_from((variant.options if variant else None) or {}),
+        "steps": restore_options(variant.options) if variant else "",
+        "strengths": DUST_STRENGTHS(),
+        "can_generate": job is None,
+        "can_cancel": job is not None and colorize_jobs.can_cancel(user, job),
+        "can_delete": variant is not None and colorize_jobs.can_delete_variant(user, variant),
+        "restored_view": restored_view and variant is not None,
+        "in_view": in_view,
+        "params": urlencode(
+            [("v", "restored")] * bool(restored_view and variant) + [("in", "view")] * bool(in_view)
+        ),
+    }
+
+
+def versions(photo, colorize, restore):
+    """The versions of the photo for the switch (docs/spec/restore.md): «Original ·
+    Restaurada · Color», only those that exist; and the one shown."""
+    from django.urls import reverse
+
+    url = reverse("photo_detail", args=[photo.pk])
+    rows = [{"key": "original", "label": _("Original"), "icon": "image", "url": url}]
+    if restore["variant"]:
+        rows.append(
+            {
+                "key": "restored",
+                "label": _("Restaurada"),
+                "icon": "healing",
+                "url": f"{url}?v=restored",
+            }
+        )
+    if colorize["variant"]:
+        color_url = f"{url}?v=color"
+        if len(colorize["variants"]) > 1:
+            color_url += f"&engine={colorize['variant'].engine}"
+        rows.append({"key": "color", "label": _("Color"), "icon": "palette", "url": color_url})
+    shown = (
+        "color"
+        if colorize["color_view"]
+        else "restored"
+        if restore["restored_view"]
+        else "original"
+    )
+    for index, row in enumerate(rows):
+        row["index"] = index
+    active = next(row["index"] for row in rows if row["key"] == shown)
+    return {"rows": rows, "shown": shown, "active": active, "count": len(rows)}
+
+
+def birthdays(user, today=None):
+    """Inicio (docs/spec/life-dates.md): today's birthdays (face, age, a few photos and the
+    birthday video) and the next days' ones. Never persons `user` vetoed; those who are gone
+    and pets only with the user's notification preferences."""
+    from django.conf import settings
+    from django.utils import timezone
+
+    from catalog.services import life_dates
+    from notifications.models import NotificationSettings
+    from videos.services import birthdays as birthday_videos
+
+    today = today or timezone.localdate()
+    prefs = NotificationSettings.for_user(user)
+    filters = {
+        "deceased": prefs.birthdays_deceased,
+        "pets": prefs.birthdays_pets,
+        "exclude": set(vetoes.vetoed_ids(user)),
+    }
+    people = life_dates.birthdays_on(today, **filters)
+    avatars = person_avatars([p.pk for p in people])
+    rows = []
+    for person in people:
+        photos = (
+            Photo.objects.visible()
+            .filter(faces__person=person, faces__status=Face.Status.ACTIVE)
+            .distinct()
+            .order_by("-date_value", "-pk")[:3]
+        )
+        rows.append(
+            {
+                "person": person,
+                "age": life_dates.age_on(person, today),
+                "gone": bool(person.death_date),
+                "avatar_id": avatars.get(person.pk),
+                "photos": list(photos),
+                "video": birthday_videos.video_for(person, today),
+            }
+        )
+    upcoming = life_dates.upcoming_birthdays(today, settings.BIRTHDAY_UPCOMING_DAYS, **filters)
+    return {"today": rows, "upcoming": upcoming}

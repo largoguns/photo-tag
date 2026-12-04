@@ -1,8 +1,10 @@
-"""Administration of colour versions: statistics and colorize batches.
+"""Administration of the versions of the photos: statistics and colorize and restore batches.
 
-docs/spec/colorize.md, 4.3. The rules live in catalog/services/colorize_batches.py.
+docs/spec/colorize.md, 4.3, and docs/spec/restore.md. The rules live in
+catalog/services/colorize_batches.py.
 """
 
+from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db.models import Count
@@ -14,8 +16,9 @@ from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required
+from catalog.colorize_views import retouch_from_post
 from catalog.models import ColorizeBatch, ColorizeJob, EventType, Photo, PhotoVariant
-from catalog.services import batch_tagging, colorize_batches, variant_storage
+from catalog.services import batch_tagging, colorize_batches, colorize_engines, variant_storage
 from catalog.services.colorize_jobs import ColorizeError
 from scanner.services import colorize
 
@@ -25,7 +28,8 @@ RECENT_BATCHES = 10
 def summary():
     """For the Administration home card."""
     return {
-        "variants": PhotoVariant.objects.count(),
+        "variants": PhotoVariant.objects.filter(kind=PhotoVariant.Kind.COLORIZED).count(),
+        "restored": PhotoVariant.objects.filter(kind=PhotoVariant.Kind.RESTORED).count(),
         "bytes": variant_storage.used_bytes(),
         "active_batches": ColorizeBatch.objects.filter(status=ColorizeBatch.Status.ACTIVE).count(),
     }
@@ -64,8 +68,15 @@ def colorize_admin(request):
         "catalog/admin/colorize.html",
         {
             "modes": _mode_counts(),
-            "variants": PhotoVariant.objects.count(),
+            "variants": PhotoVariant.objects.filter(kind=PhotoVariant.Kind.COLORIZED).count(),
             "used_bytes": variant_storage.used_bytes(),
+            "restore": restore_summary(),
+            # Every engine, measured on this machine (docs/spec/colorize-engines.md).
+            "engine_rows": [colorize_engines.status(name) for name in colorize.ENGINES],
+            "limits": {
+                "seconds": settings.COLORIZE_MAX_SECONDS,
+                "memory_mb": settings.COLORIZE_MAX_MEMORY_MB,
+            },
             "queued": ColorizeJob.objects.filter(status=ColorizeJob.Status.QUEUED).count(),
             "running": ColorizeJob.objects.filter(status=ColorizeJob.Status.RUNNING).count(),
             "batches": batches,
@@ -74,16 +85,21 @@ def colorize_admin(request):
     )
 
 
-def batch_form_context(photos, label, hidden):
-    """What the batch sheet needs: candidates among `photos`, engines and hidden fields."""
-    engines = colorize.available_engines()
-    chosen = colorize_batches.candidates(photos, engines[0]) if engines else []
+def batch_form_context(photos, label, hidden, user=None):
+    """What the batch sheet needs: candidates among `photos`, the styles offered (with the
+    total time of each for those photos) and hidden fields."""
+    from catalog.services import colorize_engines
+
+    styles = colorize_engines.choices(user)
+    chosen = colorize_batches.candidates(photos, styles[0]["name"]) if styles else []
+    for style in styles:
+        style["batch_estimate"] = colorize_engines.batch_estimate(style["name"], len(chosen))
     return {
         "batch_count": len(chosen),
         "batch_total": len(photos),
         "batch_label": label,
         "batch_hidden": hidden,
-        "engines": colorize.engine_choices(engines),
+        "styles": styles,
     }
 
 
@@ -100,7 +116,9 @@ def colorize_batch_sheet(request):
     label = ngettext("Selección de %(count)s foto", "Selección de %(count)s fotos", len(photos)) % {
         "count": len(photos)
     }
-    context = batch_form_context(photos, label, {"ids": ",".join(str(p.pk) for p in photos)})
+    context = batch_form_context(
+        photos, label, {"ids": ",".join(str(p.pk) for p in photos)}, request.user
+    )
     return render(request, "catalog/_colorize_batch_sheet.html", context)
 
 
@@ -139,6 +157,7 @@ def colorize_batch_create(request):
             label,
             engine=request.POST.get("engine") or None,
             saturation=request.POST.get("saturation", "1"),
+            retouch=retouch_from_post(request.POST),
         )
     except ColorizeError as exc:
         messages.error(request, str(exc))
@@ -157,4 +176,111 @@ def colorize_batch_cancel(request, pk):
     batch = get_object_or_404(ColorizeBatch, pk=pk)
     colorize_batches.cancel(batch, request.user)
     messages.success(request, _("Lote «%(label)s» cancelado.") % {"label": batch.label})
+    return redirect("admin_colorize")
+
+
+# ---------------------------------------------------------------------------
+# Restoring (docs/spec/restore.md)
+# ---------------------------------------------------------------------------
+
+
+def to_restore():
+    """The visible photos «Para restaurar»: marked by the scanner, without a restored one."""
+    return (
+        Photo.objects.visible()
+        .filter(needs_restore=True)
+        .exclude(
+            pk__in=PhotoVariant.objects.filter(kind=PhotoVariant.Kind.RESTORED).values("photo_id")
+        )
+    )
+
+
+def restore_summary():
+    restored = PhotoVariant.objects.filter(kind=PhotoVariant.Kind.RESTORED)
+    jobs = ColorizeJob.objects.filter(operation=ColorizeJob.Operation.RESTORE)
+    return {
+        "restored": restored.count(),
+        "to_restore": to_restore().count(),
+        "queued": jobs.filter(status=ColorizeJob.Status.QUEUED).count(),
+        "running": jobs.filter(status=ColorizeJob.Status.RUNNING).count(),
+    }
+
+
+def restore_form_context(photos, label, hidden):
+    """What the restore batch sheet needs: how many of `photos` have no restored version."""
+    from catalog import presenters
+    from scanner.services import restore
+
+    chosen = colorize_batches.restore_candidates(photos)
+    return {
+        "batch_count": len(chosen),
+        "batch_total": len(photos),
+        "batch_label": label,
+        "batch_hidden": hidden,
+        "restore": {
+            "options": restore.options_from({}),
+            "strengths": presenters.DUST_STRENGTHS(),
+            "color_photo": True,
+        },
+    }
+
+
+@admin_required
+def restore_batch_sheet(request):
+    """Sheet of the gallery selection: how many of the selected photos would be restored."""
+    try:
+        ids = batch_tagging.parse_ids(request.GET.get("ids"))
+    except ValidationError as exc:
+        return HttpResponseBadRequest(" ".join(exc.messages))
+    photos = batch_tagging.photos_for(ids)
+    if not photos:
+        raise Http404
+    label = ngettext("Selección de %(count)s foto", "Selección de %(count)s fotos", len(photos)) % {
+        "count": len(photos)
+    }
+    context = restore_form_context(photos, label, {"ids": ",".join(str(p.pk) for p in photos)})
+    return render(request, "catalog/_restore_batch_sheet.html", context)
+
+
+@admin_required
+@require_POST
+def restore_batch_create(request):
+    """A batch from a gallery selection (`ids`), an event (`event_type` + `d`) or every
+    photo «Para restaurar» (`all`)."""
+    from catalog.restore_views import options_from_post
+
+    if request.POST.get("all"):
+        photos = list(to_restore().order_by("pk"))  # all of them: the batch feeds a few at a time
+        label = _("Para restaurar")
+    elif request.POST.get("event_type", "").isdigit():
+        event_type = get_object_or_404(EventType, pk=request.POST["event_type"])
+        description = request.POST.get("d", "").strip()
+        photos = colorize_batches.photos_of_event(event_type, description)
+        label = description or str(event_type)
+    else:
+        try:
+            ids = batch_tagging.parse_ids(request.POST.get("ids"))
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+            return _back(request)
+        photos = batch_tagging.photos_for(ids)
+        label = ngettext(
+            "Selección de %(count)s foto", "Selección de %(count)s fotos", len(photos)
+        ) % {"count": len(photos)}
+    try:
+        batch = colorize_batches.create_restore(
+            request.user, photos, label, options_from_post(request.POST)
+        )
+    except ColorizeError as exc:
+        messages.error(request, str(exc))
+        return _back(request)
+    messages.success(
+        request,
+        ngettext(
+            "Restauración en lote: %(count)s foto.",
+            "Restauración en lote: %(count)s fotos.",
+            batch.total,
+        )
+        % {"count": batch.total},
+    )
     return redirect("admin_colorize")

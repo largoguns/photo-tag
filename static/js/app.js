@@ -337,20 +337,20 @@
     const parts = partsOf(document.getElementById("photo-viewer"));
     const frame = document.getElementById("photo-frame");
     if (!parts || !frame || frame.classList.contains("drawing") || parts.el.open) return;
-    const color = frame.classList.contains("show-color") && !!frame.dataset.colorSrc;
-    parts.el.classList.toggle("color", color);
-    if (color) parts.el.classList.remove("show-faces");
+    const version = shownVersion(frame);
+    const variant = version !== "original";
+    parts.el.classList.toggle("color", variant); // no face boxes on a restored or colour version
+    if (variant) parts.el.classList.remove("show-faces");
     const img = parts.content.querySelector("img");
-    const version = color ? "color" : "original";
     if (img.dataset.version !== version) {
-      img.src = color ? frame.dataset.colorSrc : frame.dataset.src;
+      img.src = variant ? frame.dataset[`${version}Src`] : frame.dataset.src;
       img.dataset.version = version;
       delete img.dataset.full;
     }
     parts.el.showModal();
     resetViewer();
     history.pushState({ photoViewer: true }, "");
-    const fullUrl = color ? frame.dataset.colorFullUrl : frame.dataset.fullUrl;
+    const fullUrl = variant ? frame.dataset[`${version}FullUrl`] : frame.dataset.fullUrl;
     if (fullUrl && !img.dataset.full) {
       const full = new Image();
       full.onload = () => { if (img.dataset.version === version) { img.src = full.src; img.dataset.full = "1"; } };
@@ -595,6 +595,14 @@
     setInfo(immersive.info, { remember: false });
   }
 
+  // Opens the information at one of its sections (the stories, from their indicator or a
+  // notification's #stories).
+  function openInfoAt(id) {
+    if (!immersive.info) setInfo(true);
+    const section = document.getElementById(id);
+    if (section) window.requestAnimationFrame(() => section.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
   function immersiveTap() {
     if (immersive.info && !wideScreen.matches) setInfo(false);
     else setControls(!immersive.hidden);
@@ -632,7 +640,12 @@
   document.addEventListener("click", (event) => {
     if (!immersiveRoot()) return;
     const info = event.target.closest("[data-immersive-info]");
-    if (info) { setInfo(!immersive.info, { focus: event.detail === 0 }); return; }
+    if (info) {
+      const target = info.dataset.infoTarget;
+      if (target) { openInfoAt(target); return; }
+      setInfo(!immersive.info, { focus: event.detail === 0 });
+      return;
+    }
     if (event.target.closest("[data-immersive-info-close]")) { setInfo(false); return; }
     const back = event.target.closest("[data-immersive-back]");
     if (back) { event.preventDefault(); immersiveBack(); return; }
@@ -690,40 +703,62 @@
     sheetSwipe = null;
   }, { passive: true });
 
-  ready(() => { const root = immersiveRoot(); if (root) setupImmersive(root); });
+  ready(() => {
+    const root = immersiveRoot();
+    if (!root) return;
+    setupImmersive(root);
+    if (window.location.hash === "#stories") openInfoAt("stories");
+  });
   wideScreen.addEventListener("change", () => { if (immersiveRoot()) setInfo(immersive.info, { remember: false }); });
 
-  // --- «Original / Color» (colorize.md 4.1): the colour version fades in over the original
-  // (400 ms) without reloading; the URL keeps the version (?v=color). When editing, the
-  // rest of the page follows with HTMX once the fade is over, keeping both images.
+  // --- «Original · Restaurada · Color» (colorize.md 4.1, restore.md): the versions fade
+  // into each other (400 ms) without reloading; the URL keeps the version (?v=color,
+  // ?v=restored). When editing, the rest of the page follows with HTMX once the fade is
+  // over, keeping the images.
   const COLOR_FADE_MS = 400;
+  const VARIANTS = ["restored", "color"];
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-  function showVersion(scope, frame, color, control) {
-    const colorImg = frame.querySelector(".photo-color");
+  // Several colour styles (colorize-engines.md): one image each, the current one marked.
+  function versionImage(frame, version) {
+    if (version === "color") return frame.querySelector(".photo-color[data-current]") || frame.querySelector(".photo-color");
+    return frame.querySelector(`.photo-${version}`);
+  }
+
+  function shownVersion(frame) {
+    return VARIANTS.find((v) => frame.classList.contains(`show-${v}`) && versionImage(frame, v)) || "original";
+  }
+
+  function showVersion(scope, frame, version, control) {
+    const img = versionImage(frame, version);
     const token = (frame.colorToken || 0) + 1;
     frame.colorToken = token;
-    frame.dataset.wanted = color ? "color" : "original";
+    frame.dataset.wanted = version;
     scope.querySelectorAll(".color-switch").forEach((sw) => {
-      sw.dataset.active = color ? "color" : "original";
+      sw.dataset.active = version;
       sw.querySelectorAll("[data-color-version]").forEach((b) => {
-        b.setAttribute("aria-pressed", (b.dataset.colorVersion === "color") === color ? "true" : "false");
+        const on = b.dataset.colorVersion === version;
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+        if (on) sw.style.setProperty("--index", b.dataset.index || "0");
         b.classList.remove("loading");
       });
     });
     const url = new URL(window.location.href);
-    if (color) url.searchParams.set("v", "color");
+    if (version !== "original") url.searchParams.set("v", version);
     else url.searchParams.delete("v");
+    if (version === "color" && img && frame.querySelectorAll(".photo-color").length > 1) url.searchParams.set("engine", img.dataset.engine);
+    else url.searchParams.delete("engine");
     history.replaceState(history.state, "", url);
     const start = () => {
       if (frame.colorToken !== token) return; // switched again meanwhile
       if (control) control.classList.remove("loading");
-      frame.classList.toggle("show-color", color);
-      scope.classList.toggle("color-on", color);
-      frame.querySelectorAll(".photo-original, .photo-color").forEach((img) => {
-        const shown = img.classList.contains("photo-color") === color;
-        if (shown) img.removeAttribute("aria-hidden");
-        else img.setAttribute("aria-hidden", "true");
+      VARIANTS.forEach((v) => {
+        frame.classList.toggle(`show-${v}`, v === version);
+        scope.classList.toggle(v === "color" ? "color-on" : `${v}-on`, v === version);
+      });
+      frame.querySelectorAll(".photo-original, .photo-restored, .photo-color").forEach((each) => {
+        if (each === img || (version === "original" && each.classList.contains("photo-original"))) each.removeAttribute("aria-hidden");
+        else each.setAttribute("aria-hidden", "true");
       });
       if (scope.id !== "photo-workspace" || !window.htmx) return;
       setTimeout(() => {
@@ -731,10 +766,10 @@
         window.htmx.ajax("GET", url.pathname + url.search, { target: "#photo-workspace", swap: "outerHTML" });
       }, reducedMotion.matches ? 0 : COLOR_FADE_MS + 20);
     };
-    if (color && !(colorImg.complete && colorImg.naturalWidth)) {
+    if (img && version !== "original" && !(img.complete && img.naturalWidth)) {
       if (control) control.classList.add("loading");
-      colorImg.addEventListener("load", start, { once: true });
-      colorImg.addEventListener("error", () => { if (control) control.classList.remove("loading"); }, { once: true });
+      img.addEventListener("load", start, { once: true });
+      img.addEventListener("error", () => { if (control) control.classList.remove("loading"); }, { once: true });
     } else {
       start();
     }
@@ -745,12 +780,35 @@
     if (!control) return;
     const scope = control.closest("#photo-immersive, #photo-workspace");
     const frame = scope && scope.querySelector("[data-color-frame]");
-    if (!frame || !frame.querySelector(".photo-color")) return; // no colour version here: follow the link
+    const version = control.dataset.colorVersion;
+    // The version is not on this page (no image for it): follow the link.
+    if (!frame || (version !== "original" && !versionImage(frame, version))) return;
     event.preventDefault();
-    const color = control.dataset.colorVersion === "color";
-    const wanted = frame.dataset.wanted || (frame.classList.contains("show-color") ? "color" : "original");
-    if (wanted === (color ? "color" : "original")) return;
-    showVersion(scope, frame, color, control.closest(".color-switch") ? control : null);
+    const wanted = frame.dataset.wanted || shownVersion(frame);
+    if (wanted === version) return;
+    showVersion(scope, frame, version, control.closest(".color-switch") ? control : null);
+  });
+
+  // The style chips of the colour version: the chosen style's image fades in over the
+  // other (the same 400 ms) and becomes the current one.
+  document.addEventListener("click", (event) => {
+    const chip = event.target.closest && event.target.closest("[data-color-engine]");
+    if (!chip) return;
+    const scope = chip.closest("#photo-immersive, #photo-workspace");
+    const frame = scope && scope.querySelector("[data-color-frame]");
+    const img = frame && frame.querySelector(`.photo-color[data-engine="${chip.dataset.colorEngine}"]`);
+    if (!img) return; // not on this page: follow the link
+    event.preventDefault();
+    if (img.hasAttribute("data-current") && frame.classList.contains("show-color")) return;
+    frame.querySelectorAll(".photo-color").forEach((each) => each.toggleAttribute("data-current", each === img));
+    if (frame.dataset.colorSrc !== undefined) {
+      frame.dataset.colorSrc = img.getAttribute("src");
+      frame.dataset.colorFullUrl = img.dataset.fullUrl || img.dataset.fullSrc || "";
+    }
+    scope.querySelectorAll("[data-color-engine]").forEach((each) => {
+      each.setAttribute("aria-pressed", each.dataset.colorEngine === chip.dataset.colorEngine ? "true" : "false");
+    });
+    showVersion(scope, frame, "color", null);
   });
 
   // --- Flash messages fade out by themselves; tapping one closes it sooner -------------
@@ -1027,7 +1085,11 @@
     });
     const normalized = comboboxNormalize(input, input.value);
     const exists = normalized && items.some((item) => item.key === nameKey(normalized));
-    if (normalized && !exists) {
+    // Only persons already in the catalogue (a story's teller and mentions).
+    const existingOnly = "personMulti" in input.dataset || "personExisting" in input.dataset;
+    if (existingOnly) {
+      // nothing to create
+    } else if (normalized && !exists) {
       const template = document.getElementById("combobox-create-template");
       const label = template ? template.textContent.replace("%s", normalized) : normalized;
       add(label, normalized, avatars ? "" : null, "create");
@@ -1068,7 +1130,36 @@
     });
   }
 
+  // data-person-multi (persons a story mentions): each choice becomes a removable chip with
+  // a hidden «persons» input, and the field empties for the next one.
+  function addPersonChip(input, option) {
+    const list = input.closest("fieldset").querySelector("[data-person-chips]");
+    const id = option.dataset.personId;
+    if (list && id && !list.querySelector(`input[name="persons"][value="${id}"]`)) {
+      const item = document.createElement("li");
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "chip selected";
+      chip.dataset.chipRemove = "";
+      const hidden = document.createElement("input");
+      hidden.type = "hidden"; hidden.name = "persons"; hidden.value = id;
+      chip.append(hidden, document.createTextNode(option.dataset.value));
+      const close = document.querySelector("#story-chip-close");
+      if (close) chip.insertAdjacentHTML("beforeend", close.innerHTML);
+      item.appendChild(chip);
+      list.appendChild(item);
+    }
+    input.value = "";
+    closeCombobox(input);
+    input.focus();
+  }
+  document.addEventListener("click", (event) => {
+    const chip = event.target.closest("[data-chip-remove]");
+    if (chip) chip.closest("li").remove();
+  });
+
   function chooseOption(input, option) {
+    if ("personMulti" in input.dataset) { addPersonChip(input, option); return; }
     input.value = option.dataset.value;
     setPersonFields(input, option.dataset.personId || "", option.dataset.newPerson || "");
     closeCombobox(input);
@@ -1589,7 +1680,7 @@
     if (count > shareMax && bar.dataset.shareLimit) text += ` · ${bar.dataset.shareLimit}`;
     bar.querySelector("[data-selection-count]").textContent = message || text;
     bar.querySelectorAll('[data-selection="share"], [data-selection="download"]').forEach((b) => { b.disabled = count === 0 || count > shareMax; });
-    bar.querySelectorAll('[data-selection="tag"], [data-selection="colorize"]').forEach((b) => { b.disabled = count === 0; });
+    bar.querySelectorAll('[data-selection="tag"], [data-selection="colorize"], [data-selection="restore"]').forEach((b) => { b.disabled = count === 0; });
   }
 
   function startSelection(firstId) {
@@ -1670,7 +1761,7 @@
       if (action === "start") startSelection();
       if (action === "cancel") endSelection();
       if (action === "download") window.location.href = selectionUrls().download;
-      if (action === "tag" || action === "colorize") openBatchSheet(control);
+      if (action === "tag" || action === "colorize" || action === "restore") openBatchSheet(control);
       if (action === "share") {
         const { ids, download, log } = selectionUrls();
         sharePhotos(control, ids, download, log);
@@ -3092,4 +3183,649 @@
     }
   });
 
+  // --- Voice stories (docs/spec/voice-stories.md) ------------------------------------------
+  // The sheet records with MediaRecorder (Opus/WebM on Chrome and Android, AAC/MP4 on Safari
+  // and iOS), lets the user listen before saving, and sends the audio with fetch. Without a
+  // microphone (or permission) the story can be written or an audio file uploaded.
+  const story = { recorder: null, chunks: [], blob: null, stream: null, timer: null, started: 0, audioContext: null, wakeLock: null, saving: false };
+
+  function storyState(sheet, state) {
+    sheet.querySelectorAll("[data-story-state]").forEach((el) => { el.hidden = el.dataset.storyState !== state; });
+    sheet.dataset.state = state;
+    syncStorySave(sheet);
+  }
+
+  function storyMode(sheet) {
+    const checked = sheet.querySelector("[data-story-mode]:checked");
+    return checked ? checked.value : "record";
+  }
+
+  function syncStorySave(sheet) {
+    const save = sheet.querySelector("[data-story-save]");
+    const text = sheet.querySelector("[data-story-text]");
+    const file = sheet.querySelector("[data-story-file]");
+    const ready = storyMode(sheet) === "write"
+      ? text.value.trim().length > 0
+      : !!story.blob || (file && file.files.length > 0);
+    save.disabled = !ready || story.saving || sheet.dataset.state === "recording";
+  }
+
+  function syncStoryMode(sheet) {
+    const mode = storyMode(sheet);
+    sheet.querySelectorAll("[data-story-for]").forEach((el) => { el.hidden = el.dataset.storyFor !== mode; });
+    const text = sheet.querySelector("[data-story-text]");
+    const label = sheet.querySelector("[data-story-text-label]");
+    text.maxLength = Number(mode === "write" ? text.dataset.maxWrite : text.dataset.maxRecord);
+    text.rows = mode === "write" ? 8 : 2;
+    label.textContent = mode === "write" ? label.dataset.labelWrite : label.dataset.labelRecord;
+    syncStorySave(sheet);
+  }
+
+  function formatClock(seconds) {
+    const total = Math.max(0, Math.floor(seconds || 0));
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+  }
+
+  function stopStoryStream() {
+    if (story.stream) story.stream.getTracks().forEach((track) => track.stop());
+    story.stream = null;
+    if (story.audioContext) story.audioContext.close().catch(() => {});
+    story.audioContext = null;
+    window.clearInterval(story.timer);
+    if (story.wakeLock) story.wakeLock.release().catch(() => {});
+    story.wakeLock = null;
+  }
+
+  function recorderMime() {
+    if (!window.MediaRecorder) return null;
+    for (const type of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/aac"]) {
+      if (typeof MediaRecorder.isTypeSupported !== "function" || MediaRecorder.isTypeSupported(type)) return type;
+    }
+    return "";
+  }
+
+  async function startStory(sheet) {
+    const unsupported = sheet.querySelector("[data-story-unsupported]");
+    const mime = recorderMime();
+    if (mime === null || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      unsupported.hidden = false;
+      return;
+    }
+    try {
+      story.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (error) {
+      unsupported.hidden = false;
+      return;
+    }
+    unsupported.hidden = true;
+    story.chunks = [];
+    story.blob = null;
+    story.recorder = new MediaRecorder(story.stream, mime ? { mimeType: mime } : undefined);
+    const recorder = story.recorder;
+    recorder.addEventListener("dataavailable", (event) => { if (event.data.size) story.chunks.push(event.data); });
+    recorder.addEventListener("stop", () => {
+      if (story.recorder !== recorder) return; // discarded
+      story.blob = new Blob(story.chunks, { type: recorder.mimeType || mime || "audio/webm" });
+      stopStoryStream();
+      sheet.querySelector("[data-story-preview]").src = URL.createObjectURL(story.blob);
+      storyState(sheet, "recorded");
+    });
+    recorder.start(1000);
+    story.started = Date.now();
+    storyState(sheet, "recording");
+    // Keep the screen on while recording.
+    if (navigator.wakeLock) navigator.wakeLock.request("screen").then((lock) => { story.wakeLock = lock; }).catch(() => {});
+    // Voice level, from an analyser on the microphone.
+    const level = sheet.querySelector("[data-story-level]");
+    let analyser = null;
+    try {
+      story.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = story.audioContext.createAnalyser();
+      analyser.fftSize = 512;
+      story.audioContext.createMediaStreamSource(story.stream).connect(analyser);
+    } catch (error) { analyser = null; }
+    const samples = analyser ? new Uint8Array(analyser.fftSize) : null;
+    const max = Number(sheet.dataset.maxSeconds) || 600;
+    const clock = sheet.querySelector("[data-story-clock]");
+    const lastMinute = sheet.querySelector("[data-story-last-minute]");
+    clock.textContent = "0:00";
+    lastMinute.hidden = true;
+    story.timer = window.setInterval(() => {
+      const elapsed = (Date.now() - story.started) / 1000;
+      clock.textContent = formatClock(elapsed);
+      if (max - elapsed <= 60) lastMinute.hidden = false;
+      if (elapsed >= max) stopStory();
+      if (analyser) {
+        analyser.getByteTimeDomainData(samples);
+        let peak = 0;
+        for (const value of samples) peak = Math.max(peak, Math.abs(value - 128));
+        level.style.transform = `scaleX(${Math.min(1, peak / 64)})`;
+      }
+    }, 100);
+  }
+
+  function stopStory() {
+    if (story.recorder && story.recorder.state !== "inactive") story.recorder.stop();
+    else stopStoryStream();
+  }
+
+  function resetStory(sheet) {
+    const recorder = story.recorder;
+    story.recorder = null; // a recording still running is discarded
+    if (recorder && recorder.state !== "inactive") recorder.stop();
+    stopStoryStream();
+    story.blob = null;
+    story.chunks = [];
+    story.saving = false;
+    sheet.querySelector("[data-story-form]").reset();
+    sheet.querySelector("[data-story-preview]").removeAttribute("src");
+    sheet.querySelector("[data-story-error]").hidden = true;
+    sheet.querySelector("[data-story-unsupported]").hidden = true;
+    sheet.querySelector("[data-story-teller-field]").hidden = true;
+    storyState(sheet, "idle");
+    syncStoryMode(sheet);
+  }
+
+  function storyUnsaved(sheet) {
+    const file = sheet.querySelector("[data-story-file]");
+    return sheet.dataset.state === "recording" || !!story.blob || (file && file.files.length > 0)
+      || sheet.querySelector("[data-story-text]").value.trim().length > 0;
+  }
+
+  // Closing with something not saved asks first.
+  function closeStory(sheet) {
+    if (!storyUnsaved(sheet)) { resetStory(sheet); sheet.close(); return; }
+    askConfirmation(sheet.dataset.discard, sheet).then((ok) => {
+      if (ok) { resetStory(sheet); sheet.close(); }
+    });
+  }
+
+  document.addEventListener("click", (event) => {
+    const sheet = event.target.closest("[data-story-sheet]");
+    if (!sheet) return;
+    if (event.target.closest("[data-story-record]")) startStory(sheet);
+    else if (event.target.closest("[data-story-stop]")) stopStory();
+    else if (event.target.closest("[data-story-again]")) {
+      story.blob = null;
+      sheet.querySelector("[data-story-file]").value = "";
+      storyState(sheet, "idle");
+    } else if (event.target.closest("[data-story-close]")) closeStory(sheet);
+  });
+
+  // Escape: the same confirmation as «Cancelar».
+  document.addEventListener("cancel", (event) => {
+    if (!event.target.matches || !event.target.matches("[data-story-sheet]")) return;
+    event.preventDefault();
+    closeStory(event.target);
+  }, true);
+
+  document.addEventListener("change", (event) => {
+    const sheet = event.target.closest && event.target.closest("[data-story-sheet]");
+    if (!sheet) return;
+    if (event.target.matches("[data-story-mode]")) syncStoryMode(sheet);
+    if (event.target.matches("[data-story-teller]")) {
+      const other = event.target.value === "person" && event.target.checked;
+      const field = sheet.querySelector("[data-story-teller-field]");
+      field.hidden = !other;
+      if (other) field.querySelector("input").focus();
+    }
+    if (event.target.matches("[data-story-file]") && event.target.files.length) {
+      story.blob = null;
+      sheet.querySelector("[data-story-preview]").src = URL.createObjectURL(event.target.files[0]);
+      storyState(sheet, "recorded");
+    }
+  });
+  document.addEventListener("input", (event) => {
+    const sheet = event.target.closest && event.target.closest("[data-story-sheet]");
+    if (sheet && event.target.matches("[data-story-text]")) syncStorySave(sheet);
+  });
+  ready(() => { const sheet = document.getElementById("story-sheet"); if (sheet) resetStory(sheet); });
+
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!form.matches("[data-story-form]") || !window.fetch || !window.FormData) return;
+    event.preventDefault();
+    const sheet = form.closest("[data-story-sheet]");
+    const data = new FormData(form);
+    if (storyMode(sheet) === "write") data.delete("audio");
+    else if (story.blob) {
+      const type = story.blob.type || "";
+      data.set("audio", story.blob, `story.${type.includes("mp4") || type.includes("aac") ? "m4a" : "webm"}`);
+    }
+    story.saving = true;
+    syncStorySave(sheet);
+    const error = sheet.querySelector("[data-story-error]");
+    error.hidden = true;
+    const fail = (text) => {
+      error.textContent = text || sheet.dataset.error;
+      error.hidden = false;
+      story.saving = false;
+      syncStorySave(sheet);
+    };
+    fetch(form.action, { method: "POST", body: data, credentials: "same-origin", headers: { "X-Requested-With": "fetch", "X-CSRFToken": csrfToken() } })
+      .then(async (response) => {
+        const fresh = new DOMParser().parseFromString(await response.text(), "text/html").getElementById("stories");
+        if (!response.ok || !fresh) {
+          const reason = fresh && fresh.querySelector("[data-story-error-text]");
+          fail(reason && reason.textContent);
+          return;
+        }
+        const current = document.getElementById("stories");
+        if (current) {
+          current.replaceWith(fresh);
+          if (window.htmx) window.htmx.process(fresh);
+        }
+        resetStory(sheet);
+        sheet.close();
+        fresh.scrollIntoView({ behavior: "smooth", block: "start" });
+      })
+      .catch(() => fail());
+  });
+
+  // Player of a story: play/pause, seek, speed. One story plays at a time on the page.
+  const STORY_SPEEDS = [1, 1.25, 1.5];
+  function playerParts(player) {
+    return {
+      audio: player.querySelector("audio"),
+      play: player.querySelector("[data-story-play]"),
+      seek: player.querySelector("[data-story-seek]"),
+      time: player.querySelector("[data-story-time]"),
+      speed: player.querySelector("[data-story-speed]"),
+    };
+  }
+  function syncPlayer(player) {
+    const { audio, play, seek, time } = playerParts(player);
+    const total = Number(player.dataset.duration) || audio.duration || 0;
+    if (document.activeElement !== seek) seek.value = String(audio.currentTime);
+    time.textContent = `${formatClock(audio.currentTime)} / ${formatClock(total)}`;
+    const playing = !audio.paused;
+    player.classList.toggle("playing", playing);
+    play.setAttribute("aria-label", playing ? play.dataset.labelPause : play.dataset.labelPlay);
+  }
+  document.addEventListener("click", (event) => {
+    const player = event.target.closest("[data-story-player]");
+    if (!player) return;
+    const { audio, speed } = playerParts(player);
+    if (event.target.closest("[data-story-play]")) {
+      if (audio.paused) {
+        document.querySelectorAll("[data-story-player] audio").forEach((other) => { if (other !== audio) other.pause(); });
+        audio.play().catch(() => {});
+      } else {
+        audio.pause();
+      }
+    } else if (event.target.closest("[data-story-speed]")) {
+      const next = STORY_SPEEDS[(STORY_SPEEDS.indexOf(audio.playbackRate) + 1) % STORY_SPEEDS.length] || 1;
+      audio.playbackRate = next;
+      speed.textContent = `${next.toLocaleString(document.documentElement.lang || undefined)}×`;
+    }
+  });
+  document.addEventListener("input", (event) => {
+    if (!event.target.matches || !event.target.matches("[data-story-seek]")) return;
+    const player = event.target.closest("[data-story-player]");
+    playerParts(player).audio.currentTime = Number(event.target.value);
+    syncPlayer(player);
+  });
+  ["timeupdate", "play", "pause", "ended", "loadedmetadata"].forEach((type) => document.addEventListener(type, (event) => {
+    const player = event.target.closest && event.target.closest("[data-story-player]");
+    if (player) syncPlayer(player);
+  }, true));
+
+  // --- Life dates of a person (docs/spec/life-dates.md): day and month as the precision needs.
+  function syncLifeForm(select) {
+    const form = select.closest("form");
+    const value = select.value;
+    const month = form.querySelector('[data-life-field="month"]');
+    const day = form.querySelector('[data-life-field="day"]');
+    month.hidden = value !== "month" && value !== "day";
+    day.hidden = value !== "day";
+    month.querySelector("select").disabled = month.hidden;
+    day.querySelector("input").disabled = day.hidden;
+    day.querySelector("input").required = !day.hidden;
+  }
+  document.addEventListener("change", (event) => {
+    if (event.target.matches && event.target.matches("[data-life-precision]")) syncLifeForm(event.target);
+  });
+  ready(() => document.querySelectorAll("[data-life-precision]").forEach(syncLifeForm));
+  document.addEventListener("htmx:afterSwap", () => document.querySelectorAll("[data-life-precision]").forEach(syncLifeForm));
+
+  // --- Comparator (then-and-now.md «Ver», restore): slider, fade or side by side -----------
+  function syncComparator(root) {
+    const range = root.querySelector("[data-comparator-range]");
+    const value = Number(range.value);
+    root.style.setProperty("--pos", `${value}%`);
+    root.style.setProperty("--fade", String(value / 100));
+  }
+  document.addEventListener("input", (event) => {
+    if (!event.target.matches || !event.target.matches("[data-comparator-range]")) return;
+    syncComparator(event.target.closest("[data-comparator]"));
+  });
+  document.addEventListener("change", (event) => {
+    if (!event.target.matches || !event.target.matches("[data-comparator-mode]")) return;
+    const root = event.target.closest("[data-comparator]");
+    root.dataset.mode = event.target.value;
+    syncComparator(root);
+  });
+  ready(() => document.querySelectorAll("[data-comparator]").forEach(syncComparator));
+
+  // Share a file (an image or a video) with the device's share sheet, or download it.
+  document.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-share-file]");
+    if (!button) return;
+    const { shareFile, shareName, shareType, downloadUrl } = button.dataset;
+    if (!navigator.canShare || !window.File) { window.location.href = downloadUrl; return; }
+    button.disabled = true;
+    try {
+      const blob = await (await fetch(shareFile, { credentials: "same-origin" })).blob();
+      const file = new File([blob], shareName, { type: shareType || blob.type });
+      if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
+      else window.location.href = downloadUrl;
+    } catch (error) {
+      if (error.name !== "AbortError") window.location.href = downloadUrl;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  // --- The photo of today (then-and-now.md): camera with the old photo as a «ghost» -------
+  async function startCamera(root) {
+    const stage = root.querySelector("[data-camera-stage]");
+    const controls = root.querySelector("[data-camera-controls]");
+    const unsupported = root.querySelector("[data-camera-unsupported]");
+    const video = root.querySelector("[data-camera-video]");
+    const ghost = root.querySelector("[data-camera-ghost]");
+    ghost.src = root.dataset.ghostSrc;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { unsupported.hidden = false; return; }
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 4096 }, height: { ideal: 3072 } },
+        audio: false,
+      });
+    } catch (error) {
+      unsupported.hidden = false;
+      return;
+    }
+    video.srcObject = stream;
+    stage.hidden = false;
+    controls.hidden = false;
+    root.cameraStream = stream;
+    const rotate = root.querySelector("[data-camera-rotate]");
+    const sync = () => { rotate.hidden = !(root.dataset.landscape === "1" && window.innerHeight > window.innerWidth); };
+    sync();
+    window.addEventListener("resize", sync);
+    ghost.style.opacity = "0.5";
+  }
+
+  async function takeShot(root) {
+    const video = root.querySelector("[data-camera-video]");
+    const track = root.cameraStream && root.cameraStream.getVideoTracks()[0];
+    let blob = null;
+    if (track && window.ImageCapture) {
+      try { blob = await new ImageCapture(track).takePhoto(); } catch (error) { blob = null; }
+    }
+    if (!blob) {
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext("2d").drawImage(video, 0, 0);
+      blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+    }
+    root.cameraShot = blob;
+    const shot = root.querySelector("[data-camera-shot]");
+    shot.src = URL.createObjectURL(blob);
+    shot.hidden = false;
+    root.querySelector("[data-camera-controls]").hidden = true;
+    root.querySelector("[data-camera-review]").hidden = false;
+  }
+
+  document.addEventListener("click", (event) => {
+    const root = event.target.closest("[data-now-camera]");
+    if (!root) return;
+    if (event.target.closest("[data-camera-shutter]")) takeShot(root);
+    else if (event.target.closest("[data-camera-again]")) {
+      root.cameraShot = null;
+      root.querySelector("[data-camera-shot]").hidden = true;
+      root.querySelector("[data-camera-controls]").hidden = false;
+      root.querySelector("[data-camera-review]").hidden = true;
+    } else if (event.target.closest("[data-camera-save]") && root.cameraShot) {
+      // The shot travels in the same form as a chosen file (no JavaScript needed there).
+      const form = root.querySelector("[data-camera-form]");
+      const input = form.querySelector("[data-camera-file]");
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([root.cameraShot], "hoy.jpg", { type: root.cameraShot.type || "image/jpeg" }));
+      input.files = transfer.files;
+      if (root.cameraStream) root.cameraStream.getTracks().forEach((t) => t.stop());
+      form.submit();
+    }
+  });
+  document.addEventListener("input", (event) => {
+    if (!event.target.matches || !event.target.matches("[data-camera-opacity]")) return;
+    const root = event.target.closest("[data-now-camera]");
+    root.querySelector("[data-camera-ghost]").style.opacity = String(Number(event.target.value) / 100);
+  });
+  document.addEventListener("change", (event) => {
+    if (!event.target.matches || !event.target.matches("[data-camera-ghost-mode]")) return;
+    const root = event.target.closest("[data-now-camera]");
+    const ghost = root.querySelector("[data-camera-ghost]");
+    const edges = event.target.value === "edges";
+    ghost.src = edges ? root.dataset.edgesSrc : root.dataset.ghostSrc;
+    ghost.classList.toggle("edges", edges);
+  });
+  ready(() => { const root = document.querySelector("[data-now-camera]"); if (root) startCamera(root); });
+
+  // --- Align by hand (then-and-now.md): 4 points in each photo, with a loupe ------------------
+  function initAlign(form) {
+    const data = JSON.parse(document.getElementById("align-data").textContent);
+    const loupe = form.querySelector("[data-align-loupe]");
+    const sides = { then: [], now: [] };
+    const defaults = [[0.25, 0.25], [0.75, 0.25], [0.75, 0.75], [0.25, 0.75]];
+    function project(matrix, x, y) {
+      const w = matrix[2][0] * x + matrix[2][1] * y + matrix[2][2];
+      return [(matrix[0][0] * x + matrix[0][1] * y + matrix[0][2]) / w, (matrix[1][0] * x + matrix[1][1] * y + matrix[1][2]) / w];
+    }
+    function invert(m) {
+      const [a, b, c] = m[0], [d, e, f] = m[1], [g, h, i] = m[2];
+      const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g;
+      const det = a * A + b * B + c * C;
+      if (Math.abs(det) < 1e-12) return null;
+      return [
+        [A / det, -(b * i - c * h) / det, (b * f - c * e) / det],
+        [B / det, (a * i - c * g) / det, -(a * f - c * d) / det],
+        [C / det, -(a * h - b * g) / det, (a * e - b * d) / det],
+      ];
+    }
+    const thenPoints = defaults.map(([u, v]) => [u * data.then.width, v * data.then.height]);
+    const inverse = data.homography ? invert(data.homography) : null;
+    const nowPoints = thenPoints.map(([x, y], index) => {
+      if (inverse) {
+        const [px, py] = project(inverse, x, y);
+        if (px >= 0 && py >= 0 && px <= data.now.width && py <= data.now.height) return [px, py];
+      }
+      return [defaults[index][0] * data.now.width, defaults[index][1] * data.now.height];
+    });
+    const points = { then: thenPoints, now: nowPoints };
+    form.querySelectorAll("[data-align-side]").forEach((side) => {
+      const name = side.dataset.alignSide;
+      const frame = side.querySelector(".now-align-frame");
+      const img = frame.querySelector("img");
+      const size = data[name];
+      points[name].forEach((point, index) => {
+        const handle = document.createElement("button");
+        handle.type = "button";
+        handle.className = `now-align-point p${index}`;
+        handle.textContent = String(index + 1);
+        handle.setAttribute("aria-label", `${index + 1}`);
+        frame.appendChild(handle);
+        const place = () => {
+          handle.style.left = `${(point[0] / size.width) * 100}%`;
+          handle.style.top = `${(point[1] / size.height) * 100}%`;
+        };
+        place();
+        sides[name].push(handle);
+        handle.addEventListener("pointerdown", (event) => {
+          event.preventDefault();
+          handle.setPointerCapture(event.pointerId);
+          const move = (e) => {
+            const box = img.getBoundingClientRect();
+            const x = Math.min(Math.max(e.clientX - box.left, 0), box.width);
+            const y = Math.min(Math.max(e.clientY - box.top, 0), box.height);
+            point[0] = (x / box.width) * size.width;
+            point[1] = (y / box.height) * size.height;
+            place();
+            // Loupe: the area around the point, three times bigger.
+            const zoom = 3;
+            loupe.hidden = false;
+            loupe.style.backgroundImage = `url("${img.currentSrc || img.src}")`;
+            loupe.style.backgroundSize = `${box.width * zoom}px ${box.height * zoom}px`;
+            loupe.style.backgroundPosition = `${-(x * zoom - 60)}px ${-(y * zoom - 60)}px`;
+            loupe.style.left = `${e.clientX + (e.clientX < window.innerWidth / 2 ? 30 : -150)}px`;
+            loupe.style.top = `${e.clientY - 150 < 0 ? e.clientY + 30 : e.clientY - 150}px`;
+          };
+          const end = () => {
+            handle.removeEventListener("pointermove", move);
+            handle.removeEventListener("pointerup", end);
+            handle.removeEventListener("pointercancel", end);
+            loupe.hidden = true;
+          };
+          handle.addEventListener("pointermove", move);
+          handle.addEventListener("pointerup", end);
+          handle.addEventListener("pointercancel", end);
+        });
+      });
+    });
+    form.addEventListener("submit", () => {
+      ["then", "now"].forEach((name) => {
+        const prefix = name === "then" ? "t" : "n";
+        points[name].forEach(([x, y], index) => {
+          form.elements[`${prefix}${index}x`].value = x.toFixed(1);
+          form.elements[`${prefix}${index}y`].value = y.toFixed(1);
+        });
+      });
+    });
+  }
+  ready(() => { const form = document.querySelector("[data-now-align]"); if (form) initAlign(form); });
+
+  // --- Restore sheet (docs/spec/restore.md): opening it or changing an option asks the
+  // worker for a preview (a few seconds), shown in the before/after comparator. «Automático»
+  // keeps the options folded; «Ajustar» opens them.
+  function requestRestorePreview(form) {
+    const box = form.querySelector("[data-restore-preview]");
+    if (!box || !window.htmx) return;
+    clearTimeout(form.previewTimer);
+    form.previewTimer = setTimeout(() => {
+      box.querySelectorAll("[data-comparator]").forEach((c) => c.classList.add("stale"));
+      window.htmx.ajax("POST", form.dataset.previewUrl, { source: form, target: box, swap: "innerHTML" });
+    }, 300);
+  }
+  document.addEventListener("click", (event) => {
+    const opener = event.target.closest && event.target.closest('[data-open-sheet="restore-sheet"]');
+    if (!opener) return;
+    const form = document.querySelector("#restore-sheet [data-restore-form]");
+    if (form && !form.querySelector("[data-comparator]")) requestRestorePreview(form);
+  });
+  document.addEventListener("change", (event) => {
+    if (event.target.matches && event.target.matches("[data-restore-preset]")) {
+      const scope = event.target.closest("form");
+      const custom = scope.querySelector('[data-restore-preset][value="custom"]').checked;
+      scope.querySelector("[data-restore-options]").disabled = !custom;
+    }
+    const form = event.target.closest && event.target.closest("[data-restore-form]");
+    if (!form || event.target.matches("[data-comparator-mode], [data-comparator-range]")) return;
+    requestRestorePreview(form);
+  });
+
+  // --- Colour styles and the hints of «Guiado» (docs/spec/colorize-engines.md) ----------
+  // The hints box shows with a style that takes hints; on a phone the sheet then goes full
+  // screen. A tap on the photo adds a point of the chosen colour; a tap on a point selects
+  // it to change its colour or remove it. Stored in the hidden field as [{x, y, color}].
+  function hintsBox(form) { return form.querySelector("[data-hints]"); }
+  function hintPoints(box) {
+    try { return JSON.parse(box.querySelector("[data-hints-value]").value || "[]"); } catch (error) { return []; }
+  }
+  function currentHintColor(box) {
+    const swatch = box.querySelector("[data-hint-color]:checked");
+    return swatch ? swatch.value : box.querySelector("[data-hint-custom]").value;
+  }
+  function renderHints(box) {
+    const points = hintPoints(box);
+    const stage = box.querySelector("[data-hints-stage]");
+    stage.querySelectorAll(".colorize-hint").forEach((dot) => dot.remove());
+    points.forEach((point, index) => {
+      const dot = document.createElement("button");
+      dot.type = "button";
+      dot.className = "colorize-hint";
+      dot.dataset.hintIndex = String(index);
+      dot.style.left = `${point.x * 100}%`;
+      dot.style.top = `${point.y * 100}%`;
+      dot.style.setProperty("--hint", point.color);
+      dot.setAttribute("aria-label", `${box.dataset.pointText} ${index + 1}`);
+      dot.setAttribute("aria-pressed", String(index) === box.dataset.selected ? "true" : "false");
+      stage.appendChild(dot);
+    });
+    const max = Number(box.dataset.max || 30);
+    box.querySelector("[data-hints-count]").textContent = points.length ? `${points.length} / ${max}` : "";
+    box.querySelector("[data-hint-remove]").hidden = box.dataset.selected === undefined || box.dataset.selected === "";
+    box.querySelector("[data-hints-clear]").hidden = points.length < 2;
+  }
+  function saveHints(box, points) {
+    box.querySelector("[data-hints-value]").value = JSON.stringify(points);
+    renderHints(box);
+  }
+  function syncColorizeStyle(form) {
+    const box = hintsBox(form);
+    if (!box) return;
+    const checked = form.querySelector('[name="engine"]:checked') || form.querySelector('input[type="hidden"][name="engine"]');
+    const guided = !!(checked && checked.hasAttribute("data-hints-style"));
+    box.hidden = !guided;
+    const sheet = form.closest("dialog");
+    if (sheet) sheet.classList.toggle("guided", guided);
+    if (guided) renderHints(box);
+  }
+  const syncAllColorizeForms = () => document.querySelectorAll("[data-colorize-form]").forEach(syncColorizeStyle);
+  ready(syncAllColorizeForms);
+  document.addEventListener("htmx:afterSettle", syncAllColorizeForms);
+  document.addEventListener("change", (event) => {
+    const form = event.target.closest && event.target.closest("[data-colorize-form]");
+    if (!form) return;
+    if (event.target.name === "engine") syncColorizeStyle(form);
+    const box = hintsBox(form);
+    if (!box || !event.target.matches("[data-hint-color], [data-hint-custom]")) return;
+    if (event.target.matches("[data-hint-custom]")) box.querySelectorAll("[data-hint-color]").forEach((s) => { s.checked = false; });
+    const index = box.dataset.selected;
+    if (index !== undefined && index !== "") {
+      const points = hintPoints(box);
+      if (points[index]) { points[index].color = currentHintColor(box); saveHints(box, points); }
+    }
+  });
+  document.addEventListener("click", (event) => {
+    const box = event.target.closest && event.target.closest("[data-hints]");
+    if (!box) return;
+    const dot = event.target.closest(".colorize-hint");
+    const points = hintPoints(box);
+    if (dot) {
+      box.dataset.selected = box.dataset.selected === dot.dataset.hintIndex ? "" : dot.dataset.hintIndex;
+      renderHints(box);
+      return;
+    }
+    if (event.target.closest("[data-hint-remove]")) {
+      points.splice(Number(box.dataset.selected), 1);
+      box.dataset.selected = "";
+      saveHints(box, points);
+      return;
+    }
+    if (event.target.closest("[data-hints-clear]")) {
+      box.dataset.selected = "";
+      saveHints(box, []);
+      return;
+    }
+    const stage = event.target.closest("[data-hints-stage]");
+    if (!stage) return;
+    if (points.length >= Number(box.dataset.max || 30)) return;
+    const rect = stage.getBoundingClientRect();
+    const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    const y = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+    points.push({ x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000, color: currentHintColor(box) });
+    box.dataset.selected = String(points.length - 1);
+    saveHints(box, points);
+  });
 })();

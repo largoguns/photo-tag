@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% load i18n catalog_tags %}
-{% block title %}{% translate "Coloreado" %}{% endblock %}
+{% block title %}{% translate "Coloreado y restauración" %}{% endblock %}
 {% block content %}
-{% url 'admin_home' as admin_url %}{% translate "Volver a Administración" as back_label %}{% translate "Coloreado" as page_title %}
+{% url 'admin_home' as admin_url %}{% translate "Volver a Administración" as back_label %}{% translate "Coloreado y restauración" as page_title %}
 {% include "_page_title.html" with back_url=admin_url back_label=back_label title=page_title %}
 {% if not engines %}<p class="message message-warning" role="alert">{% translate "No hay ningún motor de coloreado disponible: falta el modelo en la imagen." %}</p>{% endif %}
 <div class="video-admin colorize-admin">
@@ -24,21 +24,61 @@
     </dl>
     <p class="muted">{% translate "Son derivados regenerables: borrarlos libera espacio y la foto original no cambia." %}</p>
   </section>
+  {# Engines measured on the NAS (docs/spec/colorize-engines.md, «Control de recursos»). #}
+  <section class="card stack" aria-labelledby="colorize-engines-title">
+    <h2 id="colorize-engines-title">{% translate "Estilos de coloreado" %}</h2>
+    <p class="muted">{% blocktranslate with seconds=limits.seconds memory=limits.memory_mb %}Medidos en este equipo con una foto de 2000 × 1500. Se ofrecen a todos los que no pasan de {{ seconds }} s ni de {{ memory }} MB.{% endblocktranslate %}</p>
+    <ul class="list compact colorize-engines">
+      {% for engine in engine_rows %}
+      <li class="list-item colorize-engine{% if not engine.available or not engine.configured %} off{% endif %}">
+        <div class="colorize-engine-head">
+          <strong>{{ engine.label }}</strong>
+          {% if engine.heavy %}<span class="badge">{% translate "Pesado" %}</span>{% endif %}
+          {% if not engine.configured %}<span class="badge off">{% translate "No configurado" %}</span>
+          {% elif engine.ok %}<span class="badge ok">{% translate "Se ofrece" %}</span>{% endif %}
+        </div>
+        <span class="muted">{% if engine.benchmark and engine.benchmark.seconds %}{% blocktranslate with seconds=engine.benchmark.seconds|floatformat:1 memory=engine.benchmark.memory_mb|floatformat:0 when=engine.benchmark.measured_at|date:"SHORT_DATE_FORMAT" %}{{ seconds }} s · {{ memory }} MB · medido el {{ when }}{% endblocktranslate %}{% elif engine.available %}{% translate "Sin medir" %}{% endif %}</span>
+        {% if engine.warning and engine.configured %}<span class="colorize-style-warning">{% icon "warning" %}{{ engine.warning }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="muted">{% blocktranslate %}El <code>worker</code> mide los ligeros al arrancar y el resto de noche; también con <code>manage.py colorize_benchmark</code>.{% endblocktranslate %}</p>
+  </section>
+  {# Restored versions (docs/spec/restore.md). #}
+  <section class="card stack" aria-labelledby="restore-admin-title">
+    <h2 id="restore-admin-title">{% translate "Versiones restauradas" %}</h2>
+    <dl class="video-facts">
+      <div><dt>{% translate "Fotos restauradas" %}</dt><dd><a href="{% url 'gallery' %}?color=restored">{{ restore.restored }}</a></dd></div>
+      <div><dt>{% translate "Para restaurar" %}</dt><dd><a href="{% url 'gallery' %}?color=to_restore">{{ restore.to_restore }}</a></dd></div>
+      <div><dt>{% translate "En cola" %}</dt><dd>{{ restore.queued }}</dd></div>
+      <div><dt>{% translate "Restaurándose" %}</dt><dd>{{ restore.running }}</dd></div>
+    </dl>
+    <p class="muted">{% translate "«Para restaurar» son las fotos desvaídas, con una dominante de color o con muchas motas, según el análisis del escaneo." %}</p>
+    {% if restore.to_restore %}
+    <form method="post" action="{% url 'admin_restore_batch' %}"
+          data-confirm="{% blocktranslate count counter=restore.to_restore %}¿Restaurar {{ counter }} foto con el ajuste automático? La original no cambia.{% plural %}¿Restaurar {{ counter }} fotos con el ajuste automático? Las originales no cambian.{% endblocktranslate %}"
+          data-confirm-ok="{% translate 'Restaurar' %}">
+      {% csrf_token %}
+      <input type="hidden" name="all" value="1"><input type="hidden" name="preset" value="auto">
+      <button type="submit" class="button tonal">{% icon "wand_stars" %}{% blocktranslate count counter=restore.to_restore %}Restaurar {{ counter }} foto{% plural %}Restaurar {{ counter }} fotos{% endblocktranslate %}</button>
+    </form>
+    {% endif %}
+  </section>
   <section class="card stack video-admin-history" aria-labelledby="colorize-batches-title">
-    <h2 id="colorize-batches-title">{% translate "Coloreado en lote" %}</h2>
-    <p class="muted">{% translate "Se lanza desde la página de un evento o seleccionando fotos en la Galería. Se colorean unas pocas cada vez para no acaparar la cola." %}</p>
+    <h2 id="colorize-batches-title">{% translate "Lotes" %}</h2>
+    <p class="muted">{% translate "Se lanzan desde la página de un evento o seleccionando fotos en la Galería. Se procesan unas pocas cada vez para no acaparar la cola." %}</p>
     <ul class="list compact colorize-batches">
       {% for batch in batches %}
       <li class="list-item colorize-batch">
         <div class="colorize-batch-head">
-          <strong>{{ batch.label }}</strong>
+          <strong>{% if batch.operation == "restore" %}{% icon "wand_stars" _("Restauración") %}{% else %}{% icon "palette" _("Coloreado") %}{% endif %} {{ batch.label }}</strong>
           <span class="badge{% if batch.status == 'done' %} ok{% elif batch.status == 'cancelled' %} off{% endif %}">{{ batch.get_status_display }}</span>
         </div>
         <progress max="{{ batch.progress.total }}" value="{{ batch.progress.finished }}" aria-label="{% translate 'Progreso' %}">{{ batch.progress.percent }} %</progress>
         <span class="muted">{% blocktranslate with finished=batch.progress.finished total=batch.progress.total %}{{ finished }} de {{ total }}{% endblocktranslate %}{% if batch.progress.failed %} · {% blocktranslate count counter=batch.progress.failed %}{{ counter }} con error{% plural %}{{ counter }} con error{% endblocktranslate %}{% endif %}{% if batch.created_by %} · {{ batch.created_by }}{% endif %} · {{ batch.created_at|date:"SHORT_DATETIME_FORMAT" }}</span>
         {% if batch.status == 'active' %}
         <form method="post" action="{% url 'admin_colorize_batch_cancel' batch.pk %}"
-              data-confirm="{% translate '¿Cancelar el lote? Las fotos que ya tienen versión en color la conservan.' %}"
+              data-confirm="{% translate '¿Cancelar el lote? Las fotos ya procesadas conservan su versión.' %}"
               data-confirm-ok="{% translate 'Cancelar lote' %}" data-confirm-variant="danger">
           {% csrf_token %}
           <button type="submit" class="button text danger">{% translate "Cancelar lote" %}</button>

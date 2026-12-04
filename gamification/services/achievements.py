@@ -18,6 +18,7 @@ QUIZ_PERFECT = (
     "quiz_perfect_locations",
     "quiz_perfect_hidden",
     "quiz_perfect_emojis",
+    "quiz_perfect_ages",
 )
 
 
@@ -47,6 +48,22 @@ BADGES = [
         "face",
         IDENTITY,
         1,
+    ),
+    Badge(
+        "time_traveller_5",
+        _("Viajero en el tiempo"),
+        _("5 fotos de antes y ahora"),
+        "compare",
+        ("then_now",),
+        5,
+    ),
+    Badge(
+        "storyteller_10",
+        _("Cuentacuentos"),
+        _("10 historias contadas"),
+        "mic",
+        ("story",),
+        10,
     ),
     Badge("detective_10", _("Detective"), _("10 identidades aceptadas"), "search", IDENTITY, 10),
     Badge(

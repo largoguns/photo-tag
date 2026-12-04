@@ -60,6 +60,7 @@ ORDER = (
     Kind.NICKNAMES,
     Kind.EMOJIS,
     Kind.DATES,
+    Kind.AGES,
     Kind.LOCATIONS,
     Kind.KINSHIP,
 )
@@ -71,6 +72,7 @@ KIND_LABELS = {
     Kind.LOCATIONS: gettext_lazy("¿Dónde es?"),
     Kind.HIDDEN: gettext_lazy("¿Quién se esconde?"),
     Kind.EMOJIS: gettext_lazy("Emojis"),
+    Kind.AGES: gettext_lazy("Edades"),
 }
 KIND_HINTS = {
     Kind.FACES: gettext_lazy("Adivina quién sale en cada cara."),
@@ -80,6 +82,7 @@ KIND_HINTS = {
     Kind.LOCATIONS: gettext_lazy("¿Dónde se hizo cada foto?"),
     Kind.HIDDEN: gettext_lazy("La foto se va aclarando: cuanto antes aciertes, más puntos."),
     Kind.EMOJIS: gettext_lazy("¿Quién se esconde detrás de cada emoji?"),
+    Kind.AGES: gettext_lazy("¿Cuántos años tenía cada uno en la foto?"),
 }
 KIND_ICONS = {
     Kind.FACES: "face",
@@ -89,6 +92,7 @@ KIND_ICONS = {
     Kind.LOCATIONS: "location_on",
     Kind.HIDDEN: "blur_on",
     Kind.EMOJIS: "mood",
+    Kind.AGES: "cake",
 }
 # What a kind needs, shown while it is not available ("Faltan apodos: hay 4 de 10").
 KIND_MISSING = {
@@ -99,6 +103,9 @@ KIND_MISSING = {
     Kind.LOCATIONS: gettext_lazy("Faltan fotos con ubicación: hay %(have)s de %(need)s."),
     Kind.HIDDEN: gettext_lazy("Faltan personas identificadas: hay %(have)s de %(need)s."),
     Kind.EMOJIS: gettext_lazy("Faltan fotos con apodos con emoji: hay %(have)s de %(need)s."),
+    Kind.AGES: gettext_lazy(
+        "Faltan fotos con fecha de personas con fecha de nacimiento: hay %(have)s de %(need)s."
+    ),
 }
 
 
@@ -194,6 +201,41 @@ def _dates_pool():
         .exclude(date_precision="")
         .only("pk", "date_value", "date_precision")
     )
+
+
+AGE_STEP = 5  # options are ranges of 5 years: «25–29 años»
+
+
+def _ages_pool():
+    """[(face, age)]: faces of persons with a birth date (year or better) in photos dated
+    by year or better, whose age there is known within one range (life-dates.md)."""
+    from catalog.models import Face, LifePrecision, Photo
+    from catalog.services import life_dates
+
+    faces = (
+        Face.objects.filter(
+            status=Face.Status.ACTIVE,
+            person__in=_people(),
+            person__birth_date__isnull=False,
+            person__birth_precision__in=[
+                LifePrecision.DAY,
+                LifePrecision.MONTH,
+                LifePrecision.YEAR,
+            ],
+            photo__discarded=False,
+            photo__date_precision__in=[Photo.DatePrecision.EXACT, Photo.DatePrecision.YEAR],
+        )
+        .select_related("person", "photo")
+        .order_by("pk")
+    )
+    found, seen = [], set()
+    for face in faces:
+        ages = life_dates.age_range(face.person, life_dates.photo_period(face.photo))
+        if ages is None or ages[1] - ages[0] >= AGE_STEP or face.photo_id in seen:
+            continue
+        seen.add(face.photo_id)  # one question per photo
+        found.append((face, round(sum(ages) / 2)))
+    return found
 
 
 def _kinship_pool():
@@ -294,6 +336,8 @@ def availability(kind, user=None):
         have = len(_nicknames_pool()) if people >= OPTIONS else 0
     elif kind == Kind.DATES:
         have = len(_dates_pool())
+    elif kind == Kind.AGES:
+        have = len(_ages_pool())
     elif kind == Kind.EMOJIS:
         have = len(_emojis_pool()) if _people().count() >= OPTIONS else 0
     elif kind == Kind.LOCATIONS:
@@ -480,6 +524,27 @@ def _dates_questions(rng):
     return questions
 
 
+def _age_label(start):
+    return _("%(low)s–%(high)s años") % {"low": start, "high": start + AGE_STEP - 1}
+
+
+def _ages_questions(rng):
+    chosen = rng.sample(_ages_pool(), QUESTIONS)
+    questions = []
+    for face, age in chosen:
+        right = age // AGE_STEP * AGE_STEP
+        near = [right + AGE_STEP * d for d in (-3, -2, -1, 1, 2, 3) if right + AGE_STEP * d >= 0]
+        rng.shuffle(near)
+        question = _question(
+            _("¿Cuántos años tenía %(name)s en esta foto?") % {"name": face.person.shown_name},
+            {"label": _age_label(right), "avatar": ""},
+            [{"label": _age_label(value), "avatar": ""} for value in near],
+            rng,
+        )
+        questions.append({**question, "photo_id": face.photo_id})
+    return questions
+
+
 def _kinship_questions(rng):
     from catalog.services import kinship
 
@@ -637,6 +702,7 @@ BUILDERS = {
     Kind.LOCATIONS: _locations_questions,
     Kind.HIDDEN: _hidden_questions,
     Kind.EMOJIS: _emojis_questions,
+    Kind.AGES: _ages_questions,
 }
 
 

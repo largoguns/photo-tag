@@ -1,7 +1,9 @@
 {% load catalog_tags i18n %}
-{# «Original / Color» (docs/spec/colorize.md 4.1): app.js switches in place with a fade and #}
-{# updates the URL; the links are the fallback without JavaScript. #}
-<nav class="segmented color-switch{% if compact %} compact{% endif %}" aria-label="{% translate 'Versión de la foto' %}" data-active="{% if colorize.color_view %}color{% else %}original{% endif %}">
-  <a href="{% url 'photo_detail' photo.pk %}" role="button" data-color-version="original" aria-pressed="{% if colorize.color_view %}false{% else %}true{% endif %}"><span>{% translate "Original" %}</span></a>
-  <a href="{% url 'photo_detail' photo.pk %}?v=color" role="button" data-color-version="color" aria-pressed="{% if colorize.color_view %}true{% else %}false{% endif %}"><span>{% icon "palette" %}{% translate "Color" %}<span class="color-switch-spinner" aria-hidden="true"></span></span></a>
+{# «Original · Restaurada · Color» (colorize.md 4.1, restore.md): the versions that exist. #}
+{# app.js switches in place with a fade and updates the URL; the links are the fallback #}
+{# without JavaScript. --count and --index place the mark of the active segment. #}
+<nav class="segmented color-switch{% if compact %} compact{% endif %}" aria-label="{% translate 'Versión de la foto' %}" data-active="{{ versions.shown }}" style="--count: {{ versions.count }}; --index: {{ versions.active }};">
+  {% for version in versions.rows %}
+  <a href="{{ version.url }}" role="button" data-color-version="{{ version.key }}" data-index="{{ version.index }}" aria-pressed="{% if version.key == versions.shown %}true{% else %}false{% endif %}"><span>{% if version.icon %}{% icon version.icon %}{% endif %}<span class="color-switch-label">{{ version.label }}</span>{% if version.key != "original" %}<span class="color-switch-spinner" aria-hidden="true"></span>{% endif %}</span></a>
+  {% endfor %}
 </nav>

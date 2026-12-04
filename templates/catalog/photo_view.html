@@ -7,4 +7,6 @@
 {% block main_class %}immersive-main{% endblock %}
 {% block content %}
 {% include "catalog/_photo_view_immersive.html" %}
+{{ people_json|json_script:"people-data" }}
+{% include "catalog/_combobox_texts.html" %}
 {% endblock %}

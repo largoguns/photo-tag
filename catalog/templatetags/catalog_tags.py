@@ -110,3 +110,49 @@ def color_label(photo):
         Photo.ColorMode.TINTED: gettext("Monocromo"),
     }
     return labels.get(photo.color_mode, "")
+
+
+@register.filter
+def mmss(seconds):
+    """«2:05» for 125 seconds (length of a voice story)."""
+    try:
+        total = round(float(seconds))
+    except (TypeError, ValueError):
+        return ""
+    return f"{total // 60}:{total % 60:02d}"
+
+
+@register.filter
+def ready_count(stories):
+    """How many of these voice stories can be listened to."""
+    return sum(1 for story in stories or [] if getattr(story, "status", "") == "ready")
+
+
+@register.filter
+def has_processing(stories):
+    """Is any of these voice stories still being processed (poll until it is ready)?"""
+    return any(getattr(story, "status", "") == "processing" for story in stories or [])
+
+
+@register.filter
+def has_hints(styles):
+    """Does one of the colorize styles take colour hints («Guiado», colorize-engines.md)?"""
+    return any(style.get("hints") for style in styles or [])
+
+
+@register.filter
+def hints_json(hints):
+    """The stored hints as the taps of the «Guiado» sheet: [{x, y, color}]."""
+    import json
+
+    return json.dumps(
+        [{"x": h["x"], "y": h["y"], "color": h.get("color") or "#808080"} for h in hints or []]
+    )
+
+
+@register.filter
+def engine_label(name):
+    """The style a colorize engine is shown as («Natural», «Guiado»…)."""
+    from scanner.services import colorize
+
+    return colorize.engine_label(name)

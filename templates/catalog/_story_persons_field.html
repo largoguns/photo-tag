@@ -1,0 +1,17 @@
+{% load i18n catalog_tags %}
+{# Persons a story mentions (docs/spec/voice-stories.md): chips that can be removed, and #}
+{# the name autocomplete to add someone (only persons already in the catalogue). #}
+<fieldset class="plain-fieldset stack story-persons">
+  <legend>{% translate "Personas mencionadas" %}</legend>
+  <input type="hidden" name="persons_sent" value="1">{# none chosen ≠ field not sent #}
+  <ul class="chips" data-person-chips>
+    {% for person in persons %}
+    <li><button type="button" class="chip selected" data-chip-remove aria-label="{% blocktranslate with name=person.shown_name %}Quitar a {{ name }}{% endblocktranslate %}"><input type="hidden" name="persons" value="{{ person.pk }}">{{ person.shown_name }}{% icon "close" %}</button></li>
+    {% endfor %}
+  </ul>
+  <div class="combobox">
+    <input type="text" id="story-persons-{{ id }}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="story-persons-{{ id }}-list"
+           data-person-combobox data-person-multi aria-label="{% translate 'Añadir a alguien' %}" placeholder="{% translate 'Añadir a alguien' %}">
+    <ul class="combobox-list" id="story-persons-{{ id }}-list" role="listbox" hidden></ul>
+  </div>
+</fieldset>

@@ -39,6 +39,7 @@ PERSON_OPTIONS = {
     "smooth_motion": True,
     "show_event": False,
     "include_decade_dates": False,
+    "show_age": True,  # the age instead of the year when the birth is known (life-dates.md)
 }
 PHOTO_OPTIONS = {**COMMON_OPTIONS, "format": "landscape", "show_year": False}
 
@@ -164,8 +165,10 @@ class Candidate:
 
 
 def _auto_jobs(source_type, person=None, event_type=None, description=None):
-    jobs = VideoJob.objects.filter(origin=VideoJob.Origin.AUTO, source_type=source_type).exclude(
-        status__in=[VideoJob.Status.CANCELLED, VideoJob.Status.FAILED]
+    jobs = (
+        VideoJob.objects.filter(origin=VideoJob.Origin.AUTO, source_type=source_type)
+        .exclude(status__in=[VideoJob.Status.CANCELLED, VideoJob.Status.FAILED])
+        .exclude(options__has_key="birthday")  # birthday videos go their own way
     )
     if person is not None:
         jobs = jobs.filter(person=person)
@@ -329,6 +332,12 @@ def tick(now=None):
     tonight = autos.filter(created_at__gte=night).exclude(status=VideoJob.Status.CANCELLED)
     if tonight.count() >= settings.VIDEO_AUTO_MAX_PER_NIGHT:
         return None
+    # Birthdays first: tomorrow's (or today's, after midnight) are ready in the morning.
+    from videos.services import birthdays
+
+    job = birthdays.queue_next(now, video_settings)
+    if job is not None:
+        return job
     for candidate in candidates(video_settings):
         job = enqueue(candidate)
         if job is not None:

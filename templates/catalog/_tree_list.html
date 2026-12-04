@@ -8,7 +8,7 @@
     <li class="relation">
       <a class="relation-person" href="{% url 'tree' %}{% qs params 'person' item.person.pk %}">
         {% if item.avatar_url %}<img src="{{ item.avatar_url }}" alt="" loading="lazy" width="40" height="40">{% else %}<span class="avatar-mini" aria-hidden="true">{{ item.person.display_name|first|upper }}</span>{% endif %}
-        <span class="relation-text"><span class="relation-name">{{ item.person }}</span>{% if item.role %}<span class="relation-role">{{ item.role }}</span>{% endif %}</span>
+        <span class="relation-text"><span class="relation-name">{{ item.person }}{% if item.years %} <span class="muted">· {{ item.years }}</span>{% endif %}</span>{% if item.role %}<span class="relation-role">{{ item.role }}</span>{% endif %}</span>
       </a>
       <a class="button text small" href="{% url 'person_detail' item.person.pk %}" hx-boost="false">{% translate "Ver ficha" %}</a>
     </li>

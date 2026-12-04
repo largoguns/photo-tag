@@ -1,0 +1,11 @@
+{% load i18n %}
+{# The preview of the restore sheet (docs/spec/restore.md): polled until the worker has made it. #}
+{% if ready %}
+{% include "catalog/_comparator.html" %}
+{% elif job.status == "failed" %}
+<p class="message message-error">{% translate "No se pudo preparar la vista previa." %}</p>
+{% else %}
+<p class="restore-preview-wait muted" hx-get="{% url 'restore_preview' photo.pk %}?job={{ job.pk }}" hx-trigger="load delay:1s" hx-target="closest [data-restore-preview]" hx-swap="innerHTML">
+  <span class="color-switch-spinner" aria-hidden="true"></span>{% translate "Preparando la vista previa…" %}
+</p>
+{% endif %}

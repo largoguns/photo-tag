@@ -27,11 +27,18 @@
     <a class="chip{% if params.mine %} selected{% endif %}" href="{% if params.mine %}{% qs params 'mine' %}{% else %}{% qs params 'mine' '1' %}{% endif %}" aria-pressed="{% if params.mine %}true{% else %}false{% endif %}">
       {% if params.mine %}{% icon "check" %}{% else %}{% icon "how_to_vote" %}{% endif %}{% translate "Pendientes de mi voto" %}
     </a>
+    <a class="chip{% if params.stories %} selected{% endif %}" href="{% if params.stories %}{% qs params 'stories' %}{% else %}{% qs params 'stories' '1' %}{% endif %}" aria-pressed="{% if params.stories %}true{% else %}false{% endif %}">
+      {% if params.stories %}{% icon "check" %}{% else %}{% icon "mic" %}{% endif %}{% translate "Con historias" %}
+    </a>
+    <a class="chip{% if params.then_now %} selected{% endif %}" href="{% if params.then_now %}{% qs params 'then_now' %}{% else %}{% qs params 'then_now' '1' %}{% endif %}" aria-pressed="{% if params.then_now %}true{% else %}false{% endif %}">
+      {% if params.then_now %}{% icon "check" %}{% else %}{% icon "compare" %}{% endif %}{% translate "Con antes y ahora" %}
+    </a>
     {% if has_filters %}<a class="chip" href="{% url 'gallery' %}">{% icon "close" %}{% translate "Borrar filtros" %}</a>{% endif %}
     <button type="button" class="chip" data-selection="start">{% icon "checklist" %}{% translate "Seleccionar" %}</button>
   </nav>
 
   <p class="muted gallery-count">{% blocktranslate count counter=photo_count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</p>
+  {% if maybe_in_decade %}<p class="gallery-hint"><a href="{% url 'gallery' %}?maybe_decade={{ params.decade }}">{% icon "cake" %}{% blocktranslate count counter=maybe_in_decade %}Puede que también sea de esta década: {{ counter }} foto sin fecha{% plural %}Puede que también sean de esta década: {{ counter }} fotos sin fecha{% endblocktranslate %}</a></p>{% endif %}
   <div class="gallery-frame">
     <div id="gallery-results" hx-boost="false" data-gallery-zoom data-gallery
          data-block-url="{% url 'gallery' %}?{% if query %}{{ query }}&{% endif %}block=" data-anchor="{{ anchor }}">
@@ -83,6 +90,7 @@
   {% if user.is_catalog_admin %}
   <button type="button" class="button text icon-only" data-selection="tag" disabled data-batch-url="{% url 'batch_tag' %}" aria-label="{% translate 'Etiquetar' %}" title="{% translate 'Etiquetar' %}">{% icon "sell" %}</button>
   <button type="button" class="button text icon-only" data-selection="colorize" disabled data-batch-url="{% url 'admin_colorize_batch_sheet' %}" aria-label="{% translate 'Colorear en lote' %}" title="{% translate 'Colorear en lote' %}">{% icon "palette" %}</button>
+  <button type="button" class="button text icon-only" data-selection="restore" disabled data-batch-url="{% url 'admin_restore_batch_sheet' %}" aria-label="{% translate 'Restaurar en lote' %}" title="{% translate 'Restaurar en lote' %}">{% icon "wand_stars" %}</button>
   {% endif %}
 </div>
 {% if user.is_catalog_admin %}

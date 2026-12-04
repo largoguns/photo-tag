@@ -8,7 +8,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import close_old_connections
 
-from catalog.services import colorize_jobs
+from catalog.services import apparent_age, colorize_engines, colorize_jobs, stories, then_now
 from exporter.services import backup, export, remote_backup
 from notifications.services import digest
 from scanner.management.commands.process_scans import watch_inbox
@@ -77,6 +77,20 @@ def build_scheduler():
         **common,
     )
     scheduler.add_job(
+        job(then_now.process_pending),
+        "interval",
+        seconds=settings.ROTATION_POLL_SECONDS,
+        id="then_and_now",
+        **common,
+    )
+    scheduler.add_job(
+        job(stories.process_pending),
+        "interval",
+        seconds=settings.ROTATION_POLL_SECONDS,
+        id="voice_stories",
+        **common,
+    )
+    scheduler.add_job(
         job(recrop.apply_pending_additions),
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,
@@ -123,6 +137,20 @@ def build_scheduler():
         "interval",
         minutes=settings.NOTIFY_POLL_MINUTES,
         id="push_digests",
+        **common,
+    )
+    scheduler.add_job(
+        job(digest.send_birthdays),
+        "interval",
+        minutes=settings.NOTIFY_POLL_MINUTES,
+        id="birthday_notifications",
+        **common,
+    )
+    scheduler.add_job(
+        job(apparent_age.estimate_faces),
+        "interval",
+        seconds=settings.EMBEDDING_POLL_SECONDS,
+        id="apparent_ages",
         **common,
     )
     scheduler.add_job(
@@ -194,6 +222,31 @@ def build_scheduler():
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,
         id="colorize_jobs",
+        **common,
+    )
+    # Colorize engines measured on this machine (docs/spec/colorize-engines.md): the light
+    # ones as soon as the worker starts, every one not measured yet at night.
+    scheduler.add_job(
+        job(colorize_engines.measure_light),
+        "date",
+        id="colorize_benchmark_light",
+        **common,
+    )
+    scheduler.add_job(
+        job(colorize_engines.measure_pending),
+        "cron",
+        hour=3,
+        minute=15,
+        id="colorize_benchmark",
+        **common,
+    )
+    # Restored versions and their previews (docs/spec/restore.md): their own turn, so a
+    # preview takes seconds even while a photo is being colorized.
+    scheduler.add_job(
+        job(colorize_jobs.run_next_restore),
+        "interval",
+        seconds=settings.ROTATION_POLL_SECONDS,
+        id="restore_jobs",
         **common,
     )
     return scheduler

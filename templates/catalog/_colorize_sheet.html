@@ -1,29 +1,73 @@
 {% load catalog_tags i18n %}
-<dialog class="sheet" id="colorize-sheet" aria-labelledby="colorize-sheet-title">
+{# Generate a colour version (colorize.md 4.1, colorize-engines.md): the style (with its #}
+{# measured time), the hints of «Guiado», the retouches and the intensity. Included as #}
+{# «colorize-sheet» (every style) and «colorize-sheet-other» («Probar otro estilo»). #}
+{% with sheet_id=sheet_id|default:"colorize-sheet" styles=sheet_styles|default:c.styles %}
+<dialog class="sheet colorize-sheet" id="{{ sheet_id }}" aria-labelledby="{{ sheet_id }}-title">
   <div class="sheet-handle" aria-hidden="true"></div>
   <div class="sheet-header">
-    <h2 id="colorize-sheet-title">{% if c.variant %}{% translate "Volver a generar en color" %}{% else %}{% translate "Generar versión en color" %}{% endif %}</h2>
+    <h2 id="{{ sheet_id }}-title">{% if sheet_title %}{{ sheet_title }}{% elif c.variant %}{% translate "Volver a generar en color" %}{% else %}{% translate "Generar versión en color" %}{% endif %}</h2>
     <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
   </div>
-  <form class="sheet-body sheet-form stack colorize-form" method="post"
+  <form class="sheet-body sheet-form stack colorize-form" method="post" data-colorize-form
         action="{% url 'colorize_box' photo.pk %}{% if c.params %}?{{ c.params }}{% endif %}"
         hx-post="{% url 'colorize_box' photo.pk %}{% if c.params %}?{{ c.params }}{% endif %}">
     {% csrf_token %}
     <p class="muted">{% translate "Un modelo propone los colores a partir de la foto. Son una aproximación; la foto original no cambia." %}</p>
-    {% if c.engines|length > 1 %}
-    <label for="colorize-engine">{% translate "Estilo" %}</label>
-    <select id="colorize-engine" name="engine">
-      {% for value, label in c.engines %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
-    </select>
+    {% if styles|length > 1 %}
+    <fieldset class="colorize-styles">
+      <legend>{% translate "Estilo" %}</legend>
+      {% for style in styles %}
+      <label class="colorize-style">
+        <input type="radio" name="engine" value="{{ style.name }}"{% if style.hints %} data-hints-style{% endif %}{% if style.name == c.chosen_engine or not c.chosen_engine and forloop.first %} checked{% elif sheet_styles and forloop.first %} checked{% endif %}>
+        <span class="colorize-style-text">
+          <span class="colorize-style-name">{{ style.label }}</span>
+          {% if style.estimate %}<span class="muted">{{ style.estimate }}</span>{% endif %}
+          {% if style.warning %}<span class="colorize-style-warning">{% icon "warning" %}{{ style.warning }}</span>{% endif %}
+        </span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    {% elif styles %}
+    <input type="hidden" name="engine" value="{{ styles.0.name }}"{% if styles.0.hints %} data-hints-style data-hints-always{% endif %}>
     {% endif %}
-    <div class="colorize-range">
-      <label for="colorize-saturation">{% translate "Intensidad del color" %}</label>
-      <output for="colorize-saturation" data-range-output>1</output>
+    {% if styles|has_hints %}
+    {# «Guiado»: tap the photo to say what colour something was (app.js [data-hints]). #}
+    <div class="colorize-hints" data-hints data-max="30" hidden
+         data-remove-text="{% translate 'Quitar' %}" data-point-text="{% translate 'Pista de color' %}">
+      <p class="muted">{% translate "Toca la foto para indicar un color (opcional)." %}</p>
+      <div class="colorize-hints-stage" data-hints-stage style="aspect-ratio: {{ photo.width }} / {{ photo.height }}; --ar: {{ photo|aspect_ratio }};">
+        <img src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}" alt="" draggable="false" loading="lazy">
+      </div>
+      <div class="colorize-palette" role="radiogroup" aria-label="{% translate 'Color de la pista' %}">
+        {% for hex, name in c.hint_palette %}
+        <label class="colorize-swatch" title="{{ name }}"><input type="radio" name="hint_color" value="{{ hex }}"{% if forloop.first %} checked{% endif %} data-hint-color><span style="--swatch: {{ hex }};" aria-hidden="true"></span><span class="visually-hidden">{{ name }}</span></label>
+        {% endfor %}
+        <label class="colorize-swatch colorize-swatch-custom" title="{% translate 'Otro color' %}"><input type="color" value="#3366cc" data-hint-custom aria-label="{% translate 'Otro color' %}"><span aria-hidden="true">{% icon "palette" %}</span></label>
+      </div>
+      <div class="colorize-hints-actions">
+        <span class="muted" data-hints-count aria-live="polite"></span>
+        <button type="button" class="button text" data-hint-remove hidden>{% icon "delete" %}{% translate "Quitar pista" %}</button>
+        <button type="button" class="button text" data-hints-clear hidden>{% translate "Quitar todas" %}</button>
+      </div>
+      <input type="hidden" name="hints" value="{{ c.hints|hints_json }}" data-hints-value>
     </div>
-    <input type="range" id="colorize-saturation" name="saturation" min="0.5" max="1.5" step="0.1" value="1" data-range-value>
+    {% endif %}
+    {% if c.restored %}
+    <label class="checkbox"><input type="checkbox" name="from_restored" value="1" checked><span>{% translate "Usar la versión restaurada" %}</span></label>
+    {% endif %}
+    <input type="hidden" name="retouch_sent" value="1">
+    <label class="checkbox"><input type="checkbox" name="clean" value="1"{% if c.retouch.clean %} checked{% endif %}><span>{% translate "Colores más limpios" %}</span></label>
+    <label class="checkbox"><input type="checkbox" name="skin" value="1"{% if c.retouch.skin %} checked{% endif %}><span>{% translate "Tono de piel natural" %}</span></label>
+    <div class="colorize-range">
+      <label for="{{ sheet_id }}-saturation">{% translate "Intensidad del color" %}</label>
+      <output for="{{ sheet_id }}-saturation" data-range-output>1</output>
+    </div>
+    <input type="range" id="{{ sheet_id }}-saturation" name="saturation" min="0.5" max="1.5" step="0.1" value="1" data-range-value>
     <div class="colorize-range-hints muted" aria-hidden="true"><span>{% translate "Suave" %}</span><span>{% translate "Intensa" %}</span></div>
     <div class="actions">
       <button type="submit" class="button primary">{% icon "palette" %}{% translate "Generar" %}</button>
     </div>
   </form>
 </dialog>
+{% endwith %}

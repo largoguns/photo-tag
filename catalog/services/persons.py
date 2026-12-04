@@ -9,6 +9,16 @@ from catalog.services import event_people, person_details, relationships, vetoes
 
 
 @transaction.atomic
+def _move_stories(source, target):
+    """Stories told by or mentioning `source` now are `target`'s (voice-stories.md)."""
+    from catalog.models import PhotoStory
+
+    PhotoStory.objects.filter(told_by=source).update(told_by=target)
+    for story in PhotoStory.objects.filter(persons=source):
+        story.persons.remove(source)
+        story.persons.add(target)
+
+
 def merge_persons(admin, source, target):
     """Merge `source` into `target`: faces, proposals, relationships and user link move to
     the target."""
@@ -26,6 +36,7 @@ def merge_persons(admin, source, target):
     person_details.move_to(source, target)
     vetoes.move_on_merge(source, target)
     event_people.merge(source, target)
+    _move_stories(source, target)
     Photo.objects.filter(pk__in=photo_ids).update(catalog_changed_at=timezone.now())
 
     if source.user_id and not target.user_id:

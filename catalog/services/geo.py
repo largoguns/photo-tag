@@ -45,6 +45,24 @@ def map_locations(key=""):
                     "url": reverse("photo_detail", args=[photo.pk]),
                 }
             )
+    # «Antes y ahora» (docs/spec/then-and-now.md): the newest one of each place.
+    from catalog.models import NowPhoto
+
+    then_now = {}
+    for now in (
+        NowPhoto.objects.filter(
+            status=NowPhoto.Status.READY, photo__location__in=locations, photo__discarded=False
+        )
+        .select_related("photo")
+        .order_by("-created_at")
+    ):
+        then_now.setdefault(
+            now.photo.location_id,
+            {
+                "url": reverse("now_view", args=[now.photo_id]),
+                "thumb": reverse("now_image", args=[now.pk, "share", "400"]),
+            },
+        )
     gallery = reverse("gallery")
     return [
         {
@@ -56,6 +74,7 @@ def map_locations(key=""):
             "count": location.count,
             "photos": previews.get(location.pk, []),
             "gallery": f"{gallery}?location={location.pk}",
+            "now": then_now.get(location.pk),
         }
         for location in locations
     ]

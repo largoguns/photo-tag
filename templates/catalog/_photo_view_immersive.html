@@ -2,23 +2,29 @@
 {# Immersive view of a complete photo (docs/spec/screens.md, «Modo vista»): the photo over #}
 {# black with floating controls that a tap hides. app.js: zoom (the viewer's), gestures, #}
 {# controls, the information panel and the colour fade. #}
-<div id="photo-immersive" class="immersive{% if color_view %} color-on{% endif %}"
+<div id="photo-immersive" class="immersive{% if color_view %} color-on{% elif restored_view %} restored-on{% endif %}"
      data-width="{{ photo.width }}" data-height="{{ photo.height }}"
      data-gallery-url="{% url 'gallery' %}{% if nav_query %}?{{ nav_query }}{% endif %}"
      {% if prev_photo %}data-prev-url="{{ prev_url }}"{% endif %}
      {% if next_photo %}data-next-url="{{ next_url }}"{% endif %}
      data-hidden-text="{% translate 'Controles ocultos' %}" data-shown-text="{% translate 'Controles visibles' %}">
   <div class="immersive-stage" data-viewer-stage tabindex="-1" aria-label="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}">
-    <div class="viewer-content{% if color_view %} show-color{% endif %}" data-viewer-content data-color-frame>
+    <div class="viewer-content{% if color_view %} show-color{% elif restored_view %} show-restored{% endif %}" data-viewer-content data-color-frame>
       <img class="photo-original" src="{{ stage.1600 }}" data-full-src="{{ stage.full }}"
            srcset="{{ stage.400 }} {{ photo|thumb_width:400 }}w, {{ stage.1600 }} {{ photo|thumb_width:1600 }}w" sizes="100vw"
-           alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if color_view %} aria-hidden="true"{% endif %}>
-      {% if color_stage %}
-      <img class="photo-color" src="{{ color_stage.1600 }}" data-full-src="{{ color_stage.full }}"
-           srcset="{{ color_stage.400 }} {{ photo|thumb_width:400 }}w, {{ color_stage.1600 }} {{ photo|thumb_width:1600 }}w" sizes="100vw"
+           alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if variant_view %} aria-hidden="true"{% endif %}>
+      {% if restored_stage %}
+      <img class="photo-restored" src="{{ restored_stage.1600 }}" data-full-src="{{ restored_stage.full }}"
+           srcset="{{ restored_stage.400 }} {{ photo|thumb_width:400 }}w, {{ restored_stage.1600 }} {{ photo|thumb_width:1600 }}w" sizes="100vw"
            loading="eager" decoding="async"
-           alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}, coloreada automáticamente{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if not color_view %} aria-hidden="true"{% endif %}>
+           alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}, restaurada{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if not restored_view %} aria-hidden="true"{% endif %}>
       {% endif %}
+      {% for variant, vstage in color_stages %}
+      <img class="photo-color" src="{{ vstage.1600 }}" data-full-src="{{ vstage.full }}"
+           srcset="{{ vstage.400 }} {{ photo|thumb_width:400 }}w, {{ vstage.1600 }} {{ photo|thumb_width:1600 }}w" sizes="100vw"
+           loading="eager" decoding="async" data-engine="{{ variant.engine }}"{% if variant.pk == colorize.variant.pk %} data-current{% endif %}
+           alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}, coloreada automáticamente{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if not color_view or variant.pk != colorize.variant.pk %} aria-hidden="true"{% endif %}>
+      {% endfor %}
       {# Marked for a moment when a name in the information is pointed at or touched. #}
       <div class="immersive-faces" aria-hidden="true">
         {% for face in faces %}
@@ -32,10 +38,13 @@
     <a class="immersive-icon" href="{% url 'gallery' %}" data-immersive-back aria-label="{% translate 'Atrás' %}" title="{% translate 'Atrás' %}">{% icon "arrow_back" %}</a>
     <p class="immersive-date">{% if photo.date_value %}<time datetime="{{ photo.date_value|date:'Y-m-d' }}" title="{{ photo.date_long }}" aria-label="{{ photo.date_long }}">{{ photo.date_short }}</time>{% endif %}</p>
     <div class="immersive-bar-end">
-      {% if color_stage %}{% include "catalog/_color_switch.html" with compact=True %}{% endif %}
+      {% if versions.count > 1 %}{% include "catalog/_color_switch.html" with compact=True %}{% endif %}
+      {% if now_photos %}<a class="immersive-icon" href="{% url 'now_view' photo.pk %}" aria-label="{% translate 'Antes y ahora' %}" title="{% translate 'Antes y ahora' %}">{% icon "compare" %}</a>{% endif %}
+      {% if ready_stories %}<button type="button" class="immersive-icon immersive-stories" data-immersive-info data-info-target="stories" aria-controls="immersive-info" aria-expanded="false" aria-label="{% blocktranslate count counter=ready_stories %}{{ counter }} historia contada{% plural %}{{ counter }} historias contadas{% endblocktranslate %}">{% icon "mic" %}<span>{{ ready_stories }}</span></button>{% endif %}
       <button type="button" class="immersive-icon" data-immersive-info aria-controls="immersive-info" aria-expanded="false" aria-label="{% translate 'Información' %}" title="{% translate 'Información (i)' %}">{% icon "info" %}</button>
     </div>
-    {% if color_stage %}<p class="immersive-notice" role="note">{% icon "palette" %}<span>{% translate "Coloreada automáticamente: los colores son una aproximación y pueden no ser los reales." %}</span></p>{% endif %}
+    {% if restored_stage %}<p class="immersive-notice" data-notice="restored" role="note">{% icon "healing" %}<span>{% translate "Versión restaurada" %}</span></p>{% endif %}
+    {% if color_stage %}<p class="immersive-notice" data-notice="color" role="note">{% icon "palette" %}<span>{% translate "Coloreada automáticamente: los colores son una aproximación y pueden no ser los reales." %}</span></p>{% endif %}
   </header>
 
   {% if prev_photo %}<a class="immersive-arrow prev" href="{{ prev_url }}" data-immersive-go="prev" data-immersive-controls aria-label="{% translate 'Foto anterior' %}" title="{% translate 'Foto anterior' %}">{% icon "chevron_left" %}</a>{% endif %}
@@ -65,9 +74,24 @@
     </div>
     <div class="immersive-info-body">
       {% include "catalog/_photo_facts.html" %}
+      {% include "catalog/_stories_section.html" with in_view=True %}
+      <section class="stack now-section" aria-labelledby="now-title">
+        <h2 id="now-title" class="facts-title">{% translate "Antes y ahora" %}</h2>
+        {% if now_photos %}<a class="button" href="{% url 'now_view' photo.pk %}">{% icon "compare" %}<span>{% translate "Ver antes y ahora" %}</span></a>{% endif %}
+        <a class="button tonal" href="{% url 'now_new' photo.pk %}">{% icon "photo_camera" %}<span>{% translate "Hacer la foto de hoy" %}</span></a>
+      </section>
+      {% if colorize.variants|length > 1 %}
+      <section class="stack" aria-labelledby="styles-title">
+        <h2 id="styles-title" class="facts-title">{% translate "Estilos de color" %}</h2>
+        {% include "catalog/_colorize_style_chips.html" %}
+      </section>
+      {% endif %}
       {% include "catalog/_colorize_box.html" %}
+      {% include "catalog/_restore_box.html" %}
+      {% if restore.variant %}{% include "catalog/_restored_panel.html" %}{% endif %}
     </div>
   </div>
 
+  {% include "catalog/_story_sheet.html" %}
   <p class="visually-hidden" aria-live="polite" data-immersive-status></p>
 </div>

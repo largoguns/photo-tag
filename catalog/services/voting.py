@@ -7,6 +7,7 @@ import datetime
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -128,6 +129,8 @@ def normalize_date(precision, year, month=None, day=None):
 
 def _same_field(proposal):
     """Proposals competing for the same catalog field as `proposal`."""
+    if proposal.about_person:  # a person's birth or death date (life-dates.md)
+        return Proposal.objects.filter(person_id=proposal.person_id, kind=proposal.kind)
     qs = Proposal.objects.filter(photo_id=proposal.photo_id, kind=proposal.kind)
     if proposal.kind in (Kind.FACE_IDENTITY, Kind.REMOVE_FACE):
         return qs.filter(face_id=proposal.face_id)
@@ -421,7 +424,20 @@ def _close(proposal, status):
     scoring.proposal_closed(proposal, previous)
 
 
+def _accept_about_person(proposal):
+    from catalog.services import life_dates
+
+    life_dates.apply(proposal)
+    _close(proposal, Status.ACCEPTED)
+    others = _same_field(proposal).exclude(pk=proposal.pk)
+    for other in others.filter(status__in=[Status.OPEN, Status.ACCEPTED]):
+        _close(other, Status.SUPERSEDED)
+
+
 def _accept(proposal):
+    if proposal.about_person:
+        _accept_about_person(proposal)
+        return
     photo = Photo.objects.select_for_update().get(pk=proposal.photo_id)
     face = proposal.face
 
@@ -493,6 +509,8 @@ def _accept(proposal):
 
 def _reject(proposal):
     _close(proposal, Status.REJECTED)
+    if proposal.about_person:
+        return
     if proposal.kind == Kind.ADD_FACE and proposal.face:
         proposal.face.status = Face.Status.REJECTED
         proposal.face.save(update_fields=["status"])
@@ -608,7 +626,8 @@ def pending_for_user(user):
     from catalog.services import vetoes
 
     pending = (
-        Proposal.objects.filter(status=Status.OPEN, photo__discarded=False)
+        Proposal.objects.filter(status=Status.OPEN)
+        .filter(Q(photo__isnull=True) | Q(photo__discarded=False))
         .exclude(kind=Kind.EVENT, event_type__is_provisional=True)  # in review: not voted
         .exclude(kind=Kind.LOCATION, location__is_provisional=True)
         .exclude(votes__user=user)

@@ -1,0 +1,16 @@
+{% load i18n catalog_tags %}
+{# The voice stories of a photo (docs/spec/voice-stories.md). Polled while one is being #}
+{# processed; every change answers with this section. in_view: immersive information. #}
+<section class="stories stack" id="stories" aria-labelledby="stories-title" hx-target="this" hx-swap="outerHTML"
+         {% if stories|has_processing %}hx-get="{% url 'story_section' photo.pk %}{% if in_view %}?in=view{% endif %}" hx-trigger="every 3s"{% endif %}>
+  <div class="stories-head">
+    <h2 id="stories-title" class="facts-title">{% translate "Historias" %}{% if stories|ready_count %} ({{ stories|ready_count }}){% endif %}</h2>
+    <button type="button" class="button tonal story-tell" data-open-sheet="story-sheet" aria-haspopup="dialog">{% icon "mic" %}{% translate "Contar su historia" %}</button>
+  </div>
+  {% if story_error %}<p class="message message-error" role="alert" data-story-error-text>{{ story_error }}</p>{% endif %}
+  {% for story in stories %}
+  {% include "catalog/_story_card.html" %}
+  {% empty %}
+  <p class="muted">{% translate "¿Qué pasó ese día? Cuéntalo con tu voz o escríbelo, y la familia podrá escucharlo." %}</p>
+  {% endfor %}
+</section>

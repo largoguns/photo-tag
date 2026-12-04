@@ -2,8 +2,14 @@
 <li class="jitem" style="--r: {{ photo|aspect_ratio }}" data-photo-id="{{ photo.pk }}">
   {# ?g=: anterior/siguiente in the gallery's order and filters (docs/spec/screens.md). #}
   <a href="{% url 'photo_detail' photo.pk %}?g={{ query|urlencode:'' }}">
+    {# The original, or its restored version if the user chose so (docs/spec/restore.md). #}
+    {% if photo.restored_version %}
+    <img src="{% url 'restored_image' photo.pk 400 %}?v={{ photo.restored_version }}{{ image_key }}"
+         srcset="{% url 'restored_image' photo.pk 400 %}?v={{ photo.restored_version }}{{ image_key }} {{ photo|thumb_width:400 }}w, {% url 'restored_image' photo.pk 1600 %}?v={{ photo.restored_version }}{{ image_key }} {{ photo|thumb_width:1600 }}w"
+    {% else %}
     <img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}"
          srcset="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:400 }}w, {% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:1600 }}w"
+    {% endif %}
          sizes="(min-width: 840px) 25vw, 50vw"
          alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}{% for event in photo.events.all %}{% if forloop.first %} — {% else %}, {% endif %}{{ event.event_type }}{% endfor %}"
          loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}">
@@ -18,6 +24,12 @@
     {% endif %}
     {% if photo.has_color_variant %}
     <span class="jitem-color" title="{% translate 'Tiene versión en color' %}">{% icon "palette" _("Tiene versión en color") %}</span>
+    {% endif %}
+    {% if photo.has_stories %}
+    <span class="jitem-color jitem-story" title="{% translate 'Tiene historias contadas' %}">{% icon "mic" _("Tiene historias contadas") %}</span>
+    {% endif %}
+    {% if photo.has_then_now %}
+    <span class="jitem-color jitem-now" title="{% translate 'Tiene antes y ahora' %}">{% icon "compare" _("Tiene antes y ahora") %}</span>
     {% endif %}
     {% if photo.has_open_questions %}
     <span class="jitem-question" title="{% translate 'Tiene preguntas abiertas' %}">{% icon "help" _("Tiene preguntas abiertas") %}</span>

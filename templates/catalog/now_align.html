@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% load i18n l10n catalog_tags %}
+{# Align by hand (docs/spec/then-and-now.md): 4 points in the old photo and the same 4 in #}
+{# today's (corners of a window, a street lamp…); a loupe helps while dragging. #}
+{% block title %}{% translate "Alinear a mano" %}{% endblock %}
+{% block content %}
+{% translate "Alinear a mano" as page_title %}{% translate "Volver" as back_label %}{% url 'now_view' photo.pk as back_url %}
+{% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
+<p class="muted">{% translate "Lleva cada número al mismo punto en las dos fotos: esquinas de ventanas, farolas, bordes de edificios… Cuanto más separados estén, mejor." %}</p>
+<form method="post" class="now-align" data-now-align>
+  {% csrf_token %}
+  <div class="now-align-photos">
+    <figure class="now-align-side" data-align-side="then">
+      <figcaption>{% translate "Antes" %}</figcaption>
+      <div class="now-align-frame"><img src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }}" alt="{% translate 'La foto antigua' %}" draggable="false"></div>
+    </figure>
+    <figure class="now-align-side" data-align-side="now">
+      <figcaption>{% translate "Ahora" %}</figcaption>
+      <div class="now-align-frame"><img src="{% url 'now_image' now.pk 'original' '1600' %}" alt="{% translate 'La foto de hoy' %}" draggable="false"></div>
+    </figure>
+  </div>
+  <div class="now-loupe" data-align-loupe hidden></div>
+  {% for i in "0123" %}<input type="hidden" name="t{{ i }}x"><input type="hidden" name="t{{ i }}y"><input type="hidden" name="n{{ i }}x"><input type="hidden" name="n{{ i }}y">{% endfor %}
+  <div class="actions now-align-actions">
+    <a class="button text" href="{% url 'now_view' photo.pk %}?now={{ now.pk }}">{% translate "Cancelar" %}</a>
+    <button type="submit" class="button primary">{% icon "check" %}<span>{% translate "Alinear" %}</span></button>
+  </div>
+</form>
+{{ align_data|json_script:"align-data" }}
+{% endblock %}

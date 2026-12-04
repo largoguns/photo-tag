@@ -111,6 +111,30 @@ def region_info_value(photo, regions):
     )
 
 
+def story_descriptions(photo):
+    """«Historia de Carmen: …» for each story with text (docs/spec/voice-stories.md); not
+    with STORY_EXPORT_TEXT=false. The audio is never exported."""
+    from django.conf import settings
+    from django.utils.translation import gettext
+
+    from catalog.models import PhotoStory
+    from catalog.services import stories
+
+    if not settings.STORY_EXPORT_TEXT:
+        return []
+    found = (
+        PhotoStory.objects.filter(photo=photo, status=PhotoStory.Status.READY)
+        .exclude(text="")
+        .select_related("author", "told_by")
+        .order_by("created_at", "pk")
+    )
+    return [
+        gettext("Historia de %(name)s: %(text)s")
+        % {"name": stories.teller_name(story), "text": " ".join(story.text.split())}
+        for story in found
+    ]
+
+
 def exiftool_args(photo, output_path):
     """Arguments that make exiftool create `output_path` (.xmp) from scratch."""
     args = ["-charset", "utf8"]
@@ -121,6 +145,7 @@ def exiftool_args(photo, output_path):
         args.append(f"-XMP-dc:Subject={tag}")
         args.append(f"-XMP-digiKam:TagsList={tag}")
     descriptions = [event.description.strip() for event in _events(photo)]
+    descriptions += story_descriptions(photo)
     description = " · ".join(text for text in descriptions if text)
     if description:
         args.append(f"-XMP-dc:Description={description}")

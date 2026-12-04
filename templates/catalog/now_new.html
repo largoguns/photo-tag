@@ -1,0 +1,45 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{# The photo of today (docs/spec/then-and-now.md): the back camera with the old photo over #}
+{# it («fantasma», or its edges) to frame from the same spot; or a photo from a file. #}
+{% block title %}{% translate "La foto de hoy" %}{% endblock %}
+{% block theme_color %}<meta name="theme-color" content="#000000">{% endblock %}
+{% block shell_class %}now-page{% endblock %}
+{% block shell %}{% endblock %}
+{% block main_class %}now-main now-camera-main{% endblock %}
+{% block content %}
+<div class="now-camera" data-now-camera data-landscape="{% if landscape %}1{% else %}0{% endif %}"
+     data-ghost-src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }}" data-edges-src="{% url 'now_ghost' photo.pk %}">
+  <header class="now-bar">
+    <a class="immersive-icon" href="{% url 'photo_detail' photo.pk %}" aria-label="{% translate 'Volver a la foto' %}" title="{% translate 'Volver a la foto' %}">{% icon "arrow_back" %}</a>
+    <h1>{% translate "La foto de hoy" %}</h1>
+  </header>
+  <div class="now-viewfinder" data-camera-stage hidden>
+    <video playsinline muted autoplay data-camera-video></video>
+    <img class="now-ghost" alt="" data-camera-ghost draggable="false">
+    <img class="now-shot" alt="{% translate 'La foto que acabas de hacer' %}" data-camera-shot hidden>
+    <p class="now-rotate" data-camera-rotate hidden>{% icon "screen_rotation" %}{% translate "Gira el móvil: la foto antigua es apaisada." %}</p>
+  </div>
+  <div class="now-controls" data-camera-controls hidden>
+    <div class="now-ghost-controls">
+      <label for="ghost-opacity">{% translate "Foto antigua" %}</label>
+      <input type="range" id="ghost-opacity" min="0" max="100" value="50" data-camera-opacity>
+      <div class="segmented now-ghost-mode" role="radiogroup" aria-label="{% translate 'Cómo ver la foto antigua' %}">
+        <label><input type="radio" name="ghost" value="photo" checked data-camera-ghost-mode><span><span>{% translate "Foto" %}</span></span></label>
+        <label><input type="radio" name="ghost" value="edges" data-camera-ghost-mode><span><span>{% translate "Bordes" %}</span></span></label>
+      </div>
+    </div>
+    <button type="button" class="now-shutter" data-camera-shutter aria-label="{% translate 'Hacer la foto' %}">{% icon "photo_camera" %}</button>
+  </div>
+  <div class="now-review" data-camera-review hidden>
+    <button type="button" class="button" data-camera-again>{% icon "replay" %}<span>{% translate "Repetir" %}</span></button>
+    <button type="button" class="button primary" data-camera-save>{% icon "check" %}<span>{% translate "Guardar" %}</span></button>
+  </div>
+  <form method="post" enctype="multipart/form-data" class="card stack now-upload" data-camera-form>
+    {% csrf_token %}
+    <p class="message message-warning" data-camera-unsupported hidden>{% translate "No se puede usar la cámara aquí (el navegador no lo admite o no hay permiso). Elige una foto hecha con la cámara del móvil o con otra cámara." %}</p>
+    <p class="muted">{% blocktranslate with mb=max_mb %}O elige una foto ya hecha desde el mismo sitio (hasta {{ mb }} MB).{% endblocktranslate %}</p>
+    <label class="button tonal now-file">{% icon "upload" %}<span>{% translate "Elegir una foto" %}</span><input type="file" name="photo" accept="image/*" capture="environment" class="visually-hidden" data-camera-file required></label>
+    <button type="submit" class="button primary">{% icon "check" %}<span>{% translate "Guardar" %}</span></button>
+  </form>
+</div>
+{% endblock %}

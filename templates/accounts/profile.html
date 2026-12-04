@@ -20,6 +20,7 @@
         <a href="#setting-album" data-settings-link>{% icon "face" %}<span>{% translate "Tú en el álbum" %}</span></a>
         <a href="#setting-vetoes" data-settings-link>{% icon "visibility_off" %}<span>{% translate "Personas vetadas" %}</span></a>
         <a href="#setting-theme" data-settings-link>{% icon "palette" %}<span>{% translate "Tema" %}</span></a>
+        <a href="#setting-gallery" data-settings-link>{% icon "photo_library" %}<span>{% translate "Galería" %}</span></a>
         <a href="#setting-language" data-settings-link>{% icon "translate" %}<span>{% translate "Idioma" %}</span></a>
         {% if push_enabled %}<a href="#push-card" data-settings-link>{% icon "notifications" %}<span>{% translate "Avisos" %}</span></a>{% endif %}
         <a href="#setting-password" data-settings-link>{% icon "lock" %}<span>{% translate "Contraseña" %}</span></a>
@@ -136,6 +137,20 @@
         {{ profile_form.display_name.as_hidden }}
         <div><label class="visually-hidden" for="{{ profile_form.theme.id_for_label }}">{{ profile_form.theme.label }}</label>{{ profile_form.theme.errors }}{{ profile_form.theme }}</div>
         <div class="actions"><button type="submit" name="save_profile" class="button primary">{% translate "Guardar" %}</button></div>
+      </form>
+    </details>
+
+    <details class="setting" id="setting-gallery">
+      <summary>
+        {% icon "photo_library" %}
+        <span class="setting-text"><span class="setting-title">{% translate "Galería" %}</span><span class="setting-value">{% if user.gallery_restored %}{% translate "Versiones restauradas" %}{% else %}{% translate "Fotos originales" %}{% endif %}</span></span>
+        {% icon "keyboard_arrow_down" %}
+      </summary>
+      <form method="post" class="setting-body stack">
+        {% csrf_token %}
+        <label class="checkbox"><input type="checkbox" name="gallery_restored" value="1"{% if user.gallery_restored %} checked{% endif %}><span>{% translate "Ver las versiones restauradas en la galería" %}</span></label>
+        <p class="muted">{% translate "Las fotos que tengan versión restaurada se ven así en la galería. Al abrirlas se sigue viendo la original." %}</p>
+        <div class="actions"><button type="submit" name="save_gallery" class="button primary">{% translate "Guardar" %}</button></div>
       </form>
     </details>
 

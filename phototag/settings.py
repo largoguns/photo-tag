@@ -216,6 +216,27 @@ SHARE_MAX_PHOTOS = int(env("SHARE_MAX_PHOTOS", "20"))
 
 # Web uploads (written to the scans inbox for the worker).
 UPLOAD_MAX_MB = int(env("UPLOAD_MAX_MB", "50"))
+# Files the web receives for the worker (voice stories, docs/spec/voice-stories.md): a
+# folder of the scans volume the web can write, like the inbox.
+INCOMING_DIR = DATA_DIR / "scans" / "incoming"
+STORIES_INCOMING_DIR = INCOMING_DIR / "stories"
+STORY_MAX_SECONDS = int(env("STORY_MAX_SECONDS", "600"))
+STORY_MAX_UPLOAD_MB = int(env("STORY_MAX_UPLOAD_MB", "30"))
+STORY_EXPORT_TEXT = env_bool("STORY_EXPORT_TEXT", True)
+# Then and now (docs/spec/then-and-now.md): photos taken today from the same spot.
+NOW_INCOMING_DIR = INCOMING_DIR / "now"
+THEN_NOW_MIN_INLIERS = int(env("THEN_NOW_MIN_INLIERS", "25"))
+THEN_NOW_MAX_UPLOAD_MB = int(env("THEN_NOW_MAX_UPLOAD_MB", "25"))
+# Restoring photos (docs/spec/restore.md): classic image processing, no AI.
+RESTORE_MAX_CHROMA_GAIN = float(env("RESTORE_MAX_CHROMA_GAIN", "1.3"))
+RESTORE_DUST_MAX_AREA = float(env("RESTORE_DUST_MAX_AREA", "0.0002"))
+RESTORE_EXPORT = env_bool("RESTORE_EXPORT", False)
+# Life dates (docs/spec/life-dates.md): optional apparent-age model to date photos, the
+# birthday videos and how many days «Próximos cumpleaños» covers.
+LIFE_DATES_AGE_MODEL = env_bool("LIFE_DATES_AGE_MODEL", True)
+AGE_MODEL_PATH = Path(env("AGE_MODEL_PATH", str(BASE_DIR / "models" / "age_buckets.onnx")))
+VIDEO_BIRTHDAY_ENABLED = env_bool("VIDEO_BIRTHDAY_ENABLED", True)
+BIRTHDAY_UPCOMING_DAYS = int(env("BIRTHDAY_UPCOMING_DAYS", "7"))
 UPLOAD_MAX_FILES = int(env("UPLOAD_MAX_FILES", "20"))
 DATA_UPLOAD_MAX_NUMBER_FILES = UPLOAD_MAX_FILES
 
@@ -246,6 +267,19 @@ COLOR_SEPIA_HUE_MAX = float(env("COLOR_SEPIA_HUE_MAX", "95"))
 COLORIZE_ENGINE = env("COLORIZE_ENGINE", "zhang2016")
 COLORIZE_MODELS_DIR = Path(env("COLORIZE_MODELS_DIR", str(BASE_DIR / "models")))
 COLORIZE_JOB_TIMEOUT_SECONDS = int(env("COLORIZE_JOB_TIMEOUT_SECONDS", "180"))
+# More engines and resource control (docs/spec/colorize-engines.md).
+COLORIZE_ENGINES = [
+    name.strip()
+    for name in env("COLORIZE_ENGINES", "zhang2016,ddcolor,zhang2017,deoldify,blend").split(",")
+    if name.strip()
+]
+COLORIZE_MAX_SECONDS = int(env("COLORIZE_MAX_SECONDS", "180"))
+COLORIZE_MAX_MEMORY_MB = int(env("COLORIZE_MAX_MEMORY_MB", "3000"))
+COLORIZE_THREADS = int(env("COLORIZE_THREADS", "3"))
+COLORIZE_DEOLDIFY_RENDER_FACTOR = int(env("COLORIZE_DEOLDIFY_RENDER_FACTOR", "35"))
+COLORIZE_BLEND_WEIGHT = float(env("COLORIZE_BLEND_WEIGHT", "0.5"))
+# Users are offered an engine only once it has been measured within the limits.
+COLORIZE_REQUIRE_BENCHMARK = True
 # Tagging several photos at once from the gallery (administrators).
 BATCH_MAX_PHOTOS = int(env("BATCH_MAX_PHOTOS", "200"))
 # Accepted events a photo may have at once (docs/spec/multiple-events.md).

@@ -42,6 +42,52 @@
   {% include "videos/_video_cards.html" with videos=new_videos %}
 </section>
 {% endif %}
+{% if birthdays.today or birthdays.upcoming %}
+{# Birthdays (docs/spec/life-dates.md): today's, and the next days' folded. #}
+<section class="stack home-birthdays" id="birthdays" aria-labelledby="birthdays-title">
+  <h2 id="birthdays-title">{% icon "cake" %}{% translate "Cumpleaños de hoy" %}</h2>
+  {% for row in birthdays.today %}
+  <article class="card birthday-card">
+    <a class="birthday-person" href="{% url 'person_detail' row.person.pk %}">
+      {% if row.avatar_id %}<img src="{% url 'face_image' row.avatar_id %}" alt="" width="56" height="56">{% else %}<span class="avatar-mini" aria-hidden="true">{{ row.person.display_name|first|upper }}</span>{% endif %}
+      <span><strong>{{ row.person }}</strong><span class="muted">{% if row.gone %}{% blocktranslate with age=row.age %}habría cumplido {{ age }} años{% endblocktranslate %}{% else %}{% blocktranslate with age=row.age %}cumple {{ age }} años{% endblocktranslate %}{% endif %}</span></span>
+    </a>
+    {% if row.photos %}<ul class="birthday-photos">{% for photo in row.photos %}<li><a href="{% url 'photo_detail' photo.pk %}"><img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}"></a></li>{% endfor %}</ul>{% endif %}
+    {% if row.video %}<a class="button tonal" href="{% url 'video_detail' row.video.pk %}">{% icon "movie" %}<span>{% translate "Ver su vídeo de cumpleaños" %}</span></a>{% endif %}
+  </article>
+  {% empty %}
+  <p class="muted">{% translate "Hoy no cumple años nadie." %}</p>
+  {% endfor %}
+  {% if birthdays.upcoming %}
+  <details class="panel birthday-upcoming">
+    <summary><span class="panel-title">{% translate "Próximos cumpleaños" %}</span><span class="badge">{{ birthdays.upcoming|length }}</span></summary>
+    <ul class="list panel-body">
+      {% for day, person, age in birthdays.upcoming %}
+      <li class="list-item"><a href="{% url 'person_detail' person.pk %}"><strong>{{ person }}</strong></a><span class="muted">{{ day|date:"j F" }} · {% if person.death_date %}{% blocktranslate %}habría cumplido {{ age }} años{% endblocktranslate %}{% else %}{% blocktranslate %}cumplirá {{ age }} años{% endblocktranslate %}{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+{% if latest_now %}
+<section class="stack home-now" aria-labelledby="home-now-title">
+  <div class="page-header">
+    <h2 id="home-now-title">{% translate "Antes y ahora" %}</h2>
+    <a class="button small" href="{% url 'gallery' %}?then_now=1">{% translate "Todas" %}</a>
+  </div>
+  <a class="card home-now-card" href="{% url 'now_view' latest_now.photo_id %}?now={{ latest_now.pk }}"><img src="{% url 'now_image' latest_now.pk 'share' '1600' %}" alt="{% translate 'Antes y ahora' %}" loading="lazy"></a>
+</section>
+{% endif %}
+{% if recent_stories %}
+<section class="stack home-stories" aria-labelledby="recent-stories-title">
+  <div class="page-header">
+    <h2 id="recent-stories-title">{% translate "Historias recientes" %}</h2>
+    <a class="button small" href="{% url 'gallery' %}?stories=1">{% translate "Fotos con historias" %}</a>
+  </div>
+  {% for story in recent_stories %}{% include "catalog/_story_card.html" with with_photo=True %}{% endfor %}
+</section>
+{% endif %}
 <section class="stack" aria-labelledby="pending-title">
   <div class="page-header">
     <h2 id="pending-title">{% blocktranslate %}Pendientes de mi voto ({{ pending_count }}){% endblocktranslate %}</h2>
@@ -50,14 +96,12 @@
   <ul class="list">
     {% for proposal in pending %}
     <li class="list-item">
-      <a class="thumb-link" href="{% url 'photo_detail' proposal.photo_id %}{% if proposal.face_id %}?face={{ proposal.face_id }}{% endif %}">
-        <img src="{% url 'photo_image' proposal.photo_id 400 %}?v={{ proposal.photo.image_version }}{{ image_key }}" alt="{% blocktranslate with id=proposal.photo_id %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" width="80" height="60">
-      </a>
+      {% include "catalog/_proposal_thumb.html" %}
       <div class="list-main">
         <strong>{{ proposal.get_kind_display }}</strong>: {{ proposal.label }}
         <div class="meta muted">{% blocktranslate with author=proposal.author %}por {{ author }}{% endblocktranslate %} · 👍 {{ proposal.ups }} · 👎 {{ proposal.downs }}</div>
       </div>
-      <a class="button small" href="{% url 'photo_detail' proposal.photo_id %}{% if proposal.face_id %}?face={{ proposal.face_id }}{% endif %}">{% translate "Votar" %}</a>
+      <a class="button small" href="{% if proposal.photo_id %}{% url 'photo_detail' proposal.photo_id %}{% if proposal.face_id %}?face={{ proposal.face_id }}{% endif %}{% else %}{% url 'person_detail' proposal.person_id %}#life-dates{% endif %}">{% translate "Votar" %}</a>
     </li>
     {% empty %}
     <li class="empty">{% translate "No tienes propuestas pendientes de votar." %}</li>

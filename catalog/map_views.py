@@ -16,5 +16,6 @@ def photo_map(request):
         {
             "places": places,
             "unplaced": geo.unplaced_count() if request.user.is_catalog_admin else 0,
+            "then_now_places": sum(1 for place in places if place["now"]),
         },
     )

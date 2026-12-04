@@ -4,8 +4,6 @@
 {% if c.visible or colorize_error %}
 <div id="colorize-box" class="colorize-box" hx-target="this" hx-swap="outerHTML">
   {% if colorize_error %}<p class="message message-error" role="alert">{{ colorize_error }}</p>{% endif %}
-  {# In the immersive view the switch is in the top bar. #}
-  {% if c.variant and not c.in_view %}{% include "catalog/_color_switch.html" %}{% endif %}
   {% if c.job %}
   <div class="colorize-progress" role="status">
     <div class="colorize-progress-text">
@@ -24,7 +22,10 @@
   {% if c.failed %}<p class="message message-error">{% blocktranslate with error=c.failed %}No se pudo generar la versión en color: {{ error }}{% endblocktranslate %}</p>{% endif %}
   <button type="button" class="button tonal colorize-start" data-open-sheet="colorize-sheet" aria-haspopup="dialog">{% icon "palette" %}{% translate "Generar versión en color" %}</button>
   {% endif %}
-  {% if c.can_generate %}{% include "catalog/_colorize_sheet.html" %}{% endif %}
+  {% if c.can_generate %}
+  {% include "catalog/_colorize_sheet.html" %}
+  {% if c.variant and c.missing_styles %}{% translate "Probar otro estilo" as other_title %}{% include "catalog/_colorize_sheet.html" with sheet_id="colorize-sheet-other" sheet_styles=c.missing_styles sheet_title=other_title %}{% endif %}
+  {% endif %}
 </div>
 {% endif %}
 {% endwith %}

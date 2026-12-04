@@ -73,12 +73,19 @@ COLOR_FILTERS = [
 ]
 
 
-# Photos that have a colour version (docs/spec/colorize.md 4.2), last in the filter.
+# Photos that have a colour version (docs/spec/colorize.md 4.2), last in the filter; then
+# the restored ones and those to restore (docs/spec/restore.md).
 COLORIZED = "colorized"
+RESTORED = "restored"
+TO_RESTORE = "to_restore"
 
 
 def color_options():
-    return [(mode.value, mode.label) for mode in COLOR_FILTERS] + [(COLORIZED, _("Coloreadas"))]
+    return [(mode.value, mode.label) for mode in COLOR_FILTERS] + [
+        (COLORIZED, _("Coloreadas")),
+        (RESTORED, _("Restauradas")),
+        (TO_RESTORE, _("Para restaurar")),
+    ]
 
 
 def gallery_queryset(params, user):
@@ -122,10 +129,40 @@ def gallery_queryset(params, user):
     if params.get("color") in COLOR_FILTERS:
         photos = photos.filter(color_mode=params["color"])
     elif params.get("color") == COLORIZED:
-        photos = photos.filter(pk__in=PhotoVariant.objects.values("photo_id"))
+        photos = photos.filter(pk__in=_variants(PhotoVariant.Kind.COLORIZED))
+    elif params.get("color") == RESTORED:
+        photos = photos.filter(pk__in=_variants(PhotoVariant.Kind.RESTORED))
+    elif params.get("color") == TO_RESTORE:
+        photos = photos.filter(needs_restore=True).exclude(
+            pk__in=_variants(PhotoVariant.Kind.RESTORED)
+        )
     if params.get("mine"):
         photos = photos.filter(pk__in=voting.photos_pending_for_user(user).values("pk"))
+    if params.get("maybe_decade", "").isdigit():  # undated, but fits (life-dates.md)
+        from catalog.services import life_dates
+
+        photos = photos.filter(pk__in=life_dates.possible_in_decade(int(params["maybe_decade"])))
+    if params.get("then_now"):  # «Con antes y ahora» (docs/spec/then-and-now.md)
+        photos = photos.filter(pk__in=_then_now_photos())
+    if params.get("stories"):  # «Con historias» (docs/spec/voice-stories.md)
+        photos = photos.filter(pk__in=_story_photos())
     return photos
+
+
+def _variants(kind):
+    return PhotoVariant.objects.filter(kind=kind).values("photo_id")
+
+
+def _then_now_photos():
+    from catalog.models import NowPhoto
+
+    return NowPhoto.objects.filter(status=NowPhoto.Status.READY).values("photo_id")
+
+
+def _story_photos():
+    from catalog.models import PhotoStory
+
+    return PhotoStory.objects.filter(status=PhotoStory.Status.READY).values("photo_id")
 
 
 # Parameters of the gallery that are not filters (where it was, which block).
@@ -237,10 +274,26 @@ def block_photos(block, user):
         )
     )
     colorized = set(
-        PhotoVariant.objects.filter(photo_id__in=block.ids).values_list("photo_id", flat=True)
+        _variants(PhotoVariant.Kind.COLORIZED)
+        .filter(photo_id__in=block.ids)
+        .values_list("photo_id", flat=True)
     )
+    # The restored thumbnails, for those who chose to see them (docs/spec/restore.md).
+    restored = {}
+    if getattr(user, "gallery_restored", False):
+        restored = {
+            photo_id: f"c{pk}-{int(created.timestamp())}"
+            for pk, photo_id, created in PhotoVariant.objects.filter(
+                photo_id__in=block.ids, kind=PhotoVariant.Kind.RESTORED
+            ).values_list("pk", "photo_id", "created_at")
+        }
+    told = set(_story_photos().filter(photo_id__in=block.ids).values_list("photo_id", flat=True))
+    now = set(_then_now_photos().filter(photo_id__in=block.ids).values_list("photo_id", flat=True))
     for photo in photos:
         photo.pending_my_vote = photo.pk in pending
         photo.has_open_questions = photo.pk in asked
         photo.has_color_variant = photo.pk in colorized
+        photo.has_stories = photo.pk in told
+        photo.has_then_now = photo.pk in now
+        photo.restored_version = restored.get(photo.pk, "")
     return photos

@@ -1,0 +1,20 @@
+{% load catalog_tags i18n %}
+{# «Automático» or «Ajustar» (docs/spec/restore.md); app.js [data-restore-preset] unfolds the options. #}
+<div class="segmented restore-presets" role="radiogroup" aria-label="{% translate 'Ajustes' %}">
+  <label><input type="radio" name="preset" value="auto" checked data-restore-preset><span><span>{% icon "wand_stars" %}{% translate "Automático" %}</span></span></label>
+  <label><input type="radio" name="preset" value="custom" data-restore-preset><span><span>{% icon "tune" %}{% translate "Ajustar" %}</span></span></label>
+</div>
+<fieldset class="restore-options stack" data-restore-options disabled>
+  <legend class="visually-hidden">{% translate "Ajustar" %}</legend>
+  <label class="checkbox"><input type="checkbox" name="dust" {% if r.options.dust %}checked{% endif %}><span>{% translate "Polvo y motas" %}</span></label>
+  <div class="segmented restore-strength" role="radiogroup" aria-label="{% translate 'Intensidad de la limpieza de polvo' %}">
+    {% for value, label in r.strengths %}
+    <label><input type="radio" name="dust_strength" value="{{ value }}"{% if value == r.options.dust_strength %} checked{% endif %}><span><span>{{ label }}</span></span></label>
+    {% endfor %}
+  </div>
+  <label class="checkbox"><input type="checkbox" name="scratches" {% if r.options.scratches %}checked{% endif %}><span>{% translate "Arañazos" %}</span></label>
+  {% if r.color_photo %}<label class="checkbox"><input type="checkbox" name="color" {% if r.options.color %}checked{% endif %}><span>{% translate "Corregir color" %}{% if batch_count %} <span class="muted">{% translate "(solo fotos en color)" %}</span>{% endif %}</span></label>{% endif %}
+  <label class="checkbox"><input type="checkbox" name="contrast" {% if r.options.contrast %}checked{% endif %}><span>{% translate "Contraste" %}</span></label>
+  <label class="checkbox"><input type="checkbox" name="grain" {% if r.options.grain %}checked{% endif %}><span>{% translate "Reducir el grano" %}</span></label>
+  <label class="checkbox"><input type="checkbox" name="sharpen" {% if r.options.sharpen %}checked{% endif %}><span>{% translate "Nitidez" %}</span></label>
+</fieldset>

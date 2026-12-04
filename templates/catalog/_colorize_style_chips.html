@@ -1,0 +1,9 @@
+{% load i18n catalog_tags %}
+{# Compare styles (colorize-engines.md): app.js fades to the chosen one, the URL keeps it. #}
+{% if colorize.variants|length > 1 %}
+<nav class="colorize-style-chips" aria-label="{% translate 'Estilo' %}">
+  {% for other in colorize.variants %}
+  <a class="chip" href="{% url 'photo_detail' photo.pk %}?v=color&amp;engine={{ other.engine }}" role="button" data-color-engine="{{ other.engine }}" aria-pressed="{% if other.pk == colorize.variant.pk %}true{% else %}false{% endif %}">{{ other.engine|engine_label }}</a>
+  {% endfor %}
+</nav>
+{% endif %}

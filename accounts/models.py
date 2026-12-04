@@ -25,6 +25,10 @@ class User(AbstractUser):
     )
     must_change_password = models.BooleanField(_("debe cambiar la contraseña"), default=True)
     theme = models.CharField(_("tema"), max_length=10, choices=Theme.choices, default=Theme.AUTO)
+    # Gallery thumbnails of the restored versions instead of the originals (restore.md).
+    gallery_restored = models.BooleanField(
+        _("Ver las versiones restauradas en la galería"), default=False
+    )
     # Profile photo chosen among the faces of the person the user identified as.
     avatar_face = models.ForeignKey(
         "catalog.Face", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"

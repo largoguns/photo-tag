@@ -24,6 +24,10 @@ RENDER_OPTIONS = (
     "include_decade_dates",
     "music",
     "fit_to_music",
+    # Life dates (docs/spec/life-dates.md): ages in the captions, music by tag, birthday.
+    "show_age",
+    "music_tags",
+    "birthday",
 )
 
 

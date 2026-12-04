@@ -67,6 +67,7 @@ class QuizAttempt(models.Model):
         LOCATIONS = "locations", "locations"
         HIDDEN = "hidden", "hidden"
         EMOJIS = "emojis", "emojis"
+        AGES = "ages", "ages"  # docs/spec/life-dates.md
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="quiz_attempts"

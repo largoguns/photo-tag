@@ -6,18 +6,27 @@
   <h2 class="facts-title">{% translate "Versión en color" %}</h2>
   {# In the panel, not over the photo: switching versions does not move the page. #}
   <p class="color-notice muted" role="note">{% icon "palette" %}<span>{% translate "Coloreada automáticamente: los colores son una aproximación y pueden no ser los reales." %}</span></p>
+  {% if colorize.from_older_restoration %}
+  <div class="message message-warning restore-stale" role="note">
+    <p>{% icon "healing" %}{% translate "Se hizo con una versión restaurada anterior." %}</p>
+    {% if colorize.can_generate %}<button type="button" class="button small" data-open-sheet="colorize-sheet" aria-haspopup="dialog">{% icon "restart_alt" %}{% translate "Volver a generar" %}</button>{% endif %}
+  </div>
+  {% endif %}
+  {% include "catalog/_colorize_style_chips.html" %}
   <dl class="facts-list">
+    {% if colorize.from_restored %}<div><dt>{% icon "healing" %}{% translate "Partió de" %}</dt><dd>{% translate "La versión restaurada" %}</dd></div>{% endif %}
     <div><dt>{% icon "tune" %}{% translate "Estilo e intensidad" %}</dt><dd>{{ colorize.engine_label }} · {{ variant.options.saturation|default:1 }}</dd></div>
     <div><dt>{% icon "history" %}{% translate "Generada" %}</dt><dd>{% if variant.created_by %}{{ variant.created_by }} · {% endif %}{{ variant.created_at|date:"SHORT_DATETIME_FORMAT" }}</dd></div>
   </dl>
   <div class="colorized-actions">
-    <a class="button" href="{% url 'color_download' photo.pk %}">{% icon "download" %}{% translate "Descargar" %}</a>
+    <a class="button" href="{% url 'color_download' photo.pk %}?engine={{ variant.engine }}">{% icon "download" %}{% translate "Descargar" %}</a>
     {% if colorize.can_generate %}<button type="button" class="button" data-open-sheet="colorize-sheet" aria-haspopup="dialog">{% icon "restart_alt" %}{% translate "Volver a generar" %}</button>{% endif %}
+    {% if colorize.can_generate and colorize.missing_styles %}<button type="button" class="button" data-open-sheet="colorize-sheet-other" aria-haspopup="dialog">{% icon "palette" %}{% translate "Probar otro estilo" %}</button>{% endif %}
     {% if colorize.can_delete %}
     <form method="post" action="{% url 'color_delete' photo.pk %}"
           data-confirm="{% translate '¿Borrar la versión en color? La foto original no cambia y se puede volver a generar.' %}"
           data-confirm-ok="{% translate 'Borrar' %}" data-confirm-variant="danger">
-      {% csrf_token %}
+      {% csrf_token %}<input type="hidden" name="engine" value="{{ variant.engine }}">
       <button type="submit" class="button danger">{% icon "delete" %}{% translate "Borrar versión en color" %}</button>
     </form>
     {% endif %}

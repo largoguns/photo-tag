@@ -25,6 +25,35 @@ x-app: &app
     COLOR_SEPIA_HUE_MAX: ${COLOR_SEPIA_HUE_MAX:-95}
     # Colorizing engine (zhang2016): the web offers what the worker can run.
     COLORIZE_ENGINE: ${COLORIZE_ENGINE:-zhang2016}
+    # More colorize styles and their limits (docs/spec/colorize-engines.md): the engines that
+    # may be offered, and the time and memory measured on the NAS that an engine may not go
+    # over to be offered to users. Threads, DeOldify's render factor (× 16 px) and the
+    # weight of ddcolor in «Equilibrado».
+    COLORIZE_ENGINES: ${COLORIZE_ENGINES:-zhang2016,ddcolor,zhang2017,deoldify,blend}
+    COLORIZE_MAX_SECONDS: ${COLORIZE_MAX_SECONDS:-180}
+    COLORIZE_MAX_MEMORY_MB: ${COLORIZE_MAX_MEMORY_MB:-3000}
+    COLORIZE_THREADS: ${COLORIZE_THREADS:-3}
+    COLORIZE_DEOLDIFY_RENDER_FACTOR: ${COLORIZE_DEOLDIFY_RENDER_FACTOR:-35}
+    COLORIZE_BLEND_WEIGHT: ${COLORIZE_BLEND_WEIGHT:-0.5}
+    # Restored versions (docs/spec/restore.md): largest chroma gain, largest speck (fraction
+    # of the photo) and whether the export carries the restored version instead.
+    RESTORE_MAX_CHROMA_GAIN: ${RESTORE_MAX_CHROMA_GAIN:-1.3}
+    RESTORE_DUST_MAX_AREA: ${RESTORE_DUST_MAX_AREA:-0.0002}
+    RESTORE_EXPORT: ${RESTORE_EXPORT:-false}
+    # Voice stories (docs/spec/voice-stories.md): longest recording, largest upload, and
+    # whether their text goes to the export for Immich.
+    STORY_MAX_SECONDS: ${STORY_MAX_SECONDS:-600}
+    STORY_MAX_UPLOAD_MB: ${STORY_MAX_UPLOAD_MB:-30}
+    STORY_EXPORT_TEXT: ${STORY_EXPORT_TEXT:-true}
+    # Then and now (docs/spec/then-and-now.md): matches needed to align automatically and
+    # largest photo of today (received in HOST_SCANS_DIR/incoming).
+    THEN_NOW_MIN_INLIERS: ${THEN_NOW_MIN_INLIERS:-25}
+    THEN_NOW_MAX_UPLOAD_MB: ${THEN_NOW_MAX_UPLOAD_MB:-25}
+    # Life dates (docs/spec/life-dates.md): optional apparent-age model, birthday videos and
+    # how many days «Próximos cumpleaños» covers in Inicio.
+    LIFE_DATES_AGE_MODEL: ${LIFE_DATES_AGE_MODEL:-true}
+    VIDEO_BIRTHDAY_ENABLED: ${VIDEO_BIRTHDAY_ENABLED:-true}
+    BIRTHDAY_UPCOMING_DAYS: ${BIRTHDAY_UPCOMING_DAYS:-7}
     # Accepted events a photo may have at once (docs/spec/multiple-events.md).
     PHOTO_MAX_EVENTS: ${PHOTO_MAX_EVENTS:-3}
     # Music for the memory videos: Navidrome (Subsonic API), read only. Empty = no music.
@@ -87,6 +116,9 @@ services:
       - ${HOST_PHOTOS_DIR:?HOST_PHOTOS_DIR is required}:/data/photos:ro
       # Web uploads go straight to the inbox; the rest of scans stays worker-only.
       - ${HOST_SCANS_DIR:?HOST_SCANS_DIR is required}/inbox:/data/scans/inbox
+      # Files the web receives for the worker (voice stories, photos of today); create the
+      # folder beforehand with the owner of the others (docs/deployment.md, 1).
+      - ${HOST_SCANS_DIR}/incoming:/data/scans/incoming
       # Memory videos are written by the worker; the web only serves them.
       - ${HOST_VIDEOS_DIR:?HOST_VIDEOS_DIR is required}:/data/videos:ro
     networks: [internal, edge]
@@ -102,6 +134,9 @@ services:
     <<: *app
     pull_policy: never  # uses the image built for web
     command: ["worker"]
+    # If colorizing (or anything) runs away, Docker stops the worker, not the whole NAS
+    # (docs/spec/colorize-engines.md). 4 GB leaves room for the heavy colorize engines.
+    mem_limit: ${WORKER_MEM_LIMIT:-4g}
     environment:
       <<: *app-env
       POLL_INTERVAL_SECONDS: ${POLL_INTERVAL_SECONDS:-60}

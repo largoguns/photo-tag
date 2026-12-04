@@ -6,8 +6,11 @@ from catalog import (
     colorize_views,
     event_views,
     map_views,
+    now_views,
     person_views,
     question_views,
+    restore_views,
+    story_views,
     tree_views,
     views,
 )
@@ -34,10 +37,45 @@ urlpatterns = [
     ),
     path("photos/<int:pk>/color-mode/", views.set_color_mode, name="set_color_mode"),
     path("photos/<int:pk>/colorize/", colorize_views.colorize_box, name="colorize_box"),
+    # Voice stories (docs/spec/voice-stories.md).
+    path("photos/<int:pk>/stories/", story_views.story_section, name="story_section"),
+    path("photos/<int:pk>/stories/new/", story_views.story_create, name="story_create"),
+    path("stories/<int:pk>/edit/", story_views.story_edit, name="story_edit"),
+    path("stories/<int:pk>/delete/", story_views.story_delete, name="story_delete"),
+    path("stories/<int:pk>/retry/", story_views.story_retry, name="story_retry"),
+    path("stories/<int:pk>/audio/", story_views.story_audio, name="story_audio"),
+    path("persons/<int:pk>/life-dates/", views.propose_life_date, name="propose_life_date"),
+    # Then and now (docs/spec/then-and-now.md).
+    path("photos/<int:pk>/now/", now_views.now_view, name="now_view"),
+    path("photos/<int:pk>/now/new/", now_views.now_new, name="now_new"),
+    path("photos/<int:pk>/now/ghost.png", now_views.now_ghost, name="now_ghost"),
+    path("now/<int:pk>/image/<str:kind>/<str:size>/", now_views.now_image, name="now_image"),
+    path("now/<int:pk>/video/", now_views.now_video, name="now_video"),
+    path("now/<int:pk>/align/", now_views.now_align, name="now_align"),
+    path("now/<int:pk>/delete/", now_views.now_delete, name="now_delete"),
+    path("now/<int:pk>/locate/", now_views.now_locate, name="now_locate"),
     path("colorize-jobs/<int:pk>/cancel/", colorize_views.colorize_cancel, name="colorize_cancel"),
     path("photos/<int:pk>/color/download/", colorize_views.color_download, name="color_download"),
     path("photos/<int:pk>/color/delete/", colorize_views.color_delete, name="color_delete"),
     path("photos/<int:pk>/color/<str:size>/", colorize_views.color_image, name="color_image"),
+    # Restored version (docs/spec/restore.md).
+    path("photos/<int:pk>/restore/", restore_views.restore_box, name="restore_box"),
+    path("photos/<int:pk>/restore/preview/", restore_views.restore_preview, name="restore_preview"),
+    path(
+        "restore-previews/<int:pk>/<str:side>/",
+        restore_views.restore_preview_image,
+        name="restore_preview_image",
+    ),
+    path("restore-jobs/<int:pk>/cancel/", restore_views.restore_cancel, name="restore_cancel"),
+    path(
+        "photos/<int:pk>/restored/download/",
+        restore_views.restored_download,
+        name="restored_download",
+    ),
+    path("photos/<int:pk>/restored/delete/", restore_views.restored_delete, name="restored_delete"),
+    path(
+        "photos/<int:pk>/restored/<str:size>/", restore_views.restored_image, name="restored_image"
+    ),
     path("photos/<int:pk>/crop/", views.crop_photo, name="crop_photo"),
     path("photos/<int:pk>/crop/detect/", views.crop_detect, name="crop_detect"),
     path("scans/<int:pk>/preview/", views.scan_preview, name="scan_preview"),
@@ -97,6 +135,16 @@ urlpatterns = [
     path("admin/thresholds/", admin_views.thresholds, name="admin_thresholds"),
     path("admin/colorize/", colorize_admin_views.colorize_admin, name="admin_colorize"),
     path(
+        "admin/restore/batch/",
+        colorize_admin_views.restore_batch_create,
+        name="admin_restore_batch",
+    ),
+    path(
+        "admin/restore/batch/sheet/",
+        colorize_admin_views.restore_batch_sheet,
+        name="admin_restore_batch_sheet",
+    ),
+    path(
         "admin/colorize/batch/",
         colorize_admin_views.colorize_batch_create,
         name="admin_colorize_batch",
@@ -130,5 +178,6 @@ urlpatterns = [
     ),
     path("admin/merge/", admin_views.merge, name="admin_merge"),
     path("admin/honorifics/", admin_views.honorifics, name="admin_honorifics"),
+    path("admin/life-dates/", admin_views.incoherent_dates, name="admin_incoherent_dates"),
     path("admin/unlinked-events/", admin_views.unlinked_events, name="admin_unlinked_events"),
 ]

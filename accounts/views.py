@@ -56,6 +56,11 @@ def profile(request):
                 profile_form.save()
                 messages.success(request, _("Perfil actualizado."))
                 return redirect("profile")
+        elif "save_gallery" in request.POST:  # restored thumbnails (docs/spec/restore.md)
+            request.user.gallery_restored = bool(request.POST.get("gallery_restored"))
+            request.user.save(update_fields=["gallery_restored"])
+            messages.success(request, _("Preferencia de la galería guardada."))
+            return redirect("profile")
         elif "profile_face" in request.POST:
             try:
                 user_service.set_profile_face(request.user, request.POST.get("profile_face"))

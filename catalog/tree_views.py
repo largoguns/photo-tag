@@ -8,7 +8,7 @@ from django.utils.translation import ngettext
 
 from catalog import presenters
 from catalog.models import Face, Person, RelationshipKind
-from catalog.services import kinship, tree_layout, vetoes
+from catalog.services import kinship, life_dates, tree_layout, vetoes
 
 NAME_CHARS = 16  # longer names are cut in the drawing (the full one is in the title)
 
@@ -140,12 +140,15 @@ def tree(request):
                 "node": node,
                 "person": person,
                 "short_name": _short(person.shown_name),
+                # «1950–2010» (docs/spec/life-dates.md).
+                "years": life_dates.years_label(person),
                 "role": label,
                 "avatar_url": face_url.replace("{id}", str(avatar)) if avatar else "",
                 "image_x": node.x - tree_layout.NODE_R,
                 "image_y": node.y - tree_layout.NODE_R,
                 "name_y": node.y + tree_layout.NODE_R + 18,
                 "role_y": node.y + tree_layout.NODE_R + 34,
+                "years_y": node.y + tree_layout.NODE_R + (50 if node.unlinked and label else 34),
             }
         )
     levels = {}
