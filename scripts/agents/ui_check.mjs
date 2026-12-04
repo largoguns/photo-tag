@@ -7,6 +7,7 @@
 //
 // Reports pages with horizontal scroll and elements that overflow the viewport or whose
 // text is cut without an ellipsis. Exits with status 1 when problems are found.
+// UI_FLOWS=immersive,colorize runs only those flows (names without «Flows»), not the pages.
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
@@ -18,6 +19,7 @@ const base = process.argv[2] || "http://127.0.0.1:8765";
 const outDir = process.argv[3] || "/tmp/ui-shots";
 const user = process.env.UI_USER || "demo";
 const password = process.env.UI_PASSWORD || "Demo-Password-1";
+const onlyFlows = (process.env.UI_FLOWS || "").split(",").map((name) => name.trim()).filter(Boolean);
 const widths = [320, 360, 390, 768, 1024, 1440];
 const variants = [
   { name: "light-es", scheme: "light", locale: "es-ES" },
@@ -32,7 +34,7 @@ async function findIssues(page) {
     if (document.documentElement.scrollWidth > vw + 1) found.push(`horizontal scroll (${document.documentElement.scrollWidth}px > ${vw}px)`);
     for (const el of document.querySelectorAll("body *")) {
       const style = getComputedStyle(el);
-      if (style.display === "none" || style.visibility === "hidden" || el.closest("dialog:not([open]), [hidden], .filter-bar, .event-type-strip, .visually-hidden, .skip-link, .tree-stage, .leaflet-container")) continue;
+      if (style.display === "none" || style.visibility === "hidden" || el.closest("dialog:not([open]), [hidden], .filter-bar, .event-type-strip, .visually-hidden, .skip-link, .tree-stage, .leaflet-container, [data-viewer-stage]")) continue;
       // Visually hidden on purpose (an accessible label clipped to nothing).
       if (style.clip === "rect(0px, 0px, 0px, 0px)") continue;
       const r = el.getBoundingClientRect();
@@ -612,6 +614,160 @@ async function colorizeBatchFlows(page, variant, problems) {
   }
 }
 
+// Immersive view of a complete photo (docs/spec/screens.md, «Modo vista») and the fade
+// between the original and its colour version (colorize.md 4.1): controls shown and hidden
+// with a tap, double tap zoom, the information (sheet / side panel), «Original / Color»,
+// keyboard, swipes, «Atrás» and the fade in the editor keeping the images.
+async function immersiveFlows(page, variant, problems) {
+  const photo = await page.evaluate(async () => {
+    for (let id = 1; id <= 120; id++) {
+      const response = await fetch(`/photos/${id}/`);
+      if (!response.ok) continue;
+      const html = await response.text();
+      if (html.includes('id="photo-immersive"') && html.includes('class="photo-color"')) return `/photos/${id}/`;
+    }
+    return null;
+  });
+  if (!photo) {
+    problems.push({ variant: variant.name, url: "immersive", issues: ["no complete photo with a colour version in the demo data"] });
+    return;
+  }
+  const stageState = () => page.evaluate(() => {
+    const root = document.getElementById("photo-immersive");
+    // Not complete, the next photo opens in the editor.
+    if (!root) return { editor: true, url: location.pathname + location.search, history: history.length };
+    const content = root.querySelector("[data-viewer-content]");
+    const scale = Number((content.style.transform.match(/scale\(([\d.]+)\)/) || [])[1]);
+    return {
+      hidden: root.classList.contains("controls-hidden"),
+      info: root.classList.contains("info-open"),
+      color: content.classList.contains("show-color"),
+      scale,
+      fit: Math.min(root.querySelector("[data-viewer-stage]").clientWidth / Number(root.dataset.width), root.querySelector("[data-viewer-stage]").clientHeight / Number(root.dataset.height)),
+      url: location.pathname + location.search,
+      history: history.length,
+    };
+  });
+  // A touch swipe on the photo (Pointer Events, as a finger would send them).
+  const swipe = (dx, dy) => page.evaluate(([dx, dy]) => {
+    const stage = document.querySelector("#photo-immersive [data-viewer-stage]");
+    const r = stage.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const options = (cx, cy) => ({ bubbles: true, pointerId: 7, pointerType: "touch", clientX: cx, clientY: cy, isPrimary: true });
+    stage.dispatchEvent(new PointerEvent("pointerdown", options(x, y)));
+    window.dispatchEvent(new PointerEvent("pointermove", options(x + dx, y + dy)));
+    window.dispatchEvent(new PointerEvent("pointerup", options(x + dx, y + dy)));
+  }, [dx, dy]);
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (name, issue) => problems.push({ variant: variant.name, width, url: `immersive-${name}`, issues: [issue] });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-immersive-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `immersive-${name}`, issues });
+    };
+    await page.goto(`${base}/gallery/`, { waitUntil: "networkidle" });
+    await page.goto(base + photo, { waitUntil: "networkidle", referer: `${base}/gallery/` });
+    await check("controls");
+    for (const selector of [".immersive-icon", ".immersive-action", ".color-switch.compact a"]) {
+      for (const box of await Promise.all((await page.locator(selector).all()).map((el) => el.boundingBox()))) {
+        if (box && (box.width < 44 || box.height < 44)) fail("targets", `${selector} ${Math.round(box.width)}x${Math.round(box.height)}`);
+      }
+    }
+    const stage = await page.locator("#photo-immersive [data-viewer-stage]").boundingBox();
+    const centre = { x: stage.x + stage.width / 2, y: stage.y + stage.height / 2 };
+    // One tap hides the controls (after the double-tap wait), another shows them.
+    await page.mouse.click(centre.x, centre.y);
+    await page.waitForTimeout(500);
+    if (!(await stageState()).hidden) fail("tap", "a tap did not hide the controls");
+    if (await page.locator(".immersive-bar[inert]").count() !== 1) fail("tap", "hidden controls are not inert");
+    await check("hidden");
+    await page.mouse.click(centre.x, centre.y);
+    await page.waitForTimeout(500);
+    if ((await stageState()).hidden) fail("tap", "a second tap did not show the controls");
+    // A double tap zooms and leaves the controls as they were.
+    await page.mouse.dblclick(centre.x, centre.y);
+    await page.waitForTimeout(500);
+    let state = await stageState();
+    if (!(state.scale > state.fit * 1.5)) fail("zoom", `double tap did not zoom (${state.scale} vs fit ${state.fit})`);
+    if (state.hidden) fail("zoom", "double tap hid the controls");
+    await check("zoomed");
+    await page.mouse.dblclick(centre.x, centre.y);
+    await page.waitForTimeout(400);
+    // The information: sheet on a phone, side panel on a wide screen.
+    await page.click("[data-immersive-info]");
+    await page.waitForTimeout(400);
+    if (!(await stageState()).info) fail("info", "«Información» did not open the panel");
+    await check("info");
+    await page.click("[data-immersive-info-close]");
+    await page.waitForTimeout(400);
+    // «Original / Color»: the fade, the URL, and back.
+    await page.click('.color-switch.compact [data-color-version="color"]');
+    await page.waitForTimeout(700);
+    state = await stageState();
+    if (!state.color || !state.url.includes("v=color")) fail("color", `no colour version after «Color» (${state.url})`);
+    await check("color");
+    await page.click('.color-switch.compact [data-color-version="original"]');
+    await page.waitForTimeout(700);
+    state = await stageState();
+    if (state.color || state.url.includes("v=color")) fail("color", "«Original» did not bring the original back");
+    if (width >= 840) {
+      // Keyboard: h hides, Tab shows, i opens the information, Esc closes it.
+      await page.keyboard.press("h");
+      await page.waitForTimeout(300);
+      if (!(await stageState()).hidden) fail("keys", "h did not hide the controls");
+      await page.keyboard.press("Tab");
+      await page.waitForTimeout(300);
+      if ((await stageState()).hidden) fail("keys", "Tab did not show the controls");
+      await page.keyboard.press("i");
+      await page.waitForTimeout(400);
+      if (!(await stageState()).info) fail("keys", "i did not open the information");
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(400);
+      if ((await stageState()).info) fail("keys", "Esc did not close the information");
+      // Pointer near the right edge: the arrow to the next photo.
+      await page.mouse.move(width - 40, centre.y);
+      await page.waitForTimeout(300);
+      await check("arrows");
+    } else {
+      // Swipe up opens the information, swipe down closes it.
+      await swipe(0, -200);
+      await page.waitForTimeout(400);
+      if (!(await stageState()).info) fail("swipe", "a swipe up did not open the information");
+      await check("info-swipe");
+      await swipe(0, 150);
+      await page.waitForTimeout(400);
+      if ((await stageState()).info) fail("swipe", "a swipe down did not close the information");
+    }
+    // Next photo with a swipe: replaces the history entry; «Atrás» goes to the gallery.
+    const before = await stageState();
+    await swipe(-200, 0);
+    await page.waitForTimeout(1500);
+    const after = await stageState();
+    if (after.url === before.url) fail("swipe", "a swipe sideways did not change photo");
+    if (after.history !== before.history) fail("swipe", "changing photo added a history entry");
+    await check("next");
+    if (await page.locator("#photo-immersive").count()) {
+      await Promise.all([page.waitForNavigation(), page.click("[data-immersive-back]")]);
+      if (!page.url().endsWith("/gallery/")) fail("back", `«Atrás» went to ${page.url()}`);
+    }
+    // Editing: the switch fades and HTMX brings the colour layout, keeping the images.
+    await page.goto(`${base}${photo}?edit=1`, { waitUntil: "networkidle" });
+    await page.evaluate(() => { document.querySelectorAll("#photo-frame img").forEach((img) => { img.dataset.kept = "1"; }); });
+    await page.locator("#colorize-box").scrollIntoViewIfNeeded();
+    await page.click('#colorize-box [data-color-version="color"]');
+    await page.waitForTimeout(1200);
+    const editor = await page.evaluate(() => ({
+      layout: document.getElementById("photo-workspace").className,
+      shown: document.getElementById("photo-frame").classList.contains("show-color"),
+      kept: [...document.querySelectorAll("#photo-frame img")].every((img) => img.dataset.kept === "1"),
+    }));
+    if (!editor.layout.includes("color-mode") || !editor.shown) fail("editor", `no colour layout after the switch (${editor.layout})`);
+    if (!editor.kept) fail("editor", "the frame images were replaced by the swap");
+    await check("editor-color");
+  }
+}
+
 fs.mkdirSync(outDir, { recursive: true });
 const browser = await chromium.launch();
 const problems = [];
@@ -625,6 +781,17 @@ for (const variant of variants) {
   await page.fill("#id_username", user);
   await page.fill("#id_password", password);
   await Promise.all([page.waitForNavigation(), page.click('button[type="submit"]')]);
+  const flows = {
+    quiz: quizFlows, tab: tabFlows, videoCreator: videoCreatorFlows, veto: vetoFlows, eventPeople: eventPeopleFlows,
+    colorMode: colorModeFlows, rotate: rotateFlows, crop: cropFlows, cropCovers: cropCoversFlows,
+    multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
+    colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
+  };
+  if (onlyFlows.length) {
+    for (const name of onlyFlows) await flows[name](page, variant, problems);
+    await context.close();
+    continue;
+  }
   const photoLink = await page.evaluate(async () => {
     const html = await (await fetch("/gallery/")).text();
     const match = html.match(/href="(\/photos\/\d+\/)"/);
@@ -734,10 +901,9 @@ for (const variant of variants) {
       if (issues.length) problems.push({ variant: variant.name, width, url: "photo-suggestions", issues });
     }
     if (photoLink) {
-      await page.goto(base + photoLink, { waitUntil: "networkidle" });
-      // Editing has an «Ampliar» button; view mode (complete photos) opens it with a tap.
-      if (await page.locator('[data-action="open-viewer"]').count()) await page.click('[data-action="open-viewer"]');
-      else await page.click(".photo-frame", { position: { x: 10, y: 10 } });
+      // The full-screen viewer is the editor's (complete photos zoom in the immersive view).
+      await page.goto(`${base}${photoLink}?edit=1`, { waitUntil: "networkidle" });
+      await page.click('[data-action="open-viewer"]');
       await page.waitForTimeout(300);
       await shot("viewer");
       if (await page.locator('[data-viewer="faces"]').count()) await page.click('[data-viewer="faces"]'); // only photos with faces
@@ -746,20 +912,7 @@ for (const variant of variants) {
       await shot("viewer-zoom-faces");
     }
   }
-  await quizFlows(page, variant, problems);
-  await tabFlows(page, variant, problems);
-  await videoCreatorFlows(page, variant, problems);
-  await vetoFlows(page, variant, problems);
-  await eventPeopleFlows(page, variant, problems);
-  await colorModeFlows(page, variant, problems);
-  await rotateFlows(page, variant, problems);
-  await cropFlows(page, variant, problems);
-  await cropCoversFlows(page, variant, problems);
-  await multipleEventsFlows(page, variant, problems);
-  await unlinkedEventsFlows(page, variant, problems);
-  await musicFlows(page, variant, problems);
-  await colorizeFlows(page, variant, problems);
-  await colorizeBatchFlows(page, variant, problems);
+  for (const flow of Object.values(flows)) await flow(page, variant, problems);
   await context.close();
 }
 await browser.close();

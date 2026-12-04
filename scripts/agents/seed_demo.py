@@ -270,10 +270,48 @@ def main():
     seed_old_events()
     seed_music()
     seed_backups(demo)
+    seed_complete_photos()
     print(
         f"Seeded {Photo.objects.count()} photos. Users: demo / maria / pablo / lucia, "
         f"password {PASSWORD}"
     )
+
+
+def seed_complete_photos():
+    """Complete photos, which open in the immersive view (docs/spec/screens.md, «Modo
+    vista»): the one with a colour version and another one, catalogued with nothing open."""
+    from catalog.models import Location, PhotoVariant, Proposal, Question
+    from catalog.services.names import name_key
+
+    colorized = PhotoVariant.objects.values_list("photo_id", flat=True).order_by("pk").first()
+    plain = (
+        Photo.objects.visible()
+        .exclude(pk=colorized)
+        .order_by("-pk")
+        .values_list("pk", flat=True)
+        .first()
+    )
+    vacaciones = EventType.objects.get(name="Vacaciones")
+    carmen = Person.objects.filter(display_name__icontains="carmen").first()
+    home, _created = Location.objects.get_or_create(
+        name_key=name_key("Playa de Levante"),
+        defaults={"name": "Playa de Levante", "locality": "Benidorm"},
+    )
+    for photo in Photo.objects.filter(pk__in=[pk for pk in (colorized, plain) if pk]):
+        Proposal.objects.filter(photo=photo).delete()
+        Question.objects.filter(photo=photo).delete()
+        PhotoEvent.objects.filter(photo=photo).delete()
+        photo.faces.filter(status=Face.Status.PROPOSED).delete()
+        photo.faces.update(person=carmen or Person.objects.create(display_name="Carmen"))
+        PhotoEvent.objects.create(
+            photo=photo, event_type=vacaciones, description="Vacaciones en Benidorm"
+        )
+        Photo.objects.filter(pk=photo.pk).update(
+            status=Photo.Status.CATALOGED,
+            date_value=datetime.date(1985, 6, 12),
+            date_precision=Photo.DatePrecision.EXACT,
+            location=home,
+        )
 
 
 def seed_covering_crop(demo):
