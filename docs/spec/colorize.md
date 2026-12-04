@@ -78,6 +78,7 @@ Interfaz común `Colorizer` con una única operación: recibe la luminancia de l
 | `ddcolor` (opcional) | `onnxruntime` | Variante pequeña de DDColor exportada a ONNX. Colores más vivos y realistas. Algo más lento |
 
 - El motor por defecto se configura con `COLORIZE_ENGINE`. Si un motor no está disponible (falta el modelo o la dependencia), no se ofrece en la interfaz.
+- Hay más motores («Guiado», «Fotos antiguas», «Equilibrado» y «Más vivo · alta calidad»), retoques para todos y control de recursos: ver [más motores de coloreado](colorize-engines.md).
 - Antes de integrar cada modelo hay que **comprobar su licencia** y anotarla en el README.
 - Los modelos se incluyen en la imagen Docker (carpeta `models/`). Si su tamaño lo aconseja, en una capa de imagen separada.
 
@@ -111,7 +112,7 @@ Interfaz común `Colorizer` con una única operación: recibe la luminancia de l
 
 - Etiqueta junto a la imagen: «Sepia», «B y N» o «Monocromo» según `color_mode`. Nada en las fotos en color.
 - En las fotos monocromas, botón **«Generar versión en color»** que abre un pequeño formulario: motor (si hay más de uno) e intensidad del color. Lanza la tarea y muestra el progreso (HTMX con sondeo).
-- Cuando existe una versión coloreada, un selector **«Original / Color»** cambia la imagen mostrada. Por defecto se muestra siempre el original.
+- Cuando existe una versión coloreada, un selector **«Original / Color»** cambia la imagen mostrada. Por defecto se muestra siempre el original. Si además hay una [versión restaurada](restore.md), el selector es «Original · Restaurada · Color».
   - El cambio es **sin recargar**: la foto tiene en su marco la original y, encima, la coloreada (mismas dimensiones y `srcset`), que aparece o se desvanece con un fundido de `opacity` de 400 ms (`ease-in-out`; inmediato con `prefers-reduced-motion`). Los recuadros de cara se desvanecen con la original.
   - La coloreada se precarga (`loading="eager"`, `decoding="async"`); si aún no ha cargado al pulsar, el botón muestra un indicador y el fundido empieza al terminar.
   - El selector son botones (`aria-pressed`) cuya marca se desliza al segmento activo en 200 ms, y actualizan la URL con `history.replaceState` (`?v=color` o sin él), de modo que recargar o compartir el enlace conserva la versión. Sin JavaScript son enlaces.
@@ -222,4 +223,6 @@ El repositorio no tiene todavía algunas piezas que este documento presupone, y 
   - **Cancelar:** deja de encolar y cancela sus tareas en cola o en marcha; las versiones ya hechas se conservan.
 - **Administración → «Coloreado»** (`/admin/colorize/`, 4.3): fotos por modo de color (con «sin clasificar» aparte y cada modo enlazado a la galería filtrada), número de versiones en color, espacio que ocupan, tareas en cola y en marcha, y los lotes (los activos y los 10 últimos) con su progreso y «Cancelar lote». Tiene su tarjeta en la portada de Administración.
 - **Chromecast** (5): el proyecto no envía fotos a Chromecast, así que no aplica.
+- **Más motores** ([más motores de coloreado](colorize-engines.md)): los motores ofrecidos salen de `COLORIZE_ENGINES` (el de `COLORIZE_ENGINE` siempre está), con su medición en el NAS; la hoja de generación los muestra como tarjetas con su tiempo aproximado, y con los retoques «Colores más limpios» y «Tono de piel natural». Una foto tiene una versión por estilo: en la vista en color, unos chips pasan de una a otra con el mismo fundido (`?v=color&engine=<motor>`), y «Probar otro estilo» abre la hoja con los que faltan. Descargar y borrar actúan sobre el estilo que se ve.
+- **Versión restaurada** ([restaurar fotos](restore.md)): comparte `PhotoVariant` (tipo `restored`), `ColorizeJob`, `ColorizeBatch`, el selector de versión y la pantalla de Administración, que pasa a llamarse «Coloreado y restauración». La hoja de coloreado ofrece «Usar la versión restaurada» cuando la hay. Las tareas de restaurar no cuentan para los límites del coloreado, y el selector ya no va dentro del recuadro de coloreado, sino encima de él.
 - **Original modificado** (3.4): al girar o recortar una foto, o al reprocesar su escaneo, sus variantes se borran, porque ya no coinciden con ella; basta con volver a generarlas.

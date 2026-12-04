@@ -15,3 +15,7 @@ Igual que con las caras ([sugerencias de identidad](scanner.md#sugerencias-de-id
 - **En lote** ([pantallas](screens.md)): para la selección se promedia, por cada valor, lo bien que encaja con cada foto. Una foto seleccionada que ya lo tiene cuenta como encaje completo («Ya la tienen 2 de las seleccionadas»).
 - **Calibración**: `python manage.py evaluate_suggestions [--signals] [--limit N]` hace una validación *leave-one-out* sobre las fotos catalogadas. Da el acierto en primera posición y entre las tres primeras por campo, con todas las señales y con cada una sola, para ajustar pesos y umbrales con los datos reales.
 - **Implementación:** `scanner/services/scene.py` (huellas), `catalog/services/photo_suggestions.py` (índice cargado una vez por petición y puntuación) y `catalog/services/batch_tagging.py` (lote). Sin dependencias Python nuevas.
+
+## Fecha por quién sale
+
+Además de las fotos parecidas, el panel de fecha de una foto sin fecha sugiere un año o un rango por las fechas de nacimiento y fallecimiento (y la edad aparente, si hay modelo) de quien sale en ella ([fechas de vida](life-dates.md)).

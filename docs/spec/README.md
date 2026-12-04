@@ -30,6 +30,11 @@ La especificación está dividida por capacidad: este índice recoge lo común a
 | [events.md](events.md) | `catalog` | Pantalla «Eventos»: todos los eventos y tipos de evento, con búsqueda, desde Galería; renombrar un evento; eventos de personas (cumpleaños, bodas…) |
 | [multiple-events.md](multiple-events.md) | `catalog` | Varios eventos por foto: `PhotoEvent`, propuestas para añadir, cambiar o quitar un evento, reglas, migración, panel, galería con varios tipos y lote |
 | [colorize.md](colorize.md) | `scanner`, `catalog` | Detección del modo de color (color, sepia, monocromo tintado, blanco y negro), calibración y coloreado de fotos monocromas con un modelo local |
+| [colorize-engines.md](colorize-engines.md) | `scanner`, `catalog` | Más estilos de coloreado (Guiado con pistas, Fotos antiguas, Equilibrado, alta calidad), retoques, medición en el NAS, motores pesados, modelos de la Release y comparar estilos |
+| [restore.md](restore.md) | `scanner`, `catalog` | Restaurar fotos con procesado clásico: polvo, arañazos, color desvaído y contraste; vista previa, selector «Original · Restaurada · Color», galería, lote y exportación |
+| [then-and-now.md](then-and-now.md) | `catalog` | Antes y ahora: foto de hoy desde el mismo sitio (cámara con la antigua superpuesta o subida), alineación automática o a mano, comparador, compartir, mapa y galería |
+| [life-dates.md](life-dates.md) | `catalog`, `videos`, `notifications` | Fechas de nacimiento y fallecimiento votadas, datación de fotos por quién sale (y edad aparente opcional), fechas incoherentes, cumpleaños (avisos, Inicio y vídeo), edades en vídeos y quiz |
+| [voice-stories.md](voice-stories.md) | `catalog` | Historias contadas: grabar (o escribir) la historia de una foto, procesado con ffmpeg, reproductor, ficha de persona, galería, avisos, puntos y exportación |
 | [music-tags.md](music-tags.md) | `videos` | Música etiquetada para los vídeos: etiquetas como playlists de Navidrome, importador de Jamendo, carpetas de etiqueta, selector con chips y Administración → Música |
 | [videos.md](videos.md) | `videos` | Vídeos de recuerdos: selección, estilos, generación, música de Navidrome e interfaz (numeración propia) |
 | [exporter.md](exporter.md) | `exporter` | Exportación a Immich con XMP |

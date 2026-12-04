@@ -3,7 +3,7 @@
 - Tarea manual (botón en administración) y opcionalmente periódica.
 - Exporta solo fotos en estado `cataloged` cuya catalogación haya cambiado desde la última exportación.
 - Por cada foto escribe en `/data/export/<año o "sin-fecha">/`:
-  - La imagen JPG.
+  - La imagen JPG: la original o, con `RESTORE_EXPORT=true`, su [versión restaurada](restore.md#exportación-a-immich) si la tiene. Crear, regenerar o borrar la restaurada cuenta entonces como cambio de catalogación.
   - Un sidecar `<fichero>.jpg.xmp` con:
     - **Regiones de cara** en formato MWG (`mwg-rs:Regions`), con `mwg-rs:Name` = nombre a mostrar de la persona (sin honorífico, [honorífico y apodos](people.md#honorífico-y-apodos)) y `mwg-rs:Type` = `Face`, o `Pet` si es una mascota ([mascotas](people.md#mascotas)). Coordenadas **normalizadas (0–1) y centradas** (`stArea:x` y `stArea:y` son el centro), junto con `mwg-rs:AppliedToDimensions`.
     - `dc:subject` y `digiKam:TagsList` con **cada evento** de la foto (por ejemplo, `Eventos/Boda`) y su descripción libre; `dc:Description` une las descripciones con « · » ([varios eventos por foto](multiple-events.md)). Añadir, cambiar o quitar un evento cuenta como cambio de catalogación.

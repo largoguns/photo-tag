@@ -6,7 +6,7 @@
 | `FileCleanup` | tipo (`photo`, `export`, `preview`, `original`), nombre o ruta, fecha. Tareas de ficheros pendientes tras un borrado |
 | `Upload` | usuario, nombre original, nombre guardado, tipo (`scan`/`single`), sha256, tamaño, estado (`pending`, `processed`, `duplicate`, `failed`), scan (nullable) |
 | `Photo` | scan, fichero, índice, ancho, alto, ángulo, estado (`pending`, `in_progress`, `cataloged`), exportada_en, giro aplicado, giro pendiente, rectángulo de recorte, cuadrilátero de perspectiva (nullable), recorte pendiente (nullable), recorte manual, versión de imagen, phash, posible_duplicado_de (nullable), ubicación aceptada (nullable), huella de escena y rasgos de la copia (nullable, [huella de escena](scanner.md#huella-de-escena-y-rasgos-de-la-copia)) |
-| `Person` | nombre a mostrar, honorífico (opcional), es_mascota ([mascotas](people.md#mascotas)), notas, creada_por, merged_into (nullable), user vinculado (nullable) |
+| `Person` | nombre a mostrar, honorífico (opcional), es_mascota ([mascotas](people.md#mascotas)), notas, creada_por, merged_into (nullable), user vinculado (nullable), fechas de nacimiento y fallecimiento con su precisión ([fechas de vida](life-dates.md)) |
 | `PersonNickname` | person, texto, texto normalizado, fecha. Único por (person, texto normalizado). Ver [honorífico y apodos](people.md#honorífico-y-apodos) |
 | `PersonDetailProposal` | person, campo (`honorific`/`nickname`), acción (`set`/`add`/`remove`), texto, nickname (nullable, para `remove`), autor, fecha, estado (`open`, `accepted`, `rejected`, `superseded`), decidida_en, decidida_por. Ver [honorífico y apodos](people.md#honorífico-y-apodos) |
 | `PersonDetailVote` | proposal, usuario, valor (+1 / −1), fecha. Único por (proposal, usuario) |
@@ -31,5 +31,6 @@ Tipos de propuesta (`kind`):
 - `location`: ubicación de la foto, una `Location` existente o nueva.
 - `add_face`: nueva cara dibujada manualmente (el detector no la encontró).
 - `remove_face`: la cara detectada es un falso positivo.
+- `person_birth` / `person_death`: fecha de nacimiento o fallecimiento de una persona (`person`), sin foto ([fechas de vida](life-dates.md)).
 
 Al proponer un nombre que no existe, se crea una `Person` provisional; si la propuesta se rechaza y la persona no tiene otras referencias, se elimina.

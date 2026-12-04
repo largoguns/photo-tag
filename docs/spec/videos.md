@@ -226,6 +226,7 @@ Una tarea nocturna (ventana configurable, por defecto de 02:00 a 06:00, `VIDEO_A
 - **Eventos** con al menos `VIDEO_EVENT_MIN_PHOTOS` fotos aceptadas.
 - **Temáticas** (tipos de evento) con fotos en al menos `VIDEO_THEME_MIN_YEARS` años distintos.
 - **Personas** con al menos `VIDEO_AUTO_PERSON_MIN_YEARS` años distintos con cara válida (por defecto 5). Las combinadas (persona + tipo de evento) no se generan automáticamente.
+- **Cumpleaños** ([fechas de vida](life-dates.md)): la noche anterior al cumpleaños de una persona (nacimiento de precisión día, caras en al menos 3 años), un vídeo de paso de los años con la edad en cada fotograma, antes que los demás. Los vídeos de persona tienen la opción «Mostrar la edad».
 
 ### 9.2 Límites
 

@@ -57,7 +57,7 @@ Todos los tipos se pueden proponer de forma explícita aunque falte el eslabón 
   - Los hermanos van en la misma fila y las parejas, una al lado de la otra: la pareja con línea continua y la expareja con línea discontinua gris.
   - Los hijos cuelgan de la línea que une a sus dos progenitores, con soporte para varias parejas y medio hermanos.
   - Cuando los dos miembros de una pareja tienen padres en el árbol, cada uno va del lado de su familia y sus hermanos quedan a ese lado: nadie queda entre una persona y sus hermanos. Las líneas horizontales de dos familias nunca se solapan; si coincidirían, van a distinta altura.
-  - Cada nodo muestra el avatar de la persona y su nombre.
+  - Cada nodo muestra el avatar de la persona y su nombre, y sus años de nacimiento y fallecimiento si se conocen ([fechas de vida](life-dates.md)).
   - Filtros en chips:
     - Persona central: por defecto la vinculada con «Soy yo» ([identificarse como persona](people.md#identificarse-como-persona)); si no hay ninguna, se pide elegir.
     - Generaciones hacia arriba y hacia abajo: de 1 a 5, por defecto 3.

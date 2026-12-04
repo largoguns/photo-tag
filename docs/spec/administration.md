@@ -10,6 +10,10 @@ El administrador ve los escaneos con `needs_review` junto a sus recortes y puede
 
 **Administración → Música** (solo administradores): estado de Navidrome y Jamendo, espacio de la música importada, catálogo de etiquetas de música, importador de Jamendo (vista previa, confirmación, progreso con pausa) y canciones importadas (cambiar etiquetas, eliminar, reintentar). Ver [música etiquetada](music-tags.md). Queda en la auditoría: `music.import_start`, `music.song_delete`, `music.tag_edit`, `music.tag_rename`.
 
+## Coloreado y restauración
+
+**Administración → Coloreado y restauración** (solo administradores): fotos por modo de color, versiones en color y restauradas, espacio que ocupan, tareas en cola y en marcha, y los lotes de coloreado y de restauración con su progreso. Desde aquí se restauran en lote todas las fotos «Para restaurar». Ver [coloreado](colorize.md) y [restaurar fotos](restore.md). Queda en la auditoría: `colorize.batch`, `restore.batch`, `restore.request`, `restore.cancel`.
+
 ## Auditoría
 
 Toda creación de propuesta (también de relación, [árbol genealógico](family-tree.md)), voto, decisión de administrador, fusión de personas y acción de gestión de usuarios queda registrada con usuario y fecha (tabla `AuditLog`).

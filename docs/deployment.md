@@ -31,7 +31,7 @@ PhotoTag necesita cinco carpetas en el NAS:
 
 | Carpeta | Contenido |
 |---|---|
-| `scans` | Escaneos (`inbox` donde los dejas, `processed` donde quedan los originales) |
+| `scans` | Escaneos (`inbox` donde los dejas, `processed` donde quedan los originales) y `incoming`, donde la web deja lo que recibe para el `worker` (los audios de las historias) |
 | `photos` | Fotos recortadas y miniaturas |
 | `export` | Fotos catalogadas con su XMP, para Immich |
 | `backups` | Copias diarias de la base de datos |
@@ -43,7 +43,7 @@ En esta guía las carpetas viven en un pool **mergerfs** de OMV (varios discos u
 2. Por SSH, crea las subcarpetas:
 
    ```bash
-   mkdir -p /srv/mergerfs/storage/phototag/{scans/inbox,scans/processed,photos,export,backups,videos}
+   mkdir -p /srv/mergerfs/storage/phototag/{scans/inbox,scans/incoming,scans/processed,photos,export,backups,videos}
    ```
 
 3. Averigua qué usuario de OMV será el propietario (el que usarás para copiar escaneos por SMB). Lista los usuarios reales del NAS:
@@ -170,7 +170,7 @@ La clave solo se usa en el primer arranque: después, la identidad del NAS queda
    | `VAPID_*` | Déjalas vacías en el primer despliegue; se configuran en el paso 6.6. |
    | `HOST_*_DIR` | Las rutas del paso 1. |
 
-   Opcionales (tienen valor por defecto): `POLL_INTERVAL_SECONDS` (60), `MIN_PHOTO_AREA_RATIO` (0.03), `FACE_SCORE_THRESHOLD` (0.7), `FACE_MATCH_THRESHOLD` (0.363), `EMBEDDING_POLL_SECONDS` (60), `COLOR_GRAYSCALE_MAX_CHROMA` (6), `COLOR_MONO_MAX_HUE_SPREAD` (15), `COLOR_SEPIA_HUE_MIN` (30) y `COLOR_SEPIA_HUE_MAX` (95) para el modo de color, `COLORIZE_ENGINE` (`zhang2016`) y `COLORIZE_JOB_TIMEOUT_SECONDS` (180) para el coloreado, `SCENE_MATCH_THRESHOLD` (0.5), `SCENE_MATCH_STRONG` (0.75), `BATCH_MAX_PHOTOS` (200), `EXPORT_INTERVAL_HOURS` (0 = solo exportación manual), `VIDEO_JOB_TIMEOUT_SECONDS` (900), `VIDEO_MAX_DURATION_SECONDS` (300), `VIDEO_MIN_FACE_PX` (80), `VIDEO_MAX_YAW_RATIO` (0.35), `VIDEO_MAX_FRAMES` (60), `VIDEO_FACE_EYE_DISTANCE` (0.18; más alto, caras más cerca), `VIDEO_EVENT_MIN_PHOTOS` (8), `VIDEO_DUPLICATE_HAMMING` (6), `VIDEO_THEME_MIN_YEARS` (3), `VIDEO_THEME_MIN_PER_CHAPTER` (1), `VIDEO_THEME_MAX_PER_CHAPTER` (5) y `VIDEO_THEME_MAX_CHAPTERS` (30) para los vídeos de recuerdos. Si la base de datos tiene fotos de antes de la detección de duplicados, `python manage.py find_duplicates` en el `worker` calcula sus hashes (y marca las copias para revisión). Del mismo modo, `python manage.py classify_color` en el `worker` clasifica por modo de color (color, sepia, monocromo tintado o blanco y negro) las fotos de antes de esa funcionalidad.
+   Opcionales (tienen valor por defecto): `POLL_INTERVAL_SECONDS` (60), `MIN_PHOTO_AREA_RATIO` (0.03), `FACE_SCORE_THRESHOLD` (0.7), `FACE_MATCH_THRESHOLD` (0.363), `EMBEDDING_POLL_SECONDS` (60), `COLOR_GRAYSCALE_MAX_CHROMA` (6), `COLOR_MONO_MAX_HUE_SPREAD` (15), `COLOR_SEPIA_HUE_MIN` (30) y `COLOR_SEPIA_HUE_MAX` (95) para el modo de color, `COLORIZE_ENGINE` (`zhang2016`), `COLORIZE_JOB_TIMEOUT_SECONDS` (180), `COLORIZE_ENGINES`, `COLORIZE_MAX_SECONDS` (180), `COLORIZE_MAX_MEMORY_MB` (3000), `COLORIZE_THREADS` (3), `COLORIZE_DEOLDIFY_RENDER_FACTOR` (35), `COLORIZE_BLEND_WEIGHT` (0.5) y `WORKER_MEM_LIMIT` (`4g`) para el coloreado (sección 7f), `RESTORE_MAX_CHROMA_GAIN` (1.3), `RESTORE_DUST_MAX_AREA` (0.0002) y `RESTORE_EXPORT` (`false`) para la restauración, `SCENE_MATCH_THRESHOLD` (0.5), `SCENE_MATCH_STRONG` (0.75), `BATCH_MAX_PHOTOS` (200), `EXPORT_INTERVAL_HOURS` (0 = solo exportación manual), `VIDEO_JOB_TIMEOUT_SECONDS` (900), `VIDEO_MAX_DURATION_SECONDS` (300), `VIDEO_MIN_FACE_PX` (80), `VIDEO_MAX_YAW_RATIO` (0.35), `VIDEO_MAX_FRAMES` (60), `VIDEO_FACE_EYE_DISTANCE` (0.18; más alto, caras más cerca), `VIDEO_EVENT_MIN_PHOTOS` (8), `VIDEO_DUPLICATE_HAMMING` (6), `VIDEO_THEME_MIN_YEARS` (3), `VIDEO_THEME_MIN_PER_CHAPTER` (1), `VIDEO_THEME_MAX_PER_CHAPTER` (5) y `VIDEO_THEME_MAX_CHAPTERS` (30) para los vídeos de recuerdos. Si la base de datos tiene fotos de antes de la detección de duplicados, `python manage.py find_duplicates` en el `worker` calcula sus hashes (y marca las copias para revisión). Del mismo modo, `python manage.py classify_color` en el `worker` clasifica por modo de color (color, sepia, monocromo tintado o blanco y negro) las fotos de antes de esa funcionalidad, y `python manage.py restore_report informe.csv --save` analiza para la restauración (dominante, croma y motas) las fotos de antes de ella y marca las «Para restaurar».
 
 6. **Deploy the stack**. La primera vez tarda varios minutos: Portainer clona el repositorio y construye la imagen (OpenCV y dependencias).
 
@@ -312,6 +312,15 @@ Para tener música adecuada (emotiva, alegre, festiva, Navidad, sevillanas, chil
 - Las playlists de etiquetas son del usuario `phototag` y públicas. Si quitas una canción de una de ellas en Navidrome, PhotoTag no la vuelve a añadir.
 - Por consola: `python manage.py music_import --dry-run` (lista las candidatas) y `python manage.py music_link` (lo que se hace cada noche).
 
+## 7f. Estilos de coloreado y memoria del `worker`
+
+Los estilos de coloreado ([más motores de coloreado](spec/colorize-engines.md)) solo se ofrecen a los usuarios cuando se han medido en el NAS y no pasan de `COLORIZE_MAX_SECONDS` (180 s) ni de `COLORIZE_MAX_MEMORY_MB` (3000 MB):
+
+- El `worker` mide los ligeros nada más arrancar y el resto de noche (a las 3:15). Para medir ya: Portainer → `phototag-worker-1` → **Console** → `python manage.py colorize_benchmark`. Los resultados se ven en Administración → Coloreado y restauración.
+- «Fotos antiguas» (DeOldify) y «Más vivo · alta calidad» (DDColor grande) no caben en el repositorio: la imagen los descarga **al construirse** desde la Release `models-v1` del repositorio (`models/remote.json`). Si la descarga falla, la imagen se construye igual y esos estilos no están disponibles. «Más vivo · alta calidad» además está desactivado: añádelo a `COLORIZE_ENGINES` para probarlo.
+- El `worker` tiene un **límite de memoria** (`WORKER_MEM_LIMIT`, por defecto `4g`): si el coloreado (o cualquier otra cosa) se dispara, Docker detiene el `worker` y no el NAS entero; Portainer lo vuelve a arrancar. Con 8 GB en el NAS no conviene subirlo de 4 GB.
+- `COLORIZE_THREADS` (3) deja libre uno de los cuatro hilos del i3 mientras se colorea.
+
 ---
 
 ## 8. Actualizar PhotoTag
@@ -330,6 +339,13 @@ docker build --target runtime -t phototag:latest \
 ```
 
 y después, en Portainer, **Stacks → phototag → Stop** y **Start** (o *Update the stack*).
+
+**Al estrenar las historias contadas**, antes de actualizar crea la carpeta `scans/incoming` con el mismo propietario que las demás (si no existe, Docker la crea como `root` y la web no podrá guardar los audios):
+
+```bash
+mkdir -p /srv/mergerfs/storage/phototag/scans/incoming
+chown 1000:100 /srv/mergerfs/storage/phototag/scans/incoming   # tu PUID:PGID
+```
 
 **Al estrenar los vídeos de recuerdos**, antes de actualizar crea la carpeta `videos` (paso 1, con el mismo propietario) y añade `HOST_VIDEOS_DIR` a las variables del stack; sin ella el despliegue se detiene con «HOST_VIDEOS_DIR is required».
 

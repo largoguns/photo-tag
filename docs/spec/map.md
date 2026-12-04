@@ -26,3 +26,7 @@ Las fotos escaneadas no traen coordenadas, así que el mapa muestra las **ubicac
   - los datos los prepara `catalog/services/geo.py` y van incrustados en la página;
   - las miniaturas son las vistas protegidas de siempre;
   - el lienzo del mapa tiene sus propios gestos (arrastre y pellizco), aunque el zoom de la página sigue bloqueado.
+
+## Antes y ahora
+
+Los lugares con alguna foto de hoy ([antes y ahora](then-and-now.md)) llevan una marca en el mapa; el interruptor «Antes y ahora» muestra solo esos y su panel enlaza al comparador. Si un lugar no está situado y una foto de hoy de una de sus fotos trae GPS, los administradores pueden situarlo con esa posición desde el comparador.

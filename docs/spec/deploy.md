@@ -4,7 +4,7 @@
 
 | Ruta en contenedor | Uso | Montado en |
 |---|---|---|
-| `/data/scans` | Escaneos (`inbox`, `processed`, `deleted`) | worker (rw); web solo `inbox` (rw, para las subidas) |
+| `/data/scans` | Escaneos (`inbox`, `processed`, `deleted`) e `incoming` (lo que la web recibe para el worker: audios de las [historias contadas](voice-stories.md) y fotos de [antes y ahora](then-and-now.md)) | worker (rw); web solo `inbox` e `incoming` (rw) |
 | `/data/photos` | Recortes, miniaturas y vistas previas de los escaneos (`previews`) | web (ro), worker (rw) |
 | `/data/export` | Salida para Immich | worker (rw); Immich lo monta como biblioteca externa (ro) |
 | `/data/backups` | Copias de la BD | worker (rw) |
@@ -26,6 +26,9 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `SUPERADMIN_PASSWORD` | web | — (obligatoria en el primer arranque) |
 | `DEFAULT_USER_PASSWORD` | web | — (obligatoria) |
 | `UPLOAD_MAX_MB` | web | `50` |
+| `STORY_MAX_SECONDS` / `STORY_MAX_UPLOAD_MB` / `STORY_EXPORT_TEXT` | web, worker | `600` / `30` / `true` |
+| `LIFE_DATES_AGE_MODEL` / `VIDEO_BIRTHDAY_ENABLED` / `BIRTHDAY_UPCOMING_DAYS` ([fechas de vida](life-dates.md)) | web, worker | `true` / `true` / `7` |
+| `THEN_NOW_MIN_INLIERS` / `THEN_NOW_MAX_UPLOAD_MB` ([antes y ahora](then-and-now.md)) | worker / web | `25` / `25` |
 | `ORIENTATION_MIN_SCORE` / `ORIENTATION_MARGIN` | worker | `0.8` / `1.5` |
 | `DUPLICATE_MAX_DISTANCE` | worker | `6` |
 | `ROTATION_POLL_SECONDS` | worker | `5` |
@@ -45,6 +48,11 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `COLOR_SEPIA_HUE_MIN` / `COLOR_SEPIA_HUE_MAX` | web, worker | `30` / `95` |
 | `COLORIZE_ENGINE` | web, worker | `zhang2016` ([coloreado](colorize.md)) |
 | `COLORIZE_JOB_TIMEOUT_SECONDS` | worker | `180` |
+| `COLORIZE_ENGINES` | web, worker | `zhang2016,ddcolor,zhang2017,deoldify,blend` ([más motores de coloreado](colorize-engines.md)) |
+| `COLORIZE_MAX_SECONDS` / `COLORIZE_MAX_MEMORY_MB` | web, worker | `180` / `3000` (límites medidos para ofrecer un motor) |
+| `COLORIZE_THREADS` / `COLORIZE_DEOLDIFY_RENDER_FACTOR` / `COLORIZE_BLEND_WEIGHT` | worker | `3` / `35` / `0.5` |
+| `RESTORE_MAX_CHROMA_GAIN` / `RESTORE_DUST_MAX_AREA` / `RESTORE_EXPORT` | worker | `1.3` / `0.0002` / `false` ([restaurar fotos](restore.md)) |
+| `WORKER_MEM_LIMIT` | worker (`mem_limit`) | `4g` (si algo se dispara, Docker detiene el `worker` y no el NAS) |
 | `TZ` | todos | `Europe/Madrid` |
 | `PUID` / `PGID` | web, worker | `1000` / `100` (propietario de las carpetas del NAS) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | web, worker | — (vacías = sin notificaciones; ver [notificaciones push](notifications.md)) |
@@ -65,7 +73,8 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 ## Requisitos del stack
 
 - `docker-compose.yml` compatible con Portainer como stack desde repositorio Git: `web` construye la imagen en cada despliegue (`pull_policy: build`) y `worker` la reutiliza. Guía completa en `docs/deployment.md`.
-- Dockerfile multi-stage; usuario no root; incluye `exiftool` y los modelos YuNet, SFace y MobileNetV2.
+- Dockerfile multi-stage; usuario no root; incluye `exiftool` y los modelos YuNet, SFace y MobileNetV2. Los modelos que no caben en el repositorio (`models/remote.json`) se descargan **al construir la imagen** desde la Release `models-v1`, comprobando su sha256; si la descarga falla, la construcción sigue y ese motor no está disponible ([más motores de coloreado](colorize-engines.md#modelos-grandes)).
+- `worker` con límite de memoria (`mem_limit: ${WORKER_MEM_LIMIT:-4g}`).
 - `healthcheck` en `db` y `web`; `web` y `worker` dependen de `db` sano.
 - `web` ejecuta migraciones, `collectstatic` y la creación del superadmin al arrancar.
 - Copia de seguridad: `pg_dump` diario a `/data/backups` con retención de 14 días, programado en `worker`, y [copia externa](remote-backup.md) con rclone de las dos últimas (paquete `rclone` en la imagen).
