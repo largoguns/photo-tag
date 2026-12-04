@@ -34,6 +34,12 @@ RUN groupadd --system --gid 1000 phototag \
 
 COPY --from=builder /opt/venv /opt/venv
 WORKDIR /app
+# Models too big for the repository, from the models Release, checked by sha256
+# (docs/spec/colorize-engines.md). A failed download never fails the build: that engine
+# is just unavailable. Before the code, so this layer is reused while remote.json stays.
+COPY models/remote.json scripts/fetch_models.py /tmp/models/
+RUN python /tmp/models/fetch_models.py /tmp/models/remote.json /app/models \
+    && rm -rf /tmp/models
 COPY --chown=phototag:phototag . .
 
 RUN mkdir -p /data/scans/inbox /data/scans/processed /data/photos/thumbs /data/export /data/backups \

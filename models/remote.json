@@ -1,0 +1,14 @@
+[
+  {
+    "name": "colorization_deoldify.onnx",
+    "url": "https://github.com/largoguns/photo-tag/releases/download/models-v1/colorization_deoldify.onnx",
+    "size": 240114485,
+    "sha256": "95155cc06733b58e9d0813de8460481ca9f463890a005236ef5edc3022c69ef3"
+  },
+  {
+    "name": "colorization_ddcolor_large.onnx",
+    "url": "https://github.com/largoguns/photo-tag/releases/download/models-v1/colorization_ddcolor_large.onnx",
+    "size": 241070416,
+    "sha256": "b623679a78966285a58da6f0a085da4f1dbc0d8c3c280676e31e3884baa5bc17"
+  }
+]

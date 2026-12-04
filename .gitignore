@@ -49,3 +49,8 @@ htmlcov/
 *.swp
 .DS_Store
 Thumbs.db
+
+# Colorize models published in the models Release (models/remote.json): the image
+# downloads them when it is built, they never go in the repository.
+models/colorization_deoldify.onnx
+models/colorization_ddcolor_large.onnx

@@ -27,3 +27,6 @@ README.md
 AGENTS.md
 CLAUDE.md
 docs/
+# Downloaded by the build from the models Release (models/remote.json).
+models/colorization_deoldify.onnx
+models/colorization_ddcolor_large.onnx

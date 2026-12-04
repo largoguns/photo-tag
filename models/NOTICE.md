@@ -25,3 +25,56 @@
 - **Licence**: Apache-2.0 (code and weights), as stated by both repositories. Modified: converted to ONNX with mixed-precision weights, as described above.
 - **File**: sha256 `330599d956453c818e38a820035f826b8539fb6bc92f4a36f238117e6eaccb32`, 94 052 429 bytes.
 - **Interface**: input `input` `[1,3,512,512]` = the lightness as a grey RGB image in 0–1 (Lab with a = b = 0, as `ddcolor/pipeline.py` does); output `output` `[1,2,512,512]` = a and b. Loaded with OpenCV (`cv2.dnn`), about 3 s per photo on a desktop CPU; never downloaded at run time.
+
+## `colorization_zhang2017.onnx`
+
+- **What it does**: colorization engine `zhang2017`, shown as the style «Guiado» (`scanner/services/colorize.py`, docs/spec/colorize-engines.md): colours a black-and-white or sepia photo from its lightness and follows **colour hints**, points of the photo with the colour they must have («Real-Time User-Guided Image Colorization with Learned Deep Priors», Zhang, Zhu, Isola, Geng, Lin, Yu and Efros, SIGGRAPH 2017). Without hints it colours on its own. It only adds the a and b channels; the original is never modified.
+- **Source**: the network code of [richzhang/colorization](https://github.com/richzhang/colorization) at commit `4f6009ed1495b1300231ebeb41cc4015557ddef7` (`colorizers/siggraph17.py`; tarball sha256 `6dc4f56417c90b8c9480ec0e7c49ccc1f8d00647c3d5d09612407fb36d8f99b5`) and the authors' PyTorch weights `siggraph17-df00044c.pth` (sha256 `df00044c0a4d7c3edcecf6f75437ce346a66e7a42612d9b968e1a7e17dbc6f66`). Converted with `scripts/agents/convert_zhang2017.py` (torch 2.15, onnx 1.23): ONNX opset 17 with three inputs, weights stored as float16 with a cast to float32, so the maths stays in float32.
+- **Checked**: run by OpenCV 5.1 against PyTorch in float32, with and without hints, the a/b output differs by at most 0.26 (range ±110). Hints: `mask` = 1 where there is one and 0 elsewhere (a blue hint on a dress paints the dress and leaves the rest neutral; the ±0.5 convention of the training code does not).
+- **Licence**: BSD-2-Clause, © 2016 Richard Zhang, Phillip Isola, Alexei A. Efros. All rights reserved. Redistributions in binary form must reproduce this copyright notice, the list of conditions of the licence and its disclaimer (see the repository's `LICENSE`): the software is provided «as is», without any warranty.
+- **File**: sha256 `24afff78c606dccb46779249468e821d498b1897ebf300141dd031ddfe04beab`, 68 164 090 bytes.
+- **Interface**: inputs `l` `[1,1,256,256]` = lightness 0–100, `ab` `[1,2,256,256]` = a and b of the hints (0 elsewhere), `mask` `[1,1,256,256]` = 1 where there is a hint; output `out` `[1,2,256,256]` = a and b. Each hint is a disc of radius 2 at 256×256, as in the paper. Loaded with OpenCV (`cv2.dnn`); never downloaded at run time.
+
+## Models of the Release `models-v1`
+
+Too big for GitHub even quantized (more than 100 MB per file), so they are attached to the repository's Release `models-v1` and listed in `models/remote.json` (name, URL, size, sha256). The Dockerfile downloads them **when the image is built**, checking the sha256; a failed or wrong download leaves that engine unavailable without failing the build. They are never downloaded at run time, and never committed (`.gitignore`). How to publish them: `scripts/agents/publish_models.md`.
+
+### `colorization_deoldify.onnx`
+
+- **What it does**: colorization engine `deoldify`, the style «Fotos antiguas» (docs/spec/colorize-engines.md): DeOldify «stable», made for old photos and portraits, with good skin tones. It gives a colorized RGB image; only its a and b channels are used, with the photo's own lightness.
+- **Source**: the network code of [jantic/DeOldify](https://github.com/jantic/DeOldify) at commit `5f86c28923799036ad4b1bf7af8c629ac65efd75` (tarball sha256 `dac46ec57416529cdc61e24e7185c5e08901e8682f7dbd6456931a5f533981c2`) on fastai 1.0.60 and torch 1.11, as its README asks, and the generator weights `ColorizeStable_gen.pth` linked from that README (sha256 `ca9cd7f43fb8b222c9a70f7b292e305a000694b0ff9d2ae4a6747b1a2e1ee5af`, 874 066 230 bytes). Converted with `scripts/agents/convert_deoldify.py`: the U-Net on ResNet-101 built as `deoldify.generators.gen_inference_wide` does (nf_factor 2, self-attention, blur, spectral norm), the spectral norm baked into the weights, the ImageNet normalization and its undoing inside the graph, ONNX opset 13 at 560×560 (render factor 35), then mixed precision within 240 MB: 33 of 123 weight tensors as int8 per output channel and the rest as float16; every operation runs in float32.
+- **Checked**: run by OpenCV 5.1 against PyTorch in float32, the RGB output differs by 0.02 on average and at most 0.2 (on 0–255). On a desktop CPU: about 18 s and 2.5 GB at its peak for a 2000 × 1500 photo (`colorize_benchmark`).
+- **Licence**: MIT, © 2018 Jason Antic (code and weights, as stated by the repository). Modified: converted to ONNX with mixed-precision weights, as described above.  The licence asks for its notice with every copy of the software:
+
+  > MIT License
+  >
+  > Copyright (c) 2018 Jason Antic
+  >
+  > Permission is hereby granted, free of charge, to any person obtaining a copy
+  > of this software and associated documentation files (the "Software"), to deal
+  > in the Software without restriction, including without limitation the rights
+  > to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  > copies of the Software, and to permit persons to whom the Software is
+  > furnished to do so, subject to the following conditions:
+  >
+  > The above copyright notice and this permission notice shall be included in all
+  > copies or substantial portions of the Software.
+  >
+  > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  > IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  > FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  > AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  > LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  > SOFTWARE.
+- **File**: sha256 `95155cc06733b58e9d0813de8460481ca9f463890a005236ef5edc3022c69ef3`, 240 114 485 bytes.
+- **Interface**: input `input` `[1,3,560,560]` = the photo as a grey RGB image in 0–1; output `output` `[1,3,560,560]` = the colorized RGB image in 0–1. Loaded with OpenCV (`cv2.dnn`) for each job and released after it.
+
+### `colorization_ddcolor_large.onnx`
+
+- **What it does**: colorization engine `ddcolor_large`, the style «Más vivo · alta calidad» (docs/spec/colorize-engines.md): the same DDColor as `ddcolor` with the paper's large model (ConvNeXt-L), richer colours and better separation of objects, much slower. Off unless listed in `COLORIZE_ENGINES`.
+- **Source**: the network code of [piddnad/DDColor](https://github.com/piddnad/DDColor) at commit `2adb63f2656ac41cbdf7b894cddd94121a3faf13` (as `ddcolor`) and the weights [piddnad/ddcolor_paper](https://huggingface.co/piddnad/ddcolor_paper) (`pytorch_model.bin`, sha256 `5c77db8292398a2ec1397003f0a90266c28e97b013515d5e9a32e73a4c54a67d`, 911 914 869 bytes). Converted with `scripts/agents/convert_ddcolor.py … large`: spectral norm baked in, ONNX opset 17 at 512×512, mixed precision within 240 MB (87 of 239 weight tensors as int8 per output channel, the rest as float16); every operation runs in float32.
+- **Checked**: run by OpenCV 5.1 against PyTorch in float32, the a/b output differs by 0.16 on average and at most 0.73 (range ±110). On a desktop CPU: about 11 s and 3.3 GB at its peak for a 2000 × 1500 photo, over the default memory limit (3000 MB).
+- **Licence**: Apache-2.0 (code and weights), as stated by both repositories. Modified: converted to ONNX with mixed-precision weights.
+- **File**: sha256 `b623679a78966285a58da6f0a085da4f1dbc0d8c3c280676e31e3884baa5bc17`, 241 070 416 bytes.
+- **Interface**: as `colorization_ddcolor_tiny.onnx`. Loaded for each job and released after it.
