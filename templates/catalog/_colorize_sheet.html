@@ -5,13 +5,13 @@
     <h2 id="colorize-sheet-title">{% if c.variant %}{% translate "Volver a generar en color" %}{% else %}{% translate "Generar versión en color" %}{% endif %}</h2>
     <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
   </div>
-  <form class="sheet-body stack colorize-form" method="post"
-        action="{% url 'colorize_box' photo.pk %}{% if c.color_view %}?v=color{% endif %}"
-        hx-post="{% url 'colorize_box' photo.pk %}{% if c.color_view %}?v=color{% endif %}">
+  <form class="sheet-body sheet-form stack colorize-form" method="post"
+        action="{% url 'colorize_box' photo.pk %}{% if c.params %}?{{ c.params }}{% endif %}"
+        hx-post="{% url 'colorize_box' photo.pk %}{% if c.params %}?{{ c.params }}{% endif %}">
     {% csrf_token %}
     <p class="muted">{% translate "Un modelo propone los colores a partir de la foto. Son una aproximación; la foto original no cambia." %}</p>
     {% if c.engines|length > 1 %}
-    <label for="colorize-engine">{% translate "Motor" %}</label>
+    <label for="colorize-engine">{% translate "Estilo" %}</label>
     <select id="colorize-engine" name="engine">
       {% for value, label in c.engines %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
     </select>

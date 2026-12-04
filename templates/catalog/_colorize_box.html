@@ -4,25 +4,21 @@
 {% if c.visible or colorize_error %}
 <div id="colorize-box" class="colorize-box" hx-target="this" hx-swap="outerHTML">
   {% if colorize_error %}<p class="message message-error" role="alert">{{ colorize_error }}</p>{% endif %}
-  {% if c.variant %}
-  <nav class="segmented color-switch" aria-label="{% translate 'Versión de la foto' %}">
-    <a href="{% url 'photo_detail' photo.pk %}"{% if not c.color_view %} aria-current="page"{% endif %}><span>{% translate "Original" %}</span></a>
-    <a href="{% url 'photo_detail' photo.pk %}?v=color"{% if c.color_view %} aria-current="page"{% endif %}><span>{% icon "palette" %}{% translate "Color" %}</span></a>
-  </nav>
-  {% endif %}
+  {# In the immersive view the switch is in the top bar. #}
+  {% if c.variant and not c.in_view %}{% include "catalog/_color_switch.html" %}{% endif %}
   {% if c.job %}
   <div class="colorize-progress" role="status">
     <div class="colorize-progress-text">
       <span>{% if c.position %}{% blocktranslate with position=c.position %}Versión en color en cola (posición {{ position }})…{% endblocktranslate %}{% else %}{% translate "Coloreando la foto…" %}{% endif %}</span>
       {% if c.can_cancel %}
-      <form method="post" action="{% url 'colorize_cancel' c.job.pk %}" hx-post="{% url 'colorize_cancel' c.job.pk %}{% if c.color_view %}?v=color{% endif %}">
+      <form method="post" action="{% url 'colorize_cancel' c.job.pk %}" hx-post="{% url 'colorize_cancel' c.job.pk %}{% if c.params %}?{{ c.params }}{% endif %}">
         {% csrf_token %}
         <button type="submit" class="button text">{% translate "Cancelar" %}</button>
       </form>
       {% endif %}
     </div>
     <div class="scan-progress" aria-hidden="true"></div>
-    <div hidden hx-get="{% url 'colorize_box' photo.pk %}?job={{ c.job.pk }}{% if c.color_view %}&amp;v=color{% endif %}" hx-trigger="every 3s"></div>
+    <div hidden hx-get="{% url 'colorize_box' photo.pk %}?job={{ c.job.pk }}{% if c.params %}&amp;{{ c.params }}{% endif %}" hx-trigger="every 3s"></div>
   </div>
   {% elif c.can_generate and not c.variant %}
   {% if c.failed %}<p class="message message-error">{% blocktranslate with error=c.failed %}No se pudo generar la versión en color: {{ error }}{% endblocktranslate %}</p>{% endif %}

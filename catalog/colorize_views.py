@@ -20,7 +20,12 @@ from catalog.views import IMAGE_CACHE
 
 
 def _box(request, photo, error=""):
-    context = presenters.colorize_context(photo, request.user, request.GET.get("v") == "color")
+    context = presenters.colorize_context(
+        photo,
+        request.user,
+        request.GET.get("v") == "color",
+        in_view=request.GET.get("in") == "view",
+    )
     return render(
         request,
         "catalog/_colorize_box.html",

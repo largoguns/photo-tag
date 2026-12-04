@@ -44,7 +44,7 @@ class Zhang2016(Colorizer):
     by scripts/agents/convert_zhang2016.py, with the interface of their Caffe model."""
 
     name = "zhang2016"
-    label = _("Natural (Zhang 2016)")
+    label = _("Natural")  # a style, not the authors: users do not know them
     MODEL = "colorization_zhang2016.onnx"
     INPUT = 224
 
@@ -74,7 +74,7 @@ class DDColor(Colorizer):
     float32 maths) by scripts/agents/convert_ddcolor.py."""
 
     name = "ddcolor"
-    label = _("Más vivo (DDColor)")
+    label = _("Más vivo")
     MODEL = "colorization_ddcolor_tiny.onnx"
     INPUT = 512
 

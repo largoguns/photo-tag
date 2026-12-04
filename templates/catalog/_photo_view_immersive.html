@@ -1,0 +1,73 @@
+{% load catalog_tags i18n %}
+{# Immersive view of a complete photo (docs/spec/screens.md, «Modo vista»): the photo over #}
+{# black with floating controls that a tap hides. app.js: zoom (the viewer's), gestures, #}
+{# controls, the information panel and the colour fade. #}
+<div id="photo-immersive" class="immersive{% if color_view %} color-on{% endif %}"
+     data-width="{{ photo.width }}" data-height="{{ photo.height }}"
+     data-gallery-url="{% url 'gallery' %}"
+     {% if prev_photo %}data-prev-url="{% url 'photo_detail' prev_photo.pk %}"{% endif %}
+     {% if next_photo %}data-next-url="{% url 'photo_detail' next_photo.pk %}"{% endif %}
+     data-hidden-text="{% translate 'Controles ocultos' %}" data-shown-text="{% translate 'Controles visibles' %}">
+  <div class="immersive-stage" data-viewer-stage tabindex="-1" aria-label="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}">
+    <div class="viewer-content{% if color_view %} show-color{% endif %}" data-viewer-content data-color-frame>
+      <img class="photo-original" src="{{ stage.1600 }}" data-full-src="{{ stage.full }}"
+           srcset="{{ stage.400 }} {{ photo|thumb_width:400 }}w, {{ stage.1600 }} {{ photo|thumb_width:1600 }}w" sizes="100vw"
+           alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if color_view %} aria-hidden="true"{% endif %}>
+      {% if color_stage %}
+      <img class="photo-color" src="{{ color_stage.1600 }}" data-full-src="{{ color_stage.full }}"
+           srcset="{{ color_stage.400 }} {{ photo|thumb_width:400 }}w, {{ color_stage.1600 }} {{ photo|thumb_width:1600 }}w" sizes="100vw"
+           loading="eager" decoding="async"
+           alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}, coloreada automáticamente{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if not color_view %} aria-hidden="true"{% endif %}>
+      {% endif %}
+      {# Marked for a moment when a name in the information is pointed at or touched. #}
+      <div class="immersive-faces" aria-hidden="true">
+        {% for face in faces %}
+        <span class="face-box immersive-face" data-face="{{ face.pk }}" style="left: {{ face.box.left|css_num }}%; top: {{ face.box.top|css_num }}%; width: {{ face.box.width|css_num }}%; height: {{ face.box.height|css_num }}%;"></span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <header class="immersive-bar" data-immersive-controls>
+    <a class="immersive-icon" href="{% url 'gallery' %}" data-immersive-back aria-label="{% translate 'Atrás' %}" title="{% translate 'Atrás' %}">{% icon "arrow_back" %}</a>
+    <p class="immersive-date">{% if photo.date_value %}<time datetime="{{ photo.date_value|date:'Y-m-d' }}" title="{{ photo.date_long }}" aria-label="{{ photo.date_long }}">{{ photo.date_short }}</time>{% endif %}</p>
+    <div class="immersive-bar-end">
+      {% if color_stage %}{% include "catalog/_color_switch.html" with compact=True %}{% endif %}
+      <button type="button" class="immersive-icon" data-immersive-info aria-controls="immersive-info" aria-expanded="false" aria-label="{% translate 'Información' %}" title="{% translate 'Información (i)' %}">{% icon "info" %}</button>
+    </div>
+    {% if color_stage %}<p class="immersive-notice" role="note">{% icon "palette" %}<span>{% translate "Coloreada automáticamente: los colores son una aproximación y pueden no ser los reales." %}</span></p>{% endif %}
+  </header>
+
+  {% if prev_photo %}<a class="immersive-arrow prev" href="{% url 'photo_detail' prev_photo.pk %}" data-immersive-go="prev" data-immersive-controls aria-label="{% translate 'Foto anterior' %}" title="{% translate 'Foto anterior' %}">{% icon "chevron_left" %}</a>{% endif %}
+  {% if next_photo %}<a class="immersive-arrow next" href="{% url 'photo_detail' next_photo.pk %}" data-immersive-go="next" data-immersive-controls aria-label="{% translate 'Foto siguiente' %}" title="{% translate 'Foto siguiente' %}">{% icon "chevron_right" %}</a>{% endif %}
+
+  <nav class="immersive-actions" data-immersive-controls aria-label="{% translate 'Acciones de la foto' %}">
+    <button type="button" class="immersive-action" data-share-photos="{{ photo.pk }}"
+            data-download-url="{% url 'download_photos' %}?ids={{ photo.pk }}" data-log-url="{% url 'log_share' %}" data-ready-text="{% translate 'Compartir ahora' %}"
+            title="{% translate 'Compartir o descargar la foto' %}">{% icon "share" %}<span class="label">{% translate "Compartir" %}</span></button>
+    <a class="immersive-action" href="{% url 'photo_detail' photo.pk %}?edit=1" title="{% translate 'Editar la catalogación de la foto' %}">{% icon "edit" %}<span>{% translate "Editar" %}</span></a>
+    {% if user.is_catalog_admin %}
+    <form method="post" action="{% url 'admin_photo_delete' photo.pk %}"
+          data-confirm="{% translate '¿Borrar esta foto? Se eliminan sus caras, propuestas y votos. No se puede deshacer.' %}"
+          data-confirm-ok="{% translate 'Borrar' %}" data-confirm-variant="danger">
+      {% csrf_token %}
+      <button type="submit" class="immersive-action" title="{% translate 'Borrar foto' %}">{% icon "delete" %}<span>{% translate "Borrar" %}</span></button>
+    </form>
+    {% endif %}
+  </nav>
+
+  {# Information: a bottom sheet on a phone (swipe up), a side panel on a wide screen. #}
+  <div class="immersive-info" id="immersive-info" role="region" aria-labelledby="immersive-info-title" tabindex="-1" inert aria-hidden="true">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="immersive-info-header">
+      <h2 id="immersive-info-title">{% translate "Información" %}</h2>
+      <button type="button" class="button text icon-only" data-immersive-info-close aria-label="{% translate 'Cerrar' %}" title="{% translate 'Cerrar' %}">{% icon "close" %}</button>
+    </div>
+    <div class="immersive-info-body">
+      {% include "catalog/_photo_facts.html" %}
+      {% include "catalog/_colorize_box.html" %}
+    </div>
+  </div>
+
+  <p class="visually-hidden" aria-live="polite" data-immersive-status></p>
+</div>

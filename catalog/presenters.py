@@ -313,8 +313,14 @@ def stage_urls(photo, user, variant=None):
     }
 
 
-def colorize_context(photo, user, color_view=False):
-    """Everything the colorize box of the photo page needs (docs/spec/colorize.md, 4.1)."""
+def colorize_context(photo, user, color_view=False, in_view=False):
+    """Everything the colorize box of the photo page needs (docs/spec/colorize.md, 4.1).
+
+    `in_view`: the box is in the information panel of the immersive view, whose top bar
+    has the «Original / Color» switch; its requests say so (`in=view`) to keep it out.
+    """
+    from urllib.parse import urlencode
+
     from catalog.models import ColorizeJob
     from catalog.services import colorize_jobs
     from scanner.services import colorize
@@ -347,4 +353,9 @@ def colorize_context(photo, user, color_view=False):
         "can_delete": variant is not None and colorize_jobs.can_delete_variant(user, variant),
         "color_view": color_view and variant is not None,
         "visible": bool(variant or job or engines),
+        "in_view": in_view,
+        # Query string of the box's own requests: what it shows (colour, immersive view).
+        "params": urlencode(
+            [("v", "color")] * bool(color_view and variant) + [("in", "view")] * bool(in_view)
+        ),
     }

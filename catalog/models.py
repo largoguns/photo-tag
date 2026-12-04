@@ -3,7 +3,7 @@ import datetime
 from django.conf import settings
 from django.db import models
 from django.utils import formats, timezone
-from django.utils.translation import get_language, gettext
+from django.utils.translation import get_language, gettext, pgettext
 from django.utils.translation import gettext_lazy as _
 
 
@@ -206,6 +206,27 @@ class Photo(models.Model):
         if self.date_precision == self.DatePrecision.YEAR:
             return str(self.date_value.year)
         return formats.date_format(self.date_value, "SHORT_DATE_FORMAT")
+
+    def date_short(self):
+        """The date in a few characters, for the immersive view: «12 jun 1985», «1985» or
+        «años 80» («12 Jun 1985», «1980s» in English)."""
+        if not self.date_value:
+            return ""
+        if self.date_precision == self.DatePrecision.DECADE:
+            return short_decade(self.decade)
+        if self.date_precision == self.DatePrecision.YEAR:
+            return str(self.date_value.year)
+        # Translators: Django date format of a short date: «12 jun 1985» (b: lower-case month
+        # abbreviation, M: capitalised), see https://docs.djangoproject.com/en/stable/ref/templates/builtins/#date
+        return formats.date_format(self.date_value, pgettext("short date format", "j b Y"))
+
+    def date_long(self):
+        """The date in words, for the title of the short one: «12 de junio de 1985»."""
+        if not self.date_value:
+            return ""
+        if self.date_precision == self.DatePrecision.EXACT:
+            return formats.date_format(self.date_value, "DATE_FORMAT")
+        return self.date_label()
 
     def thumb_width(self, size):
         return min(size, self.width)
@@ -649,6 +670,17 @@ class Proposal(models.Model):
         if self.kind == self.Kind.REMOVE_FACE:
             return gettext("No es una cara")
         return ""
+
+
+def short_decade(decade):
+    """«años 80» in Spanish, «1980s» in English: each language says how many digits of the
+    year it keeps, so both texts can be translated with the same placeholder."""
+    # Translators: how many digits of the decade's year the short decade keeps: 2 for
+    # «años 80», 4 for «1980s».
+    digits = pgettext("short decade digits", "2")
+    digits = int(digits) if digits.isdigit() and int(digits) > 0 else 2
+    # Translators: a short decade; %(year)s is the decade's year with the digits above.
+    return gettext("años %(year)s") % {"year": str(decade)[-digits:]}
 
 
 def date_label(value):

@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% load i18n %}
+{# A complete photo, full screen over black (docs/spec/screens.md, «Modo vista»). #}
+{% block title %}{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}{% endblock %}
+{% block theme_color %}<meta name="theme-color" content="#000000">{% endblock %}
+{% block shell_class %}immersive-page{% endblock %}
+{% block shell %}{% endblock %}
+{% block main_class %}immersive-main{% endblock %}
+{% block content %}
+{% include "catalog/_photo_view_immersive.html" %}
+{% endblock %}

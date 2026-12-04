@@ -354,27 +354,29 @@ def _render_photo(request, photo, status=200):
         and not request.htmx_partial
         and not request.GET.get("edit")
     )
-    if not request.htmx_partial:
+    if not request.htmx_partial and not context["view_mode"]:  # the editor's name fields
         context["people_json"] = presenters.people_json(user=request.user)
         context["locations_json"] = [
             {"name": name} for name in voting.locations().values_list("name", flat=True)
         ]
     context["date_precisions"] = Photo.DatePrecision.choices
     # Colour version (docs/spec/colorize.md 4.1): only on request (?v=color) and only to
-    # look at it; actions (POST / HTMX) always answer with the original, where cataloging is.
+    # look at it; actions (POST) always answer with the original, where cataloging is.
+    # The page holds both images and app.js fades between them; when editing, the rest of
+    # the page follows with an HTMX GET that keeps the images (hx-preserve).
     colorize = presenters.colorize_context(
         photo,
         request.user,
-        color_view=request.method == "GET"
-        and not request.htmx_partial
-        and request.GET.get("v") == "color",
+        color_view=request.method == "GET" and request.GET.get("v") == "color",
+        in_view=context["view_mode"],
     )
     context["colorize"] = colorize
     context["color_view"] = colorize["color_view"]
-    if colorize["color_view"]:
-        context["view_mode"] = False
-    context["stage"] = presenters.stage_urls(
-        photo, request.user, colorize["variant"] if colorize["color_view"] else None
+    context["stage"] = presenters.stage_urls(photo, request.user)
+    context["color_stage"] = (
+        presenters.stage_urls(photo, request.user, colorize["variant"])
+        if colorize["variant"]
+        else None
     )
     if request.user.is_catalog_admin:
         from scanner.services import color
@@ -384,7 +386,13 @@ def _render_photo(request, photo, status=200):
         ]
         detected = color.automatic_mode(photo)
         context["color_detected"] = Photo.ColorMode(detected).label if detected else ""
-    template = "catalog/_photo_workspace.html" if request.htmx_partial else "catalog/photo.html"
+    # A complete photo opens in the immersive view (docs/spec/screens.md, «Modo vista»).
+    if context["view_mode"]:
+        template = "catalog/photo_view.html"
+    elif request.htmx_partial:
+        template = "catalog/_photo_workspace.html"
+    else:
+        template = "catalog/photo.html"
     return render(request, template, context, status=status)
 
 

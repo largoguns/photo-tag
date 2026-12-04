@@ -241,35 +241,59 @@
   }
 
   // --- Photo page: full-screen viewer with its own pinch/pan zoom -----------------
-  const viewer = { el: null, scale: 1, fit: 1, x: 0, y: 0, pointers: new Map(), pinch: null, lastTap: 0 };
+  // The same zoom serves the immersive view of complete photos (#photo-immersive): both
+  // have a [data-viewer-stage] with a [data-viewer-content] sized to the photo's pixels.
+  const viewer = { el: null, scale: 1, fit: 1, x: 0, y: 0, pointers: new Map(), pinch: null, lastTap: 0, multi: false };
   const MAX_ZOOM = 8;
 
-  function viewerParts() {
-    const el = document.getElementById("photo-viewer");
+  function partsOf(el) {
     if (!el) return null;
-    return { el, stage: el.querySelector("[data-viewer-stage]"), content: el.querySelector("[data-viewer-content]") };
+    return {
+      el,
+      stage: el.querySelector("[data-viewer-stage]"),
+      content: el.querySelector("[data-viewer-content]"),
+      width: Number(el.dataset.width),
+      height: Number(el.dataset.height),
+      immersive: el.id === "photo-immersive",
+    };
+  }
+
+  // The open full-screen viewer, else the immersive view.
+  function viewerParts() {
+    const dialog = document.getElementById("photo-viewer");
+    if (dialog && dialog.open) return partsOf(dialog);
+    return partsOf(document.getElementById("photo-immersive") || dialog);
   }
 
   function applyTransform() {
     const parts = viewerParts();
     if (!parts) return;
-    const frame = document.getElementById("photo-frame");
-    const w = Number(frame.dataset.width) * viewer.scale;
-    const h = Number(frame.dataset.height) * viewer.scale;
+    const w = parts.width * viewer.scale;
+    const h = parts.height * viewer.scale;
     const sw = parts.stage.clientWidth;
     const sh = parts.stage.clientHeight;
     // Keep the photo centred when smaller than the screen, and its edges in view otherwise.
     viewer.x = w <= sw ? (sw - w) / 2 : Math.min(0, Math.max(sw - w, viewer.x));
     viewer.y = h <= sh ? (sh - h) / 2 : Math.min(0, Math.max(sh - h, viewer.y));
     parts.content.style.transform = `translate(${viewer.x}px, ${viewer.y}px) scale(${viewer.scale})`;
+    parts.content.style.setProperty("--zoom", viewer.scale);
+    // Zoomed in the immersive view: the full-size files replace the 1600 px ones.
+    if (parts.immersive && viewer.scale > viewer.fit * 1.3) {
+      parts.content.querySelectorAll("img[data-full-src]").forEach((img) => {
+        const full = img.dataset.fullSrc;
+        delete img.dataset.fullSrc;
+        const loader = new Image();
+        loader.onload = () => { img.removeAttribute("srcset"); img.src = full; };
+        loader.src = full;
+      });
+    }
   }
 
   function resetViewer() {
     const parts = viewerParts();
-    const frame = document.getElementById("photo-frame");
-    if (!parts || !frame) return;
-    const pw = Number(frame.dataset.width);
-    const ph = Number(frame.dataset.height);
+    if (!parts || !parts.width) return;
+    const pw = parts.width;
+    const ph = parts.height;
     parts.content.style.width = `${pw}px`;
     parts.content.style.height = `${ph}px`;
     viewer.fit = Math.min(parts.stage.clientWidth / pw, parts.stage.clientHeight / ph);
@@ -288,8 +312,11 @@
     applyTransform();
   }
 
-  // View mode (spec 5.5): pointing at, focusing or touching a name marks that face.
+  // View mode (spec 5.5): pointing at, focusing or touching a name marks that face (a
+  // touch, for a moment).
+  let highlightTimer = null;
   function highlightFace(faceId) {
+    clearTimeout(highlightTimer);
     document.querySelectorAll(".face-box.highlight").forEach((box) => box.classList.remove("highlight"));
     if (!faceId) return;
     const box = document.querySelector(`.face-box[data-face="${faceId}"]`);
@@ -297,29 +324,42 @@
   }
   ["mouseover", "focusin", "touchstart"].forEach((type) => document.addEventListener(type, (event) => {
     const chip = event.target.closest && event.target.closest("[data-highlight-face]");
-    if (chip) highlightFace(chip.dataset.highlightFace);
+    if (!chip) return;
+    highlightFace(chip.dataset.highlightFace);
+    if (type === "touchstart") highlightTimer = setTimeout(() => highlightFace(null), 1500);
   }, { passive: true }));
   ["mouseout", "focusout"].forEach((type) => document.addEventListener(type, (event) => {
     if (event.target.closest && event.target.closest("[data-highlight-face]")) highlightFace(null);
   }));
 
+  // Shows the version on screen (original or colour, colorize.md 4.1).
   function openViewer() {
-    const parts = viewerParts();
+    const parts = partsOf(document.getElementById("photo-viewer"));
     const frame = document.getElementById("photo-frame");
     if (!parts || !frame || frame.classList.contains("drawing") || parts.el.open) return;
+    const color = frame.classList.contains("show-color") && !!frame.dataset.colorSrc;
+    parts.el.classList.toggle("color", color);
+    if (color) parts.el.classList.remove("show-faces");
+    const img = parts.content.querySelector("img");
+    const version = color ? "color" : "original";
+    if (img.dataset.version !== version) {
+      img.src = color ? frame.dataset.colorSrc : frame.dataset.src;
+      img.dataset.version = version;
+      delete img.dataset.full;
+    }
     parts.el.showModal();
     resetViewer();
     history.pushState({ photoViewer: true }, "");
-    const img = parts.content.querySelector("img");
-    if (frame.dataset.fullUrl && !img.dataset.full) {
+    const fullUrl = color ? frame.dataset.colorFullUrl : frame.dataset.fullUrl;
+    if (fullUrl && !img.dataset.full) {
       const full = new Image();
-      full.onload = () => { img.src = full.src; img.dataset.full = "1"; };
-      full.src = frame.dataset.fullUrl;
+      full.onload = () => { if (img.dataset.version === version) { img.src = full.src; img.dataset.full = "1"; } };
+      full.src = fullUrl;
     }
   }
 
   function closeViewer(fromHistory) {
-    const parts = viewerParts();
+    const parts = partsOf(document.getElementById("photo-viewer"));
     if (!parts || !parts.el.open) return;
     parts.el.close();
     viewer.pointers.clear();
@@ -327,7 +367,11 @@
   }
 
   window.addEventListener("popstate", () => closeViewer(true));
-  window.addEventListener("resize", () => { const p = viewerParts(); if (p && p.el.open) resetViewer(); });
+  window.addEventListener("resize", () => {
+    const p = viewerParts();
+    if (p && p.immersive) layoutImmersive();
+    else if (p && p.el.open) resetViewer();
+  });
 
   document.addEventListener("click", (event) => {
     const control = event.target.closest("[data-viewer]");
@@ -359,6 +403,7 @@
     if (!stage) return;
     viewer.pointers.set(event.pointerId, { ...stagePoint(stage, event), startX: event.clientX, startY: event.clientY });
     stage.classList.add("dragging");
+    if (viewer.pointers.size > 1) viewer.multi = true; // a pinch is neither a tap nor a swipe
     if (viewer.pointers.size === 2) {
       const [a, b] = [...viewer.pointers.values()];
       viewer.pinch = {
@@ -400,8 +445,16 @@
     viewer.pointers.delete(event.pointerId);
     if (viewer.pointers.size < 2) viewer.pinch = null;
     const parts = viewerParts();
-    if (viewer.pointers.size === 0 && parts) parts.stage.classList.remove("dragging");
-    if (event.type !== "pointerup") return;
+    const multi = viewer.multi;
+    if (viewer.pointers.size === 0) {
+      viewer.multi = false;
+      if (parts) parts.stage.classList.remove("dragging");
+    }
+    if (event.type !== "pointerup" || !parts) return;
+    if (parts.immersive) {
+      if (!multi) immersiveRelease(parts, pointer, event);
+      return;
+    }
     const moved = Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY);
     if (moved > TAP_MAX_MOVE) return;
     const face = document.elementFromPoint(event.clientX, event.clientY);
@@ -432,6 +485,273 @@
     const point = stagePoint(stage, event);
     zoomAt(Math.exp(-event.deltaY * 0.0015), point.x, point.y);
   }, { passive: false });
+
+  // --- Immersive view of a complete photo (docs/spec/screens.md, «Modo vista») -------------
+  // Full screen over black. A tap hides or shows the controls (resolved after 250 ms so it
+  // is not the first half of a double tap, which zooms); swipes change photo (sideways),
+  // open the information (up) or close it / go back (down). The state of the controls and
+  // of the panel is kept from one photo to the next.
+  const IMMERSIVE_TAP_MS = 250;
+  const INFO_KEY = "phototag:immersive-info";
+  const immersive = { hidden: false, info: false, tapTimer: null, loading: false, cameFromApp: null };
+  const wideScreen = window.matchMedia("(min-width: 840px)");
+
+  function immersiveRoot() { return document.getElementById("photo-immersive"); }
+
+  function setControls(hidden, announce = true) {
+    const root = immersiveRoot();
+    if (!root) return;
+    immersive.hidden = hidden;
+    root.classList.toggle("controls-hidden", hidden);
+    root.querySelectorAll("[data-immersive-controls]").forEach((el) => {
+      el.inert = hidden;
+      if (hidden) el.setAttribute("aria-hidden", "true");
+      else el.removeAttribute("aria-hidden");
+    });
+    // Focus never stays on a control that cannot be seen.
+    const active = document.activeElement;
+    if (hidden && active && active.closest && active.closest("[data-immersive-controls]")) {
+      root.querySelector("[data-viewer-stage]").focus({ preventScroll: true });
+    }
+    const status = root.querySelector("[data-immersive-status]");
+    if (announce && status) status.textContent = hidden ? root.dataset.hiddenText : root.dataset.shownText;
+  }
+
+  function layoutImmersive() {
+    const root = immersiveRoot();
+    if (!root) return;
+    const panel = root.querySelector("#immersive-info");
+    const sheet = immersive.info && !wideScreen.matches;
+    root.style.setProperty("--info-h", sheet && panel ? `${panel.offsetHeight}px` : "0px");
+    resetViewer();
+  }
+
+  function setInfo(open, { focus = false, remember = true } = {}) {
+    const root = immersiveRoot();
+    const panel = root && root.querySelector("#immersive-info");
+    if (!panel) return;
+    immersive.info = open;
+    root.classList.toggle("info-open", open);
+    panel.inert = !open;
+    panel.setAttribute("aria-hidden", open ? "false" : "true");
+    root.querySelectorAll("[data-immersive-info]").forEach((b) => b.setAttribute("aria-expanded", open ? "true" : "false"));
+    if (remember && wideScreen.matches) storageSet(INFO_KEY, open ? "1" : "0");
+    layoutImmersive();
+    if (open && focus) panel.focus({ preventScroll: true });
+    else if (!open && panel.contains(document.activeElement)) {
+      const opener = root.querySelector("[data-immersive-info]");
+      if (opener && !immersive.hidden) opener.focus({ preventScroll: true });
+      else root.querySelector("[data-viewer-stage]").focus({ preventScroll: true });
+    }
+  }
+
+  // «Atrás»: where the user came from (gallery with its position, a person, an event…),
+  // or the gallery when the photo was opened from a link.
+  function immersiveBack() {
+    const root = immersiveRoot();
+    if (!root) return;
+    if (immersive.cameFromApp) history.back();
+    else window.location.href = root.dataset.galleryUrl;
+  }
+
+  // Next or previous photo in place, replacing the history entry so «Atrás» does not walk
+  // back through every photo seen. A photo that is not complete opens in the editor.
+  async function immersiveGo(direction) {
+    const root = immersiveRoot();
+    const url = root && (direction === "next" ? root.dataset.nextUrl : root.dataset.prevUrl);
+    if (!url || immersive.loading) return;
+    immersive.loading = true;
+    root.classList.add("navigating");
+    try {
+      const response = await fetch(url, { credentials: "same-origin" });
+      const doc = response.ok && !response.redirected
+        ? new DOMParser().parseFromString(await response.text(), "text/html") : null;
+      const next = doc && doc.getElementById("photo-immersive");
+      if (!next) { window.location.replace(url); return; }
+      document.title = doc.title;
+      root.replaceWith(next);
+      history.replaceState(history.state, "", url);
+      setupImmersive(next);
+      if (window.htmx) window.htmx.process(next);
+    } catch (error) {
+      window.location.replace(url);
+    } finally {
+      immersive.loading = false;
+    }
+  }
+
+  function setupImmersive(root) {
+    if (immersive.cameFromApp === null) {
+      let same = false;
+      try {
+        const from = new URL(document.referrer);
+        same = from.origin === window.location.origin && !from.pathname.includes("/login");
+      } catch (error) { same = false; }
+      immersive.cameFromApp = same && history.length > 1;
+      immersive.info = wideScreen.matches && storageGet(INFO_KEY) === "1";
+    }
+    viewer.lastTap = 0;
+    setControls(immersive.hidden, false);
+    setInfo(immersive.info, { remember: false });
+  }
+
+  function immersiveTap() {
+    if (immersive.info && !wideScreen.matches) setInfo(false);
+    else setControls(!immersive.hidden);
+  }
+
+  function immersiveRelease(parts, pointer, event) {
+    const dx = event.clientX - pointer.startX;
+    const dy = event.clientY - pointer.startY;
+    const zoomed = viewer.scale > viewer.fit * 1.05;
+    if (!zoomed && Math.abs(dx) >= SWIPE_MIN_X && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      immersiveGo(dx < 0 ? "next" : "prev");
+      return;
+    }
+    if (!zoomed && event.pointerType !== "mouse" && Math.abs(dy) >= SWIPE_MIN_X && Math.abs(dy) > Math.abs(dx) * 1.5) {
+      if (dy < 0) setInfo(true);
+      else if (immersive.info) setInfo(false);
+      else immersiveBack();
+      return;
+    }
+    if (Math.hypot(dx, dy) > TAP_MAX_MOVE) return;
+    const now = Date.now();
+    if (now - viewer.lastTap < IMMERSIVE_TAP_MS) {
+      clearTimeout(immersive.tapTimer);
+      viewer.lastTap = 0;
+      const point = stagePoint(parts.stage, event);
+      if (zoomed) resetViewer();
+      else zoomAt(2.5, point.x, point.y);
+      return;
+    }
+    viewer.lastTap = now;
+    clearTimeout(immersive.tapTimer);
+    immersive.tapTimer = setTimeout(() => { viewer.lastTap = 0; immersiveTap(); }, IMMERSIVE_TAP_MS);
+  }
+
+  document.addEventListener("click", (event) => {
+    if (!immersiveRoot()) return;
+    const info = event.target.closest("[data-immersive-info]");
+    if (info) { setInfo(!immersive.info, { focus: event.detail === 0 }); return; }
+    if (event.target.closest("[data-immersive-info-close]")) { setInfo(false); return; }
+    const back = event.target.closest("[data-immersive-back]");
+    if (back) { event.preventDefault(); immersiveBack(); return; }
+    const go = event.target.closest("[data-immersive-go]");
+    if (go) { event.preventDefault(); immersiveGo(go.dataset.immersiveGo); }
+  });
+
+  // The side arrows appear when a mouse is near an edge (touch screens swipe instead).
+  document.addEventListener("pointermove", (event) => {
+    const root = immersiveRoot();
+    if (!root || event.pointerType !== "mouse") return;
+    const width = root.clientWidth - (immersive.info && wideScreen.matches ? 360 : 0);
+    const edge = Math.min(160, width * 0.2);
+    root.classList.toggle("near-prev", event.clientX < edge);
+    root.classList.toggle("near-next", event.clientX > width - edge && event.clientX <= width);
+  });
+
+  // Keyboard (desktop): Esc back (or closes the information), i information, h controls,
+  // ← → photos. With the controls hidden, moving the focus shows them again.
+  const SHOWING_KEYS = ["Tab", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"];
+  document.addEventListener("keydown", (event) => {
+    const root = immersiveRoot();
+    if (!root || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (document.querySelector("dialog[open]")) return;
+    if (event.target.closest && event.target.closest("input, select, textarea, [contenteditable]")) return;
+    if (immersive.hidden && SHOWING_KEYS.includes(event.key)) { setControls(false); return; }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      if (immersive.info) setInfo(false);
+      else immersiveBack();
+    } else if (event.key === "i" || event.key === "I") {
+      setInfo(!immersive.info, { focus: true });
+    } else if (event.key === "h" || event.key === "H") {
+      setControls(!immersive.hidden);
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      immersiveGo(event.key === "ArrowRight" ? "next" : "prev");
+    }
+  });
+
+  // The information sheet (phone) closes with a swipe down from its top.
+  let sheetSwipe = null;
+  document.addEventListener("touchstart", (event) => {
+    const panel = event.target.closest && event.target.closest("#immersive-info");
+    if (!panel || wideScreen.matches) return;
+    const body = panel.querySelector(".immersive-info-body");
+    sheetSwipe = { y: event.touches[0].clientY, x: event.touches[0].clientX, atTop: !body || body.scrollTop <= 0 };
+  }, { passive: true });
+  document.addEventListener("touchend", (event) => {
+    if (!sheetSwipe) return;
+    const touch = event.changedTouches[0];
+    const dy = touch.clientY - sheetSwipe.y;
+    const dx = touch.clientX - sheetSwipe.x;
+    if (sheetSwipe.atTop && dy >= SWIPE_MIN_X && dy > Math.abs(dx) * 1.5) setInfo(false);
+    sheetSwipe = null;
+  }, { passive: true });
+
+  ready(() => { const root = immersiveRoot(); if (root) setupImmersive(root); });
+  wideScreen.addEventListener("change", () => { if (immersiveRoot()) setInfo(immersive.info, { remember: false }); });
+
+  // --- «Original / Color» (colorize.md 4.1): the colour version fades in over the original
+  // (400 ms) without reloading; the URL keeps the version (?v=color). When editing, the
+  // rest of the page follows with HTMX once the fade is over, keeping both images.
+  const COLOR_FADE_MS = 400;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  function showVersion(scope, frame, color, control) {
+    const colorImg = frame.querySelector(".photo-color");
+    const token = (frame.colorToken || 0) + 1;
+    frame.colorToken = token;
+    frame.dataset.wanted = color ? "color" : "original";
+    scope.querySelectorAll(".color-switch").forEach((sw) => {
+      sw.dataset.active = color ? "color" : "original";
+      sw.querySelectorAll("[data-color-version]").forEach((b) => {
+        b.setAttribute("aria-pressed", (b.dataset.colorVersion === "color") === color ? "true" : "false");
+        b.classList.remove("loading");
+      });
+    });
+    const url = new URL(window.location.href);
+    if (color) url.searchParams.set("v", "color");
+    else url.searchParams.delete("v");
+    history.replaceState(history.state, "", url);
+    const start = () => {
+      if (frame.colorToken !== token) return; // switched again meanwhile
+      if (control) control.classList.remove("loading");
+      frame.classList.toggle("show-color", color);
+      scope.classList.toggle("color-on", color);
+      frame.querySelectorAll(".photo-original, .photo-color").forEach((img) => {
+        const shown = img.classList.contains("photo-color") === color;
+        if (shown) img.removeAttribute("aria-hidden");
+        else img.setAttribute("aria-hidden", "true");
+      });
+      if (scope.id !== "photo-workspace" || !window.htmx) return;
+      setTimeout(() => {
+        if (frame.colorToken !== token) return;
+        window.htmx.ajax("GET", url.pathname + url.search, { target: "#photo-workspace", swap: "outerHTML" });
+      }, reducedMotion.matches ? 0 : COLOR_FADE_MS + 20);
+    };
+    if (color && !(colorImg.complete && colorImg.naturalWidth)) {
+      if (control) control.classList.add("loading");
+      colorImg.addEventListener("load", start, { once: true });
+      colorImg.addEventListener("error", () => { if (control) control.classList.remove("loading"); }, { once: true });
+    } else {
+      start();
+    }
+  }
+
+  document.addEventListener("click", (event) => {
+    const control = event.target.closest("[data-color-version]");
+    if (!control) return;
+    const scope = control.closest("#photo-immersive, #photo-workspace");
+    const frame = scope && scope.querySelector("[data-color-frame]");
+    if (!frame || !frame.querySelector(".photo-color")) return; // no colour version here: follow the link
+    event.preventDefault();
+    const color = control.dataset.colorVersion === "color";
+    const wanted = frame.dataset.wanted || (frame.classList.contains("show-color") ? "color" : "original");
+    if (wanted === (color ? "color" : "original")) return;
+    showVersion(scope, frame, color, control.closest(".color-switch") ? control : null);
+  });
 
   // --- Flash messages fade out by themselves; tapping one closes it sooner -------------
   const MESSAGE_MS = { error: 10000, warning: 10000 };
