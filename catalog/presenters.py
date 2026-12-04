@@ -37,7 +37,10 @@ def _protagonists(event, photo, vetoed):
     event.subjects = [p if p is not None and p.pk not in vetoed else None for p in suggestion]
 
 
-def photo_context(photo, user, selected_face=None):
+def photo_context(photo, user, selected_face=None, nav_query=""):
+    """Everything the photo page shows. `nav_query`: the gallery filters it was opened with
+    (`?g=…`); anterior/siguiente follow the gallery's order (docs/spec/screens.md)."""
+
     open_proposals = list(
         with_tally(
             Proposal.objects.filter(photo=photo, status=Proposal.Status.OPEN), user
@@ -116,9 +119,33 @@ def photo_context(photo, user, selected_face=None):
         "event_suggestions": scene[photo_suggestions.EVENT],
         "date_suggestions": scene[photo_suggestions.DATE],
         "location_suggestions": scene[photo_suggestions.LOCATION],
-        "prev_photo": Photo.objects.visible().filter(pk__lt=photo.pk).order_by("-pk").first(),
-        "next_photo": Photo.objects.visible().filter(pk__gt=photo.pk).order_by("pk").first(),
+        **_neighbour_urls(photo, user, nav_query),
         "has_open_proposals": bool(open_proposals),
+    }
+
+
+def _neighbour_urls(photo, user, nav_query):
+    """prev/next photo in the gallery's order, their URLs carrying the filters, and the
+    query string (`nav`) the other links of the page carry too."""
+    from urllib.parse import urlencode
+
+    from django.urls import reverse
+
+    from catalog.services import gallery
+
+    previous, following = gallery.neighbours(photo, nav_query, user)
+    nav = urlencode({"g": nav_query})
+
+    def url(pk):
+        return f"{reverse('photo_detail', args=[pk])}?{nav}" if pk else ""
+
+    return {
+        "prev_photo": previous,
+        "next_photo": following,
+        "prev_url": url(previous),
+        "next_url": url(following),
+        "nav": nav,
+        "nav_query": nav_query,
     }
 
 

@@ -1,6 +1,7 @@
 {% load catalog_tags i18n %}
 <li class="jitem" style="--r: {{ photo|aspect_ratio }}" data-photo-id="{{ photo.pk }}">
-  <a href="{% url 'photo_detail' photo.pk %}">
+  {# ?g=: anterior/siguiente in the gallery's order and filters (docs/spec/screens.md). #}
+  <a href="{% url 'photo_detail' photo.pk %}?g={{ query|urlencode:'' }}">
     <img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}"
          srcset="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:400 }}w, {% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:1600 }}w"
          sizes="(min-width: 840px) 25vw, 50vw"

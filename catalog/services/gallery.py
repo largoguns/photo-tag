@@ -128,6 +128,47 @@ def gallery_queryset(params, user):
     return photos
 
 
+# Parameters of the gallery that are not filters (where it was, which block).
+NOT_FILTERS = ("block", "anchor", "page")
+
+
+def filters_query(params):
+    """The gallery's filters as a query string, without its position: what a photo opened
+    from the gallery carries (`?g=…`) to move through the same photos."""
+    query = params.copy()
+    for name in NOT_FILTERS:
+        query.pop(name, None)
+    return query.urlencode()
+
+
+def neighbours(photo, query, user):
+    """(previous, next) photo pks of `photo` in the gallery's order (docs/spec/screens.md).
+
+    `query`: the gallery's filters (`filters_query`), or "" for the whole gallery. The
+    walk is along the whole gallery's order and stops at photos that pass the filters, so
+    a photo that no longer passes them (just catalogued, in «Pendientes») still leads to
+    the next one that does.
+    """
+    from django.http import QueryDict
+
+    ordered = list(gallery_queryset(QueryDict(""), user).values_list("pk", flat=True))
+    try:
+        position = ordered.index(photo.pk)
+    except ValueError:  # not in the gallery (discarded)
+        return None, None
+    params = QueryDict(query or "")
+    wanted = (
+        set(gallery_queryset(params, user).values_list("pk", flat=True))
+        if any(params.get(key) for key in params)
+        else None
+    )
+
+    def first(pks):
+        return next((pk for pk in pks if wanted is None or pk in wanted), None)
+
+    return first(reversed(ordered[:position])), first(ordered[position + 1 :])
+
+
 def _section(date_value, precision):
     if not date_value:
         return "none", gettext("Sin fecha")
