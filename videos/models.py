@@ -18,7 +18,8 @@ class VideoJob(models.Model):
     class Style(models.TextChoices):
         YEARS = "years", _("Paso de los años")
         MORPH = "morph", _("Morphing")
-        KEN_BURNS = "ken_burns", _("Ken Burns")
+        # Named by what it looks like: users do not know who Ken Burns is.
+        KEN_BURNS = "ken_burns", _("Zoom y desplazamiento")
 
     class Origin(models.TextChoices):
         MANUAL = "manual", _("Manual")

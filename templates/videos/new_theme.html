@@ -14,7 +14,7 @@
     <section class="card stack" aria-labelledby="video-style-title">
       <h2 id="video-style-title">{% translate "Estilo" %}</h2>
       <input type="hidden" name="style" value="ken_burns">
-      <p><strong>{% translate "Ken Burns por capítulos" %}</strong><br>
+      <p><strong>{% translate "Zoom y desplazamiento por capítulos" %}</strong><br>
       <span class="muted">{% if person and not event_type %}{% blocktranslate with name=person %}Todas las fotos en las que sale {{ name }}, con un capítulo por año (las que no tienen fecha, al final); el movimiento termina sobre su cara.{% endblocktranslate %}{% elif person %}{% blocktranslate with name=person type=event_type %}Un capítulo por año con las fotos de «{{ type }}» en las que sale {{ name }}; el movimiento termina sobre su cara.{% endblocktranslate %}{% else %}{% blocktranslate with type=event_type %}Un capítulo por año con las mejores fotos de «{{ type }}»; el movimiento termina sobre las personas.{% endblocktranslate %}{% endif %}</span></p>
     </section>
     <section class="card stack" aria-labelledby="video-look-title">
