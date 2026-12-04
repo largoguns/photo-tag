@@ -124,7 +124,7 @@ def test_neighbours_are_there_to_swipe(client, complete, alice):  # noqa: F811
     content = page(client, complete)
     root = content.split('id="photo-immersive"', 1)[1].split(">", 1)[0]
 
-    assert f'data-next-url="{reverse("photo_detail", args=[following.pk])}"' in root
+    assert f'data-next-url="{reverse("photo_detail", args=[following.pk])}?g="' in root
     assert "data-prev-url" not in root  # the first photo
     assert f'data-gallery-url="{reverse("gallery")}"' in root
 
