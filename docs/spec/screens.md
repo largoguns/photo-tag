@@ -16,12 +16,25 @@
    - **Girar**: cualquier usuario puede girar una foto 90° a la izquierda o a la derecha desde su vista. El giro lo aplica el `worker` en unos segundos (fichero, miniaturas y recuadros de cara) y se mantiene al reprocesar el escaneo.
    - **Recortar** (solo administradores): editor de recorte sobre el escaneo original (ver [ajuste manual del recorte](scanner.md#ajuste-manual-del-recorte)).
 4. **Vista de foto** (pantalla principal):
-   - **Modo vista**: una foto **completa** se abre solo para verla. Completa significa catalogada (todas las caras con persona aceptada y evento), con fecha y ubicación, y sin propuestas ni preguntas abiertas.
-     - Muestra la foto, que se amplía y se desliza como siempre, con los recuadros de cara ocultos.
-     - Ficha de solo lectura (al lado en escritorio, debajo en móvil):
-       - **Quién sale**: chips con su cara, que llevan a su ficha y marcan su recuadro al pasar por encima o tocarlos;
-       - eventos (con los chips de sus protagonistas), fecha y ubicación, con su localidad.
-     - Bajo la foto, **Compartir**, **Editar** y **Borrar**. Borrar es solo para administradores y siempre pide confirmación.
+   - **Modo vista**: una foto **completa** se abre solo para verla. Completa significa catalogada (todas las caras con persona aceptada y evento), con fecha y ubicación, y sin propuestas ni preguntas abiertas. Es una vista **inmersiva**, como el detalle de una foto en Google Fotos:
+     - **Pantalla completa sobre negro**, con la foto ajustada (`object-fit: contain`), sin cabecera de la app ni barra de navegación. En móvil, `theme-color` negro.
+     - **Arriba**, sobre un degradado: «Atrás» (flecha), la **fecha corta** en el centro e «Información» (`info`) a la derecha; si la foto tiene versión coloreada, el selector compacto «Original / Color» va junto a «Información».
+       - Fecha corta según la precisión, en el idioma de la interfaz: día «12 jun 1985» («12 Jun 1985»), año «1985», década «años 80» («1980s»). Con `title` y `aria-label` con la fecha larga («12 de junio de 1985»).
+     - **Abajo**, una botonera flotante translúcida (negro al 50 % con `backdrop-filter: blur`, fondo opaco donde no se admita), centrada y separada del borde (`env(safe-area-inset-bottom)`): **Compartir**, **Editar** (`?edit=1`) y **Borrar**. Borrar es solo para administradores y siempre pide confirmación.
+     - **Controles**:
+       - Un toque sobre la foto oculta la barra superior, la botonera y el selector con un fundido de 200 ms, y otro toque los muestra. El toque se resuelve tras 250 ms sin un segundo toque, para no confundirlo con el doble toque. No se ocultan solos.
+       - Ocultos, llevan `inert` y `aria-hidden`, el foco nunca queda en ellos y el cambio se anuncia con `aria-live` («Controles ocultos»).
+       - Teclado: **Esc** vuelve atrás (o cierra la información), **i** abre la información, **h** oculta o muestra los controles y ← → cambian de foto. Con los controles ocultos, moverse con el teclado (Tab…) los muestra.
+     - **Gestos**:
+       - Deslizar a los lados, con la foto sin ampliar, pasa a la foto siguiente o anterior (el mismo orden que la navegación de la edición) sin recargar la página y conservando el estado de los controles. En escritorio, además, flechas laterales que aparecen al acercar el ratón a los bordes.
+       - Pellizcar o doble toque amplía y reduce, con el zoom del visor a pantalla completa. Ampliada, deslizar mueve la foto. Tocar la foto ya no abre el visor.
+       - En móvil, deslizar hacia arriba abre la información; hacia abajo la cierra o, si no está abierta, vuelve atrás.
+     - **Información** (solo lectura):
+       - **Quién sale**: chips con su cara, que llevan a su ficha y marcan su recuadro al pasar por encima o tocarlos (al tocar, un momento);
+       - eventos (con los chips de sus protagonistas), fecha y ubicación, con su localidad;
+       - y el recuadro de la versión en color (generar, progreso), sin el selector, que está arriba.
+       - En móvil es una hoja inferior sobre la foto, que queda visible y reducida encima; se cierra deslizando hacia abajo, con «Cerrar» o tocando la foto. En escritorio es un panel lateral a la derecha (360 px) y la foto se reajusta al espacio que queda; el navegador recuerda si estaba abierto.
+     - **«Atrás»** vuelve a donde se estaba (`history.back()` si se llegó desde PhotoTag: galería con sus filtros y posición, ficha de persona, evento…) o, desde un enlace directo, a la galería. Cambiar de foto con los gestos usa `history.replaceState`, así que «Atrás» no recorre las fotos vistas; si la siguiente foto no está completa, se abre en edición sustituyendo la entrada del historial.
      - Sin herramientas de edición (dibujar cara, girar, recortar ni paneles).
      - «Editar» (`?edit=1`) abre la edición, que es lo descrito a continuación; desde ella, «Ver foto» vuelve al modo vista. Las acciones siempre responden con la edición, para no cambiar de modo a mitad.
      - Si falta cualquier dato, la foto se abre directamente en edición.

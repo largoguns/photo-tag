@@ -140,6 +140,8 @@ Opción activada por defecto: máscara elíptica difuminada alrededor de la cara
 
 ### 6.3 Ken Burns (evento, temática, combinada y todas las fotos de una persona)
 
+En la interfaz se llama **«Zoom y desplazamiento»** («Zoom y desplazamiento por capítulos» en las temáticas): se nombra el estilo por cómo se ve, no por su creador.
+
 - Cada foto se muestra completa sobre un fondo desenfocado de sí misma cuando su proporción no coincide con la del lienzo (nunca bandas negras ni recortes que corten caras).
 - Durante `hold_seconds` (por defecto 3 s; entre 2 y 3 s si el vídeo hecho a mano tiene muchas fotos, ver 4.7) se aplica un movimiento lento de zoom (entre el 100 % y el 115 %) y desplazamiento.
 - **El movimiento se dirige a las personas**: el encuadre final se centra en el rectángulo que engloba las caras de la foto (o en la cara de la persona, en la fuente combinada y en todas sus fotos). Se alterna entre acercarse y alejarse de una foto a la siguiente para que no resulte repetitivo. Si la foto no tiene caras, el encuadre final se elige al azar entre el centro y los tercios.
