@@ -1,10 +1,12 @@
 {% extends "base.html" %}{% load i18n catalog_tags %}
 {% block title %}{% translate "Escanear" %}{% endblock %}
-{% block main_class %}container narrow{% endblock %}
+{% block main_class %}container{% endblock %}
 {% block content %}
 {% translate "Escanear" as page_title %}{% translate "Volver a Administración" as back_label %}{% url 'admin_home' as back_url %}
 {% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
 {% if configured %}
+{# Wide screens: the result on the left, «¿Todo listo?» and the history on the right. #}
+<div class="scan-layout">
   {% include "scanner/_scan_panel.html" %}
   <section class="stack scan-history" aria-labelledby="scan-history-title">
     <h2 id="scan-history-title">{% translate "Últimos escaneos" %}</h2>
@@ -19,8 +21,9 @@
       {% empty %}<li class="empty">{% translate "Todavía no se ha escaneado nada desde aquí." %}</li>{% endfor %}
     </ul>
   </section>
+</div>
 {% else %}
-  <section class="card stack">
+  <section class="card stack scan-unconfigured">
     <h2>{% translate "Escáner sin configurar" %}</h2>
     <p>{% blocktranslate %}Para escanear desde PhotoTag, configura la variable <code>SCANNER_URL</code> con la dirección eSCL de la impresora (por ejemplo <code>http://192.168.1.50/eSCL</code>) y redespliega. La guía de despliegue lo explica paso a paso.{% endblocktranslate %}</p>
   </section>

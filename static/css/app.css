@@ -644,6 +644,21 @@ button.vote { padding: 0 .9rem; color: var(--md-on-surface); }
 @keyframes scan-progress { from { left: -40%; } to { left: 100%; } }
 .scan-ready .button.big { width: 100%; }
 .scan-history { margin-top: 1.5rem; }
+/* One column (as narrow as before) on a phone or without a result; on a wide screen the
+   result takes the room and the scanner form and history go in a column on the right. */
+.scan-layout, .scan-unconfigured { max-width: 40rem; margin-inline: auto; }
+@media (min-width: 840px) {
+  .scan-layout:has(.scan-status) {
+    max-width: none; display: grid; gap: 1.5rem; align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); grid-template-rows: auto 1fr;
+    grid-template-areas: "main side" "main history";
+  }
+  .scan-layout:has(.scan-status) #scan-panel { display: contents; }
+  .scan-layout:has(.scan-status) .scan-status { grid-area: main; }
+  .scan-layout:has(.scan-status) .scan-ready { grid-area: side; }
+  .scan-layout:has(.scan-status) .scan-history { grid-area: history; margin-top: 0; }
+  .scan-status .photo-grid { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+}
 
 /* ----------------------------------------------------- Banners & dialogs -- */
 .banner {
