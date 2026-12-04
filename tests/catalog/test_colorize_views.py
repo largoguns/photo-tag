@@ -203,7 +203,8 @@ def test_the_original_is_shown_by_default(client, mono, colorized, alice):
 
     assert 'class="segmented color-switch"' in content
     switch = content.split("color-switch", 1)[1].split("</nav>", 1)[0]
-    assert switch.split("?v=color")[0].count('aria-current="page"') == 1  # «Original»
+    assert 'data-active="original"' in switch
+    assert switch.split("?v=color")[0].count('aria-pressed="true"') == 1  # «Original»
     assert "Coloreada automáticamente" not in content
     assert 'class="face-box' in content
 
@@ -214,13 +215,17 @@ def test_the_colour_view_hides_cataloging(client, mono, colorized, alice):
 
     assert 'class="photo-layout color-mode"' in content
     assert "Coloreada automáticamente: los colores son una aproximación" in content
+    # Both images are in the frame, the colour one shown; the face boxes fade out with the
+    # original (CSS), and nothing to catalog.
+    frame = content.split('id="photo-frame"', 1)[0].rsplit("<div", 1)[1]
+    assert "show-color" in frame
     assert reverse("color_image", args=[mono.pk, "1600"]) in content
-    assert reverse("photo_image", args=[mono.pk, "1600"]) not in content
-    assert 'class="face-box' not in content and 'data-action="draw-face"' not in content
+    assert reverse("photo_image", args=[mono.pk, "1600"]) in content
+    assert 'data-action="draw-face"' not in content
     assert 'id="event-panel"' not in content and "propose_add_face" not in content
     assert 'class="photo-facts colorized-panel"' in content and "Descargar" in content
     switch = content.split("color-switch", 1)[1].split("</nav>", 1)[0]
-    assert switch.split("?v=color", 1)[1].count('aria-current="page"') == 1  # «Color»
+    assert switch.split("?v=color", 1)[1].count('aria-pressed="true"') == 1  # «Color»
 
 
 def test_the_colour_view_without_a_variant_shows_the_original(client, mono, alice):

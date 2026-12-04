@@ -1,4 +1,5 @@
-"""Photo page: view mode for complete photos and folded consolidated faces (spec 5.5)."""
+"""Photo page: the immersive view of complete photos and folded consolidated faces
+(docs/spec/screens.md, «Modo vista»)."""
 
 import datetime
 
@@ -43,7 +44,7 @@ def page(client, photo, **params):
 
 
 def is_view_mode(content):
-    return 'class="photo-layout view-mode"' in content
+    return 'id="photo-immersive"' in content
 
 
 def test_a_complete_photo_opens_in_view_mode(client, complete, alice):
@@ -62,7 +63,7 @@ def test_a_complete_photo_opens_in_view_mode(client, complete, alice):
 def test_administrators_can_delete_from_view_mode_with_confirmation(client, complete, admin_user):
     client.force_login(admin_user)
     content = page(client, complete)
-    actions = content.split('class="photo-toolbar photo-actions"')[1].split("</section>")[0]
+    actions = content.split('class="immersive-actions"')[1].split("</nav>")[0]
     assert reverse("admin_photo_delete", args=[complete.pk]) in actions
     assert "data-confirm=" in actions
 

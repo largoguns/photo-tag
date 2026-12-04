@@ -224,8 +224,8 @@ def test_ddcolor_gets_the_lightness_as_a_grey_rgb_image(monkeypatch):
 
 def test_engines_have_readable_labels():
     assert colorize.engine_choices(["zhang2016", "ddcolor", "nope"]) == [
-        ("zhang2016", "Natural (Zhang 2016)"),
-        ("ddcolor", "Más vivo (DDColor)"),
+        ("zhang2016", "Natural"),
+        ("ddcolor", "Más vivo"),
     ]
     assert colorize.engine_label("nope") == "nope"
 
