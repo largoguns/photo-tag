@@ -520,3 +520,19 @@ def test_initial_tags_and_links():
     assert links["Navidad"] == ["navidad"]
     assert links["Boda"] == ["emotivo", "festivo"]
     assert links["Vacaciones"] == ["chill out", "alegre"]
+
+
+def test_the_web_sees_at_once_what_the_worker_changed(net):
+    """Each process has its own cache: the worker's change reaches the web through the
+    database, not through its cache."""
+    from videos.models import VideoSettings
+
+    nav = net.navidrome
+    nav.playlists = {"PhotoTag": [song("g1")]}
+    assert music.library().by_tag == {}  # the web caches the library
+    nav.playlists["PhotoTag – Emotivo"] = [song("e1")]
+    assert music.library().by_tag == {}  # still cached
+    # The worker (another process) changes the playlists: only the database is shared.
+    VideoSettings.load()
+    VideoSettings.objects.filter(pk=1).update(music_changed_at=timezone.now())
+    assert [s.id for s in music.library().by_tag["emotivo"]] == ["e1"]

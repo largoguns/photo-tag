@@ -145,6 +145,10 @@ class VideoSettings(models.Model):
     auto_event_type = models.BooleanField(_("vídeos automáticos de temáticas"), default=True)
     # When the nightly task last marked outdated videos (once per night).
     freshness_checked_at = models.DateTimeField(null=True, blank=True)
+    # When PhotoTag last changed its Navidrome playlists (music-tags.md). Part of the cache
+    # key of the music library, so the web sees at once what the worker changed (each
+    # process has its own cache).
+    music_changed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         verbose_name = _("ajustes de vídeos")

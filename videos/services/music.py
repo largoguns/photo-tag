@@ -124,9 +124,19 @@ def _load(client):
     return library
 
 
+def _cache_key():
+    """The library's cache key, with the last change PhotoTag made to its playlists: the
+    worker changes them, but the web has a cache of its own."""
+    from videos.models import VideoSettings
+
+    changed = VideoSettings.objects.filter(pk=1).values_list("music_changed_at", flat=True).first()
+    return f"{CACHE_KEY}:{changed.timestamp() if changed else 0}"
+
+
 def library(client=None):
     """The configured playlists, or Library(available=False) without Navidrome."""
-    cached = cache.get(CACHE_KEY)
+    key = _cache_key()
+    cached = cache.get(key)
     if cached is not None:
         return cached
     client = client or Client.from_settings()
@@ -137,9 +147,9 @@ def library(client=None):
     except SubsonicError as exc:
         logger.warning("event=navidrome_unavailable error=%s", exc)
         result = Library(available=False)
-        cache.set(CACHE_KEY, result, FAILURE_CACHE_SECONDS)
+        cache.set(key, result, FAILURE_CACHE_SECONDS)
         return result
-    cache.set(CACHE_KEY, result, settings.NAVIDROME_CACHE_SECONDS)
+    cache.set(key, result, settings.NAVIDROME_CACHE_SECONDS)
     return result
 
 
@@ -154,8 +164,14 @@ def licence_in(comment):
 
 
 def forget():
-    """Drop the cached library (after PhotoTag changed a playlist)."""
-    cache.delete(CACHE_KEY)
+    """Drop the cached library (after PhotoTag changed a playlist), in every process."""
+    from django.utils import timezone
+
+    from videos.models import VideoSettings
+
+    cache.delete(_cache_key())
+    VideoSettings.load()
+    VideoSettings.objects.filter(pk=1).update(music_changed_at=timezone.now())
 
 
 # ---------------------------------------------------------------------------
