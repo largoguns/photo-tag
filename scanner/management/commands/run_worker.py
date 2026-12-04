@@ -77,6 +77,13 @@ def build_scheduler():
         **common,
     )
     scheduler.add_job(
+        job(recrop.apply_pending_additions),
+        "interval",
+        seconds=settings.ROTATION_POLL_SECONDS,
+        id="photo_additions",
+        **common,
+    )
+    scheduler.add_job(
         job(deletion.run_cleanups),
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,

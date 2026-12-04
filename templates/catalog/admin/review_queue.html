@@ -9,6 +9,7 @@
   <div class="page-header">
     <h2>{{ scan.file_name }}</h2>
     <div class="actions">
+      <a class="button" href="{% url 'add_scan_photo' scan.pk %}?next={% url 'admin_review_queue' %}%23review-scan-{{ scan.pk }}">{% icon "add_photo_alternate" %}{% translate "Añadir foto" %}</a>
       <form method="post" action="{% url 'admin_scan_reprocess' scan.pk %}">
         {% csrf_token %}<button type="submit" class="button" {% if scan.reprocess_requested %}disabled{% endif %}>{% icon "restart_alt" %}{% translate "Reprocesar" %}</button>
       </form>
@@ -27,6 +28,7 @@
   {% endif %}
   <p class="muted">{% blocktranslate with date=scan.processed_at|date:"SHORT_DATETIME_FORMAT" hash=scan.sha256|slice:":12" %}Procesado el {{ date }} · hash {{ hash }}{% endblocktranslate %}</p>
   <ul class="reasons">{% for reason in scan.review_reason_labels %}<li>{{ reason }}</li>{% endfor %}</ul>
+  <div hx-get="{% url 'scan_additions' scan.pk %}" hx-trigger="load" hx-target="this" hx-swap="outerHTML"></div>
   <ul class="photo-grid">
     {% for photo in scan.photos.all %}
     <li class="photo-card{% if photo.discarded %} discarded{% endif %}">

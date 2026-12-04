@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 11:14+0100\n"
+"POT-Creation-Date: 2026-12-04 12:04+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -81,7 +81,7 @@ msgstr "Light"
 msgid "Oscuro"
 msgstr "Dark"
 
-#: accounts/models.py:22 catalog/models.py:241
+#: accounts/models.py:22 catalog/models.py:266
 msgid "nombre a mostrar"
 msgstr "display name"
 
@@ -253,7 +253,7 @@ msgstr "Protagonists linked to an event"
 msgid "Evento sin protagonistas revisado"
 msgstr "Event without protagonists reviewed"
 
-#: accounts/services/audit_catalog.py:58 accounts/services/audit_catalog.py:125
+#: accounts/services/audit_catalog.py:58 accounts/services/audit_catalog.py:126
 msgid "Subida"
 msgstr "Upload"
 
@@ -270,256 +270,260 @@ msgid "Escaneo reprocesado"
 msgstr "Scan reprocessed"
 
 #: accounts/services/audit_catalog.py:62
+msgid "Foto añadida a mano a un escaneo"
+msgstr "Photo added by hand to a scan"
+
+#: accounts/services/audit_catalog.py:63
 msgid "Escaneo borrado"
 msgstr "Scan deleted"
 
-#: accounts/services/audit_catalog.py:63
+#: accounts/services/audit_catalog.py:64
 msgid "Personas fusionadas"
 msgstr "People merged"
 
-#: accounts/services/audit_catalog.py:64
+#: accounts/services/audit_catalog.py:65
 msgid "Foto principal cambiada"
 msgstr "Main photo changed"
 
-#: accounts/services/audit_catalog.py:65
+#: accounts/services/audit_catalog.py:66
 msgid "Persona renombrada"
 msgstr "Person renamed"
 
-#: accounts/services/audit_catalog.py:66
+#: accounts/services/audit_catalog.py:67
 msgid "Persona vetada (solo deja de verla quien la veta)"
 msgstr "Person vetoed (only hidden from whoever vetoed them)"
 
-#: accounts/services/audit_catalog.py:67
+#: accounts/services/audit_catalog.py:68
 msgid "Veto de una persona quitado"
 msgstr "Veto of a person lifted"
 
-#: accounts/services/audit_catalog.py:68
+#: accounts/services/audit_catalog.py:69
 msgid "Relación añadida"
 msgstr "Relationship added"
 
-#: accounts/services/audit_catalog.py:69
+#: accounts/services/audit_catalog.py:70
 msgid "Relación quitada"
 msgstr "Relationship removed"
 
-#: accounts/services/audit_catalog.py:70
+#: accounts/services/audit_catalog.py:71
 msgid "Honorífico cambiado"
 msgstr "Honorific changed"
 
-#: accounts/services/audit_catalog.py:71
+#: accounts/services/audit_catalog.py:72
 msgid "Marcada como mascota o persona"
 msgstr "Marked as a pet or a person"
 
-#: accounts/services/audit_catalog.py:72
+#: accounts/services/audit_catalog.py:73
 msgid "Apodo añadido"
 msgstr "Nickname added"
 
-#: accounts/services/audit_catalog.py:73
+#: accounts/services/audit_catalog.py:74
 msgid "Apodo quitado"
 msgstr "Nickname removed"
 
-#: accounts/services/audit_catalog.py:74
+#: accounts/services/audit_catalog.py:75
 msgid "Emoji de un apodo cambiado"
 msgstr "Nickname emoji changed"
 
-#: accounts/services/audit_catalog.py:75
+#: accounts/services/audit_catalog.py:76
 msgid "Inicio de sesión"
 msgstr "Sign-in"
 
-#: accounts/services/audit_catalog.py:76
+#: accounts/services/audit_catalog.py:77
 msgid "Intento de acceso fallido"
 msgstr "Failed sign-in attempt"
 
-#: accounts/services/audit_catalog.py:77
+#: accounts/services/audit_catalog.py:78
 msgid "Usuario creado"
 msgstr "User created"
 
-#: accounts/services/audit_catalog.py:78
+#: accounts/services/audit_catalog.py:79
 msgid "Usuario modificado"
 msgstr "User changed"
 
-#: accounts/services/audit_catalog.py:79
+#: accounts/services/audit_catalog.py:80
 msgid "Usuario reactivado"
 msgstr "User reactivated"
 
-#: accounts/services/audit_catalog.py:80
+#: accounts/services/audit_catalog.py:81
 msgid "Usuario desactivado"
 msgstr "User deactivated"
 
-#: accounts/services/audit_catalog.py:81
+#: accounts/services/audit_catalog.py:82
 msgid "Contraseña restablecida"
 msgstr "Password reset"
 
-#: accounts/services/audit_catalog.py:82
+#: accounts/services/audit_catalog.py:83
 msgid "Usuario borrado"
 msgstr "User deleted"
 
-#: accounts/services/audit_catalog.py:83
+#: accounts/services/audit_catalog.py:84
 msgid "Usuario vinculado a una persona"
 msgstr "User linked to a person"
 
-#: accounts/services/audit_catalog.py:84
+#: accounts/services/audit_catalog.py:85
 msgid "Se identificó como una persona"
 msgstr "Identified as a person"
 
-#: accounts/services/audit_catalog.py:85
+#: accounts/services/audit_catalog.py:86
 msgid "Dejó de identificarse como una persona"
 msgstr "Stopped identifying as a person"
 
-#: accounts/services/audit_catalog.py:86
+#: accounts/services/audit_catalog.py:87
 msgid "Foto de perfil cambiada"
 msgstr "Profile photo changed"
 
-#: accounts/services/audit_catalog.py:87
+#: accounts/services/audit_catalog.py:88
 msgid "Superadministrador inicial creado"
 msgstr "Initial superadmin created"
 
-#: accounts/services/audit_catalog.py:88
+#: accounts/services/audit_catalog.py:89
 msgid "Avisos activados en un dispositivo"
 msgstr "Notifications turned on on a device"
 
-#: accounts/services/audit_catalog.py:89
+#: accounts/services/audit_catalog.py:90
 msgid "Avisos desactivados en un dispositivo"
 msgstr "Notifications turned off on a device"
 
-#: accounts/services/audit_catalog.py:90
+#: accounts/services/audit_catalog.py:91
 msgid "Tipo de evento creado"
 msgstr "Event type created"
 
-#: accounts/services/audit_catalog.py:91
+#: accounts/services/audit_catalog.py:92
 msgid "Tipo de evento modificado"
 msgstr "Event type changed"
 
-#: accounts/services/audit_catalog.py:92
+#: accounts/services/audit_catalog.py:93
 msgid "Evento nuevo aceptado"
 msgstr "New event accepted"
 
-#: accounts/services/audit_catalog.py:93
+#: accounts/services/audit_catalog.py:94
 msgid "Evento nuevo rechazado"
 msgstr "New event rejected"
 
-#: accounts/services/audit_catalog.py:94
+#: accounts/services/audit_catalog.py:95
 msgid "Lugar nuevo aceptado"
 msgstr "New place accepted"
 
-#: accounts/services/audit_catalog.py:95
+#: accounts/services/audit_catalog.py:96
 msgid "Lugar nuevo rechazado"
 msgstr "New place rejected"
 
-#: accounts/services/audit_catalog.py:96
+#: accounts/services/audit_catalog.py:97
 msgid "Tipo de evento convertido en ubicación"
 msgstr "Event type turned into a location"
 
-#: accounts/services/audit_catalog.py:97
+#: accounts/services/audit_catalog.py:98
 msgid "Tipo de evento convertido en «Otro»"
 msgstr "Event type turned into “Other”"
 
-#: accounts/services/audit_catalog.py:98
+#: accounts/services/audit_catalog.py:99
 msgid "Tipos de evento fusionados"
 msgstr "Event types merged"
 
-#: accounts/services/audit_catalog.py:99
+#: accounts/services/audit_catalog.py:100
 msgid "Tipo de evento añadido a la lista estándar"
 msgstr "Event type added to the standard list"
 
-#: accounts/services/audit_catalog.py:100
+#: accounts/services/audit_catalog.py:101
 msgid "Ubicación renombrada"
 msgstr "Location renamed"
 
-#: accounts/services/audit_catalog.py:101
+#: accounts/services/audit_catalog.py:102
 msgid "Ubicación activada o desactivada"
 msgstr "Location enabled or disabled"
 
-#: accounts/services/audit_catalog.py:102
+#: accounts/services/audit_catalog.py:103
 msgid "Ubicaciones fusionadas"
 msgstr "Locations merged"
 
-#: accounts/services/audit_catalog.py:103
+#: accounts/services/audit_catalog.py:104
 msgid "Ubicación situada en el mapa"
 msgstr "Location placed on the map"
 
-#: accounts/services/audit_catalog.py:104
+#: accounts/services/audit_catalog.py:105
 msgid "Ubicación quitada del mapa"
 msgstr "Location removed from the map"
 
-#: accounts/services/audit_catalog.py:105
+#: accounts/services/audit_catalog.py:106
 msgid "Umbrales cambiados"
 msgstr "Thresholds changed"
 
-#: accounts/services/audit_catalog.py:106
+#: accounts/services/audit_catalog.py:107
 msgid "Exportación pedida"
 msgstr "Export requested"
 
-#: accounts/services/audit_catalog.py:107
+#: accounts/services/audit_catalog.py:108
 msgid "Copia de seguridad pedida"
 msgstr "Backup requested"
 
-#: accounts/services/audit_catalog.py:108
+#: accounts/services/audit_catalog.py:109
 msgid "Importación de música pedida"
 msgstr "Music import requested"
 
-#: accounts/services/audit_catalog.py:109
+#: accounts/services/audit_catalog.py:110
 msgid "Canción importada eliminada"
 msgstr "Imported song deleted"
 
-#: accounts/services/audit_catalog.py:110
+#: accounts/services/audit_catalog.py:111
 msgid "Etiquetas de música cambiadas"
 msgstr "Music tags changed"
 
-#: accounts/services/audit_catalog.py:111
+#: accounts/services/audit_catalog.py:112
 msgid "Etiqueta de música renombrada"
 msgstr "Music tag renamed"
 
-#: accounts/services/audit_catalog.py:112
+#: accounts/services/audit_catalog.py:113
 msgid "Copia de seguridad externa fallida"
 msgstr "Off-site backup failed"
 
-#: accounts/services/audit_catalog.py:113
+#: accounts/services/audit_catalog.py:114
 msgid "Vídeo pedido"
 msgstr "Video requested"
 
-#: accounts/services/audit_catalog.py:114 templates/videos/_status.html:31
+#: accounts/services/audit_catalog.py:115 templates/videos/_status.html:31
 msgid "Vídeo cancelado"
 msgstr "Video cancelled"
 
-#: accounts/services/audit_catalog.py:115
+#: accounts/services/audit_catalog.py:116
 msgid "Vídeo borrado"
 msgstr "Video deleted"
 
-#: accounts/services/audit_catalog.py:116
+#: accounts/services/audit_catalog.py:117
 msgid "Ajustes de los vídeos automáticos cambiados"
 msgstr "Automatic video settings changed"
 
-#: accounts/services/audit_catalog.py:120
+#: accounts/services/audit_catalog.py:121
 #: templates/catalog/_photo_workspace.html:3
 msgid "Foto"
 msgstr "Photo"
 
-#: accounts/services/audit_catalog.py:121 catalog/models.py:329
+#: accounts/services/audit_catalog.py:122 catalog/models.py:354
 msgid "Propuesta"
 msgstr "Proposed"
 
-#: accounts/services/audit_catalog.py:122
+#: accounts/services/audit_catalog.py:123
 #: templates/catalog/_person_sheets.html:92 templates/catalog/gallery.html:13
 #: templates/catalog/gallery.html:60 videos/models.py:12
 msgid "Persona"
 msgstr "Person"
 
-#: accounts/services/audit_catalog.py:123
+#: accounts/services/audit_catalog.py:124
 msgid "Relación"
 msgstr "Relationship"
 
-#: accounts/services/audit_catalog.py:124
+#: accounts/services/audit_catalog.py:125
 msgid "Escaneo"
 msgstr "Scan"
 
-#: accounts/services/audit_catalog.py:126
+#: accounts/services/audit_catalog.py:127
 #: templates/catalog/_batch_sheet.html:27 templates/catalog/_event_form.html:9
 #: templates/catalog/event_detail.html:42
 msgid "Tipo de evento"
 msgstr "Event type"
 
-#: accounts/services/audit_catalog.py:127 catalog/models.py:573
-#: catalog/models.py:1081 catalog/views.py:629
+#: accounts/services/audit_catalog.py:128 catalog/models.py:598
+#: catalog/models.py:1106 catalog/views.py:654
 #: templates/catalog/_batch_sheet.html:71
 #: templates/catalog/_photo_facts.html:20
 #: templates/catalog/_photo_workspace.html:326
@@ -527,64 +531,64 @@ msgstr "Event type"
 msgid "Ubicación"
 msgstr "Location"
 
-#: accounts/services/audit_catalog.py:128 templates/accounts/audit.html:9
+#: accounts/services/audit_catalog.py:129 templates/accounts/audit.html:9
 #: templates/accounts/audit.html:105 templates/accounts/login.html:15
 msgid "Usuario"
 msgstr "Username"
 
-#: accounts/services/audit_catalog.py:129
+#: accounts/services/audit_catalog.py:130
 msgid "Vídeo"
 msgstr "Video"
 
-#: accounts/services/audit_catalog.py:130
+#: accounts/services/audit_catalog.py:131
 msgid "Lote de coloreado"
 msgstr "Colorize batch"
 
-#: accounts/services/audit_catalog.py:131
+#: accounts/services/audit_catalog.py:132
 msgid "Copia de seguridad"
 msgstr "Backup"
 
-#: accounts/services/audit_catalog.py:132
+#: accounts/services/audit_catalog.py:133
 msgid "Canción importada"
 msgstr "Imported song"
 
-#: accounts/services/audit_catalog.py:133
+#: accounts/services/audit_catalog.py:134
 msgid "Importación de música"
 msgstr "Music import"
 
-#: accounts/services/audit_catalog.py:134
+#: accounts/services/audit_catalog.py:135
 msgid "Etiqueta de música"
 msgstr "Music tag"
 
-#: accounts/services/audit_catalog.py:135
+#: accounts/services/audit_catalog.py:136
 msgid "Petición de copia"
 msgstr "Backup request"
 
-#: accounts/services/audit_catalog.py:139
+#: accounts/services/audit_catalog.py:140
 msgid "Hoy"
 msgstr "Today"
 
-#: accounts/services/audit_catalog.py:140
+#: accounts/services/audit_catalog.py:141
 msgid "Últimos 7 días"
 msgstr "Last 7 days"
 
-#: accounts/services/audit_catalog.py:141
+#: accounts/services/audit_catalog.py:142
 msgid "Últimos 30 días"
 msgstr "Last 30 days"
 
-#: accounts/services/audit_catalog.py:142
+#: accounts/services/audit_catalog.py:143
 msgid "Este año"
 msgstr "This year"
 
-#: accounts/services/audit_catalog.py:248
+#: accounts/services/audit_catalog.py:249
 #, python-format
 msgid "%(name)s (ya no existe)"
 msgstr "%(name)s (no longer exists)"
 
-#: accounts/services/audit_catalog.py:251 catalog/models.py:195
+#: accounts/services/audit_catalog.py:252 catalog/models.py:195
 #: templates/accounts/audit.html:70 templates/catalog/_batch_sheet.html:19
 #: templates/catalog/_colorized_panel.html:5
-#: templates/catalog/_justified_item.html:7
+#: templates/catalog/_justified_item.html:8
 #: templates/catalog/_photo_card.html:7 templates/catalog/_photo_facts.html:4
 #: templates/catalog/_photo_view_immersive.html:11
 #: templates/catalog/_photo_view_immersive.html:15
@@ -592,7 +596,7 @@ msgstr "%(name)s (no longer exists)"
 #: templates/catalog/_photo_workspace.html:69
 #: templates/catalog/_photo_workspace.html:130
 #: templates/catalog/_proposal_activity.html:16
-#: templates/catalog/admin/review_queue.html:37 templates/catalog/home.html:54
+#: templates/catalog/admin/review_queue.html:39 templates/catalog/home.html:54
 #: templates/catalog/photo.html:2 templates/catalog/photo_view.html:3
 #: templates/scanner/_scan_panel.html:24 templates/videos/new_event.html:55
 #: templates/videos/new_theme.html:59
@@ -600,16 +604,16 @@ msgstr "%(name)s (no longer exists)"
 msgid "Foto %(id)s"
 msgstr "Photo %(id)s"
 
-#: accounts/services/audit_catalog.py:253
+#: accounts/services/audit_catalog.py:254
 #, python-format
 msgid "«%(label)s» en la foto %(photo)s"
 msgstr "“%(label)s” on photo %(photo)s"
 
-#: accounts/services/audit_catalog.py:302
+#: accounts/services/audit_catalog.py:303
 msgid "a la izquierda"
 msgstr "left"
 
-#: accounts/services/audit_catalog.py:303
+#: accounts/services/audit_catalog.py:304
 msgid "a la derecha"
 msgstr "right"
 
@@ -695,7 +699,7 @@ msgstr[0] "“%(event)s”: %(count)s photo linked."
 msgstr[1] "“%(event)s”: %(count)s photos linked."
 
 #: catalog/admin_views.py:114 catalog/admin_views.py:201
-#: catalog/services/voting.py:268 catalog/views.py:490
+#: catalog/services/voting.py:268 catalog/views.py:515
 msgid "Acción no válida."
 msgstr "Invalid action."
 
@@ -936,12 +940,12 @@ msgid "Posible duplicado de la foto %(photo)s"
 msgstr "Possible duplicate of photo %(photo)s"
 
 #: catalog/models.py:97 exporter/models.py:12 exporter/models.py:90
-#: templates/catalog/_justified_item.html:14
+#: templates/catalog/_justified_item.html:15
 msgid "Pendiente"
 msgstr "Pending"
 
-#: catalog/models.py:98 catalog/models.py:854 exporter/models.py:13
-#: exporter/models.py:91 templates/catalog/_justified_item.html:16
+#: catalog/models.py:98 catalog/models.py:879 exporter/models.py:13
+#: exporter/models.py:91 templates/catalog/_justified_item.html:17
 msgid "En curso"
 msgstr "In progress"
 
@@ -1031,7 +1035,7 @@ msgstr "colour mode corrected by hand"
 msgid "exportada en"
 msgstr "exported at"
 
-#: catalog/models.py:205 catalog/models.py:689 catalog/services/gallery.py:136
+#: catalog/models.py:205 catalog/models.py:714 catalog/services/gallery.py:177
 #: catalog/services/photo_suggestions.py:102 gamification/services/quiz.py:462
 #, python-format
 msgid "Década de %(decade)s"
@@ -1044,116 +1048,116 @@ msgctxt "short date format"
 msgid "j b Y"
 msgstr "j M Y"
 
-#: catalog/models.py:243
+#: catalog/models.py:268
 msgid "honorífico"
 msgstr "honorific"
 
-#: catalog/models.py:246
+#: catalog/models.py:271
 msgid "mascota"
 msgstr "pet"
 
-#: catalog/models.py:247
+#: catalog/models.py:272
 msgid "notas"
 msgstr "notes"
 
-#: catalog/models.py:324 templates/videos/_music_options.html:11
+#: catalog/models.py:349 templates/videos/_music_options.html:11
 #: videos/models.py:325
 msgid "Automática"
 msgstr "Automatic"
 
-#: catalog/models.py:325 videos/models.py:25
+#: catalog/models.py:350 videos/models.py:25
 msgid "Manual"
 msgstr "Manual"
 
-#: catalog/models.py:328
+#: catalog/models.py:353
 msgid "Activa"
 msgstr "Active"
 
-#: catalog/models.py:330 catalog/models.py:575
+#: catalog/models.py:355 catalog/models.py:600
 msgid "Falso positivo"
 msgstr "False positive"
 
-#: catalog/models.py:331 catalog/models.py:580
+#: catalog/models.py:356 catalog/models.py:605
 msgid "Rechazada"
 msgstr "Rejected"
 
-#: catalog/models.py:365
+#: catalog/models.py:390
 #, python-format
 msgid "Cara %(id)s de %(photo)s"
 msgstr "Face %(id)s of %(photo)s"
 
-#: catalog/models.py:388 catalog/models.py:522 videos/models.py:181
+#: catalog/models.py:413 catalog/models.py:547 videos/models.py:181
 msgid "nombre"
 msgstr "name"
 
-#: catalog/models.py:390 videos/models.py:182
+#: catalog/models.py:415 videos/models.py:182
 msgid "nombre en inglés"
 msgstr "English name"
 
-#: catalog/models.py:392 catalog/models.py:527
+#: catalog/models.py:417 catalog/models.py:552
 msgid "pendiente de votación"
 msgstr "awaiting vote"
 
-#: catalog/models.py:399
+#: catalog/models.py:424
 msgid "propuesto por"
 msgstr "proposed by"
 
-#: catalog/models.py:401
+#: catalog/models.py:426
 msgid "activo"
 msgstr "active"
 
-#: catalog/models.py:402 videos/models.py:187
+#: catalog/models.py:427 videos/models.py:187
 msgid "orden"
 msgstr "order"
 
-#: catalog/models.py:405
+#: catalog/models.py:430
 msgid "Ninguna (descripción libre)"
 msgstr "None (free description)"
 
-#: catalog/models.py:406
+#: catalog/models.py:431
 msgid "Una persona"
 msgstr "One person"
 
-#: catalog/models.py:407
+#: catalog/models.py:432
 msgid "Dos personas"
 msgstr "Two people"
 
-#: catalog/models.py:412
+#: catalog/models.py:437
 msgid "protagonistas"
 msgstr "protagonists"
 
-#: catalog/models.py:415
+#: catalog/models.py:440
 msgid ""
 "Si el evento es de una o dos personas, se eligen en lugar de escribirlo."
 msgstr ""
 "If the event belongs to one or two people, they are chosen instead of typing "
 "it."
 
-#: catalog/models.py:525 videos/models.py:188
+#: catalog/models.py:550 videos/models.py:188
 msgid "activa"
 msgstr "active"
 
-#: catalog/models.py:534
+#: catalog/models.py:559
 msgid "propuesta por"
 msgstr "proposed by"
 
-#: catalog/models.py:541
+#: catalog/models.py:566
 msgid "localidad"
 msgstr "town"
 
-#: catalog/models.py:542
+#: catalog/models.py:567
 msgid "latitud"
 msgstr "latitude"
 
-#: catalog/models.py:543
+#: catalog/models.py:568
 msgid "longitud"
 msgstr "longitude"
 
-#: catalog/models.py:570
+#: catalog/models.py:595
 msgid "Identidad de cara"
 msgstr "Face identity"
 
-#: catalog/models.py:571 catalog/models.py:1079 catalog/views.py:629
+#: catalog/models.py:596 catalog/models.py:1104 catalog/views.py:654
 #: templates/accounts/audit.html:13 templates/accounts/audit.html:113
 #: templates/catalog/_batch_sheet.html:24 templates/catalog/_event_sheet.html:6
 #: templates/catalog/_photo_facts.html:18
@@ -1164,7 +1168,7 @@ msgstr "Face identity"
 msgid "Evento"
 msgstr "Event"
 
-#: catalog/models.py:572 catalog/models.py:1080 catalog/views.py:629
+#: catalog/models.py:597 catalog/models.py:1105 catalog/views.py:654
 #: templates/catalog/_batch_sheet.html:48
 #: templates/catalog/_batch_sheet.html:63
 #: templates/catalog/_photo_facts.html:19
@@ -1173,32 +1177,32 @@ msgstr "Event"
 msgid "Fecha"
 msgstr "Date"
 
-#: catalog/models.py:574
+#: catalog/models.py:599
 msgid "Nueva cara"
 msgstr "New face"
 
-#: catalog/models.py:578 catalog/models.py:1085
+#: catalog/models.py:603 catalog/models.py:1110
 msgid "Abierta"
 msgstr "Open"
 
-#: catalog/models.py:579
+#: catalog/models.py:604
 msgid "Aceptada"
 msgstr "Accepted"
 
-#: catalog/models.py:581
+#: catalog/models.py:606
 msgid "Sustituida"
 msgstr "Superseded"
 
-#: catalog/models.py:584 templates/catalog/_person_sheets.html:70
+#: catalog/models.py:609 templates/catalog/_person_sheets.html:70
 #: templates/catalog/admin/event_types.html:20
 msgid "Añadir"
 msgstr "Add"
 
-#: catalog/models.py:585 templates/catalog/_photo_workspace.html:237
+#: catalog/models.py:610 templates/catalog/_photo_workspace.html:237
 msgid "Cambiar"
 msgstr "Change"
 
-#: catalog/models.py:586 templates/catalog/_person_sheets.html:53
+#: catalog/models.py:611 templates/catalog/_person_sheets.html:53
 #: templates/catalog/_person_sheets.html:135
 #: templates/catalog/_photo_workspace.html:209
 #: templates/catalog/_photo_workspace.html:240
@@ -1207,242 +1211,242 @@ msgstr "Change"
 msgid "Quitar"
 msgstr "Remove"
 
-#: catalog/models.py:625
+#: catalog/models.py:650
 msgid "Administrador que forzó la decisión, si la hubo."
 msgstr "Administrator who forced the decision, if any."
 
-#: catalog/models.py:656
+#: catalog/models.py:681
 msgid "(persona eliminada)"
 msgstr "(deleted person)"
 
-#: catalog/models.py:660
+#: catalog/models.py:685
 #, python-format
 msgid "Quitar el evento %(event)s"
 msgstr "Remove the event %(event)s"
 
-#: catalog/models.py:662
+#: catalog/models.py:687
 #, python-format
 msgid "Cambiar el evento por %(event)s"
 msgstr "Change the event to %(event)s"
 
-#: catalog/models.py:669
+#: catalog/models.py:694
 msgid "Añadir esta cara"
 msgstr "Add this face"
 
-#: catalog/models.py:671 templates/catalog/_photo_workspace.html:211
+#: catalog/models.py:696 templates/catalog/_photo_workspace.html:211
 msgid "No es una cara"
 msgstr "Not a face"
 
 #. Translators: how many digits of the decade's year the short decade keeps: 2 for
 #. «años 80», 4 for «1980s».
-#: catalog/models.py:680
+#: catalog/models.py:705
 msgctxt "short decade digits"
 msgid "2"
 msgstr "4"
 
 #. Translators: a short decade; %(year)s is the decade's year with the digits above.
-#: catalog/models.py:683
+#: catalog/models.py:708
 #, python-format
 msgid "años %(year)s"
 msgstr "%(year)ss"
 
-#: catalog/models.py:701
+#: catalog/models.py:726
 msgid "A favor"
 msgstr "In favour"
 
-#: catalog/models.py:701
+#: catalog/models.py:726
 msgid "En contra"
 msgstr "Against"
 
-#: catalog/models.py:722
+#: catalog/models.py:747
 msgid "votos mínimos"
 msgstr "minimum votes"
 
-#: catalog/models.py:723
+#: catalog/models.py:748
 msgid "proporción mínima a favor"
 msgstr "minimum share in favour"
 
-#: catalog/models.py:726
+#: catalog/models.py:751
 msgid "ajustes"
 msgstr "settings"
 
-#: catalog/models.py:729
+#: catalog/models.py:754
 msgid "Ajustes del catálogo"
 msgstr "Catalog settings"
 
-#: catalog/models.py:747
+#: catalog/models.py:772
 msgid "Escaneo con varias fotos"
 msgstr "Scan with several photos"
 
-#: catalog/models.py:748
+#: catalog/models.py:773
 msgid "Foto suelta"
 msgstr "Single photo"
 
-#: catalog/models.py:751 catalog/models.py:886 scanner/models.py:13
+#: catalog/models.py:776 catalog/models.py:911 scanner/models.py:13
 #: templates/catalog/admin/colorize.html:22 templates/videos/_status.html:14
 #: videos/models.py:29 videos/models.py:227
 msgid "En cola"
 msgstr "Queued"
 
-#: catalog/models.py:752
+#: catalog/models.py:777
 msgid "Procesada"
 msgstr "Processed"
 
-#: catalog/models.py:753
+#: catalog/models.py:778
 msgid "Ya estaba subida"
 msgstr "Already uploaded"
 
-#: catalog/models.py:754
+#: catalog/models.py:779
 msgid "Error al procesar"
 msgstr "Processing failed"
 
-#: catalog/models.py:817
+#: catalog/models.py:842
 msgid "Coloreada"
 msgstr "Colorized"
 
-#: catalog/models.py:821 catalog/models.py:866 catalog/models.py:895
+#: catalog/models.py:846 catalog/models.py:891 catalog/models.py:920
 msgid "motor"
 msgstr "engine"
 
-#: catalog/models.py:855
+#: catalog/models.py:880
 msgid "Terminado"
 msgstr "Done"
 
-#: catalog/models.py:856 videos/models.py:33
+#: catalog/models.py:881 videos/models.py:33
 msgid "Cancelado"
 msgstr "Cancelled"
 
-#: catalog/models.py:872 catalog/models.py:905 videos/models.py:69
+#: catalog/models.py:897 catalog/models.py:930 videos/models.py:69
 msgid "estado"
 msgstr "status"
 
-#: catalog/models.py:887 templates/catalog/admin/colorize.html:23
+#: catalog/models.py:912 templates/catalog/admin/colorize.html:23
 msgid "Coloreándose"
 msgstr "Colorizing"
 
-#: catalog/models.py:888 templates/videos/_music_progress.html:5
+#: catalog/models.py:913 templates/videos/_music_progress.html:5
 #: videos/models.py:230
 msgid "Terminada"
 msgstr "Done"
 
-#: catalog/models.py:889 scanner/models.py:16 videos/models.py:32
+#: catalog/models.py:914 scanner/models.py:16 videos/models.py:32
 msgid "Error"
 msgstr "Error"
 
-#: catalog/models.py:890
+#: catalog/models.py:915
 msgid "Cancelada"
 msgstr "Cancelled"
 
-#: catalog/models.py:939 catalog/services/kinship.py:62
+#: catalog/models.py:964 catalog/services/kinship.py:62
 msgid "Progenitor"
 msgstr "Parent"
 
-#: catalog/models.py:940 catalog/services/kinship.py:64
+#: catalog/models.py:965 catalog/services/kinship.py:64
 msgid "Abuelo"
 msgstr "Grandparent"
 
-#: catalog/models.py:941 catalog/services/kinship.py:66
+#: catalog/models.py:966 catalog/services/kinship.py:66
 msgid "Tío"
 msgstr "Uncle or aunt"
 
-#: catalog/models.py:942 catalog/services/kinship.py:68
+#: catalog/models.py:967 catalog/services/kinship.py:68
 msgid "Suegro"
 msgstr "Parent-in-law"
 
-#: catalog/models.py:943
+#: catalog/models.py:968
 msgid "Hermano"
 msgstr "Sibling"
 
-#: catalog/models.py:944
+#: catalog/models.py:969
 msgid "Primo"
 msgstr "Cousin"
 
-#: catalog/models.py:945
+#: catalog/models.py:970
 msgid "Cuñado"
 msgstr "Sibling-in-law"
 
-#: catalog/models.py:946
+#: catalog/models.py:971
 msgid "Pareja"
 msgstr "Partner"
 
-#: catalog/models.py:947
+#: catalog/models.py:972
 msgid "Expareja"
 msgstr "Ex-partner"
 
-#: catalog/models.py:948 catalog/services/kinship.py:70
+#: catalog/models.py:973 catalog/services/kinship.py:70
 msgid "Padrino"
 msgstr "Godparent"
 
-#: catalog/models.py:949
+#: catalog/models.py:974
 msgid "Amigo"
 msgstr "Friend"
 
-#: catalog/models.py:950
+#: catalog/models.py:975
 msgid "Compadre"
 msgstr "Compadre"
 
-#: catalog/models.py:951
+#: catalog/models.py:976
 msgid "Vecino"
 msgstr "Neighbour"
 
-#: catalog/models.py:952
+#: catalog/models.py:977
 msgid "Compañero de trabajo"
 msgstr "Coworker"
 
-#: catalog/models.py:953
+#: catalog/models.py:978
 msgid "Compañero de clase"
 msgstr "Classmate"
 
-#: catalog/models.py:954
+#: catalog/models.py:979
 msgid "Compañero de actividad"
 msgstr "Activity mate"
 
-#: catalog/models.py:956 catalog/services/kinship.py:72
+#: catalog/models.py:981 catalog/services/kinship.py:72
 msgid "Dueño"
 msgstr "Owner"
 
-#: catalog/models.py:1026
+#: catalog/models.py:1051
 #, python-format
 msgid "%(from)s, %(role)s de %(to)s"
 msgstr "%(from)s, %(role)s of %(to)s"
 
-#: catalog/models.py:1028
+#: catalog/models.py:1053
 #, python-format
 msgid "%(from)s y %(to)s: %(role)s"
 msgstr "%(from)s and %(to)s: %(role)s"
 
-#: catalog/models.py:1039
+#: catalog/models.py:1064
 msgid "apodo"
 msgstr "nickname"
 
-#: catalog/models.py:1043
+#: catalog/models.py:1068
 msgid "emoji"
 msgstr "emoji"
 
-#: catalog/models.py:1078
+#: catalog/models.py:1103
 msgid "Cara"
 msgstr "Face"
 
-#: catalog/models.py:1082
+#: catalog/models.py:1107
 msgid "General"
 msgstr "General"
 
-#: catalog/models.py:1086
+#: catalog/models.py:1111
 msgid "Resuelta"
 msgstr "Resolved"
 
-#: catalog/models.py:1093
+#: catalog/models.py:1118
 msgid "pregunta"
 msgstr "question"
 
-#: catalog/models.py:1128 templates/catalog/_photo_workspace.html:59
+#: catalog/models.py:1153 templates/catalog/_photo_workspace.html:59
 #: templates/catalog/_photo_workspace.html:74
 #: templates/catalog/_questions_panel.html:60
 #, python-format
 msgid "Cara %(number)s"
 msgstr "Face %(number)s"
 
-#: catalog/models.py:1150
+#: catalog/models.py:1175
 msgid "respuesta"
 msgstr "answer"
 
@@ -1468,27 +1472,27 @@ msgstr ""
 msgid "Veto quitado: vuelves a ver a %(name)s."
 msgstr "Veto lifted: you see %(name)s again."
 
-#: catalog/presenters.py:199
+#: catalog/presenters.py:226
 msgid "¡La familia ha catalogado todo el álbum!"
 msgstr "The family has catalogued the whole album!"
 
-#: catalog/presenters.py:201
+#: catalog/presenters.py:228
 msgid "¡Ya tenéis tres cuartas partes del álbum catalogadas!"
 msgstr "Three quarters of the album are catalogued!"
 
-#: catalog/presenters.py:203
+#: catalog/presenters.py:230
 msgid "¡La familia ha catalogado la mitad del álbum!"
 msgstr "The family has catalogued half the album!"
 
-#: catalog/presenters.py:205
+#: catalog/presenters.py:232
 msgid "¡Un cuarto del álbum ya está catalogado!"
 msgstr "A quarter of the album is catalogued!"
 
-#: catalog/presenters.py:270 templates/catalog/_person_sheets.html:103
+#: catalog/presenters.py:297 templates/catalog/_person_sheets.html:103
 msgid "Familia"
 msgstr "Family"
 
-#: catalog/presenters.py:270 templates/catalog/_person_sheets.html:106
+#: catalog/presenters.py:297 templates/catalog/_person_sheets.html:106
 #: templates/catalog/tree.html:9
 msgid "Relaciones"
 msgstr "Relationships"
@@ -1573,7 +1577,7 @@ msgstr "This event has no photos any more."
 msgid "Coloreadas"
 msgstr "Colorized"
 
-#: catalog/services/gallery.py:133 videos/services/sources/theme.py:50
+#: catalog/services/gallery.py:174 videos/services/sources/theme.py:50
 msgid "Sin fecha"
 msgstr "Undated"
 
@@ -1665,7 +1669,7 @@ msgid "Solo se pueden fusionar personas activas."
 msgstr "Only active people can be merged."
 
 #: catalog/services/photo_events.py:81 catalog/services/voting.py:271
-#: catalog/views.py:498
+#: catalog/views.py:523
 msgid "Ese evento ya no está en la foto."
 msgstr "That event is no longer on the photo."
 
@@ -1913,27 +1917,27 @@ msgstr "In-laws"
 msgid "Enlaces directos"
 msgstr "Direct links"
 
-#: catalog/views.py:151 catalog/views.py:159
+#: catalog/views.py:154 catalog/views.py:162
 msgid "Con preguntas abiertas"
 msgstr "With open questions"
 
-#: catalog/views.py:267
+#: catalog/views.py:270
 #, python-format
 msgid ""
 "Ahora eres %(name)s en el álbum. Elige tu foto de perfil en «Mi perfil»."
 msgstr ""
 "You are now %(name)s in the album. Choose your profile photo in “My profile”."
 
-#: catalog/views.py:280
+#: catalog/views.py:283
 #, python-format
 msgid "Ya no estás vinculado a %(name)s."
 msgstr "You are no longer linked to %(name)s."
 
-#: catalog/views.py:295
+#: catalog/views.py:298
 msgid "Nombre actualizado."
 msgstr "Name updated."
 
-#: catalog/views.py:300
+#: catalog/views.py:303
 #, python-format
 msgid ""
 "Ya hay otra persona llamada «%(name)s». Si son la misma, usa «Fusionar "
@@ -1942,76 +1946,110 @@ msgstr ""
 "Someone else is already called “%(name)s”. If they are the same person, use "
 "“Merge people”."
 
-#: catalog/views.py:314
+#: catalog/views.py:317
 msgid "Esa cara no es de esta persona."
 msgstr "That face is not this person."
 
-#: catalog/views.py:316
+#: catalog/views.py:319
 msgid "Foto principal actualizada."
 msgstr "Main photo updated."
 
-#: catalog/views.py:407
+#: catalog/views.py:430
 msgid "¡No quedan fotos sin catalogar!"
 msgstr "No uncataloged photos left!"
 
-#: catalog/views.py:556 catalog/views.py:619
+#: catalog/views.py:581 catalog/views.py:644
 msgid "Indica la fecha completa."
 msgstr "Enter the full date."
 
-#: catalog/views.py:633
+#: catalog/views.py:658
 #, python-format
 msgid "añadido en %(count)s"
 msgstr "added to %(count)s"
 
-#: catalog/views.py:635
+#: catalog/views.py:660
 #, python-format
 msgid "guardado en %(count)s"
 msgstr "saved in %(count)s"
 
-#: catalog/views.py:637
+#: catalog/views.py:662
 #, python-format
 msgid "%(count)s ya lo tenía"
 msgid_plural "%(count)s ya lo tenían"
 msgstr[0] "%(count)s already had it"
 msgstr[1] "%(count)s already had it"
 
-#: catalog/views.py:641
+#: catalog/views.py:666
 #, python-format
 msgid "%(count)s tenía otro de ese tipo"
 msgid_plural "%(count)s tenían otro de ese tipo"
 msgstr[0] "%(count)s had another of that type"
 msgstr[1] "%(count)s had another of that type"
 
-#: catalog/views.py:647
+#: catalog/views.py:672
 #, python-format
 msgid "%(count)s tiene otro"
 msgid_plural "%(count)s tienen otro"
 msgstr[0] "%(count)s has another one"
 msgstr[1] "%(count)s have another one"
 
-#: catalog/views.py:650
+#: catalog/views.py:675
 #, python-format
 msgid "%(count)s sin hueco"
 msgstr "%(count)s with no room"
 
-#: catalog/views.py:652
+#: catalog/views.py:677
 #, python-format
 msgid "%(count)s con error"
 msgstr "%(count)s with errors"
 
-#: catalog/views.py:726
+#: catalog/views.py:751
 msgid "Modo de color no válido."
 msgstr "Invalid colour mode."
 
-#: catalog/views.py:771
+#: catalog/views.py:796
 msgid ""
 "No se puede recortar así: el recuadro se sale del escaneo o es muy pequeño."
 msgstr ""
 "That crop is not possible: the box goes outside the scan or is too small."
 
-#: catalog/views.py:773
+#: catalog/views.py:798
 msgid "Recorte guardado. Se aplica en unos segundos."
 msgstr "Crop saved. It will be applied in a few seconds."
+
+#: catalog/views.py:818
+msgid "Recortar foto"
+msgstr "Crop photo"
+
+#: catalog/views.py:820
+msgid "Volver a la foto"
+msgstr "Back to the photo"
+
+#: catalog/views.py:821
+msgid "Guardar recorte"
+msgstr "Save crop"
+
+#: catalog/views.py:922
+msgid ""
+"No se puede añadir así: el recuadro se sale del escaneo o es muy pequeño."
+msgstr "It cannot be added like this: the box goes outside the scan or is too small."
+
+#: catalog/views.py:924
+msgid "Foto añadida al escaneo. Aparecerá en unos segundos."
+msgstr "Photo added to the scan. It will appear in a few seconds."
+
+#: catalog/views.py:937
+msgid "Añadir foto del escaneo"
+msgstr "Add a photo from the scan"
+
+#: catalog/views.py:939
+msgid "Volver"
+msgstr "Back"
+
+#: catalog/views.py:940 templates/catalog/admin/review_queue.html:12
+#: templates/scanner/_scan_panel.html:34
+msgid "Añadir foto"
+msgstr "Add photo"
 
 #: exporter/apps.py:8 templates/exporter/export.html:2
 msgid "Exportación"
@@ -2756,6 +2794,14 @@ msgstr "Natural"
 msgid "Más vivo"
 msgstr "More vivid"
 
+#: scanner/services/recrop.py:520
+msgid "Foto nueva"
+msgstr "New photo"
+
+#: scanner/services/recrop.py:663
+msgid "No se ha podido recortar la foto del escaneo."
+msgstr "The photo could not be cut from the scan."
+
 #: scanner/services/scanning.py:72
 msgid ""
 "El software de escaneo del servidor no admite una opción. Revisa los logs "
@@ -3259,7 +3305,7 @@ msgstr ""
 #: templates/catalog/_photo_workspace.html:111
 #: templates/catalog/admin/event_type_form.html:12
 #: templates/catalog/admin/merge.html:15
-#: templates/catalog/admin/thresholds.html:13 templates/catalog/crop.html:61
+#: templates/catalog/admin/thresholds.html:13 templates/catalog/crop.html:71
 #: templates/videos/_status.html:65 templates/videos/music_tag_form.html:13
 msgid "Cancelar"
 msgstr "Cancel"
@@ -3312,7 +3358,7 @@ msgstr ""
 "Reset the password of %(username)s to the generic one? They will have to "
 "change it next time they sign in."
 
-#: templates/accounts/user_list.html:31 templates/catalog/crop.html:60
+#: templates/accounts/user_list.html:31 templates/catalog/crop.html:70
 msgid "Restablecer"
 msgstr "Reset"
 
@@ -3366,7 +3412,7 @@ msgid "Ranking"
 msgstr "Ranking"
 
 #: templates/base.html:49 templates/catalog/admin/home.html:6
-#: templates/scanner/_scan_panel.html:47 templates/scanner/scan.html:2
+#: templates/scanner/_scan_panel.html:55 templates/scanner/scan.html:2
 #: templates/scanner/scan.html:5
 msgid "Escanear"
 msgstr "Scan"
@@ -3740,8 +3786,8 @@ msgstr ""
 #: templates/catalog/_photo_view_immersive.html:52
 #: templates/catalog/_photo_view_immersive.html:54
 #: templates/catalog/_photo_workspace.html:145
-#: templates/catalog/admin/review_queue.html:49
 #: templates/catalog/admin/review_queue.html:51
+#: templates/catalog/admin/review_queue.html:53
 #: templates/videos/_status.html:69 templates/videos/_status.html:70
 msgid "Borrar"
 msgstr "Delete"
@@ -3867,15 +3913,15 @@ msgstr "Photos or events"
 msgid "Eventos"
 msgstr "Events"
 
-#: templates/catalog/_justified_item.html:12
+#: templates/catalog/_justified_item.html:13
 msgid "Pendiente de mi voto"
 msgstr "Waiting for my vote"
 
-#: templates/catalog/_justified_item.html:19
+#: templates/catalog/_justified_item.html:20
 msgid "Tiene versión en color"
 msgstr "Has a colour version"
 
-#: templates/catalog/_justified_item.html:22
+#: templates/catalog/_justified_item.html:23
 msgid "Tiene preguntas abiertas"
 msgstr "Has open questions"
 
@@ -4102,7 +4148,7 @@ msgstr "Edit the photo's cataloguing"
 
 #: templates/catalog/_photo_view_immersive.html:51
 #: templates/catalog/_photo_workspace.html:144
-#: templates/catalog/admin/review_queue.html:48
+#: templates/catalog/admin/review_queue.html:50
 msgid ""
 "¿Borrar esta foto? Se eliminan sus caras, propuestas y votos. No se puede "
 "deshacer."
@@ -4159,12 +4205,12 @@ msgid "Mostrar caras"
 msgstr "Show faces"
 
 #: templates/catalog/_photo_workspace.html:87
-#: templates/catalog/_tree_svg.html:31 templates/catalog/crop.html:30
+#: templates/catalog/_tree_svg.html:31 templates/catalog/crop.html:34
 msgid "Acercar"
 msgstr "Zoom in"
 
 #: templates/catalog/_photo_workspace.html:88
-#: templates/catalog/_tree_svg.html:32 templates/catalog/crop.html:31
+#: templates/catalog/_tree_svg.html:32 templates/catalog/crop.html:35
 msgid "Alejar"
 msgstr "Zoom out"
 
@@ -4411,7 +4457,15 @@ msgstr ""
 "Reprocessing crops the original again with the current algorithm and keeps "
 "votes and manual crops."
 
-#: templates/catalog/_photo_workspace.html:364
+#: templates/catalog/_photo_workspace.html:363
+msgid "Si la detección se dejó alguna foto del escaneo, añádela a mano."
+msgstr "If the detection missed a photo of the scan, add it by hand."
+
+#: templates/catalog/_photo_workspace.html:366
+msgid "Añadir foto de este escaneo"
+msgstr "Add a photo from this scan"
+
+#: templates/catalog/_photo_workspace.html:368
 msgid ""
 "¿Reprocesar el escaneo? Los recortes automáticos se rehacen; las fotos que "
 "ya no aparezcan se borrarán."
@@ -4419,17 +4473,17 @@ msgstr ""
 "Reprocess the scan? Automatic crops are redone; photos that no longer appear "
 "will be deleted."
 
-#: templates/catalog/_photo_workspace.html:365
-#: templates/catalog/admin/review_queue.html:13
+#: templates/catalog/_photo_workspace.html:369
+#: templates/catalog/admin/review_queue.html:14
 msgid "Reprocesar"
 msgstr "Reprocess"
 
-#: templates/catalog/_photo_workspace.html:367
+#: templates/catalog/_photo_workspace.html:371
 msgid "Reprocesar escaneo"
 msgstr "Reprocess scan"
 
-#: templates/catalog/_photo_workspace.html:370
-#: templates/catalog/admin/review_queue.html:16
+#: templates/catalog/_photo_workspace.html:374
+#: templates/catalog/admin/review_queue.html:17
 msgid ""
 "¿Borrar el escaneo completo? Se borran todas sus fotos con sus caras, "
 "propuestas y votos. El original se aparta en scans/deleted."
@@ -4437,13 +4491,13 @@ msgstr ""
 "Delete the whole scan? All its photos are deleted with their faces, "
 "proposals and votes. The original is set aside in scans/deleted."
 
-#: templates/catalog/_photo_workspace.html:371
-#: templates/catalog/admin/review_queue.html:17
-#: templates/catalog/admin/review_queue.html:19
+#: templates/catalog/_photo_workspace.html:375
+#: templates/catalog/admin/review_queue.html:18
+#: templates/catalog/admin/review_queue.html:20
 msgid "Borrar escaneo"
 msgstr "Delete scan"
 
-#: templates/catalog/_photo_workspace.html:373
+#: templates/catalog/_photo_workspace.html:377
 msgid "Borrar escaneo completo"
 msgstr "Delete whole scan"
 
@@ -4614,6 +4668,18 @@ msgstr "To everyone · choose who"
 msgid "Si no eliges a nadie, es para todos. Todos pueden leerla y responder."
 msgstr ""
 "If you choose nobody, it is for everyone. Everyone can read and answer it."
+
+#: templates/catalog/_scan_additions.html:5
+#, python-format
+msgid "Añadiendo %(counter)s foto…"
+msgid_plural "Añadiendo %(counter)s fotos…"
+msgstr[0] "Adding %(counter)s photo…"
+msgstr[1] "Adding %(counter)s photos…"
+
+#: templates/catalog/_scan_additions.html:10
+#, python-format
+msgid "Foto %(id)s añadida"
+msgstr "Photo %(id)s added"
 
 #: templates/catalog/_tree_list.html:2 videos/models.py:265
 msgid "Lista"
@@ -5257,34 +5323,34 @@ msgstr ""
 "again and votes and manual crops are kept. A single crop is adjusted from "
 "the photo with “Crop”."
 
-#: templates/catalog/admin/review_queue.html:21
+#: templates/catalog/admin/review_queue.html:22
 msgid "Marcar como correcto"
 msgstr "Mark as correct"
 
-#: templates/catalog/admin/review_queue.html:25
+#: templates/catalog/admin/review_queue.html:26
 msgid "Reprocesando…"
 msgstr "Reprocessing…"
 
-#: templates/catalog/admin/review_queue.html:28
+#: templates/catalog/admin/review_queue.html:29
 #, python-format
 msgid "Procesado el %(date)s · hash %(hash)s"
 msgstr "Processed on %(date)s · hash %(hash)s"
 
-#: templates/catalog/admin/review_queue.html:33
+#: templates/catalog/admin/review_queue.html:35
 #, python-format
 msgid "Recorte %(index)s"
 msgstr "Crop %(index)s"
 
-#: templates/catalog/admin/review_queue.html:36
+#: templates/catalog/admin/review_queue.html:38
 #, python-format
 msgid "Posible duplicado de la foto %(id)s"
 msgstr "Possible duplicate of photo %(id)s"
 
-#: templates/catalog/admin/review_queue.html:39
+#: templates/catalog/admin/review_queue.html:41
 msgid "No es duplicado"
 msgstr "Not a duplicate"
 
-#: templates/catalog/admin/review_queue.html:44
+#: templates/catalog/admin/review_queue.html:46
 msgid ""
 "¿Descartar este recorte? Dejará de aparecer en la galería y no se exportará. "
 "Se puede restaurar después."
@@ -5292,21 +5358,21 @@ msgstr ""
 "Discard this crop? It will no longer appear in the gallery and will not be "
 "exported. It can be restored later."
 
-#: templates/catalog/admin/review_queue.html:44
-#: templates/catalog/admin/review_queue.html:45
+#: templates/catalog/admin/review_queue.html:46
+#: templates/catalog/admin/review_queue.html:47
 #: templates/videos/music_preview.html:26
 msgid "Descartar"
 msgstr "Discard"
 
-#: templates/catalog/admin/review_queue.html:45
+#: templates/catalog/admin/review_queue.html:47
 msgid "Restaurar"
 msgstr "Restore"
 
-#: templates/catalog/admin/review_queue.html:54
+#: templates/catalog/admin/review_queue.html:56
 msgid "No se detectó ninguna foto."
 msgstr "No photo was detected."
 
-#: templates/catalog/admin/review_queue.html:58
+#: templates/catalog/admin/review_queue.html:60
 msgid "No hay escaneos pendientes de revisión."
 msgstr "No scans waiting for review."
 
@@ -5400,14 +5466,6 @@ msgid ""
 msgstr ""
 "It is linked in every photo of this event that has no protagonists yet."
 
-#: templates/catalog/crop.html:2 templates/catalog/crop.html:6
-msgid "Recortar foto"
-msgstr "Crop photo"
-
-#: templates/catalog/crop.html:6
-msgid "Volver a la foto"
-msgstr "Back to the photo"
-
 #: templates/catalog/crop.html:9
 msgid "Hay un recorte pendiente de aplicar. Si guardas otro, lo sustituye."
 msgstr "A crop is waiting to be applied. Saving another one replaces it."
@@ -5421,7 +5479,7 @@ msgstr ""
 "minute."
 
 #: templates/catalog/crop.html:14 templates/pwa/offline.html:18
-#: templates/scanner/_scan_panel.html:47 templates/videos/music_admin.html:87
+#: templates/scanner/_scan_panel.html:55 templates/videos/music_admin.html:87
 msgid "Reintentar"
 msgstr "Try again"
 
@@ -5442,7 +5500,14 @@ msgid ""
 "Esta foto tiene un recorte en perspectiva: se ajusta moviendo sus esquinas."
 msgstr "This photo has a perspective crop: adjust it by moving its corners."
 
-#: templates/catalog/crop.html:24
+#: templates/catalog/crop.html:25
+msgid ""
+"Lleva el recuadro a la foto que falta y ajusta sus bordes. Las fotos ya "
+"extraídas se ven marcadas. Acerca o aleja con la rueda, pellizcando o con "
+"los botones."
+msgstr "Move the box to the missing photo and adjust its edges. The photos already cut out are marked. Zoom in or out with the wheel, by pinching or with the buttons."
+
+#: templates/catalog/crop.html:27
 msgid ""
 "Arrastra los bordes o las esquinas del recuadro. Puedes ampliarlo hasta "
 "cualquier parte del escaneo, aunque abarque otra foto. Acerca o aleja con la "
@@ -5452,7 +5517,7 @@ msgstr ""
 "scan, even over another photo. Zoom in or out with the wheel, by pinching or "
 "with the buttons."
 
-#: templates/catalog/crop.html:25
+#: templates/catalog/crop.html:29
 msgid ""
 "Lleva cada esquina a la de la foto en papel; al guardar se endereza y se "
 "aplana."
@@ -5460,60 +5525,56 @@ msgstr ""
 "Move each corner to the corner of the paper print; saving straightens and "
 "flattens it."
 
-#: templates/catalog/crop.html:27
+#: templates/catalog/crop.html:31
 msgid "Recorte sobre el escaneo original"
 msgstr "Crop over the original scan"
 
-#: templates/catalog/crop.html:29
+#: templates/catalog/crop.html:33
 msgid "Zoom"
 msgstr "Zoom"
 
-#: templates/catalog/crop.html:32 templates/catalog/crop.html:33
+#: templates/catalog/crop.html:36 templates/catalog/crop.html:37
 msgid "Ver todo el escaneo"
 msgstr "Show the whole scan"
 
-#: templates/catalog/crop.html:33
+#: templates/catalog/crop.html:37
 msgid "Ajustar a la foto"
 msgstr "Fit to the photo"
 
-#: templates/catalog/crop.html:33
+#: templates/catalog/crop.html:37
 msgid "Ajustar a la pantalla"
 msgstr "Fit to screen"
 
-#: templates/catalog/crop.html:47
+#: templates/catalog/crop.html:57
 msgid "Detectar esquinas"
 msgstr "Detect corners"
 
-#: templates/catalog/crop.html:48
+#: templates/catalog/crop.html:58
 msgid "No se han encontrado las esquinas; colócalas a mano."
 msgstr "No corners found; place them by hand."
 
-#: templates/catalog/crop.html:51
+#: templates/catalog/crop.html:61
 msgid "Enderezar"
 msgstr "Straighten"
 
-#: templates/catalog/crop.html:52
+#: templates/catalog/crop.html:62
 msgid "Girar 0,1° a la izquierda"
 msgstr "Rotate 0.1° to the left"
 
-#: templates/catalog/crop.html:54
+#: templates/catalog/crop.html:64
 msgid "Girar 0,1° a la derecha"
 msgstr "Rotate 0.1° to the right"
 
-#: templates/catalog/crop.html:57
+#: templates/catalog/crop.html:67
 msgid "El recuadro se sale del escaneo: ajústalo antes de guardar."
 msgstr "The box goes outside the scan: adjust it before saving."
 
-#: templates/catalog/crop.html:58
+#: templates/catalog/crop.html:68
 msgid ""
 "Las esquinas no forman un cuadrilátero válido: colócalas en orden, sin "
 "cruzarse."
 msgstr ""
 "The corners do not form a valid shape: place them in order, without crossing."
-
-#: templates/catalog/crop.html:62
-msgid "Guardar recorte"
-msgstr "Save crop"
 
 #: templates/catalog/event_detail.html:4
 #: templates/catalog/event_type_detail.html:4
@@ -6528,11 +6589,19 @@ msgstr "Scan sent for processing"
 msgid "Recortando las fotos…"
 msgstr "Cropping the photos…"
 
-#: templates/scanner/_scan_panel.html:37
+#: templates/scanner/_scan_panel.html:33
+msgid "¿Falta alguna foto?"
+msgstr "Is a photo missing?"
+
+#: templates/scanner/_scan_panel.html:33
+msgid "No se ha detectado ninguna foto."
+msgstr "No photo was detected."
+
+#: templates/scanner/_scan_panel.html:45
 msgid "¿Todo listo para escanear?"
 msgstr "Ready to scan?"
 
-#: templates/scanner/_scan_panel.html:38
+#: templates/scanner/_scan_panel.html:46
 msgid ""
 "Coloca las fotos boca abajo en el cristal, separadas entre sí, y cierra la "
 "tapa."
@@ -6540,11 +6609,11 @@ msgstr ""
 "Place the photos face down on the glass, apart from each other, and close "
 "the lid."
 
-#: templates/scanner/_scan_panel.html:40
+#: templates/scanner/_scan_panel.html:48
 msgid "Resolución"
 msgstr "Resolution"
 
-#: templates/scanner/_scan_panel.html:43 templates/scanner/scan.html:16
+#: templates/scanner/_scan_panel.html:51 templates/scanner/scan.html:16
 #, python-format
 msgid "%(dpi)s ppp"
 msgstr "%(dpi)s dpi"

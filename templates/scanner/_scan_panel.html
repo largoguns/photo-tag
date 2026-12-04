@@ -27,6 +27,14 @@
       {% elif job.upload %}
       <p class="muted">{{ job.upload.get_status_display }}</p>
       {% endif %}
+      {% if not processing and job.upload.scan_id and user.is_catalog_admin %}
+      {# The detection is a help: a photo it missed is added by hand (docs/spec/scanner.md). #}
+      <div class="scan-missing">
+        <p class="muted">{% if result_photos %}{% translate "¿Falta alguna foto?" %}{% else %}{% translate "No se ha detectado ninguna foto." %}{% endif %}</p>
+        <a class="button" href="{% url 'add_scan_photo' job.upload.scan_id %}?next={% url 'scan' %}">{% icon "add_photo_alternate" %}{% translate "Añadir foto" %}</a>
+      </div>
+      <div hx-get="{% url 'scan_additions' job.upload.scan_id %}" hx-trigger="load" hx-target="this" hx-swap="outerHTML"></div>
+      {% endif %}
     </section>
     {% endif %}
   {% endif %}

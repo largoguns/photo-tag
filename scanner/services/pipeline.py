@@ -176,6 +176,26 @@ def _write_files(sha, processed):
     return names
 
 
+def create_photo(scan, item, index, name, **extra):
+    """A new photo of `scan` from a processed crop (its files already written), with its
+    automatically detected faces."""
+    photo = Photo.objects.create(
+        scan=scan,
+        file_name=name,
+        index=index,
+        width=item.crop.image.shape[1],
+        height=item.crop.image.shape[0],
+        angle=round(item.crop.angle, 2),
+        crop_rect=item.crop.rect,
+        rotation=item.rotation,
+        color_mode=item.color.mode,
+        color_metrics=item.color.metrics,
+        **extra,
+    )
+    _create_faces(photo, item.faces)
+    return photo
+
+
 def _create_faces(photo, detected):
     Face.objects.bulk_create(
         Face(photo=photo, x=f.x, y=f.y, w=f.w, h=f.h, score=f.score, source=Face.Source.AUTO)
@@ -268,20 +288,7 @@ def _process(path, data, sha, upload):
                     status=Upload.Status.PROCESSED, scan=scan
                 )
             for index, (item, name) in enumerate(zip(processed, names, strict=True)):
-                photo = Photo.objects.create(
-                    scan=scan,
-                    file_name=name,
-                    index=index,
-                    width=item.crop.image.shape[1],
-                    height=item.crop.image.shape[0],
-                    angle=round(item.crop.angle, 2),
-                    crop_rect=item.crop.rect,
-                    rotation=item.rotation,
-                    color_mode=item.color.mode,
-                    color_metrics=item.color.metrics,
-                )
-                _create_faces(photo, item.faces)
-                created.append((item.crop.image, photo))
+                created.append((item.crop.image, create_photo(scan, item, index, name)))
             duplicates = [d for image, photo in created if (d := _fingerprint(photo, image))]
             _flag_duplicates(scan, duplicates)
     except Exception:
@@ -488,20 +495,7 @@ def reprocess(scan):
         for index, (item, name, old) in enumerate(zip(processed, names, matches, strict=True)):
             height, width = item.crop.image.shape[:2]
             if old is None:
-                photo = Photo.objects.create(
-                    scan=scan,
-                    file_name=name,
-                    index=index,
-                    width=width,
-                    height=height,
-                    angle=round(item.crop.angle, 2),
-                    crop_rect=item.crop.rect,
-                    rotation=item.rotation,
-                    color_mode=item.color.mode,
-                    color_metrics=item.color.metrics,
-                )
-                _create_faces(photo, item.faces)
-                refreshed.append((item.crop.image, photo))
+                refreshed.append((item.crop.image, create_photo(scan, item, index, name)))
                 continue
             old_size = (old.width, old.height)
             old.file_name, old.index, old.width, old.height = name, index, width, height

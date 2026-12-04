@@ -1,9 +1,9 @@
 {% extends "base.html" %}{% load i18n l10n catalog_tags %}
-{% block title %}{% translate "Recortar foto" %}{% endblock %}
+{% block title %}{{ page_title }}{% endblock %}
 {# An editor: on a phone the navigation bar gives its room to the scan and the controls. #}
 {% block body_class %} editor-page{% endblock %}
 {% block content %}
-{% translate "Recortar foto" as page_title %}{% translate "Volver a la foto" as back_label %}{% url 'photo_detail' photo.pk as back_url %}
+{# Also «Añadir foto del escaneo» (docs/spec/scanner.md): the same editor over the whole scan. #}
 {% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
 {% if error %}<p class="message message-error" role="alert">{{ error }}</p>{% endif %}
 {% if photo.pending_crop %}<p class="message" role="status">{% icon "crop" %} {% translate "Hay un recorte pendiente de aplicar. Si guardas otro, lo sustituye." %}</p>{% endif %}
@@ -21,11 +21,15 @@
     <label><input type="radio" name="crop-mode" value="quad" data-crop-mode {% if perspective %}checked{% endif %}><span><span>{% translate "Perspectiva" %}</span></span></label>
   </fieldset>
   {% if perspective %}<p class="muted crop-hint">{% translate "Esta foto tiene un recorte en perspectiva: se ajusta moviendo sus esquinas." %}</p>{% endif %}
+  {% if adding %}
+  <p class="muted crop-hint" data-crop-for="box">{% translate "Lleva el recuadro a la foto que falta y ajusta sus bordes. Las fotos ya extraídas se ven marcadas. Acerca o aleja con la rueda, pellizcando o con los botones." %}</p>
+  {% else %}
   <p class="muted crop-hint" data-crop-for="box">{% translate "Arrastra los bordes o las esquinas del recuadro. Puedes ampliarlo hasta cualquier parte del escaneo, aunque abarque otra foto. Acerca o aleja con la rueda, pellizcando o con los botones." %}</p>
+  {% endif %}
   <p class="muted crop-hint" data-crop-for="quad" hidden>{% translate "Lleva cada esquina a la de la foto en papel; al guardar se endereza y se aplana." %}</p>
   <div class="crop-stage">
     <canvas class="crop-canvas" data-crop-canvas role="img" aria-label="{% translate 'Recorte sobre el escaneo original' %}"></canvas>
-    <img data-crop-preview src="{% url 'scan_preview' photo.scan_id %}" alt="" hidden>
+    <img data-crop-preview src="{% url 'scan_preview' scan.pk %}" alt="" hidden>
     <div class="crop-zoom" role="group" aria-label="{% translate 'Zoom' %}">
       <button type="button" class="button icon-only" data-crop-zoom="in" aria-label="{% translate 'Acercar' %}" title="{% translate 'Acercar' %}">{% icon "zoom_in" %}</button>
       <button type="button" class="button icon-only" data-crop-zoom="out" aria-label="{% translate 'Alejar' %}" title="{% translate 'Alejar' %}">{% icon "zoom_out" %}</button>
@@ -36,6 +40,12 @@
   </div>
   <form method="post" class="crop-controls stack">
     {% csrf_token %}
+    {% if adding %}
+    {# The rectangle the editor started from: its coordinates are relative to it. #}
+    <input type="hidden" name="next" value="{{ back_url }}">
+    <input type="hidden" name="base_cx" value="{{ crop.cx|unlocalize }}"><input type="hidden" name="base_cy" value="{{ crop.cy|unlocalize }}">
+    <input type="hidden" name="base_w" value="{{ crop.w|unlocalize }}"><input type="hidden" name="base_h" value="{{ crop.h|unlocalize }}">
+    {% endif %}
     <input type="hidden" name="x0" data-crop-field="x0">
     <input type="hidden" name="y0" data-crop-field="y0">
     <input type="hidden" name="x1" data-crop-field="x1">
@@ -44,7 +54,7 @@
     <input type="hidden" name="mode" data-crop-field="mode">
     {% for i in "0123" %}<input type="hidden" name="q{{ i }}x" data-crop-field="q{{ i }}x"><input type="hidden" name="q{{ i }}y" data-crop-field="q{{ i }}y">{% endfor %}
     <div class="actions" data-crop-for="quad" hidden>
-      <button type="button" class="button" data-crop-detect>{% icon "crop" %}{% translate "Detectar esquinas" %}</button>
+      {% if crop.detectUrl %}<button type="button" class="button" data-crop-detect>{% icon "crop" %}{% translate "Detectar esquinas" %}</button>{% endif %}
       <p class="muted" data-crop-detect-none role="status" hidden>{% translate "No se han encontrado las esquinas; colócalas a mano." %}</p>
     </div>
     <div class="crop-angle" data-crop-for="box">
@@ -59,7 +69,7 @@
     <div class="actions crop-actions">
       <button type="button" class="button" data-crop-reset title="{% translate 'Restablecer' %}">{% icon "restart_alt" %}<span class="crop-reset-text">{% translate "Restablecer" %}</span></button>
       <a class="button text" href="{{ back_url }}">{% translate "Cancelar" %}</a>
-      <button type="submit" class="button primary" data-crop-save>{% icon "check" %}{% translate "Guardar recorte" %}</button>
+      <button type="submit" class="button primary" data-crop-save>{% icon "check" %}{{ save_label }}</button>
     </div>
   </form>
 </div>

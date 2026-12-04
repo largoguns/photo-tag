@@ -2423,6 +2423,7 @@
       corners.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
       ctx.closePath();
       ctx.fill("evenodd");
+      drawOthers(toCanvas);
       ctx.strokeStyle = "#fff";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -2458,6 +2459,34 @@
       ctx.strokeStyle = "#fff";
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(lx, ly, radius, 0, 2 * Math.PI); ctx.stroke();
+    }
+
+    // The other photos already cut from this scan, so the box is not drawn over one by
+    // mistake (and a missed photo is easy to spot). Detection is only a help: it may.
+    function drawOthers(toScreen) {
+      if (!data.others || !data.others.length) return;
+      ctx.save();
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.font = "600 12px system-ui, sans-serif";
+      ctx.textBaseline = "top";
+      for (const other of data.others) {
+        const points = other.corners.map(toScreen);
+        ctx.beginPath();
+        points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+        ctx.closePath();
+        ctx.fillStyle = "rgba(138, 180, 255, 0.18)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(138, 180, 255, 0.9)";
+        ctx.stroke();
+        const [lx, ly] = points.reduce((a, b) => (b[1] < a[1] || (b[1] === a[1] && b[0] < a[0]) ? b : a));
+        const label = other.label, tw = ctx.measureText(label).width;
+        ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+        ctx.fillRect(lx + 4, ly + 4, tw + 8, 18);
+        ctx.fillStyle = "#fff";
+        ctx.fillText(label, lx + 8, ly + 7);
+      }
+      ctx.restore();
     }
 
     function hitCorner(cx, cy) {
@@ -2501,6 +2530,10 @@
       ctx.rect(0, 0, width, height);
       ctx.rect(x, y, w, h);
       ctx.fill("evenodd");
+      drawOthers(([X, Y]) => {
+        const [vx, vy] = fromScan(X, Y, angle());
+        return [ox + vx * k, oy + vy * k];
+      });
       ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -2794,6 +2827,8 @@
     });
     window.addEventListener("resize", resize);
     resize();
+    // A photo added by hand: start from the whole scan, to find the one that is missing.
+    if (data.adding) frameScan();
     sync();
   }
 

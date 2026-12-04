@@ -1,0 +1,17 @@
+{% load i18n catalog_tags %}
+{# Photos added by hand to a scan (docs/spec/scanner.md): polled while one is being cut. #}
+<div class="scan-additions stack" hx-target="this" {% if pending %}hx-get="{% url 'scan_additions' scan.pk %}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %} aria-live="polite">
+  {% if pending %}
+  <p class="message" role="status">{% icon "crop" %} {% blocktranslate count counter=pending %}Añadiendo {{ counter }} foto…{% plural %}Añadiendo {{ counter }} fotos…{% endblocktranslate %}</p>
+  {% endif %}
+  {% if added %}
+  <ul class="scan-additions-list">
+    {% for photo in added %}
+    <li><a class="chip" href="{% url 'photo_detail' photo.pk %}"><img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}" alt="" width="32" height="32">{% blocktranslate with id=photo.pk %}Foto {{ id }} añadida{% endblocktranslate %}</a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% for addition in failed %}
+  <p class="message message-error" role="alert">{{ addition.error }}</p>
+  {% endfor %}
+</div>

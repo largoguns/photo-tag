@@ -232,6 +232,31 @@ class Photo(models.Model):
         return min(size, self.width)
 
 
+class PhotoAddition(models.Model):
+    """A photo an administrator marked by hand on a scan because the detection missed it
+    (docs/spec/scanner.md, «Añadir una foto a mano»). The web records it; the worker cuts
+    the photo from the original and creates it."""
+
+    scan = models.ForeignKey(Scan, on_delete=models.CASCADE, related_name="additions")
+    # Scan pixels: a rectangle {cx, cy, w, h, angle} or a perspective crop {quad}.
+    crop = models.JSONField()
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    done_at = models.DateTimeField(null=True, blank=True)
+    photo = models.ForeignKey(
+        Photo, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    error = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return f"{self.scan} +{self.pk}"
+
+
 class PersonQuerySet(models.QuerySet):
     def active(self):
         return self.filter(merged_into__isnull=True)

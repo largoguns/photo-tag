@@ -481,3 +481,190 @@ def is_single_upload(photo):
     from catalog.models import Upload
 
     return photo.scan.uploads.filter(kind=Upload.Kind.SINGLE).exists()
+
+
+# ---------------------------------------------------------------------------
+# Photos added by hand to a scan (docs/spec/scanner.md, «Añadir una foto a mano»)
+# ---------------------------------------------------------------------------
+
+FREE_GRID = 64  # cells along the long side of the scan to look for free room
+FREE_MIN_CELLS = 4  # a free area narrower than this is no room for a photo
+
+
+def addition_photo(scan, rect):
+    """Unsaved photo standing for a new crop `rect` of `scan`: not inset, not turned. The
+    editor and the validation work on it as on any photo."""
+    width, height = max(1, round(rect["w"])), max(1, round(rect["h"]))
+    rect = {**rect, "w": width, "h": height}
+    return Photo(
+        scan=scan, crop_rect=rect, angle=rect["angle"], rotation=0, width=width, height=height
+    )
+
+
+def scan_polygons(scan, exclude=None):
+    """[(label, corners)]: the photos of `scan` and those being added, in scan pixels."""
+    from django.utils.translation import gettext
+
+    from catalog.models import PhotoAddition
+
+    rows = []
+    for photo in Photo.objects.visible().filter(scan=scan).order_by("index", "pk"):
+        polygon = None if photo.pk == exclude else _polygon(photo)
+        if polygon is not None:
+            rows.append(
+                (str(photo), [[round(float(x), 1), round(float(y), 1)] for x, y in polygon])
+            )
+    for addition in PhotoAddition.objects.filter(scan=scan, done_at__isnull=True):
+        quad, _size = crop_geometry(addition.crop, 0)
+        rows.append(
+            (gettext("Foto nueva"), [[round(float(x), 1), round(float(y), 1)] for x, y in quad])
+        )
+    return rows
+
+
+def _largest_empty(mask):
+    """(top, left, bottom, right) cells of the largest rectangle of zeros in `mask`."""
+    rows, cols = mask.shape
+    heights = [0] * cols
+    best, found = 0, None
+    for row in range(rows):
+        for col in range(cols):
+            heights[col] = heights[col] + 1 if mask[row, col] == 0 else 0
+        stack = []  # columns with increasing heights
+        for col in range(cols + 1):
+            height = heights[col] if col < cols else 0
+            start = col
+            while stack and heights[stack[-1]] >= height:
+                top = stack.pop()
+                start = stack[-1] + 1 if stack else 0
+                area = heights[top] * (col - start)
+                if area > best:
+                    best, found = area, (row - heights[top] + 1, start, row + 1, col)
+            stack.append(col)
+    return found
+
+
+def free_box(scan):
+    """Starting rectangle for a new photo: the largest free area of the scan (away from its
+    photos), the scan with a margin when it has none, or a centred box when it is full."""
+    width, height = scan.width, scan.height
+    polygons = scan_polygons(scan)
+    if not polygons:
+        return {
+            "cx": width / 2,
+            "cy": height / 2,
+            "w": round(width * 0.9),
+            "h": round(height * 0.9),
+            "angle": 0,
+        }
+    cell = max(width, height) / FREE_GRID
+    cols, rows = math.ceil(width / cell), math.ceil(height / cell)
+    mask = np.zeros((rows, cols), np.uint8)
+    for _label, corners in polygons:
+        cv2.fillPoly(mask, [np.round(np.float32(corners) / cell).astype(np.int32)], 1)
+    mask = cv2.dilate(mask, np.ones((3, 3), np.uint8))  # leave a margin around them
+    found = _largest_empty(mask)
+    if found is None or min(found[2] - found[0], found[3] - found[1]) < FREE_MIN_CELLS:
+        side = round(min(width, height) / 3)
+        return {"cx": width / 2, "cy": height / 2, "w": side, "h": side, "angle": 0}
+    top, left, bottom, right = found
+    x0, y0 = (left + 0.5) * cell, (top + 0.5) * cell  # half a cell inside the free area
+    x1, y1 = min(width, (right - 0.5) * cell), min(height, (bottom - 0.5) * cell)
+    return {
+        "cx": round((x0 + x1) / 2, 1),
+        "cy": round((y0 + y1) / 2, 1),
+        "w": round(x1 - x0),
+        "h": round(y1 - y0),
+        "angle": 0,
+    }
+
+
+def request_addition(user, scan, base, box=None, angle=None, points=None):
+    """Validate a new photo drawn on `scan` and queue it for the worker. `base`: the
+    rectangle the editor started from (its view coordinates are relative to it); `box` and
+    `angle` for a rectangle or `points` (4 scan points, on-screen order) in perspective."""
+    from catalog.models import PhotoAddition
+
+    photo = addition_photo(scan, base)
+    crop = new_quad(photo, points) if points is not None else new_rect(photo, box, angle)
+    addition = PhotoAddition.objects.create(scan=scan, crop=crop, requested_by=user)
+    audit.log(user, "scan.add_photo", scan, crop=crop)
+    return addition
+
+
+def _add(addition):
+    """Cut the photo of `addition` from its scan and create it. Returns (image, photo)."""
+    from django.db.models import Max
+
+    scan = addition.scan
+    crop = addition.crop
+    flat = cut(pipeline.decode_image(pipeline._source_file(scan).read_bytes()), crop, 0, 0)
+    found = orientation.detect_rotation(flat)
+    if found.degrees:
+        flat = orientation.rotate(flat, found.degrees)
+    if "quad" in crop:
+        (cx, cy), (w, h), angle = cropping.normalize_rect(cv2.minAreaRect(np.float32(crop["quad"])))
+    else:
+        cx, cy, w, h, angle = crop["cx"], crop["cy"], crop["w"], crop["h"], crop["angle"]
+    item = pipeline.ProcessedPhoto(
+        crop=cropping.Crop(image=flat, center=(cx, cy), size=(w, h), angle=angle),
+        faces=pipeline._detect(flat),
+        rotation=found.degrees,
+        color=color.classify(flat),
+    )
+    index = (scan.photos.aggregate(top=Max("index"))["top"] or -1) + 1
+    name = pipeline.photo_file_name(scan.sha256, index)
+    while Photo.objects.filter(file_name=name).exists():
+        index += 1
+        name = pipeline.photo_file_name(scan.sha256, index)
+    images.save_photo(flat, name)
+    images.make_thumbnails(name)
+    try:
+        with transaction.atomic():
+            photo = pipeline.create_photo(
+                scan, item, index, name, crop_manual=True, crop_quad=crop.get("quad")
+            )
+            duplicate = pipeline._fingerprint(photo, flat)
+            if duplicate:
+                known = [
+                    r["photo"]
+                    for r in scan.review_reasons
+                    if isinstance(r, dict) and r.get("code") == "duplicate"
+                ]
+                pipeline._flag_duplicates(scan, [*known, duplicate])
+            photo.crop_covers = covered_photo(photo)
+            photo.save(update_fields=["crop_covers"])
+            addition.photo, addition.done_at = photo, timezone.now()
+            addition.save(update_fields=["photo", "done_at"])
+    except Exception:
+        images.delete_photo_files(name)
+        raise
+    return flat, photo
+
+
+def apply_pending_additions(limit=5):
+    """Worker job: create the photos added by hand. Returns how many were created."""
+    from django.conf import settings
+    from django.utils import translation
+
+    from catalog.models import PhotoAddition
+
+    done = 0
+    for addition in PhotoAddition.objects.filter(done_at__isnull=True).select_related("scan")[
+        :limit
+    ]:
+        try:
+            image, photo = _add(addition)
+        except Exception:
+            logger.exception(
+                "event=photo_add_failed addition=%s scan=%s", addition.pk, addition.scan_id
+            )
+            with translation.override(settings.LANGUAGE_CODE):  # shown to the admins later
+                error = translation.gettext("No se ha podido recortar la foto del escaneo.")
+            PhotoAddition.objects.filter(pk=addition.pk).update(done_at=timezone.now(), error=error)
+            continue
+        pipeline._embed_photos([(image, photo)])
+        pipeline._score_photos([photo])
+        done += 1
+        logger.info("event=photo_added photo=%s scan=%s", photo.pk, addition.scan_id)
+    return done

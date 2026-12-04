@@ -1,4 +1,5 @@
 from io import BytesIO
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib import messages
@@ -106,7 +107,11 @@ def gallery(request):
             raise Http404
         block = all_blocks[int(index)]
         block.photos = gallery_service.block_photos(block, request.user)
-        return render(request, "catalog/_gallery_block.html", {"block": block})
+        return render(
+            request,
+            "catalog/_gallery_block.html",
+            {"block": block, "query": gallery_service.filters_query(params)},
+        )
 
     # Sent filled with the page: the first blocks, or those around where the user was.
     anchor = params.get("anchor", "")
@@ -134,9 +139,6 @@ def gallery(request):
         value = params.get(key, "")
         return next((label for option, label in options if str(option) == value), None)
 
-    query = params.copy()
-    for name in ("block", "anchor", "page"):
-        query.pop(name, None)
     return render(
         request,
         "catalog/gallery.html",
@@ -146,7 +148,8 @@ def gallery(request):
             "sections": gallery_service.sections(all_blocks),
             "photo_count": sum(block.count for block in all_blocks),
             "anchor": anchor,
-            "query": query.urlencode(),
+            # Also what its photos carry (?g=…) to move in its order (screens.md).
+            "query": gallery_service.filters_query(params),
             # Plus the photos with open questions (spec 5.17), as one more state.
             "statuses": [*Photo.Status.choices, (QUESTIONS_STATUS, _("Con preguntas abiertas"))],
             "persons": people,
@@ -322,9 +325,29 @@ def person_avatar(request, pk):
 # ---------------------------------------------------------------------------
 
 
+PHOTO_NAV_KEY = "photo_nav"
+
+
+def _photo_nav(request):
+    """The gallery filters a photo was opened with (?g=…, docs/spec/screens.md).
+
+    Kept in the session for the actions (POST, HTMX) of that photo; a plain visit without
+    it (from anywhere else) forgets them: the whole gallery's order.
+    """
+    if "g" in request.GET:
+        request.session[PHOTO_NAV_KEY] = request.GET["g"]
+        return request.GET["g"]
+    if request.method == "POST" or request.htmx_partial:
+        return request.session.get(PHOTO_NAV_KEY, "")
+    request.session.pop(PHOTO_NAV_KEY, None)
+    return ""
+
+
 def _render_photo(request, photo, status=200):
     selected = request.GET.get("face") or request.POST.get("selected_face")
-    context = presenters.photo_context(photo, request.user, selected_face=selected)
+    context = presenters.photo_context(
+        photo, request.user, selected_face=selected, nav_query=_photo_nav(request)
+    )
     # Adding an event of a type without protagonists the photo has changes that event.
     context["event_types"] = list(voting.event_types())
     for event_type in context["event_types"]:
@@ -420,8 +443,10 @@ def _after_action(request, photo, error=None):
     if request.htmx_partial:
         return _render_photo(request, Photo.objects.get(pk=photo.pk))
     url = reverse("photo_detail", args=[photo.pk])
-    selected = request.POST.get("selected_face")
-    return redirect(f"{url}?face={selected}" if selected else url)
+    query = {"g": request.session[PHOTO_NAV_KEY]} if PHOTO_NAV_KEY in request.session else {}
+    if request.POST.get("selected_face"):
+        query["face"] = request.POST["selected_face"]
+    return redirect(f"{url}?{urlencode(query)}" if query else url)
 
 
 def _run(request, photo, action):
@@ -786,9 +811,14 @@ def crop_photo(request, pk):
         "catalog/crop.html",
         {
             "photo": photo,
+            "scan": photo.scan,
             "ready": ready,
             "perspective": bool(photo.crop_quad),
             "error": error,
+            "page_title": _("Recortar foto"),
+            "back_url": reverse("photo_detail", args=[photo.pk]),
+            "back_label": _("Volver a la foto"),
+            "save_label": _("Guardar recorte"),
             "crop": {
                 "cx": rect.get("cx"),
                 "cy": rect.get("cy"),
@@ -805,7 +835,130 @@ def crop_photo(request, pk):
                 "minSide": recrop.MIN_SIDE,
                 "quad": [[round(x, 1), round(y, 1)] for x, y in quad] if quad else None,
                 "detectUrl": reverse("crop_detect", args=[photo.pk]),
+                "others": _other_photos(photo.scan, exclude=photo.pk) if ready else [],
             },
+        },
+        status=400 if error else 200,
+    )
+
+
+def _other_photos(scan, exclude=None):
+    """Photos of the scan already cut (and being added), drawn in the crop editor."""
+    from scanner.services import recrop
+
+    return [
+        {"label": label, "corners": corners}
+        for label, corners in recrop.scan_polygons(scan, exclude=exclude)
+    ]
+
+
+def _safe_next(request, default):
+    """`next` (GET or POST) when it is a URL of this site, else `default`."""
+    url = request.POST.get("next") or request.GET.get("next")
+    if url and url_has_allowed_host_and_scheme(
+        url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return url
+    return default
+
+
+ADDITIONS_SHOWN_MINUTES = 30  # photos added by hand stay listed this long after
+
+
+@admin_required
+def scan_additions(request, pk):
+    """Status of the photos being added by hand to a scan (polled while any is pending):
+    «Añadiendo…», links to those just created and errors."""
+    import datetime
+
+    from django.utils import timezone
+
+    from catalog.models import PhotoAddition
+
+    scan = get_object_or_404(Scan, pk=pk)
+    since = timezone.now() - datetime.timedelta(minutes=ADDITIONS_SHOWN_MINUTES)
+    additions = list(
+        PhotoAddition.objects.filter(scan=scan)
+        .filter(Q(done_at__isnull=True) | Q(done_at__gte=since))
+        .select_related("photo")
+    )
+    return render(
+        request,
+        "catalog/_scan_additions.html",
+        {
+            "scan": scan,
+            "pending": sum(1 for a in additions if a.done_at is None),
+            "added": [a.photo for a in additions if a.photo_id],
+            "failed": [a for a in additions if a.error],
+        },
+    )
+
+
+@admin_required
+def add_scan_photo(request, pk):
+    """Add by hand a photo the detection missed (docs/spec/scanner.md, «Añadir una foto a
+    mano»): the crop editor over the whole scan, starting from its largest free area."""
+    from scanner.services import images, recrop
+
+    scan = get_object_or_404(Scan, pk=pk)
+    first = scan.photos.filter(discarded=False).order_by("index").first()
+    default = reverse("photo_detail", args=[first.pk]) if first else reverse("admin_review_queue")
+    back = _safe_next(request, default)
+    error = None
+    if request.method == "POST":
+        try:
+            base = {key: float(request.POST[f"base_{key}"]) for key in ("cx", "cy", "w", "h")}
+            base["angle"] = 0
+            if request.POST.get("mode") == "quad":
+                points = [
+                    [float(request.POST[f"q{i}x"]), float(request.POST[f"q{i}y"])] for i in range(4)
+                ]
+                recrop.request_addition(request.user, scan, base, points=points)
+            else:
+                box = [float(request.POST[k]) for k in ("x0", "y0", "x1", "y1")]
+                angle = float(request.POST["angle"])
+                recrop.request_addition(request.user, scan, base, box=box, angle=angle)
+        except (KeyError, ValueError):
+            error = _("No se puede añadir así: el recuadro se sale del escaneo o es muy pequeño.")
+        else:
+            messages.success(request, _("Foto añadida al escaneo. Aparecerá en unos segundos."))
+            return redirect(back)
+    ready = bool(scan.width) and images.preview_path(scan.sha256).exists()
+    rect = recrop.free_box(scan) if ready else None
+    return render(
+        request,
+        "catalog/crop.html",
+        {
+            "scan": scan,
+            "adding": True,
+            "ready": ready,
+            "perspective": False,
+            "error": error,
+            "page_title": _("Añadir foto del escaneo"),
+            "back_url": back,
+            "back_label": _("Volver"),
+            "save_label": _("Añadir foto"),
+            "crop": {
+                "adding": True,
+                "cx": rect["cx"],
+                "cy": rect["cy"],
+                "w": rect["w"],
+                "h": rect["h"],
+                "angle": 0,
+                "inset": 0,
+                "rotation": 0,
+                "width": rect["w"],
+                "height": rect["h"],
+                "scanWidth": scan.width,
+                "scanHeight": scan.height,
+                "maxAngle": recrop.MAX_STRAIGHTEN,
+                "minSide": recrop.MIN_SIDE,
+                "quad": [[round(x, 1), round(y, 1)] for x, y in recrop.rect_quad(rect, 0)],
+                "detectUrl": None,
+                "others": _other_photos(scan),
+            }
+            if rect
+            else None,
         },
         status=400 if error else 200,
     )
