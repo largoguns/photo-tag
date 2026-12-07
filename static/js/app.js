@@ -2047,6 +2047,29 @@
     });
   }
 
+  // --- What's new (docs/spec/whats-new.md) -------------------------------------------
+  // Shown once on a full page; closing it in any way (Entendido, ✕, Esc, the backdrop or
+  // «Probarlo») marks the entries seen. sendBeacon still arrives while navigating away.
+  const whatsNew = document.querySelector("dialog[data-whats-new]");
+  if (whatsNew && typeof whatsNew.showModal === "function") {
+    let marked = false;
+    const markSeen = () => {
+      if (marked) return;
+      marked = true;
+      const body = new FormData();
+      body.append("csrfmiddlewaretoken", csrfToken());
+      body.append("seq", whatsNew.dataset.seq);
+      if (!(navigator.sendBeacon && navigator.sendBeacon(whatsNew.dataset.seenUrl, body))) {
+        fetch(whatsNew.dataset.seenUrl, { method: "POST", credentials: "same-origin", body, keepalive: true }).catch(() => {});
+      }
+    };
+    whatsNew.addEventListener("close", markSeen);
+    whatsNew.querySelectorAll("[data-whats-new-try]").forEach((link) => link.addEventListener("click", markSeen));
+    whatsNew.showModal();
+    const title = whatsNew.querySelector("h2");
+    if (title) title.focus();
+  }
+
   // --- Photo view: prefetch the previous and next photos -------------------------------
   // Only on connections without data saving, so swiping shows them at once.
   function prefetchNeighbours(root) {

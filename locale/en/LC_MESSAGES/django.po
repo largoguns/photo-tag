@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 13:29+0100\n"
+"POT-Creation-Date: 2026-12-07 14:39+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -2447,6 +2447,9 @@ msgstr "Birthdays of those who are gone"
 msgid "Incluir mascotas en los cumpleaños"
 msgstr "Include pets in birthdays"
 
+msgid "Novedades de PhotoTag"
+msgstr "What's new in PhotoTag"
+
 #, python-format
 msgid "%(name)s ha contado %(count)s historia nueva"
 msgid_plural "%(name)s ha contado %(count)s historias nuevas"
@@ -2569,6 +2572,16 @@ msgstr "The scan failed: %(reason)s"
 
 msgid "error al procesar la imagen."
 msgstr "the image could not be processed."
+
+#, python-format
+msgid "Novedad en PhotoTag: %(title)s"
+msgstr "New in PhotoTag: %(title)s"
+
+#, python-format
+msgid "%(count)d novedad en PhotoTag"
+msgid_plural "%(count)d novedades en PhotoTag"
+msgstr[0] "%(count)d new thing in PhotoTag"
+msgstr[1] "%(count)d news in PhotoTag"
 
 msgid "Aviso de prueba enviado."
 msgstr "Test notification sent."
@@ -2694,6 +2707,24 @@ msgstr "Page %(number)s of %(total)s"
 msgid "Siguiente"
 msgstr "Next"
 
+msgid "Novedades en PhotoTag"
+msgstr "What's new in PhotoTag"
+
+msgid "Cerrar"
+msgstr "Close"
+
+#, python-format
+msgid "y %(counter)s más"
+msgid_plural "y %(counter)s más"
+msgstr[0] "and %(counter)s more"
+msgstr[1] "and %(counter)s more"
+
+msgid "Entendido"
+msgstr "Got it"
+
+msgid "Probarlo"
+msgstr "Try it"
+
 msgid "Auditoría"
 msgstr "Audit"
 
@@ -2803,9 +2834,6 @@ msgstr "No records match these filters."
 
 msgid "Todos"
 msgstr "All"
-
-msgid "Cerrar"
-msgstr "Close"
 
 msgid "Acceso bloqueado"
 msgstr "Access locked"
@@ -3043,11 +3071,17 @@ msgstr "Menu for %(name)s"
 msgid "Preguntas para ti"
 msgstr "Questions for you"
 
+msgid "Novedades sin ver"
+msgstr "Unseen news"
+
 msgid "Preguntas"
 msgstr "Questions"
 
 msgid "Ranking"
 msgstr "Ranking"
+
+msgid "Novedades"
+msgstr "What's new"
 
 msgid "Escanear"
 msgstr "Scan"
@@ -6713,6 +6747,9 @@ msgid "%(counter)s foto de años que no caben no se usa."
 msgid_plural "%(counter)s fotos de años que no caben no se usan."
 msgstr[0] "%(counter)s photo from years that do not fit is not used."
 msgstr[1] "%(counter)s photos from years that do not fit are not used."
+
+msgid "Todavía no hay novedades."
+msgstr "Nothing new yet."
 
 msgid "Ajustar a la música"
 msgstr "Fit to the music"

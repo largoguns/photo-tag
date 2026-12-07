@@ -11,6 +11,8 @@ urlpatterns = [
     path("manifest.webmanifest", pwa.manifest, name="pwa_manifest"),
     path("sw.js", pwa.service_worker, name="pwa_service_worker"),
     path("offline/", pwa.offline, name="pwa_offline"),
+    path("whats-new/", views.whats_new, name="whats_new"),
+    path("whats-new/seen/", views.whats_new_seen, name="whats_new_seen"),
     path("i18n/setlang/", login_not_required(set_language), name="set_language"),
     path("accounts/", include("accounts.urls")),
     path("admin/export/", include("exporter.urls")),

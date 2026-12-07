@@ -1,0 +1,16 @@
+{% load i18n catalog_tags %}{# The window of what's new: once per release, collaborators only (docs/spec/whats-new.md). #}
+<dialog class="sheet whats-new" id="whats-new" aria-labelledby="whats-new-title"
+        data-whats-new data-seen-url="{% url 'whats_new_seen' %}" data-seq="{{ whats_new_window.seq }}">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="whats-new-title" tabindex="-1">{% translate "Novedades en PhotoTag" %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <div class="sheet-body news-list">
+    {% for entry in whats_new_window.entries %}{% include "_whats_new_entry.html" %}{% endfor %}
+    {% if whats_new_window.more %}<p class="news-more"><a href="{% url 'whats_new' %}">{% blocktranslate count counter=whats_new_window.more %}y {{ counter }} más{% plural %}y {{ counter }} más{% endblocktranslate %}</a></p>{% endif %}
+  </div>
+  <form method="dialog" class="sheet-actions">
+    <button class="button primary" value="ok">{% translate "Entendido" %}</button>
+  </form>
+</dialog>

@@ -2096,3 +2096,44 @@ body.now-page .banner { display: none !important; }
   }
   .color-switch.compact[style*="--count: 3"] a > span { min-width: 44px; padding: 0 .25rem; }
 }
+
+/* What's new (docs/spec/whats-new.md): the window (a bottom sheet almost full height on a
+   phone, a centred 520 px window on desktop) and the page share the entry cards. */
+.menu-item .menu-dot { margin-left: auto; width: 10px; height: 10px; border-radius: 50%; background: var(--md-error); flex: none; }
+.sheet.whats-new { max-height: 94dvh; }
+.sheet.whats-new[open] { display: flex; flex-direction: column; overflow: hidden; }
+.sheet.whats-new .sheet-body { flex: 1 1 auto; min-height: 0; max-height: none; padding: .25rem 1rem 1rem; }
+.sheet.whats-new .sheet-actions .button { min-width: 8rem; }
+.sheet.whats-new h2:focus { outline: none; }
+@media (min-width: 600px) {
+  .sheet.whats-new { width: min(520px, calc(100% - 2rem)); max-height: 85dvh; }
+}
+@media (max-width: 599px) {
+  .sheet.whats-new .sheet-actions .button { flex: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet.whats-new[open] { animation: news-in .2s ease-out; }
+}
+@keyframes news-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.news-list { display: flex; flex-direction: column; gap: .75rem; }
+.news-entry {
+  display: flex; gap: .75rem; padding: 1rem; border-radius: 16px;
+  background: var(--md-surface-container); min-width: 0;
+}
+.news-icon {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  background: var(--md-primary-container); color: var(--md-on-primary-container);
+}
+.news-icon .icon { width: 24px; height: 24px; }
+.news-text { display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
+.news-title { font-size: 1rem; margin: 0; overflow-wrap: anywhere; }
+.news-body { margin: 0; color: var(--md-on-surface-variant); overflow-wrap: anywhere; }
+.news-image { width: 100%; height: auto; border-radius: 12px; }
+.news-link { align-self: flex-start; margin-top: .25rem; }
+.news-more { margin: .25rem 0 0; text-align: center; }
+.news-more a { display: inline-flex; align-items: center; min-height: 44px; }
+.news-month { margin-top: 1.5rem; }
+.news-month h2 { font-size: 1.1rem; margin-bottom: .75rem; }
+@media (min-width: 840px) {
+  .news-month .news-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}

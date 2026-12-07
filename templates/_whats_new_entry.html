@@ -1,0 +1,10 @@
+{% load i18n static catalog_tags %}{# One entry of what's new: window and page (docs/spec/whats-new.md). #}
+<article class="news-entry">
+  <span class="news-icon" aria-hidden="true">{% icon entry.icon %}</span>
+  <div class="news-text">
+    <h3 class="news-title">{{ entry.title }}</h3>
+    <p class="news-body">{{ entry.body }}</p>
+    {% if entry.image %}<img class="news-image" src="{% static entry.image.src %}" alt="{{ entry.image.alt }}" loading="lazy">{% endif %}
+    {% if entry.link %}<a class="button tonal news-link" href="{{ entry.link.url }}" data-whats-new-try>{% translate "Probarlo" %}<span class="visually-hidden">: {{ entry.link.label }}</span></a>{% endif %}
+  </div>
+</article>

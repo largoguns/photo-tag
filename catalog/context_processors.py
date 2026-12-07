@@ -4,6 +4,42 @@ from accounts.services.users import avatar_face_id
 
 # Pages under the «Galería» destination: photos and the «Eventos» screen with its pages.
 GALLERY_NAMES = ("gallery", "photo_detail", "events", "event_detail", "event_type_detail")
+# Pages where the window of what's new waits for the next normal page (whats-new.md):
+# signing in, the forced password change, scanning and recording a story. The immersive
+# view and «antes y ahora» leave the app shell out, the window with it.
+WHATS_NEW_SKIPPED = (
+    "login",
+    "password_change_forced",
+    "scan",
+    "story_create",
+    "story_edit",
+    "now_new",
+    "whats_new",
+)
+
+
+def whats_new_context(request, user, shell):
+    """Unseen entries: a dot in the menu for everyone, the window for collaborators."""
+    from phototag import whats_new
+
+    if user.whats_new_seen >= whats_new.latest_seq():
+        return {}
+    context = {"whats_new_dot": True}
+    match = getattr(request, "resolver_match", None)
+    if (
+        shell
+        and user.is_player
+        and not getattr(request, "htmx_partial", False)
+        and request.headers.get("HX-Request") != "true"
+        and (match is None or match.url_name not in WHATS_NEW_SKIPPED)
+    ):
+        unseen = whats_new.unseen(user)
+        context["whats_new_window"] = {
+            "entries": unseen[: whats_new.WINDOW_MAX],
+            "more": max(0, len(unseen) - whats_new.WINDOW_MAX),
+            "seq": whats_new.latest_seq(),
+        }
+    return context
 
 
 def navigation(request):
@@ -34,4 +70,5 @@ def navigation(request):
         "nav_push_key": push_key,
         "nav_scanner": bool(settings.SCANNER_URL),
         "gallery_names": GALLERY_NAMES,
+        **whats_new_context(request, user, not user.must_change_password),
     }

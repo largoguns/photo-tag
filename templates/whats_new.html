@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% load i18n %}
+{% block title %}{% translate "Novedades" %}{% endblock %}
+{% block content %}
+<h1>{% translate "Novedades" %}</h1>
+{% for month, entries in months %}
+<section class="news-month" aria-labelledby="news-{{ month|date:'Y-m' }}">
+  <h2 id="news-{{ month|date:'Y-m' }}">{{ month|date:"F Y"|capfirst }}</h2>
+  <div class="news-list">{% for entry in entries %}{% include "_whats_new_entry.html" %}{% endfor %}</div>
+</section>
+{% empty %}
+<p class="empty">{% translate "Todavía no hay novedades." %}</p>
+{% endfor %}
+{% endblock %}
