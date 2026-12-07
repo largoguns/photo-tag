@@ -1,0 +1,384 @@
+"""Gemini («Nano Banana») as an image-editing provider (docs/spec/ai-editing-gemini.md).
+
+The official `google-genai` SDK, only in the worker (the key lives there). Immediate
+requests use generate_content; the night queue uses the Batch API (half price), with the
+requests inline when they fit under its size limit, else a JSONL uploaded with the Files
+API. Every error becomes a typed one of base.py, with the key taken out of its message.
+"""
+
+import base64
+import json
+import logging
+import tempfile
+from pathlib import Path
+
+from django.conf import settings
+
+from scanner.services.ai_edit import base
+
+logger = logging.getLogger("scanner")
+
+# USD per image of output by size, and per million tokens of input and output, from
+# https://ai.google.dev/gemini-api/docs/pricing (December 2026). GEMINI_PRICES (JSON, by
+# model) replaces any of them if Google changes its prices.
+PRICES = {
+    "gemini-3.1-flash-image": {
+        "1K": 0.067,
+        "2K": 0.101,
+        "4K": 0.151,
+        "input_per_m": 0.50,
+        "output_per_m": 60.0,
+    },
+    "gemini-3-pro-image": {
+        "1K": 0.134,
+        "2K": 0.134,
+        "4K": 0.24,
+        "input_per_m": 2.00,
+        "output_per_m": 120.0,
+    },
+}
+BATCH_DISCOUNT = 0.5
+INPUT_TOKENS = 1400  # an image (about 1,120 tokens) plus the instructions
+INLINE_LIMIT = 18 * 1024 * 1024  # the Batch API takes inline requests up to 20 MB
+
+STATES = {
+    "JOB_STATE_PENDING": base.PENDING,
+    "JOB_STATE_QUEUED": base.PENDING,
+    "JOB_STATE_RUNNING": base.RUNNING,
+    "JOB_STATE_UPDATING": base.RUNNING,
+    "JOB_STATE_PAUSED": base.RUNNING,
+    "JOB_STATE_CANCELLING": base.RUNNING,
+    "JOB_STATE_SUCCEEDED": base.SUCCEEDED,
+    "JOB_STATE_PARTIALLY_SUCCEEDED": base.SUCCEEDED,
+    "JOB_STATE_FAILED": base.FAILED,
+    "JOB_STATE_CANCELLED": base.CANCELLED,
+    "JOB_STATE_EXPIRED": base.EXPIRED,
+}
+
+
+def prices():
+    table = {model: dict(row) for model, row in PRICES.items()}
+    try:
+        extra = json.loads(settings.GEMINI_PRICES) if settings.GEMINI_PRICES else {}
+    except ValueError:
+        logger.warning("event=gemini_prices_invalid")
+        extra = {}
+    for model, row in (extra if isinstance(extra, dict) else {}).items():
+        if isinstance(row, dict):
+            table.setdefault(model, {}).update(
+                {key: float(value) for key, value in row.items() if _number(value)}
+            )
+    return table
+
+
+def _number(value):
+    try:
+        float(value)
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def _row(model):
+    table = prices()
+    if model in table:
+        return table[model]
+    # A newer id of the same family (e.g. «gemini-3.1-flash-image-002»): its base prices.
+    for name, row in table.items():
+        if model.startswith(name):
+            return row
+    return table["gemini-3-pro-image" if "pro" in model else "gemini-3.1-flash-image"]
+
+
+def scrub(text):
+    """The message of an error, never with the key in it."""
+    text = str(text or "")
+    key = settings.GEMINI_API_KEY
+    if key:
+        text = text.replace(key, "***")
+    return text[:500]
+
+
+def classify(exc):
+    """A typed error (base.py) from whatever the SDK or the network raised."""
+    from google.genai import errors
+
+    if isinstance(exc, base.AiEditError):
+        return exc
+    if isinstance(exc, errors.APIError):
+        code = getattr(exc, "code", 0) or 0
+        status = str(getattr(exc, "status", "") or "")
+        message = scrub(getattr(exc, "message", "") or exc)
+        lowered = f"{status} {message}".lower()
+        if any(word in lowered for word in ("credit", "billing", "prepay", "balance")):
+            return base.NoCredit(message)
+        if code in (401, 403) or "api key" in lowered or "permission" in lowered:
+            return base.AuthError(message)
+        if code == 404:
+            return base.AuthError(message or "model not found")
+        if code == 429 or "resource_exhausted" in lowered or "quota" in lowered:
+            return base.QuotaExceeded(message)
+        if code >= 500:
+            return base.Transient(message)
+        return base.Refused(message)
+    name = type(exc).__name__.lower()
+    if "timeout" in name or "connect" in name or "network" in name or isinstance(exc, OSError):
+        return base.Transient(scrub(exc))
+    return base.Transient(scrub(exc))
+
+
+def _usage(metadata):
+    if metadata is None:
+        return {}
+    get = metadata.get if isinstance(metadata, dict) else lambda k: getattr(metadata, k, None)
+    usage = {
+        "input_tokens": get("prompt_token_count") or get("promptTokenCount") or 0,
+        "output_tokens": get("candidates_token_count") or get("candidatesTokenCount") or 0,
+    }
+    return {key: int(value) for key, value in usage.items() if value}
+
+
+def parse_response(response):
+    """Result of a GenerateContentResponse (an SDK object)."""
+    usage = _usage(getattr(response, "usage_metadata", None))
+    images = []
+    reasons = []
+    for candidate in getattr(response, "candidates", None) or []:
+        content = getattr(candidate, "content", None)
+        for part in getattr(content, "parts", None) or []:
+            data = getattr(getattr(part, "inline_data", None), "data", None)
+            if data:
+                images.append(data if isinstance(data, bytes) else base64.b64decode(data))
+        reason = getattr(candidate, "finish_reason", None)
+        if reason is not None:
+            reasons.append(str(getattr(reason, "value", reason)))
+    if images:
+        return base.Result(image=images[0], usage=usage, images=len(images))
+    feedback = getattr(response, "prompt_feedback", None)
+    blocked = getattr(feedback, "block_reason", None)
+    if blocked is not None:
+        reasons.append(str(getattr(blocked, "value", blocked)))
+    why = ", ".join(reasons) or "no image"
+    return base.Result(error=base.Refused(why, usage), usage=usage)
+
+
+def parse_json_response(data):
+    """Result of a response of a batch file (JSON, camelCase or snake_case)."""
+    usage = _usage(data.get("usageMetadata") or data.get("usage_metadata"))
+    images, reasons = [], []
+    for candidate in data.get("candidates") or []:
+        for part in (candidate.get("content") or {}).get("parts") or []:
+            inline = part.get("inlineData") or part.get("inline_data") or {}
+            if inline.get("data"):
+                images.append(base64.b64decode(inline["data"]))
+        if candidate.get("finishReason") or candidate.get("finish_reason"):
+            reasons.append(str(candidate.get("finishReason") or candidate.get("finish_reason")))
+    if images:
+        return base.Result(image=images[0], usage=usage, images=len(images))
+    feedback = data.get("promptFeedback") or data.get("prompt_feedback") or {}
+    if feedback.get("blockReason") or feedback.get("block_reason"):
+        reasons.append(str(feedback.get("blockReason") or feedback.get("block_reason")))
+    return base.Result(error=base.Refused(", ".join(reasons) or "no image", usage), usage=usage)
+
+
+class Gemini(base.Provider):
+    name = "gemini"
+
+    def __init__(self, api_key=None):
+        self.api_key = api_key if api_key is not None else settings.GEMINI_API_KEY
+        self._client = None
+
+    # --- configuration ------------------------------------------------------------------
+
+    def available(self):
+        if not self.api_key:
+            return False, "no key"
+        return True, ""
+
+    def models(self):
+        return {"normal": settings.GEMINI_MODEL, "max": settings.GEMINI_MODEL_PRO or ""}
+
+    def price(self, model, size, batch):
+        row = _row(model)
+        image = row.get(size) or row.get("2K") or 0.0
+        total = image + INPUT_TOKENS * row.get("input_per_m", 0.0) / 1_000_000
+        return round(total * (BATCH_DISCOUNT if batch else 1.0), 4)
+
+    def cost(self, model, usage, batch):
+        if not usage or not usage.get("output_tokens"):
+            return None
+        row = _row(model)
+        total = (
+            usage.get("input_tokens", 0) * row.get("input_per_m", 0.0)
+            + usage["output_tokens"] * row.get("output_per_m", 0.0)
+        ) / 1_000_000
+        return round(total * (BATCH_DISCOUNT if batch else 1.0), 4)
+
+    # --- the SDK --------------------------------------------------------------------------
+
+    @property
+    def client(self):
+        if self._client is None:
+            from google import genai
+
+            self._client = genai.Client(api_key=self.api_key)
+        return self._client
+
+    @staticmethod
+    def _config(request):
+        from google.genai import types
+
+        return types.GenerateContentConfig(
+            response_modalities=["IMAGE"],
+            image_config=types.ImageConfig(
+                aspect_ratio=request.aspect_ratio, image_size=request.image_size
+            ),
+        )
+
+    @staticmethod
+    def _contents(request):
+        from google.genai import types
+
+        return [
+            types.Part.from_bytes(data=request.jpeg, mime_type="image/jpeg"),
+            request.prompt,
+        ]
+
+    def edit(self, request):
+        try:
+            response = self.client.models.generate_content(
+                model=request.model, contents=self._contents(request), config=self._config(request)
+            )
+        except Exception as exc:
+            raise classify(exc) from None
+        result = parse_response(response)
+        if result.error is not None:
+            raise result.error
+        return result
+
+    def submit_batch(self, requests):
+        from google.genai import types
+
+        if not requests:
+            raise ValueError("an empty batch")
+        model = requests[0].model
+        size = sum(len(request.jpeg) * 4 // 3 + len(request.prompt) for request in requests)
+        try:
+            if size < INLINE_LIMIT:
+                source = [
+                    types.InlinedRequest(
+                        contents=[
+                            types.Content(
+                                role="user",
+                                parts=[
+                                    types.Part.from_bytes(
+                                        data=request.jpeg, mime_type="image/jpeg"
+                                    ),
+                                    types.Part.from_text(text=request.prompt),
+                                ],
+                            )
+                        ],
+                        config=self._config(request),
+                        metadata={"key": request.key},
+                    )
+                    for request in requests
+                ]
+            else:
+                source = self._upload(requests)
+            job = self.client.batches.create(
+                model=model, src=source, config={"display_name": "phototag"}
+            )
+        except Exception as exc:
+            raise classify(exc) from None
+        return job.name
+
+    def _upload(self, requests):
+        from google.genai import types
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "requests.jsonl"
+            with path.open("w") as handle:
+                for request in requests:
+                    line = {
+                        "key": request.key,
+                        "request": {
+                            "contents": [
+                                {
+                                    "role": "user",
+                                    "parts": [
+                                        {
+                                            "inline_data": {
+                                                "mime_type": "image/jpeg",
+                                                "data": base64.b64encode(request.jpeg).decode(),
+                                            }
+                                        },
+                                        {"text": request.prompt},
+                                    ],
+                                }
+                            ],
+                            "generation_config": {
+                                "response_modalities": ["IMAGE"],
+                                "image_config": {
+                                    "aspect_ratio": request.aspect_ratio,
+                                    "image_size": request.image_size,
+                                },
+                            },
+                        },
+                    }
+                    handle.write(json.dumps(line) + "\n")
+            uploaded = self.client.files.upload(
+                file=str(path),
+                config=types.UploadFileConfig(display_name="phototag", mime_type="jsonl"),
+            )
+        return uploaded.name
+
+    def poll_batch(self, batch_id):
+        try:
+            job = self.client.batches.get(name=batch_id)
+        except Exception as exc:
+            raise classify(exc) from None
+        state = getattr(job.state, "name", str(job.state))
+        return STATES.get(state, base.RUNNING)
+
+    def fetch_batch(self, batch_id):
+        try:
+            job = self.client.batches.get(name=batch_id)
+            destination = job.dest
+            results = {}
+            if destination is not None and destination.inlined_responses:
+                for item in destination.inlined_responses:
+                    key = (item.metadata or {}).get("key", "")
+                    if item.error is not None:
+                        message = scrub(getattr(item.error, "message", item.error))
+                        results[key] = base.Result(error=base.Refused(message))
+                    else:
+                        results[key] = parse_response(item.response)
+            elif destination is not None and destination.file_name:
+                content = self.client.files.download(file=destination.file_name)
+                for line in bytes(content).decode().splitlines():
+                    if not line.strip():
+                        continue
+                    data = json.loads(line)
+                    key = data.get("key", "")
+                    if data.get("error"):
+                        message = scrub((data["error"] or {}).get("message", "error"))
+                        results[key] = base.Result(error=base.Refused(message))
+                    else:
+                        results[key] = parse_json_response(data.get("response") or {})
+        except Exception as exc:
+            raise classify(exc) from None
+        return results
+
+    def cancel_batch(self, batch_id):
+        try:
+            self.client.batches.cancel(name=batch_id)
+        except Exception as exc:
+            raise classify(exc) from None
+
+    def check(self):
+        """Listing the models is free: it proves the key and says what it can see."""
+        try:
+            names = [model.name for model in self.client.models.list()]
+        except Exception as exc:
+            raise classify(exc) from None
+        return [name.removeprefix("models/") for name in names]

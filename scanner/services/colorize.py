@@ -282,6 +282,8 @@ def engine_choices(names):
 
 
 def engine_label(name):
+    if name == "gemini":  # the paid AI engine (docs/spec/ai-editing-gemini.md)
+        return str(_("IA de Google"))
     engine = ENGINES.get(name)
     return str(engine.label) if engine is not None and engine.label else name
 
