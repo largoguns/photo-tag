@@ -84,5 +84,20 @@
       "url": "/anecdotes/",
       "label": {"es": "Ver anécdotas", "en": "See anecdotes"}
     }
+  },
+  {
+    "seq": 7,
+    "id": "rich-notifications",
+    "date": "2026-12-07",
+    "icon": "notifications_active",
+    "title": {"es": "Avisos con imagen", "en": "Notifications with pictures"},
+    "body": {
+      "es": "Los avisos ahora enseñan la miniatura de un vídeo nuevo, la cara de quien cumple años o la foto de una pregunta, y traen botones para ir directo. También te avisamos de los vídeos nuevos. Puedes quitar las imágenes en Mi perfil.",
+      "en": "Notifications now show the thumbnail of a new video, the face of whoever has a birthday or the photo of a question, with buttons to go straight there. We also tell you about new videos. You can turn the pictures off in My profile."
+    },
+    "link": {
+      "url": "/accounts/profile/",
+      "label": {"es": "Ver mis avisos", "en": "See my notifications"}
+    }
   }
 ]
