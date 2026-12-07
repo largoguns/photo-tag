@@ -71,6 +71,77 @@ def test_the_damage_mask_finds_the_specks():
     assert sum(mask[y, x] > 0 for x, y in points) >= 25
 
 
+def dark_hair_with_marks():
+    """A dark area (hair, a coat) on a light background, with a wide tear of bare paper,
+    a round light earring and a thin light line."""
+    image = np.full((800, 700, 3), 200, np.uint8)
+    cv2.ellipse(image, (350, 400), (250, 300), 0, 0, 360, (50, 50, 50), -1)
+    cv2.line(image, (220, 330), (420, 250), (245, 245, 245), 14)  # tear
+    cv2.circle(image, (480, 520), 11, (240, 240, 240), -1)  # earring
+    cv2.line(image, (250, 600), (450, 600), (240, 240, 240), 2)  # necklace, scratch-thin
+    return cv2.GaussianBlur(image, (0, 0), 1)
+
+
+def test_a_wide_tear_over_a_dark_area_is_found():
+    mask = restore_ai.tear_mask(dark_hair_with_marks())
+
+    assert mask[290, 320] == 255  # on the tear
+    assert mask[520, 480] == 0  # the earring is round
+    assert mask[600, 350] == 0  # thin lines are for the scratch detection
+    assert mask[100, 100] == 0  # the light background has nothing lighter around
+
+
+def test_the_damage_mask_includes_the_tears():
+    mask = restore_ai.damage_mask(dark_hair_with_marks())
+
+    assert mask[290, 320] == 255
+
+
+def test_a_photo_without_tears_has_an_empty_tear_mask():
+    assert not restore_ai.tear_mask(textured()).any()
+
+
+# --- 2. Contrast ----------------------------------------------------------------------------
+
+
+def embossed(size=(600, 800)):
+    """Big shapes in low contrast under the fine lines of embossed paper."""
+    height, width = size
+    image = textured(size).astype(np.float32)
+    image = 128 + (image - 128) * 0.5
+    lines = 6 * np.sin(np.arange(height) * np.pi / 2.5)[:, np.newaxis, np.newaxis]
+    return np.clip(image + lines, 0, 255).astype(np.uint8)
+
+
+def fine_and_broad(image):
+    lightness = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)[..., 0].astype(np.float32)
+    broad = cv2.GaussianBlur(lightness, (0, 0), 8)
+    return (lightness - cv2.GaussianBlur(lightness, (0, 0), 3)).std(), broad.std()
+
+
+def test_the_ai_contrast_lifts_the_shapes_without_the_paper_texture():
+    image = embossed()
+    fine, broad = fine_and_broad(image)
+    classic_fine, _classic_broad = fine_and_broad(restore.improve_contrast(image, monochrome=True))
+
+    ai_fine, ai_broad = fine_and_broad(restore_ai.improve_contrast(image, monochrome=True))
+
+    assert ai_broad > broad * 1.2  # more contrast in the shapes
+    assert ai_fine < fine * 1.1  # the lines of the paper barely change
+    assert classic_fine > fine * 1.2  # what the classic one does to them
+
+
+def test_the_ai_contrast_keeps_the_size_and_the_tone_of_sepia():
+    image = embossed()
+    image[..., 0] = (image[..., 0] * 0.8).astype(np.uint8)  # a warm tone
+
+    out = restore_ai.improve_contrast(image, monochrome=True)
+
+    assert out.shape == image.shape
+    lab_in, lab_out = (cv2.cvtColor(x, cv2.COLOR_BGR2LAB) for x in (image, out))
+    assert np.abs(lab_in[..., 1:].astype(int) - lab_out[..., 1:]).mean() < 2
+
+
 # --- 3. Detail ------------------------------------------------------------------------------
 
 
@@ -267,6 +338,21 @@ def test_esrgan_doubles_a_tile():
     with restore_ai.loaded(real(restore_ai.ESRGAN)) as runner:
         out = restore_ai.esrgan_upscale(runner)(textured((200, 240))[:64, :96])
     assert out.shape == (128, 192, 3)
+
+
+def test_an_odd_tile_is_padded_for_the_detail_model_and_cut_back():
+    class EvenOnly:  # like Real-ESRGAN x2plus, which folds 2×2 pixels into channels
+        def run(self, feeds):
+            image = feeds["input"]
+            assert image.shape[2] % 2 == 0 and image.shape[3] % 2 == 0
+            return image.repeat(2, axis=2).repeat(2, axis=3)
+
+    tile = textured((200, 240))[:63, :95]
+
+    out = restore_ai.esrgan_upscale(EvenOnly())(tile)
+
+    assert out.shape == (126, 190, 3)
+    assert np.abs(out[::2, ::2].astype(int) - tile).max() <= 1
 
 
 @pytest.mark.slow

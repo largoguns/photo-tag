@@ -146,11 +146,54 @@ FEATHER = 2
 FACE_SCRATCH_ELONGATION = 4.0
 
 
+# Tears: where the print lost its emulsion the white paper shows, wider than a scratch.
+TEAR_MIN_RISE = 60  # lightness above the surroundings (top-hat)
+TEAR_MIN_LIGHTNESS = 170  # paper white, not a grey highlight
+TEAR_MIN_ELONGATION = 2.5  # earrings, buttons and catchlights are round
+TEAR_MIN_WIDTH = 6  # thinner marks are scratches (restore.SCRATCH_MAX_WIDTH)
+TEAR_MARGIN = 9  # their edges are frayed: a wider margin than the other marks
+
+
+def tear_mask(image):
+    """Wide, long marks of bare paper over a darker area (a tear across the hair, a chip in
+    a dark coat): much lighter than what surrounds them, near paper white, longer than
+    wide and wider than a scratch. The classic detection only finds thin lines and specks."""
+    lightness = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)[..., 0]
+    height, width = lightness.shape
+    side = max(31, (min(height, width) // 25) | 1)
+    rise = cv2.morphologyEx(
+        lightness, cv2.MORPH_TOPHAT, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (side, side))
+    )
+    candidates = ((rise > TEAR_MIN_RISE) & (lightness > TEAR_MIN_LIGHTNESS)).astype(np.uint8)
+    candidates = cv2.morphologyEx(candidates, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    count, labels, stats, _c = cv2.connectedComponentsWithStats(candidates, connectivity=8)
+    distance = cv2.distanceTransform(candidates, cv2.DIST_L2, 5)
+    min_area = max(60, height * width // 40000)
+    mask = np.zeros((height, width), np.uint8)
+    for label in range(1, count):
+        x, y, w, h, area = stats[label]
+        if area < min_area:
+            continue
+        component = labels[y : y + h, x : x + w] == label
+        points = np.column_stack(np.nonzero(component))[:, ::-1].astype(np.float32)
+        (_cx, _cy), (a, b), _angle = cv2.minAreaRect(points)
+        elongation = max(a, b) / max(1.0, min(a, b))
+        thickness = 2 * distance[y : y + h, x : x + w][component].max()
+        if elongation >= TEAR_MIN_ELONGATION and thickness >= TEAR_MIN_WIDTH:
+            mask[y : y + h, x : x + w][component] = 255
+    if not mask.any():
+        return mask
+    margin = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (TEAR_MARGIN, TEAR_MARGIN))
+    return cv2.dilate(mask, margin)
+
+
 def damage_mask(image, faces=(), strength="medium"):
-    """The classic dust and scratch masks together, a little wider. Inside faces only long
-    marks (scratches) stay: round ones may be eyes, mouths or moles."""
+    """The classic dust and scratch masks and the wide tears together, a little wider.
+    Inside faces only long marks (scratches, tears) stay: round ones may be eyes, mouths
+    or moles."""
     mask = cv2.bitwise_or(restore.dust_mask(image, faces, strength), restore.scratch_mask(image))
     mask = cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)))
+    mask = cv2.bitwise_or(mask, tear_mask(image))
     if faces and mask.any():
         mask = _only_scratches_in_faces(mask, faces)
     return mask
@@ -244,6 +287,30 @@ def lama_inpaint(runner):
     return inpaint
 
 
+# --- 2. Contrast ----------------------------------------------------------------------------
+
+CONTRAST_SMOOTHING = 400  # blur of min(width, height) / this before working the contrast out
+
+
+def improve_contrast(image, monochrome=False):
+    """The classic contrast (restore.improve_contrast), worked out on a smoothed copy and
+    added as a change of lightness: shapes and tones gain contrast, but fine texture
+    (grain, the lines of embossed paper) is not amplified, as the classic one does by
+    stretching every pixel. Grain is the detail step's job."""
+    height, width = image.shape[:2]
+    sigma = max(3.0, min(height, width) / CONTRAST_SMOOTHING)
+    smooth = cv2.GaussianBlur(image, (0, 0), sigma)
+    better = restore.improve_contrast(smooth, monochrome=monochrome)
+
+    def lightness(picture):
+        return cv2.cvtColor(picture, cv2.COLOR_BGR2LAB)[..., 0].astype(np.float32)
+
+    lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)
+    change = lightness(better) - lightness(smooth)
+    lab[..., 0] = np.clip(lab[..., 0] + change, 0, 255).round().astype(np.uint8)
+    return cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
+
+
 # --- 3. Detail and grain ------------------------------------------------------------------
 
 TILE = 512
@@ -297,10 +364,14 @@ def esrgan_upscale(runner):
     """Real-ESRGAN x2plus: RGB 0–1 → RGB 0–1 at twice the size."""
 
     def upscale(tile):
-        rgb = cv2.cvtColor(tile, cv2.COLOR_BGR2RGB).astype(np.float32) / 255
+        # x2plus folds 2×2 pixels into channels first: odd sides (the last tile of a photo
+        # 1375 px wide) are padded by reflection and cut off again.
+        height, width = tile.shape[:2]
+        padded = cv2.copyMakeBorder(tile, 0, height % 2, 0, width % 2, cv2.BORDER_REFLECT_101)
+        rgb = cv2.cvtColor(padded, cv2.COLOR_BGR2RGB).astype(np.float32) / 255
         out = runner.run({"input": np.ascontiguousarray(rgb.transpose(2, 0, 1)[np.newaxis])})
         out = np.clip(out[0].transpose(1, 2, 0) * 255, 0, 255).round().astype(np.uint8)
-        return cv2.cvtColor(out, cv2.COLOR_RGB2BGR)
+        return cv2.cvtColor(out[: height * 2, : width * 2], cv2.COLOR_RGB2BGR)
 
     return upscale
 
@@ -448,7 +519,7 @@ def restore_ai(image, options, faces=(), color_photo=True, runners=None, check=N
         result = restore.correct_color(result, faces)
         info["steps"].append("color")
     if options["contrast"]:
-        result = restore.improve_contrast(result, monochrome=monochrome)
+        result = improve_contrast(result, monochrome=monochrome)
         info["steps"].append("contrast")
     if options["detail"] != "no":
         with _step(ESRGAN, runners, esrgan_upscale, info) as upscale:
