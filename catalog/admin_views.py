@@ -16,6 +16,7 @@ from accounts.services import audit, audit_catalog
 from catalog import colorize_admin_views, presenters
 from catalog.forms import EventTypeForm, MergePersonsForm, ThresholdsForm
 from catalog.models import CatalogSettings, EventType, Location, Person, Photo, Scan
+from catalog.services import anecdotes as anecdote_service
 from catalog.services import (
     catalog_review,
     event_people,
@@ -171,6 +172,7 @@ def admin_home(request):
             "colorize": colorize_admin_views.summary(),
             "backups": remote_backup.summary(),
             "missing_thumbnails": thumbnails.pending_count(),
+            "anecdotes_to_decide": anecdote_service.for_administrators().count(),
         },
     )
 

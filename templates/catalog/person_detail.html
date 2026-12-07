@@ -100,6 +100,15 @@
   {% for story in person_stories %}{% include "catalog/_story_card.html" with with_photo=True %}{% endfor %}
 </section>
 {% endif %}
+<section class="stack person-anecdotes" aria-labelledby="person-anecdotes-title">
+  <div class="section-header">
+    <h2 id="person-anecdotes-title">{% translate "Anécdotas" %}</h2>
+    <button type="button" class="button tonal small" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_form' %}?person={{ person.pk }}" hx-target="#anecdote-sheet-body">{% icon "edit_note" %}<span>{% translate "Contar una anécdota" %}</span></button>
+  </div>
+  {% for anecdote in person_anecdotes %}{% include "catalog/anecdotes/_card.html" %}
+  {% empty %}<p class="muted">{% blocktranslate with name=person.shown_name %}¿Recuerdas algo que le pasó a {{ name }}? Cuéntalo y la familia podrá adivinar de quién es en el quiz.{% endblocktranslate %}</p>{% endfor %}
+</section>
+{% include "catalog/anecdotes/_sheet.html" %}
 {% if not person.is_pet or videos %}
 <section class="stack person-videos" aria-labelledby="videos-title">
   <div class="section-header">

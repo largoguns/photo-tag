@@ -1,0 +1,76 @@
+{% load i18n catalog_tags %}
+<form class="sheet-form stack anecdote-form" method="post" action="{% url 'anecdote_save' %}"
+      hx-post="{% url 'anecdote_save' %}" hx-target="#anecdote-sheet-body" hx-swap="innerHTML" data-anecdote-form>
+  {% csrf_token %}
+  {% if anecdote %}<input type="hidden" name="pk" value="{{ anecdote.pk }}">{% endif %}
+  <input type="hidden" name="next" value="{{ next }}">
+
+  <fieldset class="plain-fieldset stack anecdote-protagonists">
+    <legend>{% translate "Protagonistas" %} <span class="muted">{% blocktranslate %}(de 1 a {{ max_protagonists }}){% endblocktranslate %}</span></legend>
+    <ul class="chips" data-person-chips>
+      {% for person in protagonists %}
+      <li><button type="button" class="chip selected" data-chip-remove aria-label="{% blocktranslate with name=person.shown_name %}Quitar a {{ name }}{% endblocktranslate %}"><input type="hidden" name="persons" value="{{ person.pk }}">{{ person.shown_name }}{% icon "close" %}</button></li>
+      {% endfor %}
+    </ul>
+    <div class="combobox">
+      <input type="text" id="anecdote-persons" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="anecdote-persons-list"
+             data-person-combobox data-person-multi data-person-max="{{ max_protagonists }}" aria-label="{% translate 'Añadir un protagonista' %}" placeholder="{% translate 'Añadir un protagonista' %}">
+      <ul class="combobox-list" id="anecdote-persons-list" role="listbox" hidden></ul>
+    </div>
+    {% if errors.protagonists %}<p class="field-error" role="alert">{{ errors.protagonists }}</p>{% endif %}
+  </fieldset>
+
+  <div class="field">
+    <label for="anecdote-text">{% translate "La anécdota" %}</label>
+    <textarea id="anecdote-text" name="text" rows="6" minlength="{{ text_min }}" maxlength="{{ text_max }}" required data-counter aria-describedby="anecdote-tip anecdote-count">{{ text }}</textarea>
+    <p class="muted anecdote-count" id="anecdote-count" data-counter-for="anecdote-text" aria-live="polite">{{ text|length }} / {{ text_max }}</p>
+    <p class="muted" id="anecdote-tip">{% translate "Escríbela para que se pueda adivinar: no hace falta poner los nombres de los protagonistas; si los pones, se ocultarán en el juego." %}</p>
+    {% if errors.text %}<p class="field-error" role="alert">{{ errors.text }}</p>{% endif %}
+  </div>
+
+  <details class="panel anecdote-more"{% if era_year or told_by or photo or errors.era or errors.told_by %} open{% endif %}>
+    <summary>{% translate "Más detalles (opcional)" %}</summary>
+    <div class="stack">
+      <fieldset class="plain-fieldset stack">
+        <legend>{% translate "¿Cuándo fue?" %}</legend>
+        <div class="anecdote-era">
+          <input type="number" name="era_year" value="{{ era_year }}" min="1800" max="2100" inputmode="numeric" aria-label="{% translate 'Año' %}" placeholder="{% translate 'Año' %}">
+          <div class="segmented" role="radiogroup" aria-label="{% translate 'Precisión' %}">
+            <label><input type="radio" name="era_precision" value="year"{% if era_precision != "decade" %} checked{% endif %}><span><span>{% translate "Hacia ese año" %}</span></span></label>
+            <label><input type="radio" name="era_precision" value="decade"{% if era_precision == "decade" %} checked{% endif %}><span><span>{% translate "Esa década" %}</span></span></label>
+          </div>
+        </div>
+        {% if errors.era %}<p class="field-error" role="alert">{{ errors.era }}</p>{% endif %}
+      </fieldset>
+
+      <fieldset class="plain-fieldset stack">
+        <legend>{% translate "¿Quién la cuenta?" %}</legend>
+        <div class="segmented" role="radiogroup">
+          <label><input type="radio" name="teller" value="me"{% if not told_by %} checked{% endif %} data-teller><span><span>{% translate "Yo" %}</span></span></label>
+          <label><input type="radio" name="teller" value="person"{% if told_by %} checked{% endif %} data-teller><span><span>{% translate "Otra persona" %}</span></span></label>
+        </div>
+        <div class="combobox" data-teller-field{% if not told_by %} hidden{% endif %}>
+          <input type="text" id="anecdote-told-by" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="anecdote-told-by-list"
+                 data-person-combobox data-person-field="told_by" data-person-existing value="{{ told_by.shown_name|default:'' }}" aria-label="{% translate 'Quién la cuenta' %}" placeholder="{% translate 'Nombre de quien la cuenta' %}">
+          <ul class="combobox-list" id="anecdote-told-by-list" role="listbox" hidden></ul>
+          {% if told_by %}<input type="hidden" name="told_by_id" value="{{ told_by.pk }}">{% endif %}
+        </div>
+        {% if errors.told_by %}<p class="field-error" role="alert">{{ errors.told_by }}</p>{% endif %}
+      </fieldset>
+
+      <fieldset class="plain-fieldset stack">
+        <legend>{% translate "Foto relacionada" %}</legend>
+        <div class="anecdote-photos" hx-get="{% url 'anecdote_photos' %}" hx-target="this" hx-swap="innerHTML" hx-trigger="load, persons-changed from:closest form"
+             hx-include="closest form" hx-vals='{"photo": "{{ photo.pk|default:"" }}"}'>
+          {% if photo %}<input type="hidden" name="photo" value="{{ photo.pk }}">{% endif %}
+        </div>
+        {% if errors.photo %}<p class="field-error" role="alert">{{ errors.photo }}</p>{% endif %}
+      </fieldset>
+    </div>
+  </details>
+
+  <div class="actions anecdote-actions">
+    <button type="button" class="button text" data-close-dialog>{% translate "Cancelar" %}</button>
+    <button type="submit" class="button primary">{% icon "visibility" %}{% translate "Ver cómo queda" %}</button>
+  </div>
+</form>

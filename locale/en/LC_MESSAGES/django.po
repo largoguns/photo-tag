@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 14:39+0100\n"
+"POT-Creation-Date: 2026-12-07 15:47+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -114,6 +114,24 @@ msgstr "Question asked"
 
 msgid "Historia contada"
 msgstr "Story told"
+
+msgid "Anécdota publicada"
+msgstr "Anecdote published"
+
+msgid "Anécdota editada"
+msgstr "Anecdote edited"
+
+msgid "Anécdota borrada"
+msgstr "Anecdote deleted"
+
+msgid "Anécdota sacada del juego (o devuelta)"
+msgstr "Anecdote taken out of the game (or put back)"
+
+msgid "Aviso de protagonistas incorrectos"
+msgstr "Report of wrong protagonists"
+
+msgid "Aviso de una anécdota resuelto"
+msgstr "Anecdote report resolved"
 
 msgid "Foto de antes y ahora hecha"
 msgstr "Then-and-now photo taken"
@@ -412,6 +430,9 @@ msgstr "Event type"
 msgid "Ubicación"
 msgstr "Location"
 
+msgid "Anécdota"
+msgstr "Anecdote"
+
 msgid "Usuario"
 msgstr "Username"
 
@@ -463,6 +484,10 @@ msgstr "«%(label)s» of %(person)s"
 #, python-format
 msgid "«%(label)s» en la foto %(photo)s"
 msgstr "“%(label)s” on photo %(photo)s"
+
+#, python-format
+msgid "Anécdota %(id)s"
+msgstr "Anecdote %(id)s"
 
 msgid "a la izquierda"
 msgstr "left"
@@ -599,6 +624,31 @@ msgstr "Reprocessing “%(name)s”: it will take a few seconds."
 #, python-format
 msgid "Personas fusionadas en «%(name)s»."
 msgstr "People merged into “%(name)s”."
+
+msgid "Elige quién la cuenta."
+msgstr "Choose who tells it."
+
+msgid "Anécdota publicada."
+msgstr "Anecdote published."
+
+msgid "Anécdota guardada."
+msgstr "Anecdote saved."
+
+msgid "Anécdota borrada."
+msgstr "Anecdote deleted."
+
+msgid ""
+"Gracias: avisaremos a quien la escribió y mientras no saldrá en el juego."
+msgstr "Thank you: we will let whoever wrote it know, and meanwhile it will not be in the game."
+
+msgid "Protagonistas mantenidos: vuelve al juego."
+msgstr "Protagonists kept: it is back in the game."
+
+msgid "Esta anécdota ya no saldrá en el juego."
+msgstr "This anecdote will no longer be in the game."
+
+msgid "Esta anécdota vuelve al juego."
+msgstr "This anecdote is back in the game."
 
 msgid "Catálogo"
 msgstr "Catalog"
@@ -1151,6 +1201,34 @@ msgstr "Face %(number)s"
 msgid "respuesta"
 msgstr "answer"
 
+msgid "anécdota"
+msgstr "anecdote"
+
+#, python-format
+msgid "Hacia %(year)s"
+msgstr "Around %(year)s"
+
+msgid "Abierto"
+msgstr "Open"
+
+msgid "Corregido"
+msgstr "Corrected"
+
+msgid "Descartado"
+msgstr "Dismissed"
+
+msgid "motivo"
+msgstr "reason"
+
+msgid "Quiz"
+msgstr "Quiz"
+
+msgid "Página de anécdotas"
+msgstr "Anecdotes page"
+
+msgid "Ficha de persona"
+msgstr "Person page"
+
 msgid "Foto de hoy guardada. Se alinea en unos segundos."
 msgstr "Today's photo saved. It is aligned in a few seconds."
 
@@ -1299,6 +1377,39 @@ msgstr "Restoration requested. It will be ready in a few seconds."
 msgid "Versión restaurada borrada."
 msgstr "Restored version deleted."
 
+msgid "Elige al menos un protagonista."
+msgstr "Choose at least one protagonist."
+
+#, python-format
+msgid "Como mucho %(max)d protagonistas."
+msgstr "%(max)d protagonists at most."
+
+#, python-format
+msgid "Cuéntala con algo más de detalle: al menos %(min)d caracteres."
+msgstr "Tell it in a bit more detail: at least %(min)d characters."
+
+#, python-format
+msgid "Como mucho %(max)d caracteres."
+msgstr "%(max)d characters at most."
+
+msgid "Año no válido."
+msgstr "Invalid year."
+
+msgid "Año fuera de rango."
+msgstr "Year out of range."
+
+msgid "La foto ya no existe."
+msgstr "The photo no longer exists."
+
+msgid "Cuenta brevemente qué está mal."
+msgstr "Say briefly what is wrong."
+
+msgid "Es tu anécdota: puedes corregirla tú."
+msgstr "It is your anecdote: you can correct it yourself."
+
+msgid "Alguien cree que los protagonistas de tu anécdota no son correctos."
+msgstr "Someone thinks the protagonists of your anecdote are not right."
+
 #, python-format
 msgid "Máximo %(count)s fotos a la vez."
 msgstr "At most %(count)s photos at a time."
@@ -1435,12 +1546,6 @@ msgstr "Godchild"
 
 msgid "Mascota"
 msgstr "Pet"
-
-msgid "Año no válido."
-msgstr "Invalid year."
-
-msgid "Año fuera de rango."
-msgstr "Year out of range."
 
 msgid "Precisión de fecha no válida."
 msgstr "Invalid date precision."
@@ -1788,9 +1893,6 @@ msgstr "Invalid vote."
 
 msgid "La propuesta ya está cerrada."
 msgstr "The proposal is already closed."
-
-msgid "Elige quién la cuenta."
-msgstr "Choose who tells it."
 
 msgid "Historia guardada."
 msgstr "Story saved."
@@ -2189,6 +2291,18 @@ msgstr "Emojiologist"
 msgid "3 plenos en «Emojis»"
 msgstr "3 perfect “Emojis” quizzes"
 
+msgid "Confidente"
+msgstr "Confidant"
+
+msgid "3 plenos en «Anécdotas»"
+msgstr "3 perfect scores in «Anecdotes»"
+
+msgid "Cuentacuentos de sobremesa"
+msgstr "After-dinner storyteller"
+
+msgid "10 anécdotas publicadas"
+msgstr "10 anecdotes published"
+
 #, python-format
 msgid "¡Has subido de nivel! Ahora eres %(level)s."
 msgstr "You levelled up! You are now %(level)s."
@@ -2239,6 +2353,9 @@ msgstr "Emojis"
 msgid "Edades"
 msgstr "Ages"
 
+msgid "Anécdotas"
+msgstr "Anecdotes"
+
 msgid "Adivina quién sale en cada cara."
 msgstr "Guess who is in each face."
 
@@ -2262,6 +2379,9 @@ msgstr "Who is hiding behind each emoji?"
 
 msgid "¿Cuántos años tenía cada uno en la foto?"
 msgstr "How old was each one in the photo?"
+
+msgid "Lee la anécdota y adivina quiénes son sus protagonistas."
+msgstr "Read the anecdote and guess who it is about."
 
 #, python-format
 msgid "Faltan personas identificadas: hay %(have)s de %(need)s."
@@ -2295,6 +2415,10 @@ msgstr ""
 "More dated photos of people with a date of birth are needed: %(have)s of "
 "%(need)s."
 
+#, python-format
+msgid "Faltan anécdotas: hay %(have)s de %(need)s. ¿Cuentas una?"
+msgstr "Not enough anecdotes: %(have)s of %(need)s. Will you tell one?"
+
 msgid "¿Quién se esconde aquí?"
 msgstr "Who is hiding here?"
 
@@ -2326,8 +2450,22 @@ msgstr "Where was this photo taken?"
 msgid "¿Quién es quién?"
 msgstr "Who is who?"
 
+msgid "¿De quién es esta anécdota?"
+msgstr "Who is this anecdote about?"
+
+#, python-format
+msgid "¿Quiénes son? Elige %(count)d"
+msgstr "Who are they? Choose %(count)d"
+
+msgid "Esta anécdota no se puede jugar."
+msgstr "This anecdote cannot be played."
+
 msgid "Ese quiz no existe."
 msgstr "That quiz does not exist."
+
+#, python-format
+msgid "Elige %(count)d personas."
+msgstr "Choose %(count)d people."
 
 msgid "Elige una persona para cada emoji."
 msgstr "Choose a person for each emoji."
@@ -2380,6 +2518,9 @@ msgstr "Right answers in the quiz"
 msgid "Foto de antes y ahora"
 msgstr "Then-and-now photo"
 
+msgid "Alguien acertó tu anécdota"
+msgstr "Someone guessed your anecdote"
+
 msgid "Pleno en «¿Quién es?»"
 msgstr "Perfect “Who is it?”"
 
@@ -2403,6 +2544,9 @@ msgstr "Perfect “Emojis”"
 
 msgid "Pleno en «Edades»"
 msgstr "Full marks in «Ages»"
+
+msgid "Pleno en «Anécdotas»"
+msgstr "Perfect score in «Anecdotes»"
 
 #, python-format
 msgid "Nivel %(number)s · %(name)s · %(percent)s %%"
@@ -2447,8 +2591,17 @@ msgstr "Birthdays of those who are gone"
 msgid "Incluir mascotas en los cumpleaños"
 msgstr "Include pets in birthdays"
 
+msgid "Anécdotas nuevas"
+msgstr "New anecdotes"
+
 msgid "Novedades de PhotoTag"
 msgstr "What's new in PhotoTag"
+
+#, python-format
+msgid "Hay %(count)s anécdota nueva para adivinar"
+msgid_plural "Hay %(count)s anécdotas nuevas para adivinar"
+msgstr[0] "There is %(count)s new anecdote to guess"
+msgstr[1] "There are %(count)s new anecdotes to guess"
 
 #, python-format
 msgid "%(name)s ha contado %(count)s historia nueva"
@@ -4239,6 +4392,9 @@ msgstr ""
 "What happened that day? Tell it with your voice or write it, and the family "
 "will be able to listen to it."
 
+msgid "Contar una anécdota de esta foto"
+msgstr "Tell an anecdote about this photo"
+
 #, python-format
 msgid "Contada por %(name)s"
 msgstr "Told by %(name)s"
@@ -4428,6 +4584,18 @@ msgstr "Is “%(name)s” a place? It will become the location of its photos."
 
 msgid "Es un lugar"
 msgstr "It is a place"
+
+msgid "Anécdotas con avisos"
+msgstr "Reported anecdotes"
+
+msgid ""
+"Anécdotas con un aviso de protagonistas incorrectos que su autor no ha "
+"respondido en 14 días, o cuyo autor ya no está. Corrige los protagonistas o "
+"mantenlos."
+msgstr "Anecdotes reported for wrong protagonists that their author has not answered in 14 days, or whose author is gone. Correct the protagonists or keep them."
+
+msgid "No hay anécdotas pendientes de decidir."
+msgstr "No anecdotes waiting for a decision."
 
 msgid "Coloreado y restauración"
 msgstr "Colorizing and restoring"
@@ -4714,6 +4882,12 @@ msgstr "Export to Immich"
 
 msgid "XMP con caras y eventos"
 msgstr "XMP with faces and events"
+
+#, python-format
+msgid "%(counter)s por decidir"
+msgid_plural "%(counter)s por decidir"
+msgstr[0] "%(counter)s to decide"
+msgstr[1] "%(counter)s to decide"
 
 msgid "Miniaturas"
 msgstr "Thumbnails"
@@ -5039,6 +5213,133 @@ msgid ""
 "Se enlaza en todas las fotos de este evento que aún no tienen protagonistas."
 msgstr ""
 "It is linked in every photo of this event that has no protagonists yet."
+
+msgid "¿De quién será?"
+msgstr "Who could it be about?"
+
+msgid "Protagonistas"
+msgstr "Protagonists"
+
+msgid "Foto relacionada"
+msgstr "Related photo"
+
+msgid "Alguien cree que los protagonistas no son correctos:"
+msgstr "Someone thinks the protagonists are not right:"
+
+msgid "Corregir protagonistas"
+msgstr "Correct the protagonists"
+
+msgid "Mantenerlos"
+msgstr "Keep them"
+
+msgid "Con un aviso pendiente: no sale en el juego."
+msgstr "Reported: not in the game for now."
+
+msgid "Fuera del juego."
+msgstr "Out of the game."
+
+msgid "Adivinar"
+msgstr "Guess"
+
+msgid "Ver sin jugar"
+msgstr "See without playing"
+
+msgid "¿Borrar esta anécdota?"
+msgstr "Delete this anecdote?"
+
+msgid "Volver a ponerla en el juego"
+msgstr "Put it back in the game"
+
+msgid "No quiero que esté en el juego"
+msgstr "I don't want it in the game"
+
+msgid "Los protagonistas no son correctos"
+msgstr "The protagonists are not right"
+
+msgid "¿Qué está mal?"
+msgstr "What is wrong?"
+
+msgid "Por ejemplo: no era Pepe, era su hermano"
+msgstr "For example: it was not Pepe, it was his brother"
+
+msgid "Avisar"
+msgstr "Report"
+
+#, python-format
+msgid "(de 1 a %(max_protagonists)s)"
+msgstr "(1 to %(max_protagonists)s)"
+
+msgid "Añadir un protagonista"
+msgstr "Add a protagonist"
+
+msgid "La anécdota"
+msgstr "The anecdote"
+
+msgid ""
+"Escríbela para que se pueda adivinar: no hace falta poner los nombres de los "
+"protagonistas; si los pones, se ocultarán en el juego."
+msgstr "Write it so it can be guessed: there is no need to name the protagonists; if you do, the names will be hidden in the game."
+
+msgid "Más detalles (opcional)"
+msgstr "More details (optional)"
+
+msgid "¿Cuándo fue?"
+msgstr "When was it?"
+
+msgid "Hacia ese año"
+msgstr "Around that year"
+
+msgid "Esa década"
+msgstr "That decade"
+
+msgid "Ver cómo queda"
+msgstr "Preview"
+
+msgid "Elige primero a los protagonistas para ver sus fotos."
+msgstr "Choose the protagonists first to see their photos."
+
+msgid "Todos los eventos"
+msgstr "All events"
+
+msgid "No hay fotos de los protagonistas."
+msgstr "There are no photos of the protagonists."
+
+msgid ""
+"Así se verá en el juego. Comprueba que no se escapa ninguna pista demasiado "
+"obvia."
+msgstr "This is how it will look in the game. Check that no clue is too obvious."
+
+#, python-format
+msgid "Pregunta: ¿De quién es esta anécdota?"
+msgid_plural "Pregunta: ¿Quiénes son? Elige %(counter)s"
+msgstr[0] "Question: Who is this anecdote about?"
+msgstr[1] "Question: Who are they? Choose %(counter)s"
+
+msgid "Publicar"
+msgstr "Publish"
+
+msgid "Contar una anécdota"
+msgstr "Tell an anecdote"
+
+msgid "Cargando…"
+msgstr "Loading…"
+
+msgid ""
+"Las que no has jugado salen con los nombres ocultos, para no estropear el "
+"juego."
+msgstr "The ones you have not played show the names hidden, so the game is not spoiled."
+
+msgid "Ir al quiz"
+msgstr "Go to the quiz"
+
+msgid "Filtrar por persona"
+msgstr "Filter by person"
+
+msgid "No hay anécdotas de esta persona que puedas ver completas."
+msgstr "There are no anecdotes about this person you can see in full."
+
+msgid "Todavía no hay anécdotas. ¿Cuentas la primera?"
+msgstr "No anecdotes yet. Will you tell the first one?"
 
 msgid "Hay un recorte pendiente de aplicar. Si guardas otro, lo sustituye."
 msgstr "A crop is waiting to be applied. Saving another one replaces it."
@@ -5551,6 +5852,12 @@ msgid "Sus eventos"
 msgstr "Their events"
 
 #, python-format
+msgid ""
+"¿Recuerdas algo que le pasó a %(name)s? Cuéntalo y la familia podrá adivinar "
+"de quién es en el quiz."
+msgstr "Do you remember something that happened to %(name)s? Tell it and the family can guess who it is about in the quiz."
+
+#, python-format
 msgid "Crea un vídeo con una cara de %(person)s de cada año."
 msgstr "Create a video with one face of %(person)s from each year."
 
@@ -5886,6 +6193,9 @@ msgstr "See result"
 msgid "Opciones"
 msgstr "Options"
 
+msgid "¡Casi! Los buenos están en verde."
+msgstr "Almost! The right ones are in green."
+
 msgid "¡Casi! La buena está en verde."
 msgstr "Almost! The right one is in green."
 
@@ -5923,6 +6233,9 @@ msgstr "This quiz gave no points: you had already played today's scoring ones."
 
 msgid "Logros nuevos"
 msgstr "New badges"
+
+msgid "Volver a las anécdotas"
+msgstr "Back to the anecdotes"
 
 msgid "Otra vez"
 msgstr "Again"

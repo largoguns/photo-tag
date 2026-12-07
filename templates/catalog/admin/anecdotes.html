@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "Anécdotas con avisos" %}{% endblock %}
+{% block main_class %}container narrow{% endblock %}
+{% block content %}
+{% translate "Administración" as back_label %}{% url 'admin_home' as back_url %}
+{% translate "Anécdotas con avisos" as title %}
+{% include "_page_title.html" with back_url=back_url back_label=back_label title=title %}
+<p class="muted">{% translate "Anécdotas con un aviso de protagonistas incorrectos que su autor no ha respondido en 14 días, o cuyo autor ya no está. Corrige los protagonistas o mantenlos." %}</p>
+<div class="stack anecdote-list">
+  {% for anecdote in anecdotes %}{% include "catalog/anecdotes/_card.html" %}
+  {% empty %}<p class="empty">{% translate "No hay anécdotas pendientes de decidir." %}</p>{% endfor %}
+</div>
+{% include "catalog/anecdotes/_sheet.html" %}
+{{ people_json|json_script:"people-data" }}
+{% include "catalog/_combobox_texts.html" %}
+{% endblock %}

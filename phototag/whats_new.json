@@ -69,5 +69,20 @@
       "es": "Ya se pueden votar las fechas de nacimiento. El día del cumpleaños verás un aviso y un vídeo con sus fotos de todos los años, desde la ficha de cada persona.",
       "en": "Birth dates can now be voted on. On the birthday you will get a notification and a video with their photos over the years, from each person's page."
     }
+  },
+  {
+    "seq": 6,
+    "id": "anecdotes",
+    "date": "2026-12-07",
+    "icon": "edit_note",
+    "title": {"es": "Anécdotas", "en": "Anecdotes"},
+    "body": {
+      "es": "Escribe anécdotas de la familia desde la ficha de cada persona y juega en el quiz a adivinar de quién son.",
+      "en": "Write family anecdotes from each person's page and play the quiz to guess who they are about."
+    },
+    "link": {
+      "url": "/anecdotes/",
+      "label": {"es": "Ver anécdotas", "en": "See anecdotes"}
+    }
   }
 ]

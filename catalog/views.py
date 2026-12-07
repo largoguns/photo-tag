@@ -42,6 +42,7 @@ from catalog.models import (
     Vote,
 )
 from catalog.services import (
+    anecdotes,
     avatars,
     batch_tagging,
     event_people,
@@ -254,6 +255,17 @@ def persons(request):
     )
 
 
+def _person_anecdotes(user, person):
+    """Anecdotes about `person`, complete: being on their page already says who one of
+    the protagonists is, so they count as seen (out of the quiz for a while)."""
+    from catalog.anecdote_views import decorate
+    from catalog.models import AnecdoteSeen
+
+    rows = list(anecdotes.visible_for(user).filter(protagonists=person))
+    anecdotes.mark_seen(user, rows, AnecdoteSeen.Source.PERSON)
+    return decorate(user, rows)
+
+
 def person_detail(request, pk):
     from videos.services import listing
 
@@ -295,6 +307,7 @@ def person_detail(request, pk):
             ],
             # Voice stories that mention them or that they tell (voice-stories.md).
             "person_stories": stories.about_person(person, request.user),
+            "person_anecdotes": _person_anecdotes(request.user, person),
             **presenters.person_sheet_context(person, request.user),
         },
     )

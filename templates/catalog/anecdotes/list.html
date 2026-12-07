@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "Anécdotas" %}{% endblock %}
+{% block main_class %}container narrow{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>{% translate "Anécdotas" %}</h1>
+  <button type="button" class="button primary" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_form' %}" hx-target="#anecdote-sheet-body">{% icon "add" %}<span>{% translate "Contar una anécdota" %}</span></button>
+</div>
+<p class="muted">{% translate "Las que no has jugado salen con los nombres ocultos, para no estropear el juego." %} <a href="{% url 'quiz_home' %}">{% translate "Ir al quiz" %}</a></p>
+{% if filter_persons %}
+<nav class="chips anecdote-filter" aria-label="{% translate 'Filtrar por persona' %}">
+  <a class="chip{% if not person %} selected{% endif %}" href="{% url 'anecdote_list' %}"{% if not person %} aria-current="true"{% endif %}>{% translate "Todas" %}</a>
+  {% for item in filter_persons %}<a class="chip{% if person and person.pk == item.pk %} selected{% endif %}" href="?person={{ item.pk }}"{% if person and person.pk == item.pk %} aria-current="true"{% endif %}>{{ item.shown_name }}</a>{% endfor %}
+</nav>
+{% endif %}
+<div class="stack anecdote-list">
+  {% for anecdote in anecdotes %}{% include "catalog/anecdotes/_card.html" %}
+  {% empty %}<p class="empty">{% if person %}{% translate "No hay anécdotas de esta persona que puedas ver completas." %}{% else %}{% translate "Todavía no hay anécdotas. ¿Cuentas la primera?" %}{% endif %}</p>{% endfor %}
+</div>
+{% include "catalog/anecdotes/_sheet.html" %}
+{{ people_json|json_script:"people-data" }}
+{% include "catalog/_combobox_texts.html" %}
+{% endblock %}

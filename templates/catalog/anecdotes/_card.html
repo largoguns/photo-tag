@@ -1,0 +1,61 @@
+{% load i18n catalog_tags %}{# One anecdote (docs/spec/anecdotes.md): complete, or with the names hidden #}
+{# until the user plays it (or chooses to see it without playing). #}
+<article class="anecdote-card{% if not anecdote.complete %} masked{% endif %}" id="anecdote-{{ anecdote.pk }}">
+  <header class="anecdote-head">
+    <span class="anecdote-icon" aria-hidden="true">{% icon "edit_note" %}</span>
+    <div class="anecdote-who">
+      {% if anecdote.complete %}
+      <strong>{% if anecdote.told_by %}{% blocktranslate with name=anecdote.told_by.shown_name %}Contada por {{ name }}{% endblocktranslate %}{% elif anecdote.author %}{% blocktranslate with name=anecdote.author.get_display_name %}Contada por {{ name }}{% endblocktranslate %}{% else %}{% translate "Anécdota" %}{% endif %}</strong>
+      {% else %}<strong>{% translate "¿De quién será?" %}</strong>{% endif %}
+      <span class="muted">{% if anecdote.era_label %}{{ anecdote.era_label }} · {% endif %}{{ anecdote.created_at|date:"SHORT_DATE_FORMAT" }}</span>
+    </div>
+  </header>
+  <p class="anecdote-text">{{ anecdote.shown_text|linebreaksbr }}</p>
+  {% if anecdote.complete %}
+  <ul class="chips" aria-label="{% translate 'Protagonistas' %}">
+    {% for person in anecdote.protagonists.all %}<li>{% include "catalog/_protagonist_chip.html" %}</li>{% endfor %}
+  </ul>
+  {% if anecdote.photo and not anecdote.photo.discarded %}
+  <a class="anecdote-photo-link" href="{% url 'photo_detail' anecdote.photo.pk %}"><img src="{% url 'photo_image' anecdote.photo.pk 400 %}?v={{ anecdote.photo.image_version }}{{ image_key }}" alt="{% translate 'Foto relacionada' %}" loading="lazy" width="{{ anecdote.photo.width }}" height="{{ anecdote.photo.height }}"></a>
+  {% endif %}
+  {% endif %}
+
+  {% if anecdote.open_reports %}
+  <div class="message message-warning stack" role="status">
+    <p>{% translate "Alguien cree que los protagonistas no son correctos:" %}</p>
+    <ul>{% for report in anecdote.open_reports %}<li>«{{ report.reason }}»</li>{% endfor %}</ul>
+    <div class="actions">
+      <button type="button" class="button small" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_form' %}?pk={{ anecdote.pk }}" hx-target="#anecdote-sheet-body">{% icon "edit" %}{% translate "Corregir protagonistas" %}</button>
+      <form method="post" action="{% url 'anecdote_keep' anecdote.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="button small tonal">{% translate "Mantenerlos" %}</button></form>
+    </div>
+  </div>
+  {% elif anecdote.has_report %}<p class="muted">{% translate "Con un aviso pendiente: no sale en el juego." %}</p>{% endif %}
+  {% if anecdote.hidden_from_quiz %}<p class="muted">{% translate "Fuera del juego." %}</p>{% endif %}
+
+  <div class="actions anecdote-card-actions">
+    {% if not anecdote.complete %}
+    {% if anecdote.can_play %}<form method="post" action="{% url 'anecdote_guess' anecdote.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="button tonal">{% icon "quiz" %}{% translate "Adivinar" %}</button></form>{% endif %}
+    <form method="post" action="{% url 'anecdote_reveal' anecdote.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="button text">{% icon "visibility" %}{% translate "Ver sin jugar" %}</button></form>
+    {% else %}
+    {% if anecdote.editable %}
+    <button type="button" class="button text" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_form' %}?pk={{ anecdote.pk }}" hx-target="#anecdote-sheet-body">{% icon "edit" %}{% translate "Editar" %}</button>
+    <form method="post" action="{% url 'anecdote_delete' anecdote.pk %}" data-confirm="{% translate '¿Borrar esta anécdota?' %}" data-confirm-ok="{% translate 'Borrar' %}" data-confirm-variant="danger">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="button text">{% icon "delete" %}{% translate "Borrar" %}</button></form>
+    {% endif %}
+    {% if anecdote.can_hide %}
+    <form method="post" action="{% url 'anecdote_hide' anecdote.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="hidden" value="{% if anecdote.hidden_from_quiz %}0{% else %}1{% endif %}">
+      <button type="submit" class="button text">{% if anecdote.hidden_from_quiz %}{% icon "quiz" %}{% translate "Volver a ponerla en el juego" %}{% else %}{% icon "visibility_off" %}{% translate "No quiero que esté en el juego" %}{% endif %}</button>
+    </form>
+    {% endif %}
+    {% if anecdote.can_report and not anecdote.has_report %}
+    <details class="anecdote-report">
+      <summary class="button text">{% icon "warning" %}{% translate "Los protagonistas no son correctos" %}</summary>
+      <form method="post" action="{% url 'anecdote_report' anecdote.pk %}" class="stack">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <label for="report-{{ anecdote.pk }}">{% translate "¿Qué está mal?" %}</label>
+        <input type="text" id="report-{{ anecdote.pk }}" name="reason" maxlength="300" required placeholder="{% translate 'Por ejemplo: no era Pepe, era su hermano' %}">
+        <button type="submit" class="button small">{% translate "Avisar" %}</button>
+      </form>
+    </details>
+    {% endif %}
+    {% endif %}
+  </div>
+</article>

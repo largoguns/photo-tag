@@ -1,0 +1,26 @@
+{% load i18n catalog_tags %}{# How the anecdote will look in the game, names hidden; then edit or publish. #}
+<form class="sheet-form stack anecdote-form" method="post" action="{% url 'anecdote_save' %}"
+      hx-post="{% url 'anecdote_save' %}" hx-target="#anecdote-sheet-body" hx-swap="innerHTML">
+  {% csrf_token %}
+  {% if anecdote %}<input type="hidden" name="pk" value="{{ anecdote.pk }}">{% endif %}
+  <input type="hidden" name="next" value="{{ next }}">
+  {% for person in protagonists %}<input type="hidden" name="persons" value="{{ person.pk }}">{% endfor %}
+  <input type="hidden" name="text" value="{{ text }}">
+  <input type="hidden" name="era_year" value="{{ era_year }}">
+  <input type="hidden" name="era_precision" value="{{ era_precision }}">
+  <input type="hidden" name="teller" value="{% if told_by %}person{% else %}me{% endif %}">
+  {% if told_by %}<input type="hidden" name="told_by_id" value="{{ told_by.pk }}">{% endif %}
+  {% if photo %}<input type="hidden" name="photo" value="{{ photo.pk }}">{% endif %}
+
+  <p class="muted">{% translate "Así se verá en el juego. Comprueba que no se escapa ninguna pista demasiado obvia." %}</p>
+  <figure class="quiz-anecdote">
+    {% if era_label %}<p class="quiz-anecdote-era">{{ era_label }}</p>{% endif %}
+    <blockquote class="quiz-anecdote-text">{{ preview|linebreaksbr }}</blockquote>
+  </figure>
+  <p class="muted">{% blocktranslate count counter=protagonists|length %}Pregunta: ¿De quién es esta anécdota?{% plural %}Pregunta: ¿Quiénes son? Elige {{ counter }}{% endblocktranslate %}</p>
+
+  <div class="actions anecdote-actions">
+    <button type="submit" class="button text" name="action" value="edit">{% icon "edit" %}{% translate "Editar" %}</button>
+    <button type="submit" class="button primary" name="confirm" value="1">{% icon "check" %}{% if anecdote %}{% translate "Guardar" %}{% else %}{% translate "Publicar" %}{% endif %}</button>
+  </div>
+</form>

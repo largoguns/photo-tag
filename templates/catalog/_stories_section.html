@@ -13,4 +13,6 @@
   {% empty %}
   <p class="muted">{% translate "¿Qué pasó ese día? Cuéntalo con tu voz o escríbelo, y la familia podrá escucharlo." %}</p>
   {% endfor %}
+  {# Anecdotes go with persons, not photos; this one starts with the photo and who is in it. #}
+  <a class="button text anecdote-from-photo" href="{% url 'anecdote_list' %}?new=1&amp;photo={{ photo.pk }}">{% icon "edit_note" %}{% translate "Contar una anécdota de esta foto" %}</a>
 </section>

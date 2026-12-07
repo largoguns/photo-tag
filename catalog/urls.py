@@ -2,6 +2,7 @@ from django.urls import path
 
 from catalog import (
     admin_views,
+    anecdote_views,
     colorize_admin_views,
     colorize_views,
     event_views,
@@ -180,4 +181,16 @@ urlpatterns = [
     path("admin/honorifics/", admin_views.honorifics, name="admin_honorifics"),
     path("admin/life-dates/", admin_views.incoherent_dates, name="admin_incoherent_dates"),
     path("admin/unlinked-events/", admin_views.unlinked_events, name="admin_unlinked_events"),
+    # Anecdotes (docs/spec/anecdotes.md).
+    path("anecdotes/", anecdote_views.anecdote_list, name="anecdote_list"),
+    path("anecdotes/form/", anecdote_views.anecdote_form, name="anecdote_form"),
+    path("anecdotes/save/", anecdote_views.anecdote_save, name="anecdote_save"),
+    path("anecdotes/photos/", anecdote_views.anecdote_photos, name="anecdote_photos"),
+    path("anecdotes/<int:pk>/reveal/", anecdote_views.anecdote_reveal, name="anecdote_reveal"),
+    path("anecdotes/<int:pk>/guess/", anecdote_views.anecdote_guess, name="anecdote_guess"),
+    path("anecdotes/<int:pk>/delete/", anecdote_views.anecdote_delete, name="anecdote_delete"),
+    path("anecdotes/<int:pk>/report/", anecdote_views.anecdote_report, name="anecdote_report"),
+    path("anecdotes/<int:pk>/keep/", anecdote_views.anecdote_keep, name="anecdote_keep"),
+    path("anecdotes/<int:pk>/hide/", anecdote_views.anecdote_hide, name="anecdote_hide"),
+    path("admin/anecdotes/", anecdote_views.admin_anecdotes, name="admin_anecdotes"),
 ]

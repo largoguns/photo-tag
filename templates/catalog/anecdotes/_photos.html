@@ -1,0 +1,25 @@
+{% load i18n catalog_tags %}{# Photos of the chosen protagonists, to pick the related one (or none). #}
+{% if not has_persons %}
+<p class="muted">{% translate "Elige primero a los protagonistas para ver sus fotos." %}</p>
+{% else %}
+{% if event_types %}
+<label class="anecdote-photo-filter">
+  <span class="visually-hidden">{% translate "Evento" %}</span>
+  <select name="event_type" hx-get="{% url 'anecdote_photos' %}" hx-include="closest form" hx-target="closest .anecdote-photos" hx-swap="innerHTML" hx-trigger="change">
+    <option value="">{% translate "Todos los eventos" %}</option>
+    {% for type in event_types %}<option value="{{ type.pk }}"{% if type.pk|stringformat:"s" == event_type %} selected{% endif %}>{{ type.localized_name }}</option>{% endfor %}
+  </select>
+</label>
+{% endif %}
+<ul class="anecdote-photo-grid" role="radiogroup" aria-label="{% translate 'Foto relacionada' %}">
+  <li><label class="anecdote-photo none"><input type="radio" name="photo" value=""{% if not chosen %} checked{% endif %}><span>{% translate "Ninguna" %}</span></label></li>
+  {% for photo in photos %}
+  <li><label class="anecdote-photo">
+    <input type="radio" name="photo" value="{{ photo.pk }}"{% if photo.pk == chosen %} checked{% endif %}>
+    <img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}">
+  </label></li>
+  {% empty %}
+  <li class="muted">{% translate "No hay fotos de los protagonistas." %}</li>
+  {% endfor %}
+</ul>
+{% endif %}

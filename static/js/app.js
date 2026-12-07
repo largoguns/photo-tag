@@ -1135,7 +1135,10 @@
   function addPersonChip(input, option) {
     const list = input.closest("fieldset").querySelector("[data-person-chips]");
     const id = option.dataset.personId;
-    if (list && id && !list.querySelector(`input[name="persons"][value="${id}"]`)) {
+    // data-person-max (anecdotes: 4 protagonists at most).
+    const max = Number(input.dataset.personMax || 0);
+    const full = max && list && list.querySelectorAll("li").length >= max;
+    if (list && id && !full && !list.querySelector(`input[name="persons"][value="${id}"]`)) {
       const item = document.createElement("li");
       const chip = document.createElement("button");
       chip.type = "button";
@@ -1144,10 +1147,12 @@
       const hidden = document.createElement("input");
       hidden.type = "hidden"; hidden.name = "persons"; hidden.value = id;
       chip.append(hidden, document.createTextNode(option.dataset.value));
-      const close = document.querySelector("#story-chip-close");
+      const close = (input.closest("dialog") || document).querySelector("template[data-chip-close]")
+        || document.querySelector("#story-chip-close");
       if (close) chip.insertAdjacentHTML("beforeend", close.innerHTML);
       item.appendChild(chip);
       list.appendChild(item);
+      if (input.form) input.form.dispatchEvent(new CustomEvent("persons-changed", { bubbles: true }));
     }
     input.value = "";
     closeCombobox(input);
@@ -1155,7 +1160,10 @@
   }
   document.addEventListener("click", (event) => {
     const chip = event.target.closest("[data-chip-remove]");
-    if (chip) chip.closest("li").remove();
+    if (!chip) return;
+    const form = chip.closest("form");
+    chip.closest("li").remove();
+    if (form) form.dispatchEvent(new CustomEvent("persons-changed", { bubbles: true }));
   });
 
   function chooseOption(input, option) {
@@ -2046,6 +2054,44 @@
       }
     });
   }
+
+  // --- Anecdotes (docs/spec/anecdotes.md) and other sheet forms ---------------------
+  // «¿Quién la cuenta?»: «Otra persona» shows the name field.
+  document.addEventListener("change", (event) => {
+    if (!event.target.matches || !event.target.matches("[data-teller]")) return;
+    const form = event.target.form;
+    const field = form && form.querySelector("[data-teller-field]");
+    if (!field) return;
+    const other = event.target.value === "person" && event.target.checked;
+    field.hidden = !other;
+    if (other) field.querySelector("input").focus();
+  });
+  // A «Cancelar» inside a form that is not method="dialog".
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest && event.target.closest("[data-close-dialog]");
+    if (button && button.closest("dialog")) button.closest("dialog").close();
+  });
+  // Characters typed in a textarea with data-counter («123 / 1500»).
+  document.addEventListener("input", (event) => {
+    if (!event.target.matches || !event.target.matches("textarea[data-counter]")) return;
+    const counter = document.querySelector(`[data-counter-for="${event.target.id}"]`);
+    if (counter) counter.textContent = `${event.target.value.length} / ${event.target.maxLength}`;
+  });
+  // Quiz «¿Quiénes son? Elige N»: «Comprobar» only with exactly N chosen.
+  function syncQuizChoose(form) {
+    const need = Number(form.dataset.quizChoose);
+    const chosen = form.querySelectorAll('input[name="pick"]:checked').length;
+    const submit = form.querySelector("[data-quiz-choose-submit]");
+    if (submit) submit.disabled = chosen !== need;
+  }
+  document.addEventListener("change", (event) => {
+    const form = event.target.closest && event.target.closest("form[data-quiz-choose]");
+    if (form) syncQuizChoose(form);
+  });
+  document.querySelectorAll("form[data-quiz-choose]").forEach(syncQuizChoose);
+  document.body.addEventListener("htmx:afterSwap", (event) => {
+    event.target.querySelectorAll("form[data-quiz-choose]").forEach(syncQuizChoose);
+  });
 
   // --- What's new (docs/spec/whats-new.md) -------------------------------------------
   // Shown once on a full page; closing it in any way (Entendido, ✕, Esc, the backdrop or

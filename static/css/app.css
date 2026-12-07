@@ -2137,3 +2137,58 @@ body.now-page .banner { display: none !important; }
 @media (min-width: 840px) {
   .news-month .news-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
+
+/* Anecdotes (docs/spec/anecdotes.md): cards, the writing sheet and the quiz question. */
+.anecdote-list { gap: .75rem; }
+.anecdote-card {
+  display: flex; flex-direction: column; gap: .6rem; padding: 1rem; border-radius: 16px;
+  background: var(--md-surface-container); min-width: 0; scroll-margin-top: 5rem;
+}
+.anecdote-head { display: flex; align-items: center; gap: .75rem; }
+.anecdote-icon {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  background: var(--md-secondary-container); color: var(--md-on-secondary-container);
+}
+.anecdote-who { display: flex; flex-direction: column; min-width: 0; }
+.anecdote-who strong, .anecdote-text { overflow-wrap: anywhere; }
+.anecdote-text { margin: 0; line-height: 1.5; }
+.anecdote-card .chips, .anecdote-protagonists .chips { list-style: none; padding: 0; margin: 0; }
+.anecdote-photo-link img { width: 100%; max-width: 20rem; height: auto; border-radius: 12px; display: block; }
+.anecdote-card-actions { display: flex; flex-wrap: wrap; gap: .25rem .5rem; align-items: center; }
+.anecdote-card-actions form { margin: 0; }
+.anecdote-report { width: 100%; }
+.anecdote-report > summary { list-style: none; display: inline-flex; width: auto; }
+.anecdote-report > summary::-webkit-details-marker { display: none; }
+.anecdote-report form { padding: .5rem 0 0; }
+.anecdote-filter .chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.anecdote-sheet { max-height: 94dvh; }
+.anecdote-sheet[open] { display: flex; flex-direction: column; overflow: hidden; }
+.anecdote-sheet .sheet-body { flex: 1 1 auto; min-height: 0; max-height: none; padding: .25rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom)); }
+@media (min-width: 600px) { .anecdote-sheet { width: min(36rem, calc(100% - 2rem)); max-height: 90dvh; } }
+.anecdote-form textarea { width: 100%; resize: vertical; }
+.anecdote-count { margin: .25rem 0 0; text-align: end; font-variant-numeric: tabular-nums; }
+.anecdote-more > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.anecdote-era { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.anecdote-era input { width: 7rem; }
+.anecdote-actions { display: flex; justify-content: flex-end; gap: .5rem; flex-wrap: wrap; }
+@media (max-width: 599px) { .anecdote-actions .button { flex: 1 1 8rem; } }
+.anecdote-photo-filter select { width: 100%; margin-bottom: .5rem; }
+.anecdote-photo-grid {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); max-height: 18rem; overflow-y: auto;
+}
+.anecdote-photo { position: relative; display: block; aspect-ratio: 1; border-radius: 12px; overflow: hidden; cursor: pointer; background: var(--md-surface-container-high); }
+.anecdote-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.anecdote-photo input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.anecdote-photo:has(input:checked) { outline: 3px solid var(--md-primary); outline-offset: -3px; }
+.anecdote-photo:has(input:focus-visible) { outline: 3px solid var(--md-primary); }
+.anecdote-photo.none { display: grid; place-items: center; text-align: center; font-size: .85rem; padding: .25rem; }
+.anecdote-from-photo { align-self: flex-start; }
+.quiz-anecdote { margin: 0; padding: 1rem 1.25rem; border-radius: 16px; background: var(--md-surface-container-high); display: flex; flex-direction: column; gap: .5rem; }
+.quiz-anecdote-era { margin: 0; font-size: .85rem; font-weight: 500; color: var(--md-on-surface-variant); }
+.quiz-anecdote-text { margin: 0; font-size: 1.05rem; line-height: 1.55; overflow-wrap: anywhere; }
+.quiz-anecdote .chips { list-style: none; padding: 0; margin: 0; }
+.quiz-anecdote-photo img { width: 100%; max-width: 16rem; height: auto; border-radius: 12px; display: block; }
+.quiz-pick { cursor: pointer; position: relative; }
+.quiz-pick input { width: 22px; height: 22px; accent-color: var(--md-primary); flex: none; margin: 0; }
+.quiz-pick:has(input:checked) { background: var(--md-secondary-container); border-color: var(--md-primary); }
