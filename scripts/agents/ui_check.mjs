@@ -34,7 +34,7 @@ async function findIssues(page) {
     if (document.documentElement.scrollWidth > vw + 1) found.push(`horizontal scroll (${document.documentElement.scrollWidth}px > ${vw}px)`);
     for (const el of document.querySelectorAll("body *")) {
       const style = getComputedStyle(el);
-      if (style.display === "none" || style.visibility === "hidden" || el.closest("dialog:not([open]), [hidden], .filter-bar, .event-type-strip, .visually-hidden, .skip-link, .tree-stage, .leaflet-container, [data-viewer-stage]")) continue;
+      if (style.display === "none" || style.visibility === "hidden" || el.closest("dialog:not([open]), [hidden], .filter-bar, .event-type-strip, .visually-hidden, .skip-link, .tree-stage, [data-tree], .leaflet-container, [data-viewer-stage]")) continue;
       // Visually hidden on purpose (an accessible label clipped to nothing).
       if (style.clip === "rect(0px, 0px, 0px, 0px)") continue;
       const r = el.getBoundingClientRect();
@@ -1256,6 +1256,136 @@ async function thenNowFlows(page, variant, problems) {
 // Restored versions (docs/spec/restore.md): the suggestion and «Restaurar», the sheet with its
 // preview in the comparator (needs a worker taking the restore jobs: see the README of the
 // demo), «Ajustar», the three versions with their fade, the gallery filter and the admin.
+// Google's AI (docs/spec/ai-editing-gemini.md): the third mode of «Restaurar», the style of
+// «Colorear» with its price, a colour version made with it and Administration → «IA de
+// pago». The demo describes the engine as the worker would (seed_paid_ai); run it without a
+// worker started after seeding, or the worker (without a key) hides it again.
+async function paidAiFlows(page, variant, problems) {
+  const found = await page.evaluate(async () => {
+    const first = async (query) => (await (await fetch(`/gallery/?${query}`)).text()).match(/href="(\/photos\/\d+\/)[?"]/)?.[1];
+    // A black and white photo that can still be colorized (its box shows «Generar…»).
+    let mono = null;
+    for (let id = 1; id <= 80 && !mono; id += 1) {
+      const url = `/photos/${id}/`;
+      const response = await fetch(`${url}?edit=1`);
+      if (!response.ok) continue;
+      const photo = await response.text();
+      if (photo.includes('class="button tonal colorize-start" data-open-sheet="colorize-sheet"')) { mono = url; break; }
+    }
+    return { mono: mono || (await first("color=grayscale")), made: await first("color=colorized_gemini") };
+  });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (name, issue) => problems.push({ variant: variant.name, width, url: `paid-ai-${name}`, issues: [issue] });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-paid-ai-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `paid-ai-${name}`, issues });
+    };
+    const tap = async (selector, name) => {
+      const box = await page.locator(selector).first().boundingBox();
+      if (!box) fail(name, `missing ${selector}`);
+      else if (box.height < 44) fail(name, `touch target ${Math.round(box.width)}x${Math.round(box.height)}`);
+    };
+    await page.goto(`${base}/admin/ai/`, { waitUntil: "networkidle" });
+    if (!(await page.locator(".ai-admin").count())) fail("admin", "no «IA de pago» page");
+    await check("admin");
+    if (!found.mono) fail("data", "no black and white photo in the demo data");
+    else {
+      await page.goto(`${base}${found.mono}?edit=1`, { waitUntil: "networkidle" });
+      const restore = page.locator('#restore-box .colorize-start, .restored-panel [data-open-sheet="restore-sheet"]').first();
+      if (await restore.count()) {
+        await restore.click();
+        await page.click('#restore-sheet label:has([data-restore-mode][value="gemini"])');
+        await page.waitForTimeout(300);
+        await tap('#restore-sheet [data-restore-panel="gemini"] .ai-edit-actions button', "restore-buttons");
+        await check("restore-sheet");
+        const also = page.locator('#restore-sheet [data-ai-also]');
+        if (await also.count()) {
+          await page.click('#restore-sheet label:has([data-ai-also])');
+          await page.waitForTimeout(200);
+          if (!(await page.locator('#restore-sheet [data-ai-colour]').isVisible())) fail("restore-sheet", "no colour hint with «Restaurar y colorear»");
+          await check("restore-colorize");
+        }
+        await page.keyboard.press("Escape");
+      } else fail("restore-sheet", "no «Restaurar»");
+      const colour = page.locator('#colorize-box .colorize-start').first();
+      if (!(await colour.count())) fail("colorize-sheet", "no photo to colorize");
+      else {
+        await colour.click();
+        await page.click('#colorize-sheet label:has([name="engine"][value="gemini"])');
+        await page.waitForTimeout(300);
+        if (!(await page.locator('#colorize-sheet [data-style-panel="paid"]').isVisible())) fail("colorize-sheet", "the paid panel does not show");
+        await tap('#colorize-sheet [data-style-panel="paid"] .ai-edit-actions button', "colorize-buttons");
+        await check("colorize-sheet");
+        await page.keyboard.press("Escape");
+      }
+    }
+    if (!found.made) fail("data", "no colour version made with Google's AI");
+    else {
+      await page.goto(`${base}${found.made}?edit=1&v=color&engine=gemini`, { waitUntil: "networkidle" });
+      if (!(await page.locator(".ai-edit-notice").count())) fail("color-panel", "no «Hecha con IA de Google» notice");
+      await check("color-panel");
+    }
+  }
+}
+
+// Websites for the family (docs/spec/family-sites.md): Administration (list, review tabs,
+// form) and, with UI_SITE (the generated folder served on its own, e.g. `python -m
+// http.server` in DATA_DIR/export/webs), the static site: home, person, viewer with versions
+// and faces, tree.
+async function familySiteFlows(page, variant, problems) {
+  const site = process.env.UI_SITE || "";
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (name, issue) => problems.push({ variant: variant.name, width, url: `family-${name}`, issues: [issue] });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-family-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `family-${name}`, issues });
+    };
+    await page.goto(`${base}/admin/family-sites/`, { waitUntil: "networkidle" });
+    await check("list");
+    const card = page.locator(".family-sites a.card").first();
+    if (!(await card.count())) fail("data", "no website in the demo data");
+    else {
+      const url = await card.getAttribute("href");
+      for (const tab of ["resumen", "circulo", "fuera", "fotos", "nombres", "excluidas"]) {
+        await page.goto(`${base}${url}?tab=${tab}`, { waitUntil: "networkidle" });
+        await check(`review-${tab}`);
+      }
+      await page.goto(`${base}${url}edit/`, { waitUntil: "networkidle" });
+      await check("form");
+    }
+    if (!site) continue;
+    await page.goto(`${site}/index.html`, { waitUntil: "networkidle" });
+    await check("site-home");
+    await page.goto(`${site}/personas/index.html`, { waitUntil: "networkidle" });
+    await check("site-people");
+    const person = page.locator(".people a.person").first();
+    if (await person.count()) {
+      await person.click();
+      await page.waitForLoadState("networkidle");
+      await check("site-person");
+      const photo = page.locator(".grid a").first();
+      if (await photo.count()) {
+        await photo.click();
+        await page.waitForLoadState("networkidle");
+        await check("site-photo");
+        const faces = page.locator("[data-faces]");
+        if (await faces.count()) {
+          await faces.click();
+          if (!(await page.locator(".boxes").isVisible())) fail("site-photo", "«Mostrar caras» shows nothing");
+          await check("site-faces");
+        }
+      }
+    }
+    await page.goto(`${site}/arbol.html`, { waitUntil: "networkidle" });
+    if (!(await page.locator(".tree svg .node").count())) fail("site-tree", "no one in the tree");
+    await check("site-tree");
+  }
+}
+
 async function restoreFlows(page, variant, problems) {
   const found = await page.evaluate(async () => {
     const first = async (query) => (await (await fetch(`/gallery/?${query}`)).text()).match(/href="(\/photos\/\d+\/)[?"]/)?.[1];
@@ -1377,7 +1507,7 @@ for (const variant of variants) {
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
-    thenNow: thenNowFlows, restore: restoreFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
+    thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
   };
   if (onlyFlows.length) {
     for (const name of onlyFlows) await flows[name](page, variant, problems);

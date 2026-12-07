@@ -276,6 +276,8 @@ def main():
     seed_life_dates(demo, maria)
     seed_then_now(demo)
     seed_restored(demo)
+    seed_paid_ai(demo)
+    seed_family_site(demo)
     seed_anecdotes(maria)
     seed_home()
     print(
@@ -390,6 +392,101 @@ def seed_restored_ai(demo, restored):
             schedule=ColorizeJob.Schedule.NIGHT,
             marked_at=timezone.now(),
         )
+
+
+def seed_paid_ai(demo):
+    """Google's AI (docs/spec/ai-editing-gemini.md) as the worker would describe it with a
+    key (the demo has none and never calls Google): its models and prices, some of this
+    month's budget spent, a colour version made with it and a photo waiting for tonight.
+    A worker started after seeding writes «not configured» over it (it has no key)."""
+    from django.utils import timezone
+
+    from catalog.models import AiProviderStatus, AiUsage, ColorizeJob, PhotoVariant
+    from catalog.services.colorize_jobs import MONOCHROME
+
+    sizes = {
+        "restore": (0.1017, 0.0508),
+        "colorize": (0.0677, 0.0338),
+        "restore_colorize": (0.1017, 0.0508),
+    }
+    prices = {
+        "normal": {op: {"now": now, "batch": batch} for op, (now, batch) in sizes.items()},
+        "max": {op: {"now": 0.1368, "batch": 0.0684} for op in sizes},
+    }
+    AiProviderStatus.objects.update_or_create(
+        provider="gemini",
+        defaults={
+            "configured": True,
+            "models_info": {"normal": "gemini-3.1-flash-image", "max": "gemini-3-pro-image"},
+            "prices": prices,
+            "budget": 5.0,
+            "checked_at": timezone.now(),
+            "check_ok": True,
+            "updated_at": timezone.now(),
+        },
+    )
+    AiUsage.objects.create(
+        provider="gemini",
+        model="gemini-3.1-flash-image",
+        operation="restore",
+        size="2K",
+        batched=True,
+        estimated=0.0508,
+        real=0.0507,
+        status="charged",
+    )
+    colour = PhotoVariant.objects.filter(kind="colorized").exclude(engine="gemini").first()
+    if colour is not None:
+        PhotoVariant.objects.create(
+            photo=colour.photo,
+            kind="colorized",
+            engine="gemini",
+            image_key=colour.image_key,
+            size=colour.size,
+            created_by=demo,
+            options={
+                "mode": "gemini",
+                "operation": "colorize",
+                "quality": "normal",
+                "model": "gemini-3.1-flash-image",
+                "hint": "el vestido era azul",
+                "cost": 0.0338,
+                "batch": True,
+                "full_detail": False,
+            },
+        )
+    used = set(PhotoVariant.objects.values_list("photo_id", flat=True)) | set(
+        ColorizeJob.objects.values_list("photo_id", flat=True)
+    )
+    waiting = (
+        Photo.objects.exclude(pk__in=used).filter(color_mode__in=MONOCHROME).order_by("pk").first()
+    )
+    if waiting is not None:
+        ColorizeJob.objects.create(
+            photo=waiting,
+            operation=ColorizeJob.Operation.COLORIZE,
+            engine="gemini",
+            options={"operation": "colorize", "quality": "normal", "hint": ""},
+            requested_by=demo,
+            schedule=ColorizeJob.Schedule.NIGHT,
+            marked_at=timezone.now(),
+        )
+
+
+def seed_family_site(demo):
+    """A website for the family (docs/spec/family-sites.md) of Lola's branch: her
+    parents and grandmother, her brother Paco with Ana and their children, her daughter
+    (not her ex-partner nor anyone's friends), generated right away so the static site can
+    be checked too (served from DATA_DIR/export/webs/<slug>/)."""
+    from catalog.models import Person
+    from catalog.services import family_site_build, family_sites
+
+    seed = Person.objects.filter(display_name="Lola Martín").first()
+    if seed is None:
+        return
+    admin = User.objects.filter(username="demo").first()
+    site = family_sites.save(admin, {"name": "Familia de Lola", "seeds": [seed.pk]})
+    family_site_build.generate(site)
 
 
 def seed_then_now(demo):
