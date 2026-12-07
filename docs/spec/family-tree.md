@@ -85,6 +85,10 @@ Todos los tipos se pueden proponer de forma explícita aunque falte el eslabón 
 - Límites: 5 generaciones en cada sentido y profundidad 2 en la red. Objetivo: menos de 300 ms en el servidor con 1 000 personas.
 - `scripts/agents/seed_demo.py` genera una familia de demo de 3–4 generaciones con parejas, una expareja y relaciones sociales.
 
+## En las webs para la familia
+
+El mismo diseño (`tree_layout.py`) dibuja el árbol de las [webs para la familia](family-sites.md), pero **limitado al círculo** de sus personas semilla: el grafo solo tiene las relaciones familiares entre dos personas del círculo (las exparejas, solo si la web las incluye), centrado en la primera semilla, como SVG estático con su propio movimiento y zoom y la alternativa «Ver como lista». Nunca aparece nadie de fuera ni ninguna propuesta.
+
 ## Personas vetadas
 
 Quien ha vetado a una persona ([vetar personas](vetoes.md)) no la ve en el árbol ni en las relaciones de las fichas: se dibuja sin ella ni sus relaciones, y no se deduce nada a través de ella (los hijos en común cuelgan solo del otro progenitor). Las validaciones al añadir relaciones sí la tienen en cuenta.

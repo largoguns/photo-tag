@@ -16,6 +16,8 @@ Se añade un modo **«Con IA»** que combina modelos especializados, todos abier
 
 Nada sale de casa ni cuesta dinero: todo corre en el `worker`, y por eso es **lento** (minutos por foto). Por eso se hace **de noche por defecto**: un administrador marca las fotos con defectos y se restauran solas; si corre prisa, puede pedir una en ese momento.
 
+> El selector de modo se llama ahora «Clásica · rápida» / «IA en el NAS · de noche» / «IA de Google · de pago»: el tercero, de pago y opcional, está en [restaurar y colorear con IA de Google](ai-editing-gemini.md), que reutiliza esta cola nocturna y el aviso de la mañana.
+
 ## Principios
 
 - **El original nunca se toca**, y la catalogación, las votaciones, la detección de caras, los embeddings (SFace) y los recortes de cara del juego se hacen **siempre sobre el original**, nunca sobre una versión restaurada con IA. Una cara reconstruida puede parecerse a otra persona, y no debe contaminar las sugerencias.
@@ -142,7 +144,7 @@ La restauración con IA es **una tarea nocturna por defecto**. Solo los **admini
 
 ### Hoja «Restaurar»
 
-- Arriba, selector de modo: **«Clásica · rápida»** / **«Con IA · de noche»**. El modo IA solo aparece a los administradores y si algún paso se ofrece.
+- Arriba, selector de modo: **«Clásica · rápida»** / **«IA en el NAS · de noche»**. El modo IA solo aparece a los administradores y si algún paso se ofrece.
 - En «Con IA», el preajuste «Automático» activa todos los pasos ofrecidos. La sección «Ajustar» añade:
   - «Reparar arañazos y roturas» (sí/no),
   - «Color y contraste» (como en la clásica),

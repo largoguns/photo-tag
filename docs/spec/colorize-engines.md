@@ -89,6 +89,7 @@ Estos retoques también se aplican a las versiones generadas con los motores act
 - Hilos de OpenCV limitados con `COLORIZE_THREADS` (por defecto 3), para dejar un hilo libre al resto del NAS.
 - Los modelos ligeros siguen en caché en memoria. Los pesados se cargan al empezar la tarea y **se liberan al terminar**, para no ocupar gigas de RAM entre una tarea y otra.
 - Tiempo máximo por tarea: el de cada motor (`COLORIZE_MAX_SECONDS` más un margen del 50 %), en lugar del general de 180 s, para los pesados.
+- El estilo de pago **«IA de Google»** ([ai-editing-gemini.md](ai-editing-gemini.md)) no se mide ni es pesado: lo hace Google, y sus tareas tienen su propio turno, con su cola nocturna y su presupuesto. Aparece en las tarjetas de estilos con su precio, solo para administradores y si el motor está configurado.
 - La medición y estas reglas de tareas pesadas se comparten con [restaurar con IA](restore-ai.md): sus pasos se miden igual (`restore_benchmark`) y sus tareas son pesadas (no coinciden con un vídeo ni con otra tarea pesada).
 - **Límite de memoria del `worker`** en `docker-compose.yml` (`mem_limit`, por defecto 4 GB, `WORKER_MEM_LIMIT`), para que, si algo se dispara, Docker detenga el `worker` y no el NAS entero. Documentarlo en la guía de despliegue.
 

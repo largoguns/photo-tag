@@ -8,7 +8,7 @@ Las fotos escaneadas arrastran defectos de la copia en papel y del propio escane
 
 Se quiere generar una **versión restaurada** de la foto con **algoritmos clásicos** de procesado de imagen (OpenCV y NumPy), sin modelos de IA: no se inventa nada, solo se limpia y se corrige.
 
-Este es el modo **«Clásica»**. El modo **«Con IA»** (rellenar roturas, quitar grano y reconstruir caras con modelos locales, de noche) está en [restaurar con IA](restore-ai.md).
+Este es el modo **«Clásica»**. El modo **«IA en el NAS»** (rellenar roturas, quitar grano y reconstruir caras con modelos locales, de noche) está en [restaurar con IA](restore-ai.md), y el modo de pago **«IA de Google»**, en [restaurar y colorear con IA de Google](ai-editing-gemini.md). Sigue habiendo una sola versión restaurada por foto, sea del modo que sea.
 
 ## Principios
 

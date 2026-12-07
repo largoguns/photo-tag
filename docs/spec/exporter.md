@@ -9,5 +9,6 @@
     - `dc:subject` y `digiKam:TagsList` con **cada evento** de la foto (por ejemplo, `Eventos/Boda`) y su descripción libre; `dc:Description` une las descripciones con « · » ([varios eventos por foto](multiple-events.md)). Añadir, cambiar o quitar un evento cuenta como cambio de catalogación.
     - La ubicación aceptada en `Iptc4xmpCore:Location` y como etiqueta `Ubicaciones/<nombre>` en `dc:subject` y `digiKam:TagsList`. Aceptar otra ubicación, renombrarla o fusionarla cuenta como cambio de catalogación.
     - `exif:DateTimeOriginal` cuando la fecha aceptada tenga precisión suficiente. Si es solo un año, usar el 1 de enero de ese año y añadir la etiqueta `Fecha/aproximada`.
+- Las [webs para la familia](family-sites.md) se escriben aparte, en **`/data/export/webs/`** (una carpeta y un ZIP por web), y **Immich no debe importarlas**: si su biblioteca externa apunta a `/data/export`, hay que añadir `**/webs/**` a sus patrones de exclusión (guía de despliegue, apartado 7).
 - Immich debe tener `/data/export` montado como **biblioteca externa** y activada la importación de caras desde metadatos (Administración → Ajustes de metadatos). Debe documentarse en el README.
 - Limitación conocida de Immich: las fotos con caras en metadatos no pasan por su detección facial automática. Es el comportamiento deseado.

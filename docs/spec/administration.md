@@ -18,6 +18,14 @@ El administrador ve los escaneos con `needs_review` junto a sus recortes y puede
 
 **Administración → Coloreado y restauración** (solo administradores): fotos por modo de color, versiones en color y restauradas, espacio que ocupan, tareas en cola y en marcha, y los lotes de coloreado y de restauración con su progreso. Desde aquí se restauran en lote todas las fotos «Para restaurar». Ver [coloreado](colorize.md) y [restaurar fotos](restore.md). Queda en la auditoría: `colorize.batch`, `restore.batch`, `restore.request`, `restore.cancel`.
 
+## Webs para la familia
+
+**Administración → Webs para la familia** (solo administradores): una web estática por rama de la familia, con las fotos y el árbol del círculo de sus personas semilla. Antes de cada generación se revisa qué sale (resumen, círculo, fotos con gente de fuera, todas las fotos, nombres y excluidas) y se quita lo que no se quiera; el `worker` la genera y se descarga como ZIP. Ver [webs para la familia](family-sites.md). Queda en la auditoría: `family_site.create`, `family_site.update`, `family_site.delete`, `family_site.build` (con el número de fotos y personas) y `family_site.download`.
+
+## IA de pago
+
+**Administración → IA de pago** (solo administradores, y solo si el motor está configurado): estado de la IA de Google, presupuesto del mes, cola y lotes, últimas peticiones, «Reanudar» y las pruebas de `ai_edit_trial`. Ver [restaurar y colorear con IA de Google](ai-editing-gemini.md). Queda en la auditoría: `ai_edit.now`, `ai_edit.resume`, `ai_edit.trial_saved`.
+
 ## Auditoría
 
 Toda creación de propuesta (también de relación, [árbol genealógico](family-tree.md)), voto, decisión de administrador, fusión de personas y acción de gestión de usuarios queda registrada con usuario y fecha (tabla `AuditLog`).

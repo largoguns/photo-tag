@@ -6,7 +6,7 @@
 |---|---|---|
 | `/data/scans` | Escaneos (`inbox`, `processed`, `deleted`) e `incoming` (lo que la web recibe para el worker: audios de las [historias contadas](voice-stories.md) y fotos de [antes y ahora](then-and-now.md)) | worker (rw); web solo `inbox` e `incoming` (rw) |
 | `/data/photos` | Recortes, miniaturas y vistas previas de los escaneos (`previews`) | web (ro), worker (rw) |
-| `/data/export` | Salida para Immich | worker (rw); Immich lo monta como biblioteca externa (ro) |
+| `/data/export` | Salida para Immich y, en `webs/`, las [webs para la familia](family-sites.md) | worker (rw); web (ro, para descargar el ZIP de las webs); Immich lo monta como biblioteca externa (ro), excluyendo `webs/` |
 | `/data/backups` | Copias de la BD | worker (rw) |
 | `/data/music` | Música de PhotoTag compartida con Navidrome ([música etiquetada](music-tags.md)): `Jamendo/` (importada) y `Etiquetas/<etiqueta>/` | worker (rw); Navidrome la escanea |
 | `/data/models` | Modelos grandes (`deoldify`, `ddcolor_large` y los de [restaurar con IA](restore-ai.md)), descargados por el servicio `models` en cada despliegue | models (rw); worker y web (ro: la web solo comprueba qué modelos hay para ofrecer motores y pasos) |
@@ -57,6 +57,12 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `RESTORE_AI_ENABLED` / `RESTORE_AI_FACE_ENGINE` | web, worker | `true` / `codeformer` ([restaurar con IA](restore-ai.md)) |
 | `RESTORE_AI_FACE_MIN_PX` / `RESTORE_AI_FACE_MAX` / `RESTORE_AI_MAX_SECONDS` | web, worker | `24` / `20` / `1200` |
 | `RESTORE_AI_HOURS` / `RESTORE_AI_NIGHTLY_MAX` | web, worker | `1-7` / `60` (franja y máximo por noche de la cola nocturna) |
+| `GEMINI_API_KEY` | worker | (vacía) — clave de la [IA de Google](ai-editing-gemini.md), **secreta**; vacía, el motor no existe |
+| `GEMINI_MODEL` / `GEMINI_MODEL_PRO` | worker | `gemini-3.1-flash-image` / `gemini-3-pro-image` (vacía: sin calidad «Máxima») |
+| `GEMINI_MONTHLY_BUDGET_USD` | worker | `5` (presupuesto mensual de la aplicación) |
+| `GEMINI_RESTORE_SIZE` / `GEMINI_COLORIZE_SIZE` | worker | `2K` / `1K` |
+| `GEMINI_BATCH_HOUR` / `GEMINI_BATCH_POLL_MINUTES` / `GEMINI_BATCH_TIMEOUT_HOURS` | worker | `1` / `15` / `36` (lote nocturno) |
+| `GEMINI_ALIGN_MIN` / `GEMINI_PRICES` | worker | `0.6` / (vacía: JSON para sustituir los precios) |
 | `HOST_MODELS_DIR` / `REMOTE_MODELS_DIR` | models, worker, web | (obligatoria) / `/data/models` |
 | `WORKER_MEM_LIMIT` | worker (`mem_limit`) | `4g` (si algo se dispara, Docker detiene el `worker` y no el NAS) |
 | `TZ` | todos | `Europe/Madrid` |

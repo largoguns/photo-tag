@@ -19,6 +19,9 @@ Principios:
 - Los colores generados son una suposición del modelo y la interfaz debe dejarlo claro.
 - Todo se ejecuta en local, en el `worker`. Ningún servicio en la nube. Los modelos se incluyen en la imagen Docker y no se descargan en tiempo de ejecución.
 
+
+> Además de los estilos locales, hay un estilo de pago y opcional, **«IA de Google»**, que solo toma el color de la respuesta del modelo (salvo que se pida su imagen entera): ver [restaurar y colorear con IA de Google](ai-editing-gemini.md).
+
 ## 2. Detección del modo de color
 
 ### 2.1 Clasificación

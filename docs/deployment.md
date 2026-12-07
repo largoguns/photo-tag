@@ -171,7 +171,7 @@ La clave solo se usa en el primer arranque: después, la identidad del NAS queda
    | `VAPID_*` | Déjalas vacías en el primer despliegue; se configuran en el paso 6.6. |
    | `HOST_*_DIR` | Las rutas del paso 1. |
 
-   Opcionales (tienen valor por defecto): `POLL_INTERVAL_SECONDS` (60), `MIN_PHOTO_AREA_RATIO` (0.03), `FACE_SCORE_THRESHOLD` (0.7), `FACE_MATCH_THRESHOLD` (0.363), `EMBEDDING_POLL_SECONDS` (60), `COLOR_GRAYSCALE_MAX_CHROMA` (6), `COLOR_MONO_MAX_HUE_SPREAD` (15), `COLOR_SEPIA_HUE_MIN` (30) y `COLOR_SEPIA_HUE_MAX` (95) para el modo de color, `COLORIZE_ENGINE` (`zhang2016`), `COLORIZE_JOB_TIMEOUT_SECONDS` (180), `COLORIZE_ENGINES`, `COLORIZE_MAX_SECONDS` (180), `COLORIZE_MAX_MEMORY_MB` (3000), `COLORIZE_THREADS` (3), `COLORIZE_DEOLDIFY_RENDER_FACTOR` (35), `COLORIZE_BLEND_WEIGHT` (0.5) y `WORKER_MEM_LIMIT` (`4g`) para el coloreado (sección 7f), `RESTORE_MAX_CHROMA_GAIN` (1.3), `RESTORE_DUST_MAX_AREA` (0.0002) y `RESTORE_EXPORT` (`false`) para la restauración, `SCENE_MATCH_THRESHOLD` (0.5), `SCENE_MATCH_STRONG` (0.75), `BATCH_MAX_PHOTOS` (200), `EXPORT_INTERVAL_HOURS` (0 = solo exportación manual), `VIDEO_JOB_TIMEOUT_SECONDS` (900), `VIDEO_MAX_DURATION_SECONDS` (300), `VIDEO_MIN_FACE_PX` (80), `VIDEO_MAX_YAW_RATIO` (0.35), `VIDEO_MAX_FRAMES` (60), `VIDEO_FACE_EYE_DISTANCE` (0.18; más alto, caras más cerca), `VIDEO_EVENT_MIN_PHOTOS` (8), `VIDEO_DUPLICATE_HAMMING` (6), `VIDEO_THEME_MIN_YEARS` (3), `VIDEO_THEME_MIN_PER_CHAPTER` (1), `VIDEO_THEME_MAX_PER_CHAPTER` (5) y `VIDEO_THEME_MAX_CHAPTERS` (30) para los vídeos de recuerdos. Si la base de datos tiene fotos de antes de la detección de duplicados, `python manage.py find_duplicates` en el `worker` calcula sus hashes (y marca las copias para revisión). Del mismo modo, `python manage.py classify_color` en el `worker` clasifica por modo de color (color, sepia, monocromo tintado o blanco y negro) las fotos de antes de esa funcionalidad, y `python manage.py restore_report informe.csv --save` analiza para la restauración (dominante, croma y motas) las fotos de antes de ella y marca las «Para restaurar».
+   Opcionales (tienen valor por defecto): `POLL_INTERVAL_SECONDS` (60), `MIN_PHOTO_AREA_RATIO` (0.03), `FACE_SCORE_THRESHOLD` (0.7), `FACE_MATCH_THRESHOLD` (0.363), `EMBEDDING_POLL_SECONDS` (60), `COLOR_GRAYSCALE_MAX_CHROMA` (6), `COLOR_MONO_MAX_HUE_SPREAD` (15), `COLOR_SEPIA_HUE_MIN` (30) y `COLOR_SEPIA_HUE_MAX` (95) para el modo de color, `COLORIZE_ENGINE` (`zhang2016`), `COLORIZE_JOB_TIMEOUT_SECONDS` (180), `COLORIZE_ENGINES`, `COLORIZE_MAX_SECONDS` (180), `COLORIZE_MAX_MEMORY_MB` (3000), `COLORIZE_THREADS` (3), `COLORIZE_DEOLDIFY_RENDER_FACTOR` (35), `COLORIZE_BLEND_WEIGHT` (0.5) y `WORKER_MEM_LIMIT` (`4g`) para el coloreado (sección 7f), `RESTORE_MAX_CHROMA_GAIN` (1.3), `RESTORE_DUST_MAX_AREA` (0.0002) y `RESTORE_EXPORT` (`false`) para la restauración, `SCENE_MATCH_THRESHOLD` (0.5), `SCENE_MATCH_STRONG` (0.75), `BATCH_MAX_PHOTOS` (200), `EXPORT_INTERVAL_HOURS` (0 = solo exportación manual), `VIDEO_JOB_TIMEOUT_SECONDS` (900), `VIDEO_MAX_DURATION_SECONDS` (300), `VIDEO_MIN_FACE_PX` (80), `VIDEO_MAX_YAW_RATIO` (0.35), `VIDEO_MAX_FRAMES` (60), `VIDEO_FACE_EYE_DISTANCE` (0.18; más alto, caras más cerca), `VIDEO_EVENT_MIN_PHOTOS` (8), `VIDEO_DUPLICATE_HAMMING` (6), `VIDEO_THEME_MIN_YEARS` (3), `VIDEO_THEME_MIN_PER_CHAPTER` (1), `VIDEO_THEME_MAX_PER_CHAPTER` (5) y `VIDEO_THEME_MAX_CHAPTERS` (30) para los vídeos de recuerdos. Para la IA de Google, de pago y opcional, `GEMINI_API_KEY` y `GEMINI_MONTHLY_BUDGET_USD` (y las demás `GEMINI_*`; ver el apartado 7h). Si la base de datos tiene fotos de antes de la detección de duplicados, `python manage.py find_duplicates` en el `worker` calcula sus hashes (y marca las copias para revisión). Del mismo modo, `python manage.py classify_color` en el `worker` clasifica por modo de color (color, sepia, monocromo tintado o blanco y negro) las fotos de antes de esa funcionalidad, y `python manage.py restore_report informe.csv --save` analiza para la restauración (dominante, croma y motas) las fotos de antes de ella y marca las «Para restaurar».
 
 6. **Deploy the stack**. La primera vez tarda varios minutos: Portainer clona el repositorio y construye la imagen (OpenCV y dependencias).
 
@@ -252,6 +252,7 @@ Immich sigue en su propio stack; solo necesita leer la carpeta `export`:
 3. Immich → **Administración → Bibliotecas externas → Crear**, ruta de importación `/mnt/phototag`.
 4. Immich → **Administración → Ajustes → Ajustes de metadatos**: activa la **importación de caras desde los metadatos**.
 5. Tras cada exportación de PhotoTag (**Administración → Exportación a Immich → Exportar ahora**), **reescanea** la biblioteca externa.
+6. **Excluye las webs para la familia**: PhotoTag las genera en `export/webs/` ([webs para la familia](spec/family-sites.md)) y Immich no debe importarlas. En la biblioteca externa → **Patrones de exclusión**, añade `**/webs/**` y guarda.
 
 ---
 
@@ -332,6 +333,106 @@ Los estilos de coloreado ([más motores de coloreado](spec/colorize-engines.md))
 - Solo los administradores lo piden. Las fotos marcadas se restauran de noche, como mucho `RESTORE_AI_NIGHTLY_MAX` (60) por noche, y por la mañana llega un aviso resumen; «Restaurar ahora» la hace en cuanto el `worker` termina lo que esté haciendo.
 - La cara se reconstruye con CodeFormer (licencia no comercial S-Lab, válida para el uso familiar); `RESTORE_AI_FACE_ENGINE=gfpgan` usa GFPGAN (Apache-2.0).
 
+
+## 7h. IA de Google (Gemini): restaurar y colorear de pago
+
+[Restaurar y colorear con IA de Google](spec/ai-editing-gemini.md) usa los modelos de imagen de Gemini («Nano Banana») con saldo **prepagado**. Es opcional: sin clave, PhotoTag funciona igual y no muestra nada de esto.
+
+Se hace **una sola vez**, en un ordenador con navegador. Unos 15 minutos.
+
+### Antes de empezar: cómo se controla el gasto
+
+Hay tres barreras, y conviene ponerlas todas:
+
+1. **Saldo prepagado sin recarga automática** (en Google). Es el tope real: si cargas 10 $, no se puede gastar más de 10 $, ni aunque la aplicación tuviera un fallo.
+2. **Tope mensual del proyecto** (en Google AI Studio). Red de seguridad si algún día activas la recarga.
+3. **Presupuesto de PhotoTag** (`GEMINI_MONTHLY_BUDGET_USD`). Es el que ves en Administración. La aplicación no envía nada que lo supere.
+
+Como referencia: restaurar una foto de noche (por lotes) cuesta unos 0,05 $ y colorearla unos 0,035 $; hacerlo «ahora», el doble.
+
+### 1. Entrar en Google AI Studio
+
+1. Abre https://aistudio.google.com/ con tu cuenta de Google y acepta las condiciones si te las pide.
+2. Si es la primera vez, AI Studio te crea un proyecto y una clave por defecto. **No los uses para PhotoTag**: crearemos un proyecto propio, para que su gasto y su tope estén separados de todo lo demás.
+
+### 2. Crear el proyecto de PhotoTag
+
+1. En AI Studio, ve a **Projects** (Proyectos) → **Create project** (Crear proyecto).
+2. Nombre: `PhotoTag` → **Create**.
+
+### 3. Activar la facturación con prepago
+
+1. En **Projects**, en la fila de `PhotoTag`, pulsa **Set up billing** (Configurar facturación).
+2. Crea una cuenta de facturación (o elige una que ya tengas), con tu tarjeta.
+3. Plan **Prepay** (prepago): es el que se ofrece por defecto a los usuarios nuevos. Carga el saldo: el mínimo es **10 $** (o el equivalente en euros).
+4. En la página **Billing** de AI Studio, en la tarjeta del saldo, abre **Manage auto-reload** y comprueba que la **recarga automática está desactivada**.
+5. Mira en la página de facturación cuándo **caducan** los créditos no usados, para no cargar más de lo que vayas a gastar en ese plazo.
+6. Vuelve a **Projects**: en la columna del nivel de facturación, `PhotoTag` debe aparecer en un nivel **de pago** (no «Free»). Solo así Google no usa las fotos para mejorar sus productos, y además los modelos de imagen no funcionan en el nivel gratuito.
+
+### 4. Poner el tope mensual del proyecto
+
+1. En AI Studio, selecciona el proyecto `PhotoTag` y abre la pestaña **Spend**.
+2. **Monthly spend cap** → **Edit spend cap**.
+3. Pon un importe igual o algo mayor que el presupuesto de PhotoTag (por ejemplo, 6 $ si `GEMINI_MONTHLY_BUDGET_USD=5`) y guarda.
+
+El tope de Google no es instantáneo (tarda un poco en ver el gasto), por eso el presupuesto de PhotoTag va un poco por debajo.
+
+### 5. Crear la clave de la API
+
+1. En AI Studio, **API keys** → **Create API key**.
+2. Elige el proyecto **`PhotoTag`** (no el de por defecto) → **Create**.
+3. Copia la clave. **Trátala como una contraseña**: no la pegues en el repositorio (es público), ni en chats, ni en capturas.
+
+### 6. Restringir la clave a Gemini
+
+Así, si alguna vez se filtrara, no serviría para nada más.
+
+1. Abre https://console.cloud.google.com/ y, en el selector de proyectos de arriba, elige **`PhotoTag`**.
+2. **APIs y servicios → Credenciales**.
+3. Pulsa la clave que acabas de crear.
+4. En **Restricciones de API**, elige **Restringir clave** y marca solo **Generative Language API**.
+5. **Restricciones de aplicaciones**: déjalo en **Ninguna** (la IP pública de casa puede cambiar).
+6. **Guardar**. El cambio tarda unos minutos en aplicarse.
+
+### 7. Ponerla en PhotoTag (Portainer)
+
+1. Portainer → **Stacks** → `phototag` → **Editor** (o la sección de variables de entorno del stack).
+2. Añade las variables:
+   - `GEMINI_API_KEY` = la clave del paso 5.
+   - `GEMINI_MONTHLY_BUDGET_USD` = `5` (o lo que quieras gastar como mucho al mes).
+3. **Update the stack** (con «Re-pull image and redeploy» si despliegas desde Git).
+
+La clave solo llega al contenedor `worker`; `web` no la ve.
+
+### 8. Comprobar que funciona
+
+1. En PhotoTag, **Administración → IA de pago** → **Comprobar conexión**. Debe decir «Disponible» y los modelos. Esta comprobación no gasta saldo.
+2. **Prueba con tus fotos** antes de lanzar lotes grandes: consola de `phototag-worker-1` en Portainer →
+   `python manage.py ai_edit_trial --photos 12,34,56`
+   (los números son los de las fotos, los de su dirección `/photos/<número>/`). Cuesta unos céntimos. Mira los resultados en **Administración → IA de pago → Pruebas** y guarda los que te gusten como versión.
+3. Después, marca fotos para restaurar o colorear «esta noche» y, por la mañana, llegará el resumen con lo gastado.
+
+### Vigilar el gasto
+
+- **En PhotoTag**: Administración → IA de pago (gastado, reservado y disponible del mes).
+- **En Google** (el saldo real): AI Studio → **Billing** (saldo que queda) y **Dashboard → Usage** (uso por día y modelo).
+- Si se acaba el saldo, PhotoTag pausa el motor y avisa. Para seguir, carga más saldo en **Billing** y pulsa **Reanudar** en Administración → IA de pago.
+
+### Si la clave se filtra
+
+1. AI Studio → **API keys** → borra esa clave.
+2. Crea otra (paso 5), restríngela (paso 6) y cámbiala en Portainer (paso 7).
+
+### Problemas frecuentes
+
+| Aviso en PhotoTag | Qué pasa | Qué hacer |
+|---|---|---|
+| «La clave de Gemini no es válida» | Clave mal copiada, borrada o de otro proyecto | Revisa el paso 5 y la variable en Portainer; vuelve a desplegar |
+| «Sin saldo o tope alcanzado» | Se acabó el prepago o se llegó al tope de **Spend** | Carga saldo o sube el tope en AI Studio; luego **Reanudar** |
+| «Presupuesto de IA del mes agotado» | Se llegó a `GEMINI_MONTHLY_BUDGET_USD` | Esperar al mes siguiente o subir la variable |
+| «Modelo no encontrado» | Google ha cambiado o retirado el modelo | Pon el nombre vigente en `GEMINI_MODEL` (lo indica la documentación de Gemini) |
+| Una foto «rechazada por el proveedor» | El filtro de seguridad de Google no devolvió imagen | Nada que hacer con esa foto; prueba con otra calidad o déjala con la restauración local |
+
 ---
 
 ## 8. Actualizar PhotoTag
@@ -366,6 +467,8 @@ chown 1000:100 /srv/mergerfs/storage/data/phototag/scans/incoming   # tu PUID:PG
 mkdir -p /srv/mergerfs/storage/data/phototag/models
 chown 1000:100 /srv/mergerfs/storage/data/phototag/models   # tu PUID:PGID
 ```
+
+**Al estrenar las webs para la familia y la IA de Google** no hay carpetas nuevas: las webs van dentro de `export` (en `export/webs/`, que el `worker` crea) y `web` monta ahora `export` en solo lectura para servir sus ZIP. Añade a Immich el patrón de exclusión `**/webs/**` (apartado 7, paso 6). La IA de Google es opcional: sin `GEMINI_API_KEY` no aparece (apartado 7h).
 
 **Al estrenar la caché de imágenes** no hay que hacer nada: `web` y `worker` comparten el volumen Docker `phototag-cache` (`/data/cache`) con los avatares y las fotos difuminadas por vetos, que se regeneran solos si se borra. Si prefieres tenerlo en una carpeta del NAS, créala con el mismo propietario que las demás y pon su ruta en `HOST_CACHE_DIR`; su tamaño máximo es `IMAGE_CACHE_MAX_MB` (1024). No hace falta incluirla en las copias de seguridad. Para comprobar que ninguna foto se ha quedado sin miniaturas: `python manage.py check_thumbnails` en el `worker` (`--fix` las regenera; el `worker` también lo revisa cada noche y Administración avisa si falta alguna).
 
