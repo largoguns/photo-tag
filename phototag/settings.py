@@ -385,6 +385,8 @@ QUIZ_ANECDOTES_MIN = int(env("QUIZ_ANECDOTES_MIN", "10"))
 # What's new in each release for the family (docs/spec/whats-new.md), in the repository.
 WHATS_NEW_FILE = BASE_DIR / "phototag" / "whats_new.json"
 NOTIFY_POLL_MINUTES = int(env("NOTIFY_POLL_MINUTES", "10"))
+# Validity of the signed URLs of notification images (docs/spec/rich-notifications.md).
+NOTIFY_IMAGE_TTL_HOURS = int(env("NOTIFY_IMAGE_TTL_HOURS", "72"))
 NOTIFY_MIN_INTERVAL_MINUTES = int(env("NOTIFY_MIN_INTERVAL_MINUTES", "60"))
 NOTIFY_QUIET_HOURS = env("NOTIFY_QUIET_HOURS", "22-9")
 # «Retos para subir de nivel»: at most one every N days, to collaborators idle for 2 days.

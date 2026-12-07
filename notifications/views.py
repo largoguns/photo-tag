@@ -1,14 +1,18 @@
 import json
+import logging
 import re
 
-from django.http import HttpResponseBadRequest, JsonResponse
+from django.contrib.auth.decorators import login_not_required
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.utils.translation import get_language
 from django.utils.translation import gettext as _
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from accounts.services import audit
 from notifications.models import PushSubscription
 from notifications.services import digest, push
+
+logger = logging.getLogger("notifications")
 
 MAX_BODY_BYTES = 4096
 
@@ -103,3 +107,29 @@ def test(request):
     else:
         message = _("No se pudo enviar el aviso. Activa los avisos en este dispositivo.")
     return JsonResponse({"ok": bool(delivered), "message": message})
+
+
+@login_not_required
+@require_GET
+def notify_image(request, token):
+    """The image of a push notification, without a session: the token is the permission
+    (only that image, for that user, for NOTIFY_IMAGE_TTL_HOURS)."""
+    from catalog import http as image_http
+    from notifications.services import images
+
+    found = images.read(token)
+    if found is None:
+        logger.info("event=notify_image_denied")
+        raise Http404
+    data, left = found
+    try:
+        source = images.ensure(token, data)
+    except Exception:
+        logger.exception("event=notify_image_failed")
+        raise Http404 from None
+    if isinstance(source, bytes):
+        response = HttpResponse(source, content_type="image/jpeg")
+    else:
+        response = FileResponse(source.open("rb"), content_type="image/jpeg")
+    response["Cache-Control"] = f"private, max-age={left}"
+    return image_http.mark(response)

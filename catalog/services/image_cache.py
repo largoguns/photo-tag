@@ -4,6 +4,8 @@
   only when the user has vetoed someone in that photo (their faces are blurred).
 - ``vetoed/<photo>-<image version>-<boxes>-u<user>k<vetoes>-<size>.jpg`` (``c<variant>-…``
   for colorized or restored versions): photos with the faces a user vetoed blurred.
+- ``notify/<token hash>.jpg``: images of push notifications, deleted when their signed
+  URL expires (notifications/services/images.py).
 
 Files are written atomically (temporary file and rename), so two requests at once never
 leave half a file. If the folder is deleted, or cannot be written, images are made on
@@ -221,10 +223,13 @@ def cleanup(now=None):
 
     now = now or time.time()
     veto_versions = dict(User.objects.values_list("pk", "veto_version"))
-    faces, vetoed = _files("faces"), _files("vetoed")
+    faces, vetoed, notify = _files("faces"), _files("vetoed"), _files("notify")
     doomed = set(_stale_faces(faces, veto_versions)) | set(_stale_vetoed(vetoed, veto_versions))
+    # Images of push notifications: gone when their signed URL expires.
+    ttl = settings.NOTIFY_IMAGE_TTL_HOURS * 3600
+    doomed |= {entry for entry in notify if now - entry.stat().st_mtime > ttl}
     kept = []
-    for entry in faces + vetoed:
+    for entry in faces + vetoed + notify:
         if entry.name.startswith("."):
             if now - entry.stat().st_mtime > TEMP_MAX_AGE_SECONDS:
                 doomed.add(entry)

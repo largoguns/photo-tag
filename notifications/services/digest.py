@@ -17,7 +17,7 @@ from django.utils.translation import gettext, ngettext
 from catalog.models import Photo, Proposal
 from catalog.services.voting import pending_for_user
 from notifications.models import NotificationSettings, PushSubscription
-from notifications.services import push
+from notifications.services import payloads, push
 
 logger = logging.getLogger("notifications")
 
@@ -40,6 +40,10 @@ class Digest:
             return reverse("questions")
         if self.kind == "anecdotes":
             return reverse("quiz_home")
+        if self.kind == "videos":
+            if self.counts["videos"] == 1:
+                return reverse("video_detail", args=[self.counts["video"]])
+            return reverse("video_list")
         if self.kind == "answers":
             return reverse("questions") + "?box=mine"
         if self.kind == "reviews":
@@ -62,6 +66,10 @@ class Digest:
             return birthday_body(self.counts["people"])
         if self.kind == "challenge":
             return challenge_body(self.counts)
+        if self.kind == "videos":
+            if self.counts["videos"] == 1:
+                return gettext("Ya puedes verlo en PhotoTag.")
+            return gettext("El más reciente: %(title)s") % {"title": self.counts["title"]}
         if self.kind == "anecdotes":
             # Never who is in them: guessing that is the game (docs/spec/anecdotes.md).
             n = self.counts["anecdotes"]
@@ -106,7 +114,7 @@ class Digest:
                 n,
             ) % {"count": n}
         if self.kind == "new_photos":
-            n = self.counts["photos"]
+            n = self.counts["photos"]  # how many (photos_ids: the newest, for the image)
             return ngettext(
                 "%(count)s foto nueva para catalogar",
                 "%(count)s fotos nuevas para catalogar",
@@ -142,8 +150,94 @@ class Digest:
             )
         return " · ".join(parts)
 
-    def payload(self):
-        return {"title": "PhotoTag", "body": self.body(), "url": self.url(), "tag": self.tag}
+    @property
+    def payload_kind(self):
+        """Kind for the icon and emoji: birthdays of those who are gone have their own."""
+        if self.kind == "birthdays" and all(gone for _pk, _age, gone in self.counts["people"]):
+            return "memorial"
+        return self.kind
+
+    def heading(self):
+        """A title of its own («Nuevo vídeo: Navidades»), or None for the kind's one."""
+        if self.kind == "videos":
+            n = self.counts["videos"]
+            if n == 1:
+                return gettext("Nuevo vídeo: %(title)s") % {"title": self.counts["title"]}
+            return ngettext("%(count)s vídeo nuevo", "%(count)s vídeos nuevos", n) % {"count": n}
+        return None
+
+    def actions(self):
+        """Up to two buttons (Android and desktop): each opens its own page."""
+        from notifications.services.payloads import action
+
+        kind = self.kind
+        if kind == "videos":
+            if self.counts["videos"] == 1:
+                return [action("video", gettext("Ver vídeo"), self.url())]
+            return [action("videos", gettext("Ver vídeos"), self.url())]
+        if kind == "birthdays":
+            buttons = []
+            people = self.counts["people"]
+            if self.counts.get("video_url"):
+                label = (
+                    gettext("Ver su vídeo de recuerdo") if people[0][2] else gettext("Ver su vídeo")
+                )
+                buttons.append(action("video", label, self.counts["video_url"]))
+            if len(people) == 1:
+                photos = reverse("gallery") + f"?person={people[0][0]}"
+                buttons.append(action("photos", gettext("Ver sus fotos"), photos))
+            return buttons
+        labels = {
+            "questions": ("answer", gettext("Responder")),
+            "answers": ("answers", gettext("Ver respuesta")),
+            "stories": ("listen", gettext("Escuchar")),
+            "anecdotes": ("guess", gettext("Adivinar")),
+            "new_photos": ("catalog", gettext("Catalogar")),
+            "pending_votes": ("vote", gettext("Votar")),
+            "reviews": ("review", gettext("Revisar")),
+        }
+        if kind in labels:
+            name, label = labels[kind]
+            return [action(name, label, self.url())]
+        if kind == "challenge":
+            return [
+                action("quiz", gettext("Jugar al quiz"), reverse("quiz_home")),
+                action("vote", gettext("Votar"), reverse("gallery") + "?mine=1"),
+            ]
+        return []
+
+    def image(self, user):
+        """URL of the notification's image (signed, for `user`), or None."""
+        from notifications.services import images
+
+        counts = self.counts
+        if self.kind == "videos":
+            return images.url_for(images.VIDEO, [counts["video"]], user)
+        if self.kind == "birthdays":
+            people = counts["people"]
+            gone = all(dead for _pk, _age, dead in people)
+            return images.url_for(images.FACES, [pk for pk, _age, _dead in people], user, gone)
+        if self.kind in ("questions", "answers", "new_photos", "stories"):
+            ids = counts.get("photos_ids") or counts.get("photos") or []
+            if self.kind == "stories":
+                ids = [counts["photo"]] if counts.get("photo") else []
+            if not isinstance(ids, list):
+                ids = []
+            return images.url_for(images.PHOTOS, ids, user)
+        return None  # anecdotes, challenges, votes and reviews never show faces
+
+    def payload(self, image=None):
+        from notifications.services import payloads
+
+        return payloads.build(
+            self.payload_kind,
+            self.body(),
+            self.url(),
+            self.tag,
+            actions=self.actions(),
+            image=image,
+            heading=self.heading(),
+        )
 
 
 def challenge_body(counts):
@@ -250,10 +344,12 @@ def collect(user, prefs, now=None):
 
         asked = questions.new_for(user, prefs.questions_sent_at)
         if asked:
-            digests.append(Digest("questions", {"questions": asked}))
+            photos = questions.new_photo_ids(user, prefs.questions_sent_at)
+            digests.append(Digest("questions", {"questions": asked, "photos": photos}))
         answered = questions.answers_for(user, prefs.answers_sent_at)
         if answered:
-            digests.append(Digest("answers", {"answers": answered}))
+            photos = questions.answer_photo_ids(user, prefs.answers_sent_at)
+            digests.append(Digest("answers", {"answers": answered, "photos": photos}))
     if prefs.stories:
         found = stories_for(user, prefs.stories_sent_at)
         if found:
@@ -265,10 +361,16 @@ def collect(user, prefs, now=None):
         count = new.values("pk").distinct().count()
         if count:
             digests.append(Digest("anecdotes", {"anecdotes": count}))
+    if prefs.new_videos:
+        found = videos_for(user, prefs.new_videos_sent_at)
+        if found:
+            digests.append(Digest("videos", found))
     if prefs.new_photos:
-        photos = Photo.objects.visible().filter(created_at__gt=prefs.new_photos_sent_at).count()
-        if photos:
-            digests.append(Digest("new_photos", {"photos": photos}))
+        new = Photo.objects.visible().filter(created_at__gt=prefs.new_photos_sent_at)
+        count = new.count()
+        if count:
+            ids = list(new.order_by("-created_at", "-pk").values_list("pk", flat=True)[:3])
+            digests.append(Digest("new_photos", {"photos": count, "photos_ids": ids}))
     if prefs.pending_votes:
         proposals = (
             pending_for_user(user)
@@ -326,14 +428,12 @@ def birthdays_for(user, prefs, today):
         return None
     people = [(p.pk, life_dates.age_on(p, today), bool(p.death_date)) for p in found]
     url = reverse("home") + "#birthdays"
+    video_url = None
     if len(found) == 1:
         video = birthday_videos.video_for(found[0], today)
-        url = (
-            reverse("video_detail", args=[video.pk])
-            if video
-            else reverse("person_detail", args=[found[0].pk])
-        )
-    return {"people": people, "url": url}
+        video_url = reverse("video_detail", args=[video.pk]) if video else None
+        url = video_url or reverse("person_detail", args=[found[0].pk])
+    return {"people": people, "url": url, "video_url": video_url}
 
 
 def send_birthdays(now=None):
@@ -358,7 +458,7 @@ def send_birthdays(now=None):
         found = birthdays_for(user, prefs, today)
         prefs.birthdays_sent_on = today
         prefs.save(update_fields=["birthdays_sent_on"])
-        if found and deliver(user, Digest("birthdays", found)):
+        if found and deliver(user, Digest("birthdays", found), prefs):
             sent += 1
     return sent
 
@@ -385,14 +485,44 @@ def stories_for(user, since):
     return {"stories": len(found), "photo": found[0].photo_id, "teller": teller}
 
 
-def deliver(user, digest):
-    """Send one digest to every device of the user, each in its own language."""
+def deliver(user, digest, prefs=None):
+    """Send one digest to every device of the user, each in its own language; with an
+    image unless the user turned images off («Mostrar imágenes en los avisos»)."""
+    prefs = prefs or NotificationSettings.for_user(user)
+    image = None
+    if prefs.images:
+        try:
+            image = digest.image(user)
+        except Exception:  # never without the notification
+            logger.exception("event=notify_image_failed kind=%s", digest.kind)
     delivered = False
     for subscription in list(PushSubscription.objects.filter(user=user)):
         with translation.override(subscription.language):
-            payload = digest.payload()
+            payload = digest.payload(image)
         delivered = push.send(subscription, payload) or delivered
     return delivered
+
+
+def videos_for(user, since):
+    """Videos finished since `since` that `user` may see: automatic ones and manual ones
+    by others, never birthday videos (the birthday notification has them)."""
+    from django.db.models import Q
+
+    from videos.models import VideoJob
+    from videos.services import listing
+
+    found = (
+        listing._visible(user)
+        .filter(status=VideoJob.Status.DONE, finished_at__gt=since)
+        .filter(Q(origin=VideoJob.Origin.AUTO) | ~Q(requested_by=user))
+        .exclude(options__birthday__has_key="year")
+        .order_by("-finished_at", "-pk")
+    )
+    count = found.count()
+    if not count:
+        return None
+    latest = found.first()
+    return {"videos": count, "video": latest.pk, "title": latest.title}
 
 
 def send_digests(now=None):
@@ -418,7 +548,7 @@ def send_digests(now=None):
             wait = challenge_interval if digest.kind == "challenge" else interval
             if now - getattr(prefs, field) < wait:
                 continue
-            if deliver(user, digest):
+            if deliver(user, digest, prefs):
                 setattr(prefs, field, now)
                 prefs.save(update_fields=[field])
                 sent += 1
@@ -432,11 +562,11 @@ def send_test(user):
     delivered = 0
     for subscription in list(PushSubscription.objects.filter(user=user)):
         with translation.override(subscription.language):
-            payload = {
-                "title": "PhotoTag",
-                "body": gettext("Los avisos funcionan en este dispositivo."),
-                "url": reverse("home"),
-                "tag": "phototag-test",
-            }
+            payload = payloads.build(
+                "test",
+                gettext("Los avisos funcionan en este dispositivo."),
+                reverse("home"),
+                "phototag-test",
+            )
         delivered += push.send(subscription, payload)
     return delivered

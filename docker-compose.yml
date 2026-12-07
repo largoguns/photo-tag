@@ -15,6 +15,8 @@ x-app: &app
     VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
     VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
     VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.com}
+    # Validity of the signed image URLs of push notifications (rich-notifications.md).
+    NOTIFY_IMAGE_TTL_HOURS: ${NOTIFY_IMAGE_TTL_HOURS:-72}
     # Anecdotes a user can play needed to offer that quiz kind (docs/spec/anecdotes.md).
     QUIZ_ANECDOTES_MIN: ${QUIZ_ANECDOTES_MIN:-10}
     # Image cache (face avatars, veto-blurred photos): the worker keeps it under this size.

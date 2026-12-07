@@ -53,6 +53,11 @@ class NotificationSettings(models.Model):
     birthdays = models.BooleanField(_("Cumpleaños"), default=True)
     birthdays_deceased = models.BooleanField(_("Cumpleaños de quienes ya no están"), default=False)
     birthdays_pets = models.BooleanField(_("Incluir mascotas en los cumpleaños"), default=False)
+    # New videos: automatic ones and manual ones by others (rich-notifications.md).
+    new_videos = models.BooleanField(_("Vídeos nuevos"), default=True)
+    # Pictures in the notifications (a thumbnail, a face, a photo); they may show on the
+    # lock screen (docs/spec/rich-notifications.md).
+    images = models.BooleanField(_("Mostrar imágenes en los avisos"), default=True)
     # New anecdotes to guess (docs/spec/anecdotes.md): never who is in them.
     anecdotes = models.BooleanField(_("Anécdotas nuevas"), default=True)
     # One notification per release with what's new (docs/spec/whats-new.md), collaborators.
@@ -67,6 +72,7 @@ class NotificationSettings(models.Model):
     answers_sent_at = models.DateTimeField(default=timezone.now)
     stories_sent_at = models.DateTimeField(default=timezone.now)
     anecdotes_sent_at = models.DateTimeField(default=timezone.now)
+    new_videos_sent_at = models.DateTimeField(default=timezone.now)
     birthdays_sent_on = models.DateField(null=True, blank=True)  # once a day
 
     def __str__(self):

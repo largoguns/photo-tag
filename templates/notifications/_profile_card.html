@@ -32,10 +32,17 @@
     {% csrf_token %}
     <fieldset>
       <legend>{% translate "Avisarme de" %}</legend>
-      {% for field in notification_form %}
+      {% for field in notification_form %}{% if field.name != "images" %}
       <label class="checkbox">{{ field }} {{ field.label }}</label>
-      {% endfor %}
+      {% endif %}{% endfor %}
     </fieldset>
+    {% with field=notification_form.images %}
+    <fieldset>
+      <legend>{% translate "Cómo se ven" %}</legend>
+      <label class="checkbox">{{ field }} {{ field.label }}</label>
+      <p class="muted" id="{{ field.id_for_label }}-help">{{ field.help_text }}</p>
+    </fieldset>
+    {% endwith %}
     <button type="submit" name="save_notifications" class="button">{% translate "Guardar preferencias" %}</button>
   </form>
 
