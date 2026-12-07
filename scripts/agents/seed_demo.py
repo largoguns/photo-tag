@@ -911,6 +911,8 @@ def seed_players(maria):
 
     pablo = user("pablo", Role.COLLABORATOR, "Pablo")
     lucia = user("lucia", Role.COLLABORATOR, "Lucía")
+    # Lucía has seen nothing of what's new: ui_check.mjs checks its window with her.
+    User.objects.filter(pk=lucia.pk).update(whats_new_seen=0)
     for index, proposal in enumerate(Proposal.objects.filter(status=Proposal.Status.OPEN)):
         voter = pablo if index % 2 else lucia
         try:

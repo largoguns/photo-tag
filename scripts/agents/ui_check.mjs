@@ -25,7 +25,7 @@ const variants = [
   { name: "light-es", scheme: "light", locale: "es-ES" },
   { name: "dark-en", scheme: "dark", locale: "en-GB" },
 ];
-const pages = ["/", "/gallery/", "/persons/", "/accounts/profile/", "/upload/", "/admin/", "/admin/scan/", "/accounts/users/", "/accounts/audit/", "/ranking/", "/ranking/quiz/", "/questions/", "/questions/?box=all", "/admin/honorifics/", "/map/", "/admin/locations/", "/admin/locations/1/", "/admin/export/", "/tree/", "/tree/?mode=social&depth=2", "/tree/?view=list", "/videos/", "/videos/?source=event&origin=auto", "/videos/admin/", "/events/", "/events/?q=boda", "/events/?q=zzz"];
+const pages = ["/", "/gallery/", "/persons/", "/accounts/profile/", "/upload/", "/admin/", "/admin/scan/", "/accounts/users/", "/accounts/audit/", "/ranking/", "/ranking/quiz/", "/questions/", "/questions/?box=all", "/admin/honorifics/", "/map/", "/admin/locations/", "/admin/locations/1/", "/admin/export/", "/tree/", "/tree/?mode=social&depth=2", "/tree/?view=list", "/videos/", "/videos/?source=event&origin=auto", "/videos/admin/", "/events/", "/events/?q=boda", "/events/?q=zzz", "/whats-new/"];
 
 async function findIssues(page) {
   return page.evaluate(() => {
@@ -856,6 +856,43 @@ async function galleryNavFlows(page, variant, problems) {
   await page.screenshot({ path: path.join(outDir, `${variant.name}-1440-gallery-nav.png`) });
 }
 
+// What's new (docs/spec/whats-new.md): the window a collaborator gets after a release
+// (Lucía has seen nothing in the demo) on a phone and on desktop, and the page. Marking
+// it seen is intercepted, so every width and variant still gets the window.
+async function whatsNewFlows(page, variant, problems) {
+  const context = await page.context().browser().newContext({ colorScheme: variant.scheme, locale: variant.locale });
+  const lucia = await context.newPage();
+  lucia.on("pageerror", (error) => problems.push({ variant: variant.name, url: lucia.url(), issues: [`JS error: ${error.message}`] }));
+  let marked = 0;
+  await lucia.route("**/whats-new/seen/", (route) => { marked += 1; route.fulfill({ status: 204 }); });
+  await lucia.goto(`${base}/accounts/login/`);
+  await lucia.fill("#id_username", "lucia");
+  await lucia.fill("#id_password", password);
+  await Promise.all([lucia.waitForNavigation(), lucia.click('button[type="submit"]')]);
+  for (const width of [390, 1440]) {
+    const fail = (issue) => problems.push({ variant: variant.name, width, url: "whats-new", issues: [issue] });
+    await lucia.setViewportSize({ width, height: width < 600 ? 800 : 900 });
+    await lucia.goto(`${base}/gallery/`, { waitUntil: "networkidle" });
+    if (!(await lucia.locator("#whats-new[open]").count())) { fail("no window of what's new"); continue; }
+    await lucia.waitForTimeout(300);
+    await lucia.screenshot({ path: path.join(outDir, `${variant.name}-${width}-whats-new.png`) });
+    const issues = await findIssues(lucia);
+    if (issues.length) problems.push({ variant: variant.name, width, url: "whats-new", issues });
+    const before = marked;
+    await lucia.click("#whats-new .sheet-actions button");
+    await lucia.waitForTimeout(300);
+    if (await lucia.locator("#whats-new[open]").count()) fail("«Entendido» did not close it");
+    if (marked === before) fail("closing it did not mark the entries seen");
+  }
+  await context.close();
+  // The page, as the demo user: opening it marks everything seen, so not as Lucía.
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 800 : 900 });
+    await page.goto(`${base}/whats-new/`, { waitUntil: "networkidle" });
+    await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-whats-new-page.png`), fullPage: true });
+  }
+}
+
 // Image cache (fix-image-cache): going back to the gallery must not download its images
 // again (HTTP cache or the service worker's), and signing out forgets them. Last flow:
 // it signs out.
@@ -1157,7 +1194,7 @@ for (const variant of variants) {
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
-    thenNow: thenNowFlows, restore: restoreFlows, imageCache: imageCacheFlows,
+    thenNow: thenNowFlows, restore: restoreFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
   };
   if (onlyFlows.length) {
     for (const name of onlyFlows) await flows[name](page, variant, problems);
