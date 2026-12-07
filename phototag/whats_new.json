@@ -1,0 +1,73 @@
+[
+  {
+    "seq": 1,
+    "id": "colorize-photos",
+    "date": "2026-12-07",
+    "icon": "palette",
+    "title": {"es": "Fotos en color", "en": "Photos in colour"},
+    "body": {
+      "es": "Las fotos en blanco y negro o sepia se pueden pasar a color. Abre una y pulsa «Color».",
+      "en": "Black-and-white and sepia photos can now be coloured. Open one and tap «Colour»."
+    },
+    "link": {
+      "url": "/gallery/?color=grayscale",
+      "label": {"es": "Ver fotos en blanco y negro", "en": "See black-and-white photos"}
+    }
+  },
+  {
+    "seq": 2,
+    "id": "restore-photos",
+    "date": "2026-12-07",
+    "icon": "healing",
+    "title": {"es": "Fotos restauradas", "en": "Restored photos"},
+    "body": {
+      "es": "Las fotos con polvo, arañazos o colores apagados se pueden restaurar. Abre una y pulsa «Restaurar».",
+      "en": "Photos with dust, scratches or faded colours can now be restored. Open one and tap «Restore»."
+    },
+    "link": {
+      "url": "/gallery/?color=to_restore",
+      "label": {"es": "Ver fotos para restaurar", "en": "See photos to restore"}
+    }
+  },
+  {
+    "seq": 3,
+    "id": "voice-stories",
+    "date": "2026-12-07",
+    "icon": "mic",
+    "title": {"es": "Cuenta la historia de una foto", "en": "Tell the story of a photo"},
+    "body": {
+      "es": "Graba con tu voz (o escribe) lo que recuerdas de una foto. Abre una y busca «Historias».",
+      "en": "Record with your voice (or write) what you remember about a photo. Open one and look for «Stories»."
+    },
+    "link": {
+      "url": "/gallery/?stories=1",
+      "label": {"es": "Ver fotos con historias", "en": "See photos with stories"}
+    }
+  },
+  {
+    "seq": 4,
+    "id": "then-and-now",
+    "date": "2026-12-07",
+    "icon": "compare",
+    "title": {"es": "Antes y ahora", "en": "Then and now"},
+    "body": {
+      "es": "Haz una foto de hoy desde el mismo sitio que una antigua y compáralas deslizando. Abre una foto y pulsa «Antes y ahora».",
+      "en": "Take a photo today from the same spot as an old one and compare them by sliding. Open a photo and tap «Then and now»."
+    },
+    "link": {
+      "url": "/gallery/?then_now=1",
+      "label": {"es": "Ver las que ya tienen", "en": "See the ones that have one"}
+    }
+  },
+  {
+    "seq": 5,
+    "id": "birthdays",
+    "date": "2026-12-07",
+    "icon": "cake",
+    "title": {"es": "Cumpleaños", "en": "Birthdays"},
+    "body": {
+      "es": "Ya se pueden votar las fechas de nacimiento. El día del cumpleaños verás un aviso y un vídeo con sus fotos de todos los años, desde la ficha de cada persona.",
+      "en": "Birth dates can now be voted on. On the birthday you will get a notification and a video with their photos over the years, from each person's page."
+    }
+  }
+]

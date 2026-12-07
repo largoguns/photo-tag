@@ -379,6 +379,8 @@ VIDEO_FONT_BOLD_PATH = Path(
 VAPID_PUBLIC_KEY = env("VAPID_PUBLIC_KEY", "")
 VAPID_PRIVATE_KEY = env("VAPID_PRIVATE_KEY", "")
 VAPID_SUBJECT = env("VAPID_SUBJECT", "mailto:admin@example.com")
+# What's new in each release for the family (docs/spec/whats-new.md), in the repository.
+WHATS_NEW_FILE = BASE_DIR / "phototag" / "whats_new.json"
 NOTIFY_POLL_MINUTES = int(env("NOTIFY_POLL_MINUTES", "10"))
 NOTIFY_MIN_INTERVAL_MINUTES = int(env("NOTIFY_MIN_INTERVAL_MINUTES", "60"))
 NOTIFY_QUIET_HOURS = env("NOTIFY_QUIET_HOURS", "22-9")

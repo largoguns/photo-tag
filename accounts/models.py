@@ -12,6 +12,13 @@ class Role(models.TextChoices):
     COLLABORATOR = "collaborator", _("Colaborador")
 
 
+def latest_whats_new():
+    """Default of User.whats_new_seen (a module-level function, for the migrations)."""
+    from phototag.whats_new import latest_seq
+
+    return latest_seq()
+
+
 class Theme(models.TextChoices):
     AUTO = "auto", _("Automático (según el sistema)")
     LIGHT = "light", _("Claro")
@@ -38,6 +45,9 @@ class User(AbstractUser):
     # 0 means no veto was ever made. Image URLs carry it, so the browser does not reuse
     # an image blurred (or not) for the previous vetoes.
     veto_version = models.PositiveIntegerField(default=0)
+    # Highest «seq» of phototag/whats_new.json this user has seen (docs/spec/whats-new.md).
+    # A new user starts at the latest one: they do not get the whole history at once.
+    whats_new_seen = models.PositiveIntegerField(default=latest_whats_new)
 
     objects = UserManager()
 
