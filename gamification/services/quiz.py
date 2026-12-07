@@ -49,14 +49,20 @@ SPEED_POINTS = ((8, 3), (16, 2))  # (answered before N seconds, points); 1 after
 GENERIC_EMOJI = "🙂"  # covers faces without an emoji of their own (not asked about)
 MAX_MATCHES = 6  # faces to match in one photo at most
 LURES = 2  # names offered besides those of the people asked about (at least)
-# Never sent to the browser before answering (and the photo id never at all).
-PRIVATE_KEYS = frozenset({"answer", "photo_id"})
+# Never sent to the browser before answering (and the photo id never at all; the anecdote
+# id neither: its page would give the protagonists away).
+PRIVATE_KEYS = frozenset({"answer", "photo_id", "anecdote_id"})
+# Anecdotes (docs/spec/anecdotes.md): options for one protagonist, and for several (with
+# 4 protagonists, more).
+ANECDOTE_OPTIONS_MANY = 6
+ANECDOTE_OPTIONS_FOUR = 8
 
 # Order of the cards on the quiz page: related kinds side by side.
 ORDER = (
     Kind.FACES,
     Kind.HIDDEN,
     Kind.NICKNAMES,
+    Kind.ANECDOTES,
     Kind.EMOJIS,
     Kind.DATES,
     Kind.AGES,
@@ -72,6 +78,7 @@ KIND_LABELS = {
     Kind.HIDDEN: gettext_lazy("¿Quién se esconde?"),
     Kind.EMOJIS: gettext_lazy("Emojis"),
     Kind.AGES: gettext_lazy("Edades"),
+    Kind.ANECDOTES: gettext_lazy("Anécdotas"),
 }
 KIND_HINTS = {
     Kind.FACES: gettext_lazy("Adivina quién sale en cada cara."),
@@ -82,6 +89,7 @@ KIND_HINTS = {
     Kind.HIDDEN: gettext_lazy("La foto se va aclarando: cuanto antes aciertes, más puntos."),
     Kind.EMOJIS: gettext_lazy("¿Quién se esconde detrás de cada emoji?"),
     Kind.AGES: gettext_lazy("¿Cuántos años tenía cada uno en la foto?"),
+    Kind.ANECDOTES: gettext_lazy("Lee la anécdota y adivina quiénes son sus protagonistas."),
 }
 KIND_ICONS = {
     Kind.FACES: "face",
@@ -92,6 +100,7 @@ KIND_ICONS = {
     Kind.HIDDEN: "blur_on",
     Kind.EMOJIS: "mood",
     Kind.AGES: "cake",
+    Kind.ANECDOTES: "edit_note",
 }
 # What a kind needs, shown while it is not available ("Faltan apodos: hay 4 de 10").
 KIND_MISSING = {
@@ -105,6 +114,7 @@ KIND_MISSING = {
     Kind.AGES: gettext_lazy(
         "Faltan fotos con fecha de personas con fecha de nacimiento: hay %(have)s de %(need)s."
     ),
+    Kind.ANECDOTES: gettext_lazy("Faltan anécdotas: hay %(have)s de %(need)s. ¿Cuentas una?"),
 }
 
 
@@ -120,6 +130,8 @@ def perfect_reason(kind):
 # Persons the player vetoed (docs/spec/vetoes.md): left out of every pool while a quiz
 # is built or its availability counted for them.
 _HIDDEN = ContextVar("quiz_hidden_people", default=frozenset())
+# The player: anecdotes depend on who plays (never their own, unseen first).
+_PLAYER = ContextVar("quiz_player", default=None)
 
 
 @contextmanager
@@ -127,10 +139,12 @@ def hiding(user):
     from catalog.services import vetoes
 
     token = _HIDDEN.set(vetoes.vetoed_ids(user))
+    player = _PLAYER.set(user)
     try:
         yield
     finally:
         _HIDDEN.reset(token)
+        _PLAYER.reset(player)
 
 
 def _people():
@@ -329,6 +343,13 @@ def availability(kind, user=None):
     if user is not None:
         with hiding(user):
             return availability(kind)
+    if kind == Kind.ANECDOTES:
+        from django.conf import settings
+
+        player = _PLAYER.get()
+        enough = _people().count() >= OPTIONS
+        have = _anecdotes_pool(player).count() if player is not None and enough else 0
+        return Availability(kind, have, settings.QUIZ_ANECDOTES_MIN)
     if kind in (Kind.FACES, Kind.HIDDEN):
         by_person, _era, _pets = _faces_pool()
         have = len(by_person)
@@ -695,6 +716,128 @@ def _emojis_questions(rng):
     return questions
 
 
+# ---------------------------------------------------------------------------
+# Anecdotes (docs/spec/anecdotes.md)
+# ---------------------------------------------------------------------------
+
+
+def _anecdotes_pool(player):
+    from catalog.services import anecdotes
+
+    return anecdotes.playable_for(player)
+
+
+class _AnecdoteContext:
+    """What every anecdote question of a quiz shares: people, avatars, family and eras."""
+
+    def __init__(self):
+        from catalog.services import kinship
+
+        self.people = {p.pk: p for p in _people()}
+        self.avatars = _avatars(list(self.people))
+        _by_person, self.photo_era, _pets = _faces_pool()
+        self.birth = {
+            pk: person.birth_date.year for pk, person in self.people.items() if person.birth_date
+        }
+        self.graph = kinship.Graph.load(hidden=_HIDDEN.get())
+        self._cousins = self.graph._uncles_and_cousins()[1]
+
+    def close_to(self, person_id):
+        """Family around a person: siblings, cousins, partners and deduced relatives."""
+        graph = self.graph
+        close = set(graph.siblings_of(person_id))
+        close |= set(self._cousins.get(person_id, ()))
+        close |= set(graph.partners.get(person_id, ())) | set(graph.ex_partners.get(person_id, ()))
+        close |= set(graph.deduced(person_id))
+        return close
+
+    def era_gap(self, a, b):
+        if a in self.birth and b in self.birth:
+            return abs(self.birth[a] - self.birth[b])
+        if a in self.photo_era and b in self.photo_era:
+            return abs(self.photo_era[a] - self.photo_era[b])
+        return 1e9
+
+
+def _anecdote_question(anecdote, rng, context):
+    """«¿De quién es esta anécdota?» (4 options) or «¿Quiénes son? Elige N» (6, or 8 with 4
+    protagonists), with the protagonists' names hidden in the text."""
+    from catalog.services import anecdotes
+
+    protagonists = list(anecdote.protagonists.all())
+    count = len(protagonists)
+    size = OPTIONS if count == 1 else ANECDOTE_OPTIONS_FOUR if count == 4 else ANECDOTE_OPTIONS_MANY
+    mine = {p.pk for p in protagonists}
+    pets = any(p.is_pet for p in protagonists)
+    close = set().union(*(context.close_to(pk) for pk in mine)) - mine
+    taken = {p.shown_name.casefold() for p in protagonists}
+    candidates = [
+        person
+        for pk, person in context.people.items()
+        if pk not in mine and (pets or not person.is_pet)
+    ]
+    rng.shuffle(candidates)
+    candidates.sort(
+        key=lambda person: (
+            person.pk not in close,
+            min(context.era_gap(person.pk, pk) for pk in mine),
+        )
+    )
+    wrong = []
+    for person in candidates:
+        key = person.shown_name.casefold()
+        if key not in taken:
+            taken.add(key)
+            wrong.append(person)
+        if len(wrong) == size - count:
+            break
+    options = [*protagonists, *wrong]
+    rng.shuffle(options)
+    answer = sorted(index for index, person in enumerate(options) if person.pk in mine)
+    question = {
+        "text": (
+            _("¿De quién es esta anécdota?")
+            if count == 1
+            else _("¿Quiénes son? Elige %(count)d") % {"count": count}
+        ),
+        "images": [],
+        "story": anecdotes.masked(anecdote),
+        "era": anecdote.era_label,
+        "options": [_person_option(person, context.avatars) for person in options],
+        "answer": answer[0] if count == 1 else answer,
+        "anecdote_id": anecdote.pk,
+    }
+    if count > 1:
+        question["choose"] = count
+    return question
+
+
+def _anecdotes_questions(rng):
+    """Unseen anecdotes first (shuffled among them), then those seen longest ago."""
+    pool = list(_anecdotes_pool(_PLAYER.get()).prefetch_related("protagonists"))
+    unseen = [a for a in pool if a.last_seen is None]
+    seen = [a for a in pool if a.last_seen is not None]
+    rng.shuffle(unseen)
+    chosen = (unseen + seen)[:QUESTIONS]
+    rng.shuffle(chosen)
+    context = _AnecdoteContext()
+    return [_anecdote_question(anecdote, rng, context) for anecdote in chosen]
+
+
+@transaction.atomic
+def start_single(user, anecdote, rng=None):
+    """«Adivinar» from the anecdotes page: a quiz of that one question, without points."""
+    from catalog.services import anecdotes
+
+    with hiding(user):
+        if not anecdotes.playable_for(user).filter(pk=anecdote.pk).exists():
+            raise ValidationError(_("Esta anécdota no se puede jugar."))
+        question = _anecdote_question(anecdote, rng or random.Random(), _AnecdoteContext())
+    return QuizAttempt.objects.create(
+        user=user, kind=Kind.ANECDOTES, questions=[question], scored=False
+    )
+
+
 BUILDERS = {
     Kind.FACES: _faces_questions,
     Kind.NICKNAMES: _nicknames_questions,
@@ -704,6 +847,7 @@ BUILDERS = {
     Kind.HIDDEN: _hidden_questions,
     Kind.EMOJIS: _emojis_questions,
     Kind.AGES: _ages_questions,
+    Kind.ANECDOTES: _anecdotes_questions,
 }
 
 
@@ -810,6 +954,14 @@ def _checked_option(question, option):
     count = len(question["options"])
     matching = isinstance(question["answer"], list)
     values = option if matching else [option]
+    if question.get("choose"):  # pick N people, in any order (anecdotes)
+        try:
+            picked = sorted({int(value) for value in (option or [])})
+        except (TypeError, ValueError):
+            picked = []
+        if len(picked) != question["choose"] or not all(0 <= v < count for v in picked):
+            raise ValidationError(_("Elige %(count)d personas.") % {"count": question["choose"]})
+        return picked
     if not isinstance(values, (list, tuple)):
         values = [values]
     try:
@@ -862,9 +1014,20 @@ def answer(attempt, option):
         attempt.finished_at = timezone.now()
         fields.append("finished_at")
     attempt.save(update_fields=fields)
+    if "anecdote_id" in question:
+        _anecdote_answered(attempt.user, question["anecdote_id"], right)
     if attempt.is_finished:
         award(attempt)
     return attempt, question, option, right
+
+
+def _anecdote_answered(user, anecdote_id, right):
+    from catalog.models import Anecdote
+    from catalog.services import anecdotes
+
+    anecdote = Anecdote.objects.filter(pk=anecdote_id).select_related("author").first()
+    if anecdote is not None:
+        anecdotes.answered(user, anecdote, right)
 
 
 def answer_feedback(attempt, index):

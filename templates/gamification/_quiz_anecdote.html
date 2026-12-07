@@ -1,0 +1,16 @@
+{% load i18n catalog_tags %}{# An anecdote in the quiz (docs/spec/anecdotes.md): masked before answering, #}
+{# complete after it, with who told it, its photo and links to the protagonists. #}
+<figure class="quiz-anecdote{% if reveal %} revealed{% endif %}">
+  {% if question.era %}<p class="quiz-anecdote-era">{{ question.era }}</p>{% endif %}
+  <blockquote class="quiz-anecdote-text">{% if reveal %}{{ reveal.text|linebreaksbr }}{% else %}{{ question.story|linebreaksbr }}{% endif %}</blockquote>
+  {% if reveal %}
+  <figcaption class="stack">
+    {% if reveal.told_by %}<p class="muted">{% blocktranslate with name=reveal.told_by.shown_name %}Contada por {{ name }}{% endblocktranslate %}</p>
+    {% elif reveal.author %}<p class="muted">{% blocktranslate with name=reveal.author.get_display_name %}Contada por {{ name }}{% endblocktranslate %}</p>{% endif %}
+    <ul class="chips" aria-label="{% translate 'Protagonistas' %}">
+      {% for person in reveal.protagonists %}<li><a class="chip" href="{% url 'person_detail' person.pk %}">{{ person.shown_name }}</a></li>{% endfor %}
+    </ul>
+    {% if reveal.photo %}<a class="quiz-anecdote-photo" href="{% url 'photo_detail' reveal.photo.pk %}"><img src="{% url 'photo_image' reveal.photo.pk 400 %}?v={{ reveal.photo.image_version }}{{ image_key }}" alt="{% translate 'Foto relacionada' %}" loading="lazy" width="{{ reveal.photo.width }}" height="{{ reveal.photo.height }}"></a>{% endif %}
+  </figcaption>
+  {% endif %}
+</figure>

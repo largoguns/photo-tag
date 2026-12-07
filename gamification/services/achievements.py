@@ -19,6 +19,7 @@ QUIZ_PERFECT = (
     "quiz_perfect_hidden",
     "quiz_perfect_emojis",
     "quiz_perfect_ages",
+    "quiz_perfect_anecdotes",
 )
 
 
@@ -176,6 +177,23 @@ BADGES = [
         "mood",
         ("quiz_perfect_emojis",),
         3,
+    ),
+    # Anecdotes (docs/spec/anecdotes.md).
+    Badge(
+        "quiz_anecdotes",
+        _("Confidente"),
+        _("3 plenos en «Anécdotas»"),
+        "edit_note",
+        ("quiz_perfect_anecdotes",),
+        3,
+    ),
+    Badge(
+        "anecdote_teller",
+        _("Cuentacuentos de sobremesa"),
+        _("10 anécdotas publicadas"),
+        "record_voice_over",
+        ("anecdote",),
+        10,
     ),
 ]
 BY_CODE = {badge.code: badge for badge in BADGES}

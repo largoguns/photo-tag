@@ -35,6 +35,8 @@
   <div class="quiz-images{% if question.images|length > 1 %} pair{% endif %}">
     {% for image in question.images %}{% if image %}<img src="{{ image }}" alt="" class="quiz-image">{% else %}<span class="quiz-image placeholder" aria-hidden="true">?</span>{% endif %}{% endfor %}
   </div>
+  {% elif question.story %}
+  {% include "gamification/_quiz_anecdote.html" %}
   {% endif %}
   </div>
   <div class="quiz-panel stack">
@@ -52,6 +54,18 @@
   </ol>
   <p class="quiz-feedback {% if right %}right{% else %}wrong{% endif %}">{% if right %}{% translate "¡Correcto!" %}{% else %}{% translate "¡Casi! Mira quién era cada uno." %}{% endif %}
     {% if right %}<span class="quiz-speed">{% blocktranslate count counter=gained %}+{{ counter }} punto{% plural %}+{{ counter }} puntos{% endblocktranslate %}{% if seconds is not None %} · {% blocktranslate with seconds=seconds|floatformat:1 %}{{ seconds }} s{% endblocktranslate %}{% endif %}</span>{% endif %}</p>
+  <a class="button primary quiz-next" href="{% url 'quiz_play' attempt.pk %}" autofocus>{% if attempt.is_finished %}{% translate "Ver resultado" %}{% else %}{% translate "Siguiente" %}{% endif %}</a>
+  {% elif feedback and question.choose %}
+  <ul class="quiz-options" aria-label="{% translate 'Opciones' %}">
+    {% for option in question.options %}
+    <li class="quiz-option{% if forloop.counter0 in question.answer %} right{% elif forloop.counter0 in chosen %} wrong{% endif %}">
+      {% if option.avatar %}<img src="{{ option.avatar }}" alt="" width="40" height="40">{% endif %}
+      <span>{{ option.label }}</span>
+      {% if forloop.counter0 in question.answer %}{% icon "check" %}{% elif forloop.counter0 in chosen %}{% icon "close" %}{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="quiz-feedback {% if right %}right{% else %}wrong{% endif %}">{% if right %}{% translate "¡Correcto!" %}{% else %}{% translate "¡Casi! Los buenos están en verde." %}{% endif %}</p>
   <a class="button primary quiz-next" href="{% url 'quiz_play' attempt.pk %}" autofocus>{% if attempt.is_finished %}{% translate "Ver resultado" %}{% else %}{% translate "Siguiente" %}{% endif %}</a>
   {% elif feedback %}
   <ul class="quiz-options" aria-label="{% translate 'Opciones' %}">
@@ -88,6 +102,21 @@
     </ol>
     <button type="submit" class="button primary">{% translate "Comprobar" %}</button>
   </form>
+  {% elif question.choose %}
+  <form method="post" class="stack" action="{% url 'quiz_answer' attempt.pk %}" hx-post="{% url 'quiz_answer' attempt.pk %}"
+        hx-target="#quiz-card" hx-select="#quiz-card" hx-swap="outerHTML" data-quiz-choose="{{ question.choose }}">
+    {% csrf_token %}<input type="hidden" name="pick_sent" value="1">
+    <ul class="quiz-options" aria-label="{% translate 'Opciones' %}">
+      {% for option in question.options %}
+      <li><label class="quiz-option quiz-pick">
+        <input type="checkbox" name="pick" value="{{ forloop.counter0 }}">
+        {% if option.avatar %}<img src="{{ option.avatar }}" alt="" width="40" height="40">{% endif %}
+        <span>{{ option.label }}</span>
+      </label></li>
+      {% endfor %}
+    </ul>
+    <button type="submit" class="button primary" data-quiz-choose-submit>{% translate "Comprobar" %}</button>
+  </form>
   {% else %}
   <form method="post" action="{% url 'quiz_answer' attempt.pk %}" hx-post="{% url 'quiz_answer' attempt.pk %}"
         hx-target="#quiz-card" hx-select="#quiz-card" hx-swap="outerHTML">
@@ -116,10 +145,14 @@
     {% endif %}
   </div>
   <div class="actions">
+    {% if attempt.kind == "anecdotes" and total == 1 %}
+    <a class="button primary" href="{% url 'anecdote_list' %}">{% translate "Volver a las anécdotas" %}</a>
+    {% else %}
     <form method="post" action="{% url 'quiz_start' %}">
       {% csrf_token %}<input type="hidden" name="kind" value="{{ attempt.kind }}">
       <button type="submit" class="button primary">{% translate "Otra vez" %}</button>
     </form>
+    {% endif %}
     <a class="button" href="{% url 'quiz_home' %}">{% translate "Otros quizzes" %}</a>
   </div>
   {% endif %}

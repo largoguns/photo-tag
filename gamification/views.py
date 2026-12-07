@@ -143,7 +143,12 @@ def quiz_answer(request, pk):
     attempt = get_object_or_404(QuizAttempt, pk=pk, user=request.user)
     # Matching questions send one «match» per face asked about, in order.
     matching = "match" in request.POST
-    option = request.POST.getlist("match") if matching else request.POST.get("option")
+    if "pick_sent" in request.POST:  # choose N people (anecdotes)
+        option = request.POST.getlist("pick")
+    elif matching:
+        option = request.POST.getlist("match")
+    else:
+        option = request.POST.get("option")
     try:
         attempt, question, chosen, right = quiz.answer(attempt, option)
     except ValidationError as exc:
@@ -170,14 +175,38 @@ def quiz_answer(request, pk):
             seconds=seconds,
             photo=_photo(attempt, index, question),
             matches=matches,
+            reveal=_reveal(question),
         ),
     )
+
+
+def _reveal(question):
+    """The whole anecdote, once answered (docs/spec/anecdotes.md)."""
+    from catalog.models import Anecdote
+
+    if "anecdote_id" not in question:
+        return None
+    anecdote = (
+        Anecdote.objects.filter(pk=question["anecdote_id"])
+        .select_related("told_by", "author", "photo")
+        .prefetch_related("protagonists")
+        .first()
+    )
+    if anecdote is None:
+        return None
+    return {
+        "text": anecdote.text,
+        "told_by": anecdote.told_by,
+        "author": anecdote.author,
+        "photo": anecdote.photo if anecdote.photo and not anecdote.photo.discarded else None,
+        "protagonists": list(anecdote.protagonists.all()),
+    }
 
 
 def _matches(question, chosen):
     """For a matching question: per face asked about, its emoji, the name chosen, the
     right name and whether they agree (in the order of the faces)."""
-    if not isinstance(question["answer"], list):
+    if not isinstance(question["answer"], list) or "covers" not in question:
         return None
     asked = [cover for cover in question["covers"] if cover["number"]]
     labels = [option["label"] for option in question["options"]]

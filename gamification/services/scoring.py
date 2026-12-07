@@ -54,6 +54,8 @@ REASONS = {
     "quiz": _("Aciertos en el quiz"),
     "story": _("Historia contada"),
     "then_now": _("Foto de antes y ahora"),
+    "anecdote": _("Anécdota publicada"),
+    "anecdote_guessed": _("Alguien acertó tu anécdota"),
     "quiz_perfect_faces": _("Pleno en «¿Quién es?»"),
     "quiz_perfect_nicknames": _("Pleno en «Apodos»"),
     "quiz_perfect_dates": _("Pleno en «Fechas»"),
@@ -62,6 +64,7 @@ REASONS = {
     "quiz_perfect_hidden": _("Pleno en «¿Quién se esconde?»"),
     "quiz_perfect_emojis": _("Pleno en «Emojis»"),
     "quiz_perfect_ages": _("Pleno en «Edades»"),
+    "quiz_perfect_anecdotes": _("Pleno en «Anécdotas»"),
 }
 
 
