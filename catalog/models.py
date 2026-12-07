@@ -1096,6 +1096,149 @@ class RestoreNight(models.Model):
         return f"restore night {self.started_at:%Y-%m-%d}"
 
 
+class AiProviderStatus(models.Model):
+    """The paid AI engine as the worker sees it (docs/spec/ai-editing-gemini.md,
+    «Disponibilidad sin exponer la clave»): the key lives only in the worker, which writes
+    here whether it is configured, its models and prices, and whether it is paused; `web`
+    decides what to offer from this row. It is also the lock of the budget."""
+
+    class Pause(models.TextChoices):
+        QUOTA = "quota", _("Tope de Google alcanzado")
+        NO_CREDIT = "no_credit", _("Sin saldo")
+        AUTH = "auth", _("Clave no válida")
+        ANOMALY = "anomaly", _("Coste anómalo de un lote")
+
+    provider = models.CharField(max_length=30, unique=True)
+    configured = models.BooleanField(default=False)
+    models_info = models.JSONField(default=dict, blank=True)  # {"normal": id, "max": id}
+    prices = models.JSONField(default=dict, blank=True)  # quality → operation → now/batch USD
+    budget = models.FloatField(default=0)
+    paused_reason = models.CharField(max_length=20, choices=Pause.choices, blank=True)
+    paused_until = models.DateTimeField(null=True, blank=True)  # None with a reason: until fixed
+    paused_message = models.TextField(blank=True)
+    key_fingerprint = models.CharField(max_length=16, blank=True)
+    seen_models = models.JSONField(default=list, blank=True)  # of the last «Comprobar conexión»
+    checked_at = models.DateTimeField(null=True, blank=True)
+    check_ok = models.BooleanField(default=False)
+    check_message = models.TextField(blank=True)
+    check_requested_at = models.DateTimeField(null=True, blank=True)
+    # Warnings already sent, so each goes once until the situation changes.
+    notified = models.JSONField(default=dict, blank=True)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        verbose_name = "AI provider status"
+
+    def __str__(self):
+        return f"{self.provider} configured={self.configured} paused={self.paused_reason}"
+
+
+class AiBatch(models.Model):
+    """A batch of the night queue sent to the provider."""
+
+    class State(models.TextChoices):
+        PENDING = "pending", _("En espera")
+        RUNNING = "running", _("En curso")
+        SUCCEEDED = "succeeded", _("Terminado")
+        FAILED = "failed", _("Falló")
+        CANCELLED = "cancelled", _("Cancelado")
+        EXPIRED = "expired", _("Caducado")
+
+    provider = models.CharField(max_length=30)
+    provider_batch = models.CharField(max_length=200, unique=True)
+    model = models.CharField(max_length=80)
+    state = models.CharField(max_length=12, choices=State.choices, default=State.PENDING)
+    jobs = models.PositiveIntegerField(default=0)
+    done = models.PositiveIntegerField(default=0)
+    failed = models.PositiveIntegerField(default=0)
+    estimated = models.FloatField(default=0)
+    real = models.FloatField(null=True, blank=True)
+    error = models.TextField(blank=True)
+    submitted_at = models.DateTimeField(default=timezone.now)
+    polled_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-submitted_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.provider} batch {self.provider_batch} ({self.state})"
+
+    @property
+    def is_open(self):
+        return self.state in (self.State.PENDING, self.State.RUNNING)
+
+
+class AiTrial(models.Model):
+    """A result of `ai_edit_trial` (docs/spec/ai-editing-gemini.md, «Comparar antes de
+    lanzar el lote»): not a version until someone keeps it; gone after a week."""
+
+    photo = models.ForeignKey(Photo, on_delete=models.CASCADE, related_name="ai_trials")
+    provider = models.CharField(max_length=30)
+    model = models.CharField(max_length=80)
+    operation = models.CharField(max_length=20)
+    image_key = models.CharField(max_length=255, blank=True)
+    options = models.JSONField(default=dict, blank=True)
+    cost = models.FloatField(null=True, blank=True)
+    error = models.TextField(blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    saved_variant = models.ForeignKey(
+        PhotoVariant, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"trial {self.photo_id} {self.model} {self.operation}"
+
+
+class AiUsage(models.Model):
+    """One request to the paid AI engine and what it costs (docs/spec/ai-editing-gemini.md,
+    «Presupuesto»): reserved before sending, charged with the real cost (or the estimate)
+    when it answered, released when nothing was charged."""
+
+    class Status(models.TextChoices):
+        RESERVED = "reserved", _("Reservado")
+        CHARGED = "charged", _("Cobrado")
+        RELEASED = "released", _("Liberado")
+
+    job = models.ForeignKey(
+        "ColorizeJob", null=True, blank=True, on_delete=models.SET_NULL, related_name="ai_usage"
+    )
+    trial = models.ForeignKey(
+        AiTrial, null=True, blank=True, on_delete=models.SET_NULL, related_name="usage"
+    )
+    batch = models.ForeignKey(
+        AiBatch, null=True, blank=True, on_delete=models.SET_NULL, related_name="usage"
+    )
+    photo_id_ref = models.PositiveIntegerField(null=True, blank=True)  # survives a deleted job
+    provider = models.CharField(max_length=30)
+    model = models.CharField(max_length=80)
+    operation = models.CharField(max_length=20)
+    size = models.CharField(max_length=4)
+    batched = models.BooleanField(default=False)
+    estimated = models.FloatField()
+    real = models.FloatField(null=True, blank=True)
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.RESERVED, db_index=True
+    )
+    error = models.TextField(blank=True)
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+    settled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.provider} {self.operation} {self.estimated} ({self.status})"
+
+    @property
+    def amount(self):
+        """What counts in the budget: the real cost if known, else the estimate."""
+        return self.real if self.real is not None else self.estimated
+
+
 class ColorizeBatch(models.Model):
     """The monochrome photos of an event or a selection, colorized a few at a time.
 
@@ -1185,10 +1328,14 @@ class ColorizeJob(models.Model):
     batch = models.ForeignKey(
         ColorizeBatch, null=True, blank=True, on_delete=models.SET_NULL, related_name="jobs"
     )
-    # Only AI restorations (engine «ai»): when it runs and when it was marked (the order of
-    # the night queue).
+    # Only AI restorations (engine «ai») and the paid AI engine («gemini»): when it runs and
+    # when it was marked (the order of the night queue).
     schedule = models.CharField(max_length=8, choices=Schedule.choices, blank=True)
     marked_at = models.DateTimeField(null=True, blank=True)
+    # The paid AI engine (docs/spec/ai-editing-gemini.md): the provider's batch it went in
+    # and its key inside it.
+    provider_batch = models.CharField(max_length=200, blank=True, db_index=True)
+    provider_request_key = models.CharField(max_length=80, blank=True)
 
     class Meta:
         ordering = ["created_at", "id"]
@@ -1591,3 +1738,108 @@ class UnnamedFaceGroup(models.Model):
 
     def __str__(self):
         return f"{self.face_id}: {self.photo_count}"
+
+
+# ---------------------------------------------------------------------------
+# Family sites (docs/spec/family-sites.md)
+# ---------------------------------------------------------------------------
+
+
+class FamilySite(models.Model):
+    """A static website for another branch of the family: the photos of the circle of its
+    seeds and its tree. Only what the selection computes goes out."""
+
+    class Status(models.TextChoices):
+        NEVER = "never", _("Sin generar")
+        QUEUED = "queued", _("En cola")
+        RUNNING = "running", _("Generándose")
+        DONE = "done", _("Generada")
+        FAILED = "failed", _("Error")
+
+    name = models.CharField(_("nombre"), max_length=120)
+    slug = models.SlugField(max_length=80, unique=True)
+    seeds = models.ManyToManyField(Person, related_name="family_sites")
+    include_ex_partners = models.BooleanField(_("incluir exparejas"), default=False)
+    cutoff_date = models.DateField(_("fecha de corte"), null=True, blank=True)
+    exclude_undated = models.BooleanField(_("excluir también las fotos sin fecha"), default=False)
+    secret = models.CharField(max_length=64)  # for the opaque ids of the pages
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="family_sites",
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+    photos = models.PositiveIntegerField(default=0)  # of the last generation
+    persons = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.NEVER)
+    built_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["name", "pk"]
+
+    def __str__(self):
+        return self.name
+
+
+class FamilySiteExclusion(models.Model):
+    """A photo, an event (type and description) or a person left out of a site; kept for
+    every generation."""
+
+    class Kind(models.TextChoices):
+        PHOTO = "photo", _("Foto")
+        EVENT = "event", _("Evento")
+        PERSON = "person", _("Persona")
+
+    site = models.ForeignKey(FamilySite, on_delete=models.CASCADE, related_name="exclusions")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    # photo id, person id, or «<event type id>:<description key>».
+    object_key = models.CharField(max_length=300)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["site", "kind", "object_key"], name="one_exclusion_per_object"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.site_id} {self.kind} {self.object_key}"
+
+
+class FamilySiteBuild(models.Model):
+    """One generation of a site by the worker."""
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", _("En cola")
+        RUNNING = "running", _("Generándose")
+        DONE = "done", _("Generada")
+        FAILED = "failed", _("Error")
+
+    site = models.ForeignKey(FamilySite, on_delete=models.CASCADE, related_name="builds")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.QUEUED)
+    progress = models.PositiveSmallIntegerField(default=0)  # 0–100
+    photos = models.PositiveIntegerField(default=0)
+    persons = models.PositiveIntegerField(default=0)
+    size = models.PositiveBigIntegerField(default=0)  # of the ZIP, in bytes
+    photo_ids = models.JSONField(default=list, blank=True)  # to tell the new ones next time
+    error = models.TextField(blank=True)
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.site_id} build {self.status}"

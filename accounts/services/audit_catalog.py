@@ -63,6 +63,16 @@ EVENTS = {
     "restore.request": ("photos", _("Restauración pedida")),
     "restore.cancel": ("photos", _("Restauración cancelada")),
     "restore.now": ("photos", _("Restauración con IA adelantada")),
+    # Websites for the family (docs/spec/family-sites.md).
+    "family_site.create": ("admin", _("Web para la familia creada")),
+    "family_site.update": ("admin", _("Web para la familia cambiada")),
+    "family_site.delete": ("admin", _("Web para la familia borrada")),
+    "family_site.build": ("admin", _("Web para la familia generada")),
+    "family_site.download": ("admin", _("Web para la familia descargada")),
+    # Google's AI (docs/spec/ai-editing-gemini.md).
+    "ai_edit.now": ("photos", _("Versión con IA de Google adelantada")),
+    "ai_edit.resume": ("admin", _("IA de Google reanudada")),
+    "ai_edit.trial_saved": ("photos", _("Prueba de IA de Google guardada como versión")),
     "restore.batch": ("admin", _("Restauración en lote lanzada")),
     "colorize.batch": ("admin", _("Coloreado en lote lanzado")),
     "colorize.batch_cancel": ("admin", _("Coloreado en lote cancelado")),

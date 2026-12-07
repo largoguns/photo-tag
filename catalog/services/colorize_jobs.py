@@ -162,7 +162,7 @@ def claim_next(operations=COLORIZING):
     restorations have their own turn (catalog/services/restore_ai_jobs.py)."""
     from django.db.models import Case, IntegerField, Value, When
 
-    jobs = ColorizeJob.objects.filter(operation__in=operations).exclude(engine=AI_ENGINE)
+    jobs = ColorizeJob.objects.filter(operation__in=operations).exclude(engine__in=OWN_TURNS)
     if jobs.filter(status=Status.RUNNING).exists():
         return None
     # A heavy engine never runs beside a video nor another heavy job (an AI restoration):
@@ -423,9 +423,11 @@ def run(job):
     return job
 
 
-def _save_variant(job, data, kind=PhotoVariant.Kind.COLORIZED):
-    """Store the image and create the variant, or replace the one of the same engine."""
-    key, size = variant_storage.store(data, kind)
+def _save_variant(job, data, kind=PhotoVariant.Kind.COLORIZED, stored=None):
+    """Store the image and create the variant, or replace the one of the same engine.
+    `stored`: (key, size) of an image already stored (a trial kept as a version, written
+    by the worker: web cannot write to the photos volume)."""
+    key, size = stored or variant_storage.store(data, kind)
     with transaction.atomic():
         previous = (
             PhotoVariant.objects.select_for_update()
@@ -484,11 +486,16 @@ def cancel(job, user):
 
 
 def recover_interrupted():
-    """At worker start-up: jobs left running by a restart can never finish."""
-    count = ColorizeJob.objects.filter(status=Status.RUNNING).update(
-        status=Status.FAILED,
-        finished_at=timezone.now(),
-        error=_("Interrumpido al reiniciar el servicio."),
+    """At worker start-up: jobs left running by a restart can never finish. The paid AI
+    engine's are handled by catalog/services/ai_edit_jobs.py (a batch keeps going)."""
+    count = (
+        ColorizeJob.objects.filter(status=Status.RUNNING)
+        .exclude(engine=GEMINI_ENGINE)
+        .update(
+            status=Status.FAILED,
+            finished_at=timezone.now(),
+            error=_("Interrumpido al reiniciar el servicio."),
+        )
     )
     if count:
         logger.warning("event=colorize_jobs_interrupted count=%s", count)
@@ -529,6 +536,9 @@ def discard_variants(photo):
 
 RESTORE_ENGINE = "classic"
 AI_ENGINE = "ai"  # docs/spec/restore-ai.md
+GEMINI_ENGINE = "gemini"  # docs/spec/ai-editing-gemini.md
+# Engines with a turn of their own (catalog/services/restore_ai_jobs.py, ai_edit_jobs.py).
+OWN_TURNS = (AI_ENGINE, GEMINI_ENGINE)
 
 
 def enqueue_restore(user, photo, options=None, *, batch=None, audit_it=True):

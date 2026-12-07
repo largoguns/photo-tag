@@ -15,7 +15,7 @@ from scanner.services import images
 
 PREFIX = "colorized"
 # Restored versions and the previews of the restore sheet (docs/spec/restore.md).
-PREFIXES = (PREFIX, "restored", "previews")
+PREFIXES = (PREFIX, "restored", "previews", "trials")  # trials: ai_edit_trial
 
 
 def key_for(data, prefix=PREFIX):

@@ -181,13 +181,14 @@ def queued_night():
 
 
 def restored_tonight(now=None):
-    """The night jobs done in the last night window (what the morning summary counts)."""
+    """The night jobs done in the last night window (what the morning summary counts),
+    with AI on the NAS or with Google's AI."""
     return ColorizeJob.objects.filter(
         operation=RESTORE,
-        engine=AI_ENGINE,
+        engine__in=(AI_ENGINE, "gemini"),
         schedule=Schedule.NIGHT,
         status=Status.DONE,
-        started_at__gte=window_start(now),
+        started_at__gte=window_start(now) - timedelta(hours=1),
     )
 
 
@@ -315,25 +316,62 @@ def send_morning_summary(now=None):
     )
     done = jobs.filter(status=Status.DONE).count()
     failed = jobs.filter(status=Status.FAILED).count()
+    # Google's AI (docs/spec/ai-editing-gemini.md): what its batch made, and the cost.
+    from catalog.services import ai_edit_jobs
+
+    paid_done, paid_failed, paid_spent = ai_edit_jobs.night_results(start)
     night.notified_at = now
     night.save(update_fields=["notified_at"])
-    if not done and not failed:
+    if not done and not failed and not paid_done and not paid_failed:
         return 0
     admins = get_user_model().objects.filter(role__in=(Role.ADMIN, Role.SUPERADMIN))
     url = reverse("gallery") + "?color=restored_tonight"
 
     def build():
-        heading = ngettext(
-            "Esta noche se restauró %(count)s foto",
-            "Esta noche se restauraron %(count)s fotos",
-            done,
-        ) % {"count": done}
+        if done or failed:
+            heading = ngettext(
+                "Esta noche se restauró %(count)s foto",
+                "Esta noche se restauraron %(count)s fotos",
+                done,
+            ) % {"count": done}
+        else:
+            heading = ngettext(
+                "Esta noche se hizo %(count)s foto con IA de Google",
+                "Esta noche se hicieron %(count)s fotos con IA de Google",
+                paid_done,
+            ) % {"count": paid_done}
         body = summary_body(done, failed)
+        if paid_done or paid_failed:
+            body = " ".join(
+                part for part in (body, paid_body(paid_done, paid_failed, paid_spent)) if part
+            )
         return payloads.build("restore", body, url, "phototag-restore-night", heading=heading)
 
     sent = _push(list(admins.values_list("pk", flat=True)), build)
-    logger.info("event=restore_night_summary done=%s failed=%s devices=%s", done, failed, sent)
+    logger.info(
+        "event=restore_night_summary done=%s failed=%s paid=%s devices=%s",
+        done,
+        failed,
+        paid_done,
+        sent,
+    )
     return sent
+
+
+def paid_body(done, failed, spent):
+    """«12 con IA de Google (0,61 $).»"""
+    from catalog.services.ai_edit_jobs import money
+
+    text = ngettext(
+        "%(count)s con IA de Google (%(cost)s).",
+        "%(count)s con IA de Google (%(cost)s).",
+        done,
+    ) % {"count": done, "cost": money(spent)}
+    if failed:
+        text += " " + ngettext(
+            "%(count)s falló con IA de Google.", "%(count)s fallaron con IA de Google.", failed
+        ) % {"count": failed}
+    return text
 
 
 def summary_body(done, failed):

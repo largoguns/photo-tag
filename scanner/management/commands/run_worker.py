@@ -10,9 +10,11 @@ from django.db import close_old_connections
 from django.utils import timezone
 
 from catalog.services import (
+    ai_edit_jobs,
     apparent_age,
     colorize_engines,
     colorize_jobs,
+    family_sites,
     home,
     image_cache,
     restore_ai_jobs,
@@ -325,6 +327,31 @@ def build_scheduler():
         id="restore_ai_summary",
         **common,
     )
+    # Google's AI (docs/spec/ai-editing-gemini.md): «now» requests one at a time, beside
+    # anything (Google does the work); every minute the status for web, tonight's batch,
+    # the open batches and the old trials.
+    scheduler.add_job(
+        job(ai_edit_jobs.run_now),
+        "interval",
+        seconds=settings.ROTATION_POLL_SECONDS,
+        id="ai_edit_now",
+        **common,
+    )
+    scheduler.add_job(
+        job(ai_edit_jobs.tick),
+        "interval",
+        seconds=60,
+        id="ai_edit_tick",
+        **common,
+    )
+    # Websites for the family (docs/spec/family-sites.md): a light queue, one at a time.
+    scheduler.add_job(
+        job(family_sites.run_next),
+        "interval",
+        seconds=5,
+        id="family_sites",
+        **common,
+    )
     return scheduler
 
 
@@ -334,6 +361,9 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         video_queue.recover_interrupted()
         colorize_jobs.recover_interrupted()
+        ai_edit_jobs.recover_interrupted()
+        family_sites.recover_interrupted()
+        ai_edit_jobs.refresh_status(force=True)
         scheduler = build_scheduler()
         scheduler.start()
         logger.info("event=worker_started jobs=%s", [j.id for j in scheduler.get_jobs()])

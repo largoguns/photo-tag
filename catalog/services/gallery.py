@@ -83,15 +83,25 @@ RESTORED_AI = "restored_ai"
 RESTORE_QUEUE = "restore_queue"
 RESTORED_TONIGHT = "restored_tonight"
 ADMIN_COLOR_FILTERS = (RESTORE_QUEUE, RESTORED_TONIGHT)
+# Google's AI (docs/spec/ai-editing-gemini.md): only while the engine exists.
+RESTORED_PAID = "restored_gemini"
+COLORIZED_PAID = "colorized_gemini"
 
 
 def color_options(user=None):
     options = [(mode.value, mode.label) for mode in COLOR_FILTERS] + [
         (COLORIZED, _("Coloreadas")),
         (RESTORED, _("Restauradas")),
-        (RESTORED_AI, _("Restauradas · Con IA")),
+        (RESTORED_AI, _("Restauradas · IA en el NAS")),
         (TO_RESTORE, _("Para restaurar")),
     ]
+    from catalog.services import ai_edit_jobs
+
+    if ai_edit_jobs.offered():
+        options[-1:-1] = [
+            (RESTORED_PAID, _("Restauradas · IA de Google")),
+            (COLORIZED_PAID, _("Coloreadas · IA de Google")),
+        ]
     if user is not None and getattr(user, "is_catalog_admin", False):
         options += [
             (RESTORE_QUEUE, _("En cola para esta noche")),
@@ -150,6 +160,12 @@ def gallery_queryset(params, user):
         )
     elif params.get("color") == RESTORED_AI:
         photos = photos.filter(pk__in=_variants(PhotoVariant.Kind.RESTORED).filter(engine="ai"))
+    elif params.get("color") == RESTORED_PAID:
+        photos = photos.filter(pk__in=_variants(PhotoVariant.Kind.RESTORED).filter(engine="gemini"))
+    elif params.get("color") == COLORIZED_PAID:
+        photos = photos.filter(
+            pk__in=_variants(PhotoVariant.Kind.COLORIZED).filter(engine="gemini")
+        )
     elif params.get("color") in ADMIN_COLOR_FILTERS and getattr(user, "is_catalog_admin", False):
         from catalog.services import restore_ai_jobs
 
