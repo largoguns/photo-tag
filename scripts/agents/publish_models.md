@@ -4,7 +4,8 @@ Some colorize models do not fit in the repository (more than 100 MB per file eve
 quantized): `colorization_deoldify.onnx` and `colorization_ddcolor_large.onnx`
 (docs/spec/colorize-engines.md, «Modelos grandes»; origin and checks in `models/NOTICE.md`).
 They are attached to the GitHub Release `models-v1` of this repository and listed in
-`models/remote.json`; the Dockerfile downloads them when the image is built.
+`models/remote.json`; the one-off `models` service downloads them into the NAS folder of
+models on each deployment (`scripts/fetch_models.py`, docs/spec/restore-ai.md).
 
 ## 1. Convert
 
@@ -33,6 +34,7 @@ A new version of a model goes to a new Release (`models-v2`…): a published fil
 ## 3. Record
 
 Put the URL (`https://github.com/<owner>/<repo>/releases/download/models-v1/<file>`), the
-size and the sha256 of each file in `models/remote.json`, and the sha256 in
-`models/NOTICE.md`. The next image build downloads them; the worker measures them at night
+size, the sha256, the licence and the source revision of each file in `models/remote.json`,
+and the sha256 in
+`models/NOTICE.md`. The next deployment downloads them; the worker measures them at night
 (`colorize_benchmark`) and they are offered once they are within the limits.

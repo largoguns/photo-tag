@@ -19,6 +19,8 @@ x-app: &app
     NOTIFY_IMAGE_TTL_HOURS: ${NOTIFY_IMAGE_TTL_HOURS:-72}
     # Anecdotes a user can play needed to offer that quiz kind (docs/spec/anecdotes.md).
     QUIZ_ANECDOTES_MIN: ${QUIZ_ANECDOTES_MIN:-10}
+    # Folder of the big models inside the containers (docs/spec/restore-ai.md).
+    REMOTE_MODELS_DIR: ${REMOTE_MODELS_DIR:-/data/models}
     # Image cache (face avatars, veto-blurred photos): the worker keeps it under this size.
     IMAGE_CACHE_MAX_MB: ${IMAGE_CACHE_MAX_MB:-1024}
     # Network scanner (eSCL), e.g. http://192.168.1.50/eSCL. Empty hides "Scan".
@@ -46,6 +48,15 @@ x-app: &app
     RESTORE_MAX_CHROMA_GAIN: ${RESTORE_MAX_CHROMA_GAIN:-1.3}
     RESTORE_DUST_MAX_AREA: ${RESTORE_DUST_MAX_AREA:-0.0002}
     RESTORE_EXPORT: ${RESTORE_EXPORT:-false}
+    # Restoring with AI (docs/spec/restore-ai.md): local ONNX models in HOST_MODELS_DIR, at
+    # night (RESTORE_AI_HOURS, at most RESTORE_AI_NIGHTLY_MAX photos) unless asked «now».
+    RESTORE_AI_ENABLED: ${RESTORE_AI_ENABLED:-true}
+    RESTORE_AI_FACE_ENGINE: ${RESTORE_AI_FACE_ENGINE:-codeformer}
+    RESTORE_AI_FACE_MIN_PX: ${RESTORE_AI_FACE_MIN_PX:-24}
+    RESTORE_AI_FACE_MAX: ${RESTORE_AI_FACE_MAX:-20}
+    RESTORE_AI_MAX_SECONDS: ${RESTORE_AI_MAX_SECONDS:-1200}
+    RESTORE_AI_HOURS: ${RESTORE_AI_HOURS:-1-7}
+    RESTORE_AI_NIGHTLY_MAX: ${RESTORE_AI_NIGHTLY_MAX:-60}
     # Voice stories (docs/spec/voice-stories.md): longest recording, largest upload, and
     # whether their text goes to the export for Immich.
     STORY_MAX_SECONDS: ${STORY_MAX_SECONDS:-600}
@@ -129,6 +140,9 @@ services:
       - ${HOST_SCANS_DIR}/incoming:/data/scans/incoming
       # Memory videos are written by the worker; the web only serves them.
       - ${HOST_VIDEOS_DIR:?HOST_VIDEOS_DIR is required}:/data/videos:ro
+      # The big models, read-only: the web only checks which ones are there to decide what
+      # to offer (colorize engines, restore with AI); the worker runs them.
+      - ${HOST_MODELS_DIR:?HOST_MODELS_DIR is required}:/data/models:ro
       # Images that can be made again (avatars, veto-blurred photos), shared with the
       # worker. A Docker volume by default; HOST_CACHE_DIR puts it in a NAS folder.
       - ${HOST_CACHE_DIR:-phototag-cache}:/data/cache
@@ -145,6 +159,8 @@ services:
     <<: *app
     pull_policy: never  # uses the image built for web
     command: ["worker"]
+    # The big models (colorize engines, restore with AI), read-only: the «models» service
+    # downloads them (docs/spec/restore-ai.md).
     # If colorizing (or anything) runs away, Docker stops the worker, not the whole NAS
     # (docs/spec/colorize-engines.md). 4 GB leaves room for the heavy colorize engines.
     mem_limit: ${WORKER_MEM_LIMIT:-4g}
@@ -188,13 +204,31 @@ services:
       # HOST_MUSIC_DIR, a Docker volume Navidrome does not see (the importer is pointless).
       - ${HOST_MUSIC_DIR:-phototag-music}:/data/music
       - ${HOST_CACHE_DIR:-phototag-cache}:/data/cache
+      - ${HOST_MODELS_DIR:?HOST_MODELS_DIR is required}:/data/models:ro
     depends_on:
       db:
         condition: service_healthy
       web:
         condition: service_healthy  # web applies the migrations
+      models:
+        condition: service_completed_successfully  # the models are checked first
     # egress: outbound only, to deliver push notifications and upload the backups.
     networks: [internal, egress]
+
+  # One-off, on every deployment: downloads the big models that are missing or changed
+  # (models/remote.json, ONNX only, checked by sha256) to the NAS folder, then exits. A
+  # failed download never stops the deployment: that step or engine is just unavailable.
+  models:
+    <<: *app
+    pull_policy: never  # uses the image built for web
+    restart: "no"
+    command: ["python", "scripts/fetch_models.py", "models/remote.json", "/data/models"]
+    volumes:
+      - ${HOST_MODELS_DIR:?HOST_MODELS_DIR is required}:/data/models
+    depends_on:
+      web:
+        condition: service_started  # web builds the image
+    networks: [egress]
 
   db:
     image: postgres:16-alpine

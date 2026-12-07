@@ -1,12 +1,16 @@
-"""Download the models too big for the repository (docs/spec/colorize-engines.md).
+"""Download the models too big for the repository (docs/spec/restore-ai.md).
 
-Run by the Dockerfile when the image is built, never at run time:
+Run by the one-off «models» service on every deployment, never by the application:
 
-    python scripts/fetch_models.py models/remote.json models/
+    python scripts/fetch_models.py models/remote.json /data/models
 
-Each entry of remote.json (name, url, size, sha256) is downloaded to a temporary file and
-kept only if its sha256 matches. A failed or wrong download never fails the build: that
-engine is simply not available (Administration shows it so). Standard library only.
+Each entry of remote.json (name, url, size, sha256, license, source_revision) is fetched
+only when it is missing or its sha256 does not match: it is written to «name.part» and
+renamed when complete and checked, so a half file is never left behind. Only ONNX files:
+PyTorch weights (.pth, .pt, .ckpt, .bin) are pickles that can run code when opened.
+A failed download never fails the deployment: that step or engine is simply not
+available (Administration shows it so). Nothing is deleted: files no longer listed are
+printed for the administrator to remove by hand. Standard library only.
 """
 
 import hashlib
@@ -17,15 +21,20 @@ from pathlib import Path
 
 CHUNK = 1 << 20
 TIMEOUT = 120  # seconds without data
+ALLOWED = (".onnx",)
 
 
 def fetch(entry, target_dir):
     """Download one model; True if it is there (already or now) with the right sha256."""
-    target = Path(target_dir) / entry["name"]
+    name = entry["name"]
+    if Path(name).name != name or not name.endswith(ALLOWED):
+        print(f"{name}: refused, only ONNX files are fetched")
+        return False
+    target = Path(target_dir) / name
     if target.is_file() and sha256_of(target) == entry["sha256"]:
-        print(f"{entry['name']}: already there")
+        print(f"{name}: already there")
         return True
-    partial = target.with_name(f".{target.name}.partial")
+    partial = target.with_name(f"{name}.part")
     digest = hashlib.sha256()
     try:
         with urllib.request.urlopen(entry["url"], timeout=TIMEOUT) as response:  # noqa: S310
@@ -35,14 +44,14 @@ def fetch(entry, target_dir):
                     out.write(chunk)
     except (OSError, ValueError) as exc:
         partial.unlink(missing_ok=True)
-        print(f"{entry['name']}: not downloaded ({exc}); the engine stays unavailable")
+        print(f"{name}: not downloaded ({exc}); it stays unavailable")
         return False
     if digest.hexdigest() != entry["sha256"]:
         partial.unlink(missing_ok=True)
-        print(f"{entry['name']}: wrong sha256 {digest.hexdigest()}; the engine stays unavailable")
+        print(f"{name}: wrong sha256 {digest.hexdigest()}; it stays unavailable")
         return False
     partial.replace(target)
-    print(f"{entry['name']}: downloaded, {target.stat().st_size} bytes")
+    print(f"{name}: downloaded, {target.stat().st_size} bytes")
     return True
 
 
@@ -54,16 +63,34 @@ def sha256_of(path):
     return digest.hexdigest()
 
 
+def leftovers(entries, target_dir):
+    """Files of the folder that remote.json no longer lists (never deleted here)."""
+    listed = {entry.get("name") for entry in entries}
+    folder = Path(target_dir)
+    return sorted(
+        path.name
+        for path in folder.iterdir()
+        if path.is_file() and path.name not in listed and not path.name.startswith(".")
+    )
+
+
 def main(manifest, target_dir):
     try:
         entries = json.loads(Path(manifest).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         print(f"{manifest}: unreadable ({exc}); no remote models")
         return []
-    Path(target_dir).mkdir(parents=True, exist_ok=True)
-    return [fetch(entry, target_dir) for entry in entries]
+    try:
+        Path(target_dir).mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        print(f"{target_dir}: cannot be used ({exc}); no remote models")
+        return [False for _entry in entries]
+    results = [fetch(entry, target_dir) for entry in entries]
+    for name in leftovers(entries, target_dir):
+        print(f"{name}: no longer used; you can delete it from the models folder")
+    return results
 
 
 if __name__ == "__main__":
     main(sys.argv[1] if len(sys.argv) > 1 else "models/remote.json", *sys.argv[2:3] or ["models"])
-    sys.exit(0)  # never fails the build
+    sys.exit(0)  # never fails the deployment

@@ -3,12 +3,48 @@
     "name": "colorization_deoldify.onnx",
     "url": "https://github.com/largoguns/photo-tag/releases/download/models-v1/colorization_deoldify.onnx",
     "size": 240114485,
-    "sha256": "95155cc06733b58e9d0813de8460481ca9f463890a005236ef5edc3022c69ef3"
+    "sha256": "95155cc06733b58e9d0813de8460481ca9f463890a005236ef5edc3022c69ef3",
+    "license": "MIT",
+    "source_revision": "models-v1"
   },
   {
     "name": "colorization_ddcolor_large.onnx",
     "url": "https://github.com/largoguns/photo-tag/releases/download/models-v1/colorization_ddcolor_large.onnx",
     "size": 241070416,
-    "sha256": "b623679a78966285a58da6f0a085da4f1dbc0d8c3c280676e31e3884baa5bc17"
+    "sha256": "b623679a78966285a58da6f0a085da4f1dbc0d8c3c280676e31e3884baa5bc17",
+    "license": "Apache-2.0",
+    "source_revision": "models-v1"
+  },
+  {
+    "name": "restore_lama.onnx",
+    "url": "https://huggingface.co/Carve/LaMa-ONNX/resolve/c3c0c9e468934d62e79c329e35d82dd09ff8c444/lama_fp32.onnx",
+    "size": 208044816,
+    "sha256": "1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6",
+    "license": "Apache-2.0",
+    "source_revision": "Carve/LaMa-ONNX@c3c0c9e468934d62e79c329e35d82dd09ff8c444 lama_fp32.onnx"
+  },
+  {
+    "name": "restore_real_esrgan_x2.onnx",
+    "url": "https://huggingface.co/facefusion/models-3.0.0/resolve/728b9659bd9691bf32cbf7f61af478d94b7ba81e/real_esrgan_x2.onnx",
+    "size": 69552244,
+    "sha256": "5be2d62ab3b0357986efb20a19638334c0e7a2a055ccbc52c77063da0482b3bb",
+    "license": "BSD-3-Clause",
+    "source_revision": "facefusion/models-3.0.0@728b9659bd9691bf32cbf7f61af478d94b7ba81e real_esrgan_x2.onnx"
+  },
+  {
+    "name": "restore_codeformer.onnx",
+    "url": "https://huggingface.co/facefusion/models-3.0.0/resolve/728b9659bd9691bf32cbf7f61af478d94b7ba81e/codeformer.onnx",
+    "size": 376951650,
+    "sha256": "21710e7ab61c82683576c428e9c1b6fe1ed419586b7b39e394c3449c294b550f",
+    "license": "S-Lab License 1.0 (non-commercial)",
+    "source_revision": "facefusion/models-3.0.0@728b9659bd9691bf32cbf7f61af478d94b7ba81e codeformer.onnx"
+  },
+  {
+    "name": "restore_gfpgan_1.4.onnx",
+    "url": "https://huggingface.co/facefusion/models-3.0.0/resolve/728b9659bd9691bf32cbf7f61af478d94b7ba81e/gfpgan_1.4.onnx",
+    "size": 340299087,
+    "sha256": "accc4757b26bdb89b32b4d3500d4f79c9dff97c1dd7c7104bf9dcb95e3311385",
+    "license": "Apache-2.0",
+    "source_revision": "facefusion/models-3.0.0@728b9659bd9691bf32cbf7f61af478d94b7ba81e gfpgan_1.4.onnx"
   }
 ]

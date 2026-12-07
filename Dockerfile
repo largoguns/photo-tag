@@ -34,16 +34,13 @@ RUN groupadd --system --gid 1000 phototag \
 
 COPY --from=builder /opt/venv /opt/venv
 WORKDIR /app
-# Models too big for the repository, from the models Release, checked by sha256
-# (docs/spec/colorize-engines.md). A failed download never fails the build: that engine
-# is just unavailable. Before the code, so this layer is reused while remote.json stays.
-COPY models/remote.json scripts/fetch_models.py /tmp/models/
-RUN python /tmp/models/fetch_models.py /tmp/models/remote.json /app/models \
-    && rm -rf /tmp/models
+# The models too big for the repository (models/remote.json) are not in the image: the
+# one-off «models» service downloads them to a NAS folder when deploying
+# (docs/spec/restore-ai.md), so they survive rebuilds and the image stays small.
 COPY --chown=phototag:phototag . .
 
 RUN mkdir -p /data/scans/inbox /data/scans/processed /data/photos/thumbs /data/export /data/backups \
-        /data/videos /data/music /data/cache \
+        /data/videos /data/music /data/cache /data/models \
     && chown -R phototag:phototag /data \
     && chmod +x docker/entrypoint.sh \
     && DJANGO_SECRET_KEY=build-only python manage.py collectstatic --noinput \

@@ -27,6 +27,6 @@ README.md
 AGENTS.md
 CLAUDE.md
 docs/
-# Downloaded by the build from the models Release (models/remote.json).
+# Downloaded by the «models» service into the NAS folder of models (models/remote.json).
 models/colorization_deoldify.onnx
 models/colorization_ddcolor_large.onnx

@@ -240,6 +240,14 @@ THEN_NOW_MAX_UPLOAD_MB = int(env("THEN_NOW_MAX_UPLOAD_MB", "25"))
 RESTORE_MAX_CHROMA_GAIN = float(env("RESTORE_MAX_CHROMA_GAIN", "1.3"))
 RESTORE_DUST_MAX_AREA = float(env("RESTORE_DUST_MAX_AREA", "0.0002"))
 RESTORE_EXPORT = env_bool("RESTORE_EXPORT", False)
+# Restoring with AI (docs/spec/restore-ai.md): local ONNX models in the worker, at night.
+RESTORE_AI_ENABLED = env_bool("RESTORE_AI_ENABLED", True)
+RESTORE_AI_FACE_ENGINE = env("RESTORE_AI_FACE_ENGINE", "codeformer")
+RESTORE_AI_FACE_MIN_PX = int(env("RESTORE_AI_FACE_MIN_PX", "24"))
+RESTORE_AI_FACE_MAX = int(env("RESTORE_AI_FACE_MAX", "20"))
+RESTORE_AI_MAX_SECONDS = int(env("RESTORE_AI_MAX_SECONDS", "1200"))
+RESTORE_AI_HOURS = env("RESTORE_AI_HOURS", "1-7")
+RESTORE_AI_NIGHTLY_MAX = int(env("RESTORE_AI_NIGHTLY_MAX", "60"))
 # Life dates (docs/spec/life-dates.md): optional apparent-age model to date photos, the
 # birthday videos and how many days «Próximos cumpleaños» covers.
 LIFE_DATES_AGE_MODEL = env_bool("LIFE_DATES_AGE_MODEL", True)
@@ -275,6 +283,9 @@ COLOR_SEPIA_HUE_MAX = float(env("COLOR_SEPIA_HUE_MAX", "95"))
 # Colorizing monochrome photos (docs/spec/colorize.md 3): default engine and its models.
 COLORIZE_ENGINE = env("COLORIZE_ENGINE", "zhang2016")
 COLORIZE_MODELS_DIR = Path(env("COLORIZE_MODELS_DIR", str(BASE_DIR / "models")))
+# The big models (models/remote.json): a NAS folder filled by the «models» service when
+# deploying, read-only in the worker (docs/spec/restore-ai.md).
+REMOTE_MODELS_DIR = Path(env("REMOTE_MODELS_DIR", str(DATA_DIR / "models")))
 COLORIZE_JOB_TIMEOUT_SECONDS = int(env("COLORIZE_JOB_TIMEOUT_SECONDS", "180"))
 # More engines and resource control (docs/spec/colorize-engines.md).
 COLORIZE_ENGINES = [

@@ -44,11 +44,16 @@ class Colorizer:
     label = ""  # shown to people choosing an engine
     heavy = False  # loaded per job and released, never beside a video (colorize-engines.md)
     hints = False  # takes colour hints (zhang2017)
-    MODELS = ()  # files in COLORIZE_MODELS_DIR
+    MODELS = ()  # files in COLORIZE_MODELS_DIR (REMOTE_MODELS_DIR for the big ones)
+    REMOTE = False  # its model lives in the NAS folder of models (docs/spec/restore-ai.md)
+
+    @classmethod
+    def models_dir(cls):
+        return Path(settings.REMOTE_MODELS_DIR if cls.REMOTE else settings.COLORIZE_MODELS_DIR)
 
     @classmethod
     def paths(cls):
-        return [Path(settings.COLORIZE_MODELS_DIR) / name for name in cls.MODELS]
+        return [cls.models_dir() / name for name in cls.MODELS]
 
     @classmethod
     def available(cls):
@@ -157,7 +162,7 @@ class DDColor(Colorizer):
 
     @classmethod
     def path(cls):
-        return Path(settings.COLORIZE_MODELS_DIR) / cls.MODEL
+        return cls.models_dir() / cls.MODEL
 
     def predict_ab(self, lightness):
         """As ddcolor/pipeline.py: the lightness as a grey RGB image (0–1) at 512×512."""
@@ -176,6 +181,7 @@ class DDColorLarge(DDColor):
     name = "ddcolor_large"
     label = _("Más vivo · alta calidad")
     heavy = True
+    REMOTE = True
     MODEL = "colorization_ddcolor_large.onnx"
     MODELS = (MODEL,)
 
@@ -224,12 +230,13 @@ class DeOldify(Colorizer):
     name = "deoldify"
     label = _("Fotos antiguas")
     heavy = True
+    REMOTE = True
     MODEL = "colorization_deoldify.onnx"
     MODELS = (MODEL,)
 
     def predict_ab(self, lightness):
         size = 16 * max(8, int(settings.COLORIZE_DEOLDIFY_RENDER_FACTOR))
-        model = Path(settings.COLORIZE_MODELS_DIR) / self.MODEL
+        model = self.models_dir() / self.MODEL
         rgb = _run_heavy(model, _grey_rgb(lightness, size))
         rgb = np.clip(rgb[0].transpose(1, 2, 0), 0, 1).astype(np.float32)
         return cv2.cvtColor(rgb, cv2.COLOR_RGB2Lab)[..., 1:]

@@ -37,7 +37,7 @@
 
 ## Models of the Release `models-v1`
 
-Too big for GitHub even quantized (more than 100 MB per file), so they are attached to the repository's Release `models-v1` and listed in `models/remote.json` (name, URL, size, sha256). The Dockerfile downloads them **when the image is built**, checking the sha256; a failed or wrong download leaves that engine unavailable without failing the build. They are never downloaded at run time, and never committed (`.gitignore`). How to publish them: `scripts/agents/publish_models.md`.
+Too big for GitHub even quantized (more than 100 MB per file), so they are attached to the repository's Release `models-v1` and listed in `models/remote.json` (name, URL, size, sha256, licence, source revision). They live in the NAS folder of models (`HOST_MODELS_DIR`, `/data/models`) and the one-off `models` service downloads them **on each deployment** (`scripts/fetch_models.py`), only when missing or with another sha256; a failed or wrong download leaves that engine unavailable without failing the deployment (docs/spec/restore-ai.md). They are never downloaded at run time, and never committed (`.gitignore`). How to publish them: `scripts/agents/publish_models.md`.
 
 ### `colorization_deoldify.onnx`
 
@@ -78,3 +78,41 @@ Too big for GitHub even quantized (more than 100 MB per file), so they are attac
 - **Licence**: Apache-2.0 (code and weights), as stated by both repositories. Modified: converted to ONNX with mixed-precision weights.
 - **File**: sha256 `b623679a78966285a58da6f0a085da4f1dbc0d8c3c280676e31e3884baa5bc17`, 241 070 416 bytes.
 - **Interface**: as `colorization_ddcolor_tiny.onnx`. Loaded for each job and released after it.
+
+## Models of restoring with AI (third-party ONNX)
+
+Used by «Restaurar con IA» (`scanner/services/restore_ai.py`, docs/spec/restore-ai.md). They are **published in ONNX by third parties and not converted here**: each one is fetched as is from its source, at a fixed revision and checked by its sha256 (`models/remote.json`), by the one-off `models` service into the NAS folder of models (`HOST_MODELS_DIR`). Only `.onnx` files are fetched: never PyTorch pickles. This repository does not redistribute them. They run only in the `worker`, each one loaded for its step and released after it, with `COLORIZE_THREADS` threads.
+
+Some do not run well in OpenCV, so they run with `onnxruntime` (CPU), the only extra dependency, used only for them: Real-ESRGAN does not load in `cv2.dnn` (its `Resize` layer fails) and LaMa takes about 7 times longer in `cv2.dnn` than in `onnxruntime`. CodeFormer and GFPGAN run in `cv2.dnn` (OpenCV 5 engine); on a desktop CPU their output differs from `onnxruntime` by about 1e-4.
+
+### `restore_lama.onnx`
+
+- **What it does**: step «Reparar arañazos y roturas»: fills the specks, scratches and tears the classic detection marks from what surrounds them (LaMa, «Resolution-robust Large Mask Inpainting with Fourier Convolutions», Suvorov et al., WACV 2022). Only the masked pixels of the photo change.
+- **Source**: `lama_fp32.onnx` of [Carve/LaMa-ONNX](https://huggingface.co/Carve/LaMa-ONNX) at revision `c3c0c9e468934d62e79c329e35d82dd09ff8c444` (the big-lama model exported to ONNX; the one OpenCV's Model Zoo `inpainting_lama` uses).
+- **Licence**: Apache-2.0, as stated by that repository and by the authors' [advimman/lama](https://github.com/advimman/lama).
+- **File**: sha256 `1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6`, 208 044 816 bytes.
+- **Interface**: inputs `image` `[1,3,512,512]` RGB in 0–1 and `mask` `[1,1,512,512]` (1 = to fill); output `[1,3,512,512]` RGB in 0–255. Run with `onnxruntime`: about 8.5 s per damaged area on a desktop CPU.
+
+### `restore_real_esrgan_x2.onnx`
+
+- **What it does**: step «Detalle y grano»: takes grain and scanning noise away and gives sharpness back (Real-ESRGAN x2plus, «Real-ESRGAN: Training Real-World Blind Super-Resolution with Pure Synthetic Data», Wang et al., ICCVW 2021). The result is reduced back to the size of the photo and mixed with it (40, 70 or 100 %).
+- **Source**: `real_esrgan_x2.onnx` of FaceFusion's model repository [facefusion/models-3.0.0](https://huggingface.co/facefusion/models-3.0.0) at revision `728b9659bd9691bf32cbf7f61af478d94b7ba81e` (the x2plus weights of [xinntao/Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) exported to ONNX by FaceFusion).
+- **Licence**: BSD-3-Clause, © 2021 Xintao Wang, as stated by the Real-ESRGAN repository.
+- **File**: sha256 `5be2d62ab3b0357986efb20a19638334c0e7a2a055ccbc52c77063da0482b3bb`, 69 552 244 bytes.
+- **Interface**: input `input` `[1,3,H,W]` RGB in 0–1 (any size); output `[1,3,2H,2W]` RGB in 0–1. Run with `onnxruntime` by tiles of 512 px with 32 px of overlap: about 29 s per tile on a desktop CPU.
+
+### `restore_codeformer.onnx`
+
+- **What it does**: step «Mejorar caras» (default): rebuilds small or blurred faces aligned to 512 × 512 (CodeFormer, «Towards Robust Blind Face Restoration with Codebook Lookup Transformer», Zhou et al., NeurIPS 2022), with a fidelity weight `w` (the «Fidelidad» slider: higher, closer to the original). It invents plausible detail: the interface always says so.
+- **Source**: `codeformer.onnx` of [facefusion/models-3.0.0](https://huggingface.co/facefusion/models-3.0.0) at revision `728b9659bd9691bf32cbf7f61af478d94b7ba81e` (the weights of [sczhou/CodeFormer](https://github.com/sczhou/CodeFormer) exported to ONNX by FaceFusion).
+- **Licence**: **S-Lab License 1.0**, © S-Lab, Nanyang Technological University: use and redistribution are allowed for **non-commercial purposes only**; commercial use needs the authors' permission (full text: `LICENSE` of [sczhou/CodeFormer](https://github.com/sczhou/CodeFormer)). PhotoTag's use (a family archive) is non-commercial. If that ever changes, set `RESTORE_AI_FACE_ENGINE=gfpgan`.
+- **File**: sha256 `21710e7ab61c82683576c428e9c1b6fe1ed419586b7b39e394c3449c294b550f`, 376 951 650 bytes.
+- **Interface**: inputs `input` `[1,3,512,512]` RGB in −1…1 and `weight` (double, the fidelity 0–1); outputs `output` `[1,3,512,512]` RGB in −1…1 (plus `logits` and `features`, not used). Run with `cv2.dnn`: about 12 s per face on a desktop CPU.
+
+### `restore_gfpgan_1.4.onnx`
+
+- **What it does**: the alternative of «Mejorar caras» (`RESTORE_AI_FACE_ENGINE=gfpgan`): GFPGAN v1.4 («Towards Real-World Blind Face Restoration with Generative Facial Prior», Wang et al., CVPR 2021). No fidelity weight.
+- **Source**: `gfpgan_1.4.onnx` of [facefusion/models-3.0.0](https://huggingface.co/facefusion/models-3.0.0) at revision `728b9659bd9691bf32cbf7f61af478d94b7ba81e` (the v1.4 weights of [TencentARC/GFPGAN](https://github.com/TencentARC/GFPGAN) exported to ONNX by FaceFusion).
+- **Licence**: Apache-2.0, as stated by the GFPGAN repository.
+- **File**: sha256 `accc4757b26bdb89b32b4d3500d4f79c9dff97c1dd7c7104bf9dcb95e3311385`, 340 299 087 bytes.
+- **Interface**: input `input` `[1,3,512,512]` RGB in −1…1; output `[1,3,512,512]` RGB in −1…1. Run with `cv2.dnn`: about 7 s per face on a desktop CPU.
