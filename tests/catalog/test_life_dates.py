@@ -134,10 +134,8 @@ def test_home_lists_a_person_proposal_to_vote(client, carmen, alice, bob):
 
     home = client.get(reverse("home")).content.decode()
 
-    assert (
-        "thumb-person" in home
-        and f"{reverse('person_detail', args=[carmen.pk])}#life-dates" in home
-    )
+    # Inicio keeps a line with the proposals waiting for the vote (docs/spec/home.md).
+    assert "<strong>1 propuesta</strong> espera tu voto" in home
 
 
 # --- Labels and ages ---------------------------------------------------------------------

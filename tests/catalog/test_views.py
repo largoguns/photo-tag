@@ -265,7 +265,7 @@ def test_home_shows_progress(client, alice, photo):
     Photo.objects.filter(pk=photo.pk).update(status=Photo.Status.CATALOGED)
     client.force_login(alice)
     response = client.get(reverse("home"))
-    assert response.context["percent"] == 100
+    assert response.context["together"]["percent"] == 100
 
 
 def test_persons_search_ignores_accents(client, alice, photo):

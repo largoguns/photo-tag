@@ -15,6 +15,16 @@ def colorize_engines_measured(settings):
 
 
 @pytest.fixture(autouse=True)
+def empty_cache():
+    """Inicio caches what everyone shares (catalog/services/home.py): never between tests."""
+    from django.core.cache import cache
+
+    cache.clear()
+    yield
+    cache.clear()
+
+
+@pytest.fixture(autouse=True)
 def image_cache_dir(settings, tmp_path):
     """Every test has its own image cache (catalog/services/image_cache.py): ids and
     versions repeat between tests, so a shared folder would serve another test's image."""

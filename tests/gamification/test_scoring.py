@@ -226,10 +226,11 @@ def test_ranking_by_period_marks_me(client, alice, bob, photo):
 
 def test_home_and_profile_show_progress_to_players_only(client, alice, superadmin):
     client.force_login(alice)
-    assert "Tu nivel" in client.get(reverse("home")).content.decode()
+    # Inicio: the line «Tú: Nivel 1 · …» in «Entre todos» (docs/spec/home.md).
+    assert 'class="together-me"' in client.get(reverse("home")).content.decode()
     assert "Tu progreso" in client.get(reverse("profile")).content.decode()
     client.force_login(superadmin)
-    assert "Tu nivel" not in client.get(reverse("home")).content.decode()
+    assert 'class="together-me"' not in client.get(reverse("home")).content.decode()
     assert "Tu progreso" not in client.get(reverse("profile")).content.decode()
 
 

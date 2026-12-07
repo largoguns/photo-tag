@@ -112,7 +112,9 @@ def test_inbox_menu_and_home(client, photo, alice, bob):
     questions.ask(alice, photo, Topic.GENERAL, "¿Alguien sabe algo de esta foto?", recipients=[bob])
     client.force_login(bob)
     home = client.get(reverse("home")).content.decode()
-    assert "1 pregunta para ti" in home and 'class="avatar-dot"' in home
+    # «Tu siguiente paso» and the «Preguntas» card of «Jugar» (docs/spec/home.md).
+    assert "Te han hecho una pregunta" in home and "1 es para ti" in home
+    assert 'class="avatar-dot"' in home
     assert '<span class="menu-count">1</span>' in home
     inbox = client.get(reverse("questions")).content.decode()
     assert "¿Alguien sabe algo de esta foto?" in inbox
