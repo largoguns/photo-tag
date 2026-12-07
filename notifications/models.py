@@ -53,6 +53,8 @@ class NotificationSettings(models.Model):
     birthdays = models.BooleanField(_("Cumpleaños"), default=True)
     birthdays_deceased = models.BooleanField(_("Cumpleaños de quienes ya no están"), default=False)
     birthdays_pets = models.BooleanField(_("Incluir mascotas en los cumpleaños"), default=False)
+    # New anecdotes to guess (docs/spec/anecdotes.md): never who is in them.
+    anecdotes = models.BooleanField(_("Anécdotas nuevas"), default=True)
     # One notification per release with what's new (docs/spec/whats-new.md), collaborators.
     whats_new = models.BooleanField(_("Novedades de PhotoTag"), default=True)
     # Start "now" so a new user is not notified about the whole history.
@@ -64,6 +66,7 @@ class NotificationSettings(models.Model):
     questions_sent_at = models.DateTimeField(default=timezone.now)
     answers_sent_at = models.DateTimeField(default=timezone.now)
     stories_sent_at = models.DateTimeField(default=timezone.now)
+    anecdotes_sent_at = models.DateTimeField(default=timezone.now)
     birthdays_sent_on = models.DateField(null=True, blank=True)  # once a day
 
     def __str__(self):

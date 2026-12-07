@@ -16,6 +16,7 @@ class NotificationSettingsForm(forms.ModelForm):
             "reviews",
             "questions",
             "stories",
+            "anecdotes",
             "birthdays",
             "birthdays_deceased",
             "birthdays_pets",

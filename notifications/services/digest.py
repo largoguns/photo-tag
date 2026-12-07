@@ -38,6 +38,8 @@ class Digest:
             return reverse("photo_detail", args=[self.counts["photo"]]) + "#stories"
         if self.kind == "questions":
             return reverse("questions")
+        if self.kind == "anecdotes":
+            return reverse("quiz_home")
         if self.kind == "answers":
             return reverse("questions") + "?box=mine"
         if self.kind == "reviews":
@@ -60,6 +62,14 @@ class Digest:
             return birthday_body(self.counts["people"])
         if self.kind == "challenge":
             return challenge_body(self.counts)
+        if self.kind == "anecdotes":
+            # Never who is in them: guessing that is the game (docs/spec/anecdotes.md).
+            n = self.counts["anecdotes"]
+            return ngettext(
+                "Hay %(count)s anécdota nueva para adivinar",
+                "Hay %(count)s anécdotas nuevas para adivinar",
+                n,
+            ) % {"count": n}
         if self.kind == "stories":
             n = self.counts["stories"]
             # Who told them, when it is one person (docs/spec/voice-stories.md).
@@ -248,6 +258,13 @@ def collect(user, prefs, now=None):
         found = stories_for(user, prefs.stories_sent_at)
         if found:
             digests.append(Digest("stories", found))
+    if prefs.anecdotes:
+        from catalog.services import anecdotes
+
+        new = anecdotes.playable_for(user).filter(created_at__gt=prefs.anecdotes_sent_at)
+        count = new.values("pk").distinct().count()
+        if count:
+            digests.append(Digest("anecdotes", {"anecdotes": count}))
     if prefs.new_photos:
         photos = Photo.objects.visible().filter(created_at__gt=prefs.new_photos_sent_at).count()
         if photos:
