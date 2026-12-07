@@ -164,3 +164,20 @@ def engine_label(name):
     from scanner.services import colorize
 
     return colorize.engine_label(name)
+
+
+@register.filter
+def usd(amount):
+    """«0,10 $»: what the paid AI costs (docs/spec/ai-editing-gemini.md)."""
+    from catalog.services.ai_edit_jobs import money
+
+    try:
+        return money(float(amount))
+    except (TypeError, ValueError):
+        return ""
+
+
+@register.filter
+def has_paid(styles):
+    """Whether «IA de Google» is among the styles of a sheet."""
+    return any(style.get("paid") for style in styles or [])

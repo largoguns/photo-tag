@@ -2,15 +2,16 @@
 {# Restore batch (administrators, docs/spec/restore.md): an event or a gallery selection. #}
 {# With AI (docs/spec/restore-ai.md): the photos are marked for the night queue (no «now» in batches). #}
 {% with r=restore %}
-{% if batch_count or ai_count %}
+{% if batch_count or ai_count or paid.count %}
 <form method="post" action="{% url 'admin_restore_batch' %}" class="sheet-body sheet-form stack restore-form restore-batch-form">
   {% csrf_token %}
   {% for name, value in batch_hidden.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
   <input type="hidden" name="next" value="{{ request.get_full_path }}" data-batch-next>
-  {% if ai %}
+  {% if ai or paid %}
   <div class="segmented restore-modes" role="radiogroup" aria-label="{% translate 'Modo' %}">
     <label><input type="radio" name="mode" value="classic"{% if batch_count %} checked{% else %} disabled{% endif %} data-restore-mode><span><span>{% icon "healing" %}{% translate "Clásica · rápida" %}</span></span></label>
-    <label><input type="radio" name="mode" value="ai"{% if not batch_count %} checked{% endif %} data-restore-mode><span><span>{% icon "wand_stars" %}{% translate "Con IA · de noche" %}</span></span></label>
+    {% if ai %}<label><input type="radio" name="mode" value="ai"{% if not batch_count %} checked{% endif %} data-restore-mode><span><span>{% icon "wand_stars" %}{% translate "IA en el NAS · de noche" %}</span></span></label>{% endif %}
+    {% if paid %}<label><input type="radio" name="mode" value="gemini"{% if not batch_count and not ai %} checked{% endif %} data-restore-mode><span><span>{% icon "sell" %}{% translate "IA de Google · de pago" %}</span></span></label>{% endif %}
   </div>
   {% endif %}
   <fieldset class="restore-mode stack" data-restore-panel="classic"{% if not batch_count %} hidden disabled{% endif %}>
@@ -28,7 +29,7 @@
   </fieldset>
   {% if ai %}
   <fieldset class="restore-mode stack" data-restore-panel="ai"{% if batch_count %} hidden disabled{% endif %}>
-    <legend class="visually-hidden">{% translate "Con IA · de noche" %}</legend>
+    <legend class="visually-hidden">{% translate "IA en el NAS · de noche" %}</legend>
     {% if ai.count %}
     <p>{% blocktranslate count counter=ai.count with total=batch_total %}{{ counter }} de {{ total }} fotos se puede restaurar con IA.{% plural %}{{ counter }} de {{ total }} fotos se pueden restaurar con IA.{% endblocktranslate %}</p>
     <p class="muted">{% blocktranslate with nights=ai.nights %}Se restauran solas de noche: {{ nights }}. Por la mañana te llega un resumen.{% endblocktranslate %}</p>
@@ -40,6 +41,12 @@
     {% else %}
     <p>{% translate "Todas estas fotos ya están restauradas con IA o en la cola." %}</p>
     {% endif %}
+  </fieldset>
+  {% endif %}
+  {% if paid %}
+  <fieldset class="restore-mode stack" data-restore-panel="gemini"{% if batch_count or ai %} hidden disabled{% endif %}>
+    <legend class="visually-hidden">{% translate "IA de Google · de pago" %}</legend>
+    {% include "catalog/_ai_edit_batch.html" %}
   </fieldset>
   {% endif %}
 </form>

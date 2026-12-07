@@ -1,0 +1,28 @@
+{% load catalog_tags i18n %}
+{# Google's AI (docs/spec/ai-editing-gemini.md): the quality with its prices, «Restaurar y colorear a la vez» #}
+{# (monochrome photos), the colour hint and «Usar también los detalles de la IA». app.js [data-ai-edit] #}
+{# keeps the prices of the buttons and «ahora» in step with what is chosen. #}
+<div class="stack ai-edit" data-ai-edit data-kind="{{ paid.kind }}" data-left="{{ paid.left|stringformat:'.4f' }}"{% if paid.paused %} data-paused{% endif %}>
+  <p class="restore-ai-honesty" role="note">{% icon "info" %}<span>{% translate "La IA de Google reconstruye la foto: puede cambiar detalles. El original no se toca." %}</span></p>
+  {% if paid.qualities|length > 1 %}
+  <p class="restore-option-label">{% translate "Calidad" %}</p>
+  <div class="segmented ai-edit-quality" role="radiogroup" aria-label="{% translate 'Calidad' %}">
+    {% for quality in paid.qualities %}
+    <label><input type="radio" name="quality" value="{{ quality.value }}"{% if forloop.first %} checked{% endif %} data-ai-quality{% for operation, price in quality.prices.items %} data-night-{{ operation }}="{{ price.night }}" data-now-{{ operation }}="{{ price.now }}" data-now-value-{{ operation }}="{{ price.now_value|stringformat:'.4f' }}"{% endfor %}><span><span>{{ quality.label }}</span></span></label>
+    {% endfor %}
+  </div>
+  {% else %}
+  {% with quality=paid.qualities.0 %}<input type="hidden" name="quality" value="{{ quality.value }}" data-ai-quality{% for operation, price in quality.prices.items %} data-night-{{ operation }}="{{ price.night }}" data-now-{{ operation }}="{{ price.now }}" data-now-value-{{ operation }}="{{ price.now_value|stringformat:'.4f' }}"{% endfor %}>{% endwith %}
+  {% endif %}
+  {% if paid.kind == "restore" and paid.monochrome %}
+  <label class="checkbox"><input type="checkbox" name="also_colorize" value="1" data-ai-also><span>{% translate "Restaurar y colorear a la vez" %}</span></label>
+  {% endif %}
+  <div class="stack ai-edit-colour" data-ai-colour{% if paid.kind == "restore" %} hidden{% endif %}>
+    <label class="field">
+      <span>{% translate "Pista de color (opcional)" %}</span>
+      <input type="text" name="hint" maxlength="200" autocomplete="off" placeholder="{% translate 'el vestido de la novia era marfil' %}">
+    </label>
+    <label class="checkbox"><input type="checkbox" name="full_detail" value="1"><span>{% translate "Usar también los detalles de la IA" %}</span></label>
+  </div>
+  {% if paid.paused %}<p class="message message-warning" role="note">{% translate "La IA de Google está en pausa: lo que marques se hará cuando vuelva." %}</p>{% endif %}
+</div>

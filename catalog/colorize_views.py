@@ -78,7 +78,24 @@ def retouch_from_post(post):
     return colorize_jobs.retouch_options(clean="clean" in post, skin="skin" in post)
 
 
+def paid_data(post):
+    """The fields of the «IA de Google» part of a sheet (docs/spec/ai-editing-gemini.md)."""
+    return {
+        "quality": post.get("quality", "normal"),
+        "also_colorize": bool(post.get("also_colorize")),
+        "hint": post.get("hint", ""),
+        "full_detail": bool(post.get("full_detail")),
+        "from_restored": bool(post.get("from_restored")),
+    }
+
+
+def paid_schedule(post):
+    return ColorizeJob.Schedule.NOW if post.get("schedule") == "now" else ColorizeJob.Schedule.NIGHT
+
+
 def colorize_request(request, photo):
+    if request.POST.get("engine") == colorize_jobs.GEMINI_ENGINE:
+        return _colorize_paid(request, photo)
     try:
         colorize_jobs.enqueue(
             request.user,
@@ -98,6 +115,52 @@ def colorize_request(request, photo):
         messages.success(request, _("Versión en color pedida. Estará lista en unos segundos."))
         return _back(request, photo)
     return _box(request, photo)
+
+
+def _colorize_paid(request, photo):
+    """«Colorear esta noche» or «Colorear ahora» with Google's AI (administrators)."""
+    from catalog.services import ai_edit_jobs
+
+    schedule = paid_schedule(request.POST)
+    try:
+        ai_edit_jobs.mark(
+            request.user, photo, "colorize", paid_data(request.POST), schedule=schedule
+        )
+    except colorize_jobs.ColorizeError as exc:
+        if not request.htmx_partial:
+            messages.error(request, str(exc))
+            return _back(request, photo)
+        return _box(request, photo, error=str(exc))
+    if not request.htmx_partial:
+        if schedule == ColorizeJob.Schedule.NOW:
+            messages.success(request, _("Pedida a la IA de Google: empieza en cuanto se pueda."))
+        else:
+            messages.success(request, _("Marcada para colorear con IA de Google esta noche."))
+        return _back(request, photo)
+    return _box(request, photo)
+
+
+@require_POST
+def ai_edit_now(request, pk):
+    """«Hacer ahora» on a photo waiting for tonight's batch of Google's AI."""
+    from catalog import restore_views
+    from catalog.services import ai_edit_jobs
+
+    job = get_object_or_404(
+        ColorizeJob.objects.select_related("photo"), pk=pk, engine=colorize_jobs.GEMINI_ENGINE
+    )
+    error = ""
+    try:
+        ai_edit_jobs.do_now(request.user, job)  # PermissionDenied → 403
+    except colorize_jobs.ColorizeError as exc:
+        error = str(exc)
+        if not request.htmx_partial:
+            messages.error(request, error)
+    if not request.htmx_partial:
+        return _back(request, job.photo)
+    if job.operation == ColorizeJob.Operation.RESTORE:
+        return restore_views._box(request, job.photo, error=error)
+    return _box(request, job.photo, error=error)
 
 
 @require_POST

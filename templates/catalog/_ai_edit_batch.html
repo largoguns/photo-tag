@@ -1,0 +1,22 @@
+{% load catalog_tags i18n %}
+{# A batch with Google's AI (docs/spec/ai-editing-gemini.md): always tonight, with the total cost and #}
+{# how many fit in this month's budget. #}
+{% if paid.count %}
+<p>{{ paid.text }}</p>
+<p class="muted">{% translate "Se envían juntas de madrugada, a mitad de precio. Por la mañana llega un resumen con lo gastado." %}</p>
+<p class="restore-ai-honesty" role="note">{% icon "info" %}<span>{% translate "La IA de Google reconstruye la foto: puede cambiar detalles. El original no se toca." %}</span></p>
+{% if paid.sheet|length > 1 %}
+<div class="segmented ai-edit-quality" role="radiogroup" aria-label="{% translate 'Calidad' %}">
+  {% for quality in paid.sheet %}<label><input type="radio" name="quality" value="{{ quality.value }}"{% if forloop.first %} checked{% endif %}><span><span>{{ quality.label }} · {{ quality.night }}</span></span></label>{% endfor %}
+</div>
+{% endif %}
+{% if paid.kind == "colorize" %}
+<label class="field"><span>{% translate "Pista de color (opcional)" %}</span><input type="text" name="hint" maxlength="200" autocomplete="off"></label>
+<label class="checkbox"><input type="checkbox" name="full_detail" value="1"><span>{% translate "Usar también los detalles de la IA" %}</span></label>
+{% endif %}
+<div class="actions">
+  <button type="submit" class="button primary">{% icon "history_toggle_off" %}{% translate "Marcar para esta noche" %}</button>
+</div>
+{% else %}
+<p>{% translate "Todas esas fotos ya tienen esa versión o están en la cola." %}</p>
+{% endif %}

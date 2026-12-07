@@ -1,0 +1,11 @@
+{% load catalog_tags i18n %}
+{# «… esta noche · 0,05 $» and «… ahora · 0,10 $» (docs/spec/ai-editing-gemini.md): «ahora» says what it #}
+{# costs before sending it, and is disabled with the reason when it does not fit in the budget. #}
+<div class="actions restore-ai-actions ai-edit-actions">
+  <button type="submit" name="schedule" value="now" class="button" data-ai-now{% if not paid.now.ok %} disabled{% endif %}
+          data-confirm-template="{% blocktranslate with left=paid.now.left_text %}Esto cuesta unos {price} de tu saldo de IA (quedan {{ left }} este mes).{% endblocktranslate %}"
+          data-confirm="{% blocktranslate with price=paid.now_text left=paid.now.left_text %}Esto cuesta unos {{ price }} de tu saldo de IA (quedan {{ left }} este mes).{% endblocktranslate %}"
+          data-confirm-ok="{% translate 'Hacer ahora' %}">{% icon "speed" %}<span>{{ now_label }} · <span data-ai-price="now">{{ paid.now_text }}</span></span></button>
+  <button type="submit" name="schedule" value="night" class="button primary">{% icon "history_toggle_off" %}<span>{{ night_label }} · <span data-ai-price="night">{{ paid.night_text }}</span></span></button>
+</div>
+<p class="muted ai-edit-reason" data-ai-now-reason{% if paid.now.ok %} hidden{% endif %} data-budget-text="{% translate 'No cabe en el presupuesto de este mes.' %}">{{ paid.now.reason }}</p>

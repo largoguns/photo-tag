@@ -1,0 +1,39 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% if site %}{{ site.name }}{% else %}{% translate "Nueva web" %}{% endif %}{% endblock %}
+{% block main_class %}container narrow{% endblock %}
+{% block content %}
+{% if site %}{% url 'family_site' site.pk as back_url %}{% translate "Volver a la web" as back_label %}{% else %}{% url 'family_sites' as back_url %}{% translate "Volver a Webs para la familia" as back_label %}{% endif %}
+{% if site %}{% translate "Cambiar la web" as page_title %}{% else %}{% translate "Nueva web" as page_title %}{% endif %}
+{% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
+{% if error %}<p class="message message-error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="stack family-site-form">
+  {% csrf_token %}
+  <label class="field"><span>{% translate "Nombre de la web" %}</span>
+    <input type="text" name="name" maxlength="120" required value="{% if data %}{{ data.name }}{% elif site %}{{ site.name }}{% endif %}" placeholder="{% translate 'Familia de Pepita' %}"></label>
+  <fieldset class="plain-fieldset stack story-persons">
+    <legend>{% translate "Personas semilla" %}</legend>
+    <p class="muted">{% translate "Su círculo: ellas, sus ascendientes, sus hermanos, los descendientes de todos ellos y sus parejas. Sus tíos y primos no." %}</p>
+    <ul class="chips" data-person-chips>
+      {% for person in seeds %}<li><button type="button" class="chip selected" data-chip-remove aria-label="{% blocktranslate with name=person.display_name %}Quitar a {{ name }}{% endblocktranslate %}"><input type="hidden" name="persons" value="{{ person.pk }}">{{ person.display_name }}{% icon "close" %}</button></li>{% endfor %}
+    </ul>
+    <div class="combobox">
+      <input type="text" id="site-seeds" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="site-seeds-list" data-person-combobox data-person-multi aria-label="{% translate 'Añadir una semilla' %}" placeholder="{% translate 'Añadir una semilla' %}">
+      <ul class="combobox-list" id="site-seeds-list" role="listbox" hidden></ul>
+    </div>
+  </fieldset>
+  <template data-chip-close>{% icon "close" %}</template>
+  <label class="checkbox"><input type="checkbox" name="include_ex_partners" value="1"{% if site.include_ex_partners %} checked{% endif %}><span>{% translate "Incluir exparejas" %}</span></label>
+  <label class="field"><span>{% translate "Fecha de corte (opcional)" %}</span>
+    <input type="date" name="cutoff_date" value="{% if site.cutoff_date %}{{ site.cutoff_date|date:'Y-m-d' }}{% endif %}"></label>
+  <p class="muted">{% translate "Las fotos con fecha posterior no salen." %}</p>
+  <label class="checkbox"><input type="checkbox" name="exclude_undated" value="1"{% if site.exclude_undated %} checked{% endif %}><span>{% translate "Excluir también las fotos sin fecha" %}</span></label>
+  <div class="actions"><button type="submit" class="button primary">{% icon "check" %}{% translate "Guardar" %}</button></div>
+</form>
+{% if site %}
+<form method="post" action="{% url 'family_site_delete' site.pk %}" data-confirm="{% translate '¿Borrar esta web? Su carpeta y su ZIP se quedan en la exportación hasta que los borres.' %}" data-confirm-ok="{% translate 'Borrar' %}" data-confirm-variant="danger">
+  {% csrf_token %}<button type="submit" class="button danger">{% icon "delete" %}{% translate "Borrar la web" %}</button>
+</form>
+{% endif %}
+{{ people_json|json_script:"people-data" }}
+{% include "catalog/_combobox_texts.html" %}
+{% endblock %}

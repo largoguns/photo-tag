@@ -83,6 +83,8 @@ def restore_box(request, pk):
 def _request(request, photo):
     if is_ai(request.POST):
         return _request_ai(request, photo)
+    if request.POST.get("mode") == colorize_jobs.GEMINI_ENGINE:
+        return _request_paid(request, photo)
     try:
         colorize_jobs.enqueue_restore(request.user, photo, options_from_post(request.POST))
     except colorize_jobs.ColorizeError as exc:
@@ -112,6 +114,30 @@ def _request_ai(request, photo):
             messages.success(request, _("Restauración con IA pedida: empieza en cuanto se pueda."))
         else:
             messages.success(request, _("Marcada para restaurar con IA esta noche."))
+        return redirect("photo_detail", pk=photo.pk)
+    return _box(request, photo)
+
+
+def _request_paid(request, photo):
+    """«Restaurar esta noche» or «Restaurar ahora» with Google's AI (administrators)."""
+    from catalog.colorize_views import paid_data, paid_schedule
+    from catalog.services import ai_edit_jobs
+
+    schedule = paid_schedule(request.POST)
+    try:
+        ai_edit_jobs.mark(
+            request.user, photo, "restore", paid_data(request.POST), schedule=schedule
+        )
+    except colorize_jobs.ColorizeError as exc:
+        if not request.htmx_partial:
+            messages.error(request, str(exc))
+            return redirect("photo_detail", pk=photo.pk)
+        return _box(request, photo, error=str(exc))
+    if not request.htmx_partial:
+        if schedule == ColorizeJob.Schedule.NOW:
+            messages.success(request, _("Pedida a la IA de Google: empieza en cuanto se pueda."))
+        else:
+            messages.success(request, _("Marcada para restaurar con IA de Google esta noche."))
         return redirect("photo_detail", pk=photo.pk)
     return _box(request, photo)
 

@@ -1930,6 +1930,23 @@
     });
   }
 
+  // A button may ask on its own (data-confirm on the submitter), e.g. «Restaurar ahora»
+  // with what it costs (docs/spec/ai-editing-gemini.md); it goes before HTMX's handler.
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    const submitter = event.submitter;
+    if (!submitter || !submitter.dataset || !submitter.dataset.confirm) return;
+    if (form.dataset.submitterConfirmed === "true") { delete form.dataset.submitterConfirmed; return; }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    askConfirmation(submitter.dataset.confirm, submitter).then((accepted) => {
+      if (!accepted) return;
+      form.dataset.submitterConfirmed = "true";
+      if (typeof form.requestSubmit === "function") form.requestSubmit(submitter);
+      else form.submit();
+    });
+  }, true);
+
   document.addEventListener("submit", (event) => {
     const form = event.target;
     if (!form.matches("form[data-confirm]") || form.hasAttribute("hx-confirm")) return;
@@ -3839,9 +3856,44 @@
     }
     const form = event.target.closest && event.target.closest("[data-restore-form]");
     if (!form || event.target.matches("[data-comparator-mode], [data-comparator-range]")) return;
-    if (event.target.closest("[data-restore-panel='ai']")) return; // asked with its button
+    if (event.target.closest("[data-restore-panel]:not([data-restore-panel='classic'])")) return; // asked with its button
     if (form.querySelector("[data-restore-preview] [data-comparator]") && event.target.matches("[data-restore-mode]")) return;
     requestRestorePreview(form);
+  });
+
+  // --- Google's AI (docs/spec/ai-editing-gemini.md): the prices of the buttons follow the
+  // quality and «Restaurar y colorear a la vez»; «ahora» says its cost before sending and is
+  // disabled when it does not fit in what is left of the month.
+  function syncAiEdit(form) {
+    const box = form.querySelector("[data-ai-edit]");
+    if (!box) return;
+    const quality = box.querySelector("[data-ai-quality]:checked") || box.querySelector('input[type="hidden"][data-ai-quality]');
+    const also = box.querySelector("[data-ai-also]");
+    const operation = box.dataset.kind === "colorize" ? "colorize" : (also && also.checked ? "restore_colorize" : "restore");
+    const colour = box.querySelector("[data-ai-colour]");
+    if (colour) colour.hidden = operation === "restore";
+    if (!quality) return;
+    const night = quality.getAttribute(`data-night-${operation}`) || "";
+    const now = quality.getAttribute(`data-now-${operation}`) || "";
+    const nowValue = parseFloat(quality.getAttribute(`data-now-value-${operation}`) || "0");
+    const scope = box.closest("[data-restore-panel], [data-style-panel]") || form;
+    scope.querySelectorAll('[data-ai-price="night"]').forEach((el) => { el.textContent = night; });
+    scope.querySelectorAll('[data-ai-price="now"]').forEach((el) => { el.textContent = now; });
+    const button = scope.querySelector("[data-ai-now]");
+    const reason = scope.querySelector("[data-ai-now-reason]");
+    if (!button) return;
+    const paused = box.hasAttribute("data-paused");
+    const fits = nowValue <= parseFloat(box.dataset.left || "0") + 1e-9;
+    if (!paused) {
+      button.disabled = !fits;
+      if (reason) { reason.hidden = fits; if (!fits) reason.textContent = reason.dataset.budgetText; }
+    }
+    if (button.dataset.confirmTemplate) button.dataset.confirm = button.dataset.confirmTemplate.replace("{price}", now);
+  }
+  ready(() => document.querySelectorAll("form").forEach((form) => { if (form.querySelector("[data-ai-edit]")) syncAiEdit(form); }));
+  document.addEventListener("htmx:afterSettle", () => document.querySelectorAll("form").forEach((form) => { if (form.querySelector("[data-ai-edit]")) syncAiEdit(form); }));
+  document.addEventListener("change", (event) => {
+    if (event.target.matches && event.target.matches("[data-ai-quality], [data-ai-also]")) syncAiEdit(event.target.closest("form"));
   });
 
   // --- Colour styles and the hints of «Guiado» (docs/spec/colorize-engines.md) ----------
@@ -3882,9 +3934,17 @@
     renderHints(box);
   }
   function syncColorizeStyle(form) {
+    const checked = form.querySelector('[name="engine"]:checked') || form.querySelector('input[type="hidden"][name="engine"]');
+    // «IA de Google» (docs/spec/ai-editing-gemini.md) has its own settings and buttons.
+    const paid = !!(checked && checked.hasAttribute("data-paid-style"));
+    form.querySelectorAll("[data-style-panel]").forEach((panel) => {
+      const shown = (panel.dataset.stylePanel === "paid") === paid;
+      panel.hidden = !shown;
+      panel.disabled = !shown;
+    });
+    syncAiEdit(form);
     const box = hintsBox(form);
     if (!box) return;
-    const checked = form.querySelector('[name="engine"]:checked') || form.querySelector('input[type="hidden"][name="engine"]');
     const guided = !!(checked && checked.hasAttribute("data-hints-style"));
     box.hidden = !guided;
     const sheet = form.closest("dialog");

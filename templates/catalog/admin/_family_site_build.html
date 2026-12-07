@@ -1,0 +1,15 @@
+{% load i18n catalog_tags %}
+{# Generating a site (docs/spec/family-sites.md): polled while the worker works on it. #}
+<section class="card stack family-site-build" id="family-site-build" aria-live="polite"{% if build.status == "queued" or build.status == "running" %} hx-get="{% url 'family_site_progress' site.pk %}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  {% if build.status == "queued" or build.status == "running" %}
+  <p>{% if build.status == "queued" %}{% translate "En cola: el servicio en segundo plano la generará enseguida." %}{% else %}{% blocktranslate with progress=build.progress %}Generando la web… {{ progress }} %{% endblocktranslate %}{% endif %}</p>
+  <progress max="100" value="{{ build.progress }}">{{ build.progress }} %</progress>
+  {% else %}
+  {% if build.status == "failed" %}<p class="message message-error">{% blocktranslate with error=build.error %}No se pudo generar: {{ error }}{% endblocktranslate %}</p>{% endif %}
+  {% if build.status == "done" %}<p>{% blocktranslate count counter=build.photos with persons=build.persons size=build.size|filesizeformat when=build.finished_at|date:"SHORT_DATETIME_FORMAT" %}Generada el {{ when }}: {{ counter }} foto, {{ persons }} personas, {{ size }}.{% plural %}Generada el {{ when }}: {{ counter }} fotos, {{ persons }} personas, {{ size }}.{% endblocktranslate %}</p>{% endif %}
+  <div class="actions family-site-actions">
+    {% if has_zip %}<a class="button" href="{% url 'family_site_download' site.pk %}">{% icon "download" %}{% translate "Descargar ZIP" %}</a>{% endif %}
+    <form method="post" action="{% url 'family_site_build' site.pk %}">{% csrf_token %}<button type="submit" class="button primary">{% icon "replay" %}{% if build %}{% translate "Volver a generar" %}{% else %}{% translate "Generar web" %}{% endif %}</button></form>
+  </div>
+  {% endif %}
+</section>

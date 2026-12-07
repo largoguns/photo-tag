@@ -96,6 +96,7 @@ def event_detail(request, type_pk):
                     found.photos + found.duplicates,
                     found.title,
                     {"event_type": event_type.pk, "d": found.title},
+                    request.user,
                 )
                 if is_admin
                 else None

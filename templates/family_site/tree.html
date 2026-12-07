@@ -1,0 +1,40 @@
+{% extends "family_site/base.html" %}{% load i18n l10n %}
+{% block title %}{% translate "Árbol" %} · {{ title }}{% endblock %}
+{% block content %}
+{# The tree of the circle only (the layout of the application, tree_layout.py), with its own pan and zoom. #}
+<div class="tree-head">
+  <h1>{% translate "Árbol" %}</h1>
+  <div class="tree-tools">
+    <button type="button" class="button" data-zoom="-1" aria-label="{% translate 'Alejar' %}">−</button>
+    <button type="button" class="button" data-zoom="1" aria-label="{% translate 'Acercar' %}">+</button>
+    <a class="button" href="#lista">{% translate "Ver como lista" %}</a>
+  </div>
+</div>
+{% localize off %}
+<div class="tree" data-tree>
+  <svg class="tree-svg" viewBox="0 0 {{ layout.width|floatformat:"0u" }} {{ layout.height|floatformat:"0u" }}" width="{{ layout.width|floatformat:"0u" }}" height="{{ layout.height|floatformat:"0u" }}" role="img" aria-label="{% translate 'Árbol de la familia' %}">
+    <defs><clipPath id="round"><circle r="28" cx="0" cy="0"></circle></clipPath></defs>
+    <g data-pan>
+      {% for edge in layout.edges %}<path class="edge edge-{{ edge.style }}" d="{{ edge.d }}"></path>{% endfor %}
+      {% for item in nodes %}
+      <a href="personas/{{ item.row.id }}.html">
+        <g class="node{% if item.node.focus %} focus{% endif %}" transform="translate({{ item.node.x|floatformat:"1u" }} {{ item.node.y|floatformat:"1u" }})">
+          <circle r="30" class="ring"></circle>
+          {% if item.row.avatar %}<image href="{{ item.row.avatar }}" x="-28" y="-28" width="56" height="56" clip-path="url(#round)" preserveAspectRatio="xMidYMid slice"></image>{% else %}<circle r="28" class="empty"></circle><text class="initial" y="7">{{ item.row.name|slice:":1" }}</text>{% endif %}
+          <text class="name" y="46">{{ item.row.name|truncatechars:18 }}</text>
+          {% if item.row.years %}<text class="years" y="60">{{ item.row.years }}</text>{% endif %}
+        </g>
+      </a>
+      {% endfor %}
+    </g>
+  </svg>
+</div>
+{% endlocalize %}
+<section id="lista" class="tree-list">
+  <h2>{% translate "Lista" %}</h2>
+  {% for generation in generations %}
+  <h3>{% blocktranslate with number=forloop.counter %}Generación {{ number }}{% endblocktranslate %}</h3>
+  <ul class="people">{% for row in generation.people %}<li>{% include "family_site/_person_card.html" %}</li>{% endfor %}</ul>
+  {% endfor %}
+</section>
+{% endblock %}

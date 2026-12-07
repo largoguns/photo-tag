@@ -170,6 +170,7 @@ def admin_home(request):
             "scanner_configured": bool(settings.SCANNER_URL),
             "videos_suspended": _videos_suspended(),
             "colorize": colorize_admin_views.summary(),
+            "ai_paid": ai_paid_card(),
             "backups": remote_backup.summary(),
             "missing_thumbnails": thumbnails.pending_count(),
             "anecdotes_to_decide": anecdote_service.for_administrators().count(),
@@ -477,3 +478,18 @@ def merge(request):
             )
             return redirect("person_detail", pk=target.pk)
     return render(request, "catalog/admin/merge.html", {"form": form})
+
+
+def ai_paid_card():
+    """Administration home: the paid AI card, only when the engine exists
+    (docs/spec/ai-editing-gemini.md): spent this month and whether it is paused."""
+    from catalog.services import ai_budget, ai_edit_jobs
+
+    if not ai_edit_jobs.offered():
+        return None
+    charged, reserved = ai_budget.spent()
+    return {
+        "spent": charged + reserved,
+        "budget": ai_budget.budget(),
+        "paused": ai_edit_jobs.paused()[0],
+    }

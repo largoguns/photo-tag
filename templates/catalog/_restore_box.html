@@ -28,6 +28,8 @@
     <div hidden hx-get="{% url 'restore_box' photo.pk %}?job={{ r.ai_job.pk }}{% if r.params %}&amp;{{ r.params }}{% endif %}" hx-trigger="every 10s"></div>
     {% endif %}
   </div>
+  {% elif r.paid_job %}
+  {% include "catalog/_ai_edit_pending.html" with job=r.paid_job params=r.params cancel_url="restore_cancel" box_url="restore_box" admin=r.ai_admin %}
   {% elif r.job %}
   <div class="colorize-progress" role="status">
     <div class="colorize-progress-text">

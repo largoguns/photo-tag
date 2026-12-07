@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "Webs para la familia" %}{% endblock %}
+{% block content %}
+{% url 'admin_home' as admin_url %}{% translate "Volver a Administración" as back_label %}{% translate "Webs para la familia" as page_title %}
+{% include "_page_title.html" with back_url=admin_url back_label=back_label title=page_title %}
+{# docs/spec/family-sites.md: a static website per branch of the family, with only its photos and its tree. #}
+<p class="muted">{% translate "Una web con las fotos y el árbol de otra rama de la familia, para compartirla sin abrir PhotoTag. Antes de generarla revisas qué fotos y qué nombres van a salir." %}</p>
+<p><a class="button primary" href="{% url 'family_site_new' %}">{% icon "add" %}{% translate "Nueva web" %}</a></p>
+<ul class="family-sites">
+  {% for site in sites %}
+  <li><a class="card admin-card" href="{% url 'family_site' site.pk %}">
+    <strong>{{ site.name }}</strong>
+    <span class="muted">{% for seed in site.seeds.all %}{{ seed.display_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+    {% if site.built_at %}<span class="muted">{% blocktranslate count counter=site.photos with persons=site.persons when=site.built_at|date:"SHORT_DATETIME_FORMAT" %}{{ counter }} foto · {{ persons }} personas · generada el {{ when }}{% plural %}{{ counter }} fotos · {{ persons }} personas · generada el {{ when }}{% endblocktranslate %}</span>{% endif %}
+    <span class="badge{% if site.status == 'failed' %} warn{% elif site.status == 'done' %} ok{% endif %}">{{ site.get_status_display }}</span>
+  </a></li>
+  {% empty %}<li class="muted">{% translate "Todavía no hay ninguna web." %}</li>
+  {% endfor %}
+</ul>
+{% endblock %}

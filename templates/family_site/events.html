@@ -1,0 +1,10 @@
+{% extends "family_site/base.html" %}{% load i18n %}
+{% block title %}{% translate "Eventos" %} · {{ title }}{% endblock %}
+{% block content %}
+<h1>{% translate "Eventos" %}</h1>
+{% if events %}
+<ul class="cards">
+  {% for row in events %}<li><a class="card" href="{{ row.id }}.html">{% with cover=row.photos.0 %}<img src="{{ root }}{{ cover.thumb }}" alt="" loading="lazy">{% endwith %}<strong>{{ row.label }}</strong><span class="muted">{% blocktranslate count counter=row.photos|length %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</span></a></li>{% endfor %}
+</ul>
+{% else %}<p class="muted">{% translate "Ninguna foto tiene eventos todavía." %}</p>{% endif %}
+{% endblock %}

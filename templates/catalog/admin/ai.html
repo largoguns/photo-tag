@@ -1,0 +1,92 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "IA de pago" %}{% endblock %}
+{% block content %}
+{% url 'admin_home' as admin_url %}{% translate "Volver a Administración" as back_label %}{% translate "IA de pago" as page_title %}
+{% include "_page_title.html" with back_url=admin_url back_label=back_label title=page_title %}
+{# docs/spec/ai-editing-gemini.md, «Administración → IA de pago». The key never shows: the worker writes the status. #}
+{% with row=ai.row %}
+{% if not ai.configured %}
+<p class="message message-warning" role="note">{% blocktranslate %}La IA de Google no está configurada: añade <code>GEMINI_API_KEY</code> a las variables del stack (guía de despliegue, apartado 7h). Sin clave, PhotoTag funciona igual y no muestra nada de esto.{% endblocktranslate %}</p>
+{% endif %}
+{% if ai.paused %}
+<div class="message message-warning ai-paused" role="alert">
+  <p>{% icon "warning" %}<strong>{% translate "En pausa" %}</strong> · {{ ai.paused_message|default:row.get_paused_reason_display }}</p>
+  <form method="post" action="{% url 'admin_ai_resume' %}">{% csrf_token %}<button type="submit" class="button">{% icon "replay" %}{% translate "Reanudar" %}</button></form>
+</div>
+{% endif %}
+<div class="video-admin colorize-admin ai-admin">
+  <section class="card stack" aria-labelledby="ai-status-title">
+    <h2 id="ai-status-title">{% translate "Estado" %}</h2>
+    <dl class="video-facts">
+      <div><dt>{% translate "Motor" %}</dt><dd>{% if not ai.configured %}{% translate "Sin configurar" %}{% elif ai.paused %}{% translate "En pausa" %}{% else %}{% translate "Disponible" %}{% endif %}</dd></div>
+      {% if ai.models.normal %}<div><dt>{% translate "Calidad normal" %}</dt><dd><code>{{ ai.models.normal }}</code></dd></div>{% endif %}
+      {% if ai.models.max %}<div><dt>{% translate "Calidad máxima" %}</dt><dd><code>{{ ai.models.max }}</code></dd></div>{% endif %}
+      <div><dt>{% translate "Última comprobación" %}</dt><dd>{% if row.checked_at %}{{ row.checked_at|date:"SHORT_DATETIME_FORMAT" }} · {% if row.check_ok %}{% translate "correcta" %}{% else %}{{ row.check_message|default:_("con errores") }}{% endif %}{% else %}{% translate "nunca" %}{% endif %}</dd></div>
+    </dl>
+    {% if ai.configured %}
+    <form method="post" action="{% url 'admin_ai_check' %}">{% csrf_token %}<button type="submit" class="button tonal">{% icon "check_circle" %}{% translate "Comprobar conexión" %}</button></form>
+    <p class="muted">{% translate "Comprobar la conexión no gasta saldo." %}</p>
+    {% endif %}
+    <p><a class="button text" href="{{ ai_studio_url }}" target="_blank" rel="noopener noreferrer">{% icon "link" %}{% translate "Ver el saldo real en AI Studio" %}</a></p>
+  </section>
+  <section class="card stack" aria-labelledby="ai-budget-title">
+    <h2 id="ai-budget-title">{% translate "Presupuesto del mes" %}</h2>
+    <progress max="100" value="{{ ai.percent }}" aria-label="{% translate 'Presupuesto gastado' %}">{{ ai.percent }} %</progress>
+    <dl class="video-facts">
+      <div><dt>{% translate "Gastado" %}</dt><dd>{{ ai.charged|usd }}</dd></div>
+      <div><dt>{% translate "Reservado" %}</dt><dd>{{ ai.reserved|usd }}</dd></div>
+      <div><dt>{% translate "Disponible" %}</dt><dd>{{ ai.left|usd }}</dd></div>
+      <div><dt>{% translate "Presupuesto" %}</dt><dd>{{ ai.budget|usd }}</dd></div>
+    </dl>
+    <h3>{% translate "Meses anteriores" %}</h3>
+    <ul class="list compact ai-history">
+      {% for month, total in ai.history %}<li class="list-item"><span>{{ month|date:"F Y"|capfirst }}</span><span class="muted">{{ total|usd }}</span></li>{% endfor %}
+    </ul>
+  </section>
+  <section class="card stack" aria-labelledby="ai-queue-title">
+    <h2 id="ai-queue-title">{% translate "Cola" %}</h2>
+    <dl class="video-facts">
+      <div><dt>{% translate "Para esta noche" %}</dt><dd>{{ ai.queued_night }}</dd></div>
+      <div><dt>{% translate "Para ahora" %}</dt><dd>{{ ai.queued_now }}</dd></div>
+      <div><dt>{% translate "Lote en curso" %}</dt><dd>{% if ai.open_batch %}{{ ai.open_batch.get_state_display }} · {% blocktranslate count counter=ai.open_batch.jobs %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %} · {{ ai.open_batch.submitted_at|date:"SHORT_DATETIME_FORMAT" }}{% else %}{% translate "Ninguno" %}{% endif %}</dd></div>
+      <div><dt>{% translate "Último lote" %}</dt><dd>{% if ai.last_batch %}{{ ai.last_batch.get_state_display }} · {% blocktranslate with done=ai.last_batch.done failed=ai.last_batch.failed %}{{ done }} hechas, {{ failed }} con error{% endblocktranslate %} · {{ ai.last_batch.real|default:ai.last_batch.estimated|usd }}{% else %}{% translate "Ninguno" %}{% endif %}</dd></div>
+    </dl>
+    <p class="muted">{% translate "Las fotos marcadas se envían juntas de madrugada, a mitad de precio. Por la mañana llega el resumen con lo gastado." %}</p>
+  </section>
+  <section class="card stack ai-requests" aria-labelledby="ai-requests-title">
+    <h2 id="ai-requests-title">{% translate "Últimas peticiones" %}</h2>
+    {% if ai.usage %}
+    <ul class="list compact">
+      {% for usage in ai.usage %}
+      <li class="list-item ai-request">
+        <span>{% if usage.photo_id_ref %}<a href="{% url 'photo_detail' usage.photo_id_ref %}">{% blocktranslate with id=usage.photo_id_ref %}Foto {{ id }}{% endblocktranslate %}</a>{% elif usage.trial %}{% translate "Prueba" %}{% endif %} · {{ usage.operation }} · {% if usage.batched %}{% translate "lote" %}{% else %}{% translate "ahora" %}{% endif %}</span>
+        <span class="muted">{{ usage.created_at|date:"SHORT_DATETIME_FORMAT" }} · {% blocktranslate with estimated=usage.estimated|usd %}previsto {{ estimated }}{% endblocktranslate %}{% if usage.real is not None %} · {% blocktranslate with real=usage.real|usd %}real {{ real }}{% endblocktranslate %}{% endif %} · {{ usage.get_status_display }}</span>
+        {% if usage.error %}<span class="colorize-style-warning">{% icon "warning" %}{{ usage.error|truncatechars:160 }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="muted">{% translate "Todavía no hay peticiones." %}</p>{% endif %}
+    {% if ai.errors %}
+    <h3>{% translate "Errores recientes" %}</h3>
+    <ul class="list compact">
+      {% for job in ai.errors %}<li class="list-item"><a href="{% url 'photo_detail' job.photo_id %}">{% blocktranslate with id=job.photo_id %}Foto {{ id }}{% endblocktranslate %}</a><span class="muted">{{ job.error|truncatechars:160 }}</span></li>{% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  <section class="card stack ai-trials" id="trials" aria-labelledby="ai-trials-title">
+    <h2 id="ai-trials-title">{% translate "Pruebas" %}</h2>
+    <p class="muted">{% blocktranslate %}Para comparar antes de lanzar lotes grandes: <code>python manage.py ai_edit_trial --photos 12,34,56</code> en la consola del <code>worker</code>. Se borran a los 7 días.{% endblocktranslate %}</p>
+    {% for trial in ai.trials %}
+    <article class="ai-trial stack">
+      <h3><a href="{% url 'photo_detail' trial.photo_id %}">{% blocktranslate with id=trial.photo_id %}Foto {{ id }}{% endblocktranslate %}</a> · <code>{{ trial.model }}</code> · {{ trial.operation }}{% if trial.cost is not None %} · {{ trial.cost|usd }}{% endif %}</h3>
+      {% if trial.image_key %}
+      {% include "catalog/_comparator.html" with width=trial.width height=trial.height before_src=trial.before_src after_src=trial.after_src before_label=_("Original") after_label=_("IA de Google") comparator_id=trial.pk %}
+      {% if trial.saved_variant_id %}<p class="muted">{% icon "check" %}{% translate "Guardada como versión." %}</p>
+      {% else %}<form method="post" action="{% url 'admin_ai_trial_save' trial.pk %}">{% csrf_token %}<button type="submit" class="button tonal">{% icon "check" %}{% translate "Guardar como versión" %}</button></form>{% endif %}
+      {% else %}<p class="message message-error">{{ trial.error|default:_("Sin imagen.") }}</p>{% endif %}
+    </article>
+    {% empty %}<p class="muted">{% translate "No hay pruebas." %}</p>{% endfor %}
+  </section>
+</div>
+{% endwith %}
+{% endblock %}

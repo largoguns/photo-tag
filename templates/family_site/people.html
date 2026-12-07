@@ -1,0 +1,17 @@
+{% extends "family_site/base.html" %}{% load i18n %}
+{% block title %}{% translate "Personas" %} · {{ title }}{% endblock %}
+{% block content %}
+<h1>{% translate "Personas" %}</h1>
+{% for generation in generations %}
+<section class="generation">
+  <h2>{% blocktranslate with number=forloop.counter %}Generación {{ number }}{% endblocktranslate %}</h2>
+  <ul class="people">{% for row in generation.people %}<li>{% include "family_site/_person_card.html" %}</li>{% endfor %}</ul>
+</section>
+{% endfor %}
+{% if others %}
+<section class="generation">
+  <h2>{% translate "Más familia" %}</h2>
+  <ul class="people">{% for row in others %}<li>{% include "family_site/_person_card.html" %}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

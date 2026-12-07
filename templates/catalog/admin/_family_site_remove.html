@@ -1,0 +1,6 @@
+{% load i18n catalog_tags %}
+{# «Quitar de esta web» (a photo, an event or a person's photos): kept for every generation. #}
+<form method="post" action="{% url 'family_site_exclude' site.pk %}" class="family-site-remove">
+  {% csrf_token %}<input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="tab" value="{{ tab }}">
+  <button type="submit" class="button text">{% icon "visibility_off" %}{{ label }}</button>
+</form>

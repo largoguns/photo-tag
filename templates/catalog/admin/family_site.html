@@ -1,0 +1,101 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{{ site.name }}{% endblock %}
+{% block content %}
+{% url 'family_sites' as back_url %}{% translate "Volver a Webs para la familia" as back_label %}
+{% include "_page_title.html" with back_url=back_url back_label=back_label title=site.name %}
+{# docs/spec/family-sites.md, «Revisión»: what will go out, before each generation. #}
+<p class="muted">{% for seed in site.seeds.all %}{{ seed.display_name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if site.include_ex_partners %} · {% translate "con exparejas" %}{% endif %}{% if site.cutoff_date %} · {% blocktranslate with date=site.cutoff_date|date:"SHORT_DATE_FORMAT" %}hasta el {{ date }}{% endblocktranslate %}{% endif %}{% if site.exclude_undated %} · {% translate "sin fotos sin fecha" %}{% endif %} · <a href="{% url 'family_site_edit' site.pk %}">{% translate "Cambiar" %}</a></p>
+<div class="family-site">
+  {% include "catalog/admin/_family_site_build.html" %}
+  {% if new %}
+  <p class="message message-warning" role="note">{% blocktranslate count counter=new|length %}{{ counter }} foto nueva desde la última vez.{% plural %}{{ counter }} fotos nuevas desde la última vez.{% endblocktranslate %} <a href="?tab=fotos#new">{% translate "Verlas" %}</a></p>
+  {% endif %}
+  <nav class="chips family-site-tabs" aria-label="{% translate 'Revisión' %}">
+    {% for key, label in tabs %}<a class="chip{% if key == tab %} selected{% endif %}" href="?tab={{ key }}"{% if key == tab %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  </nav>
+
+  {% if tab == "resumen" %}
+  <section class="card stack">
+    <h2>{% translate "Resumen" %}</h2>
+    <p>{% blocktranslate count counter=photos|length with people=circle_count %}Se incluirá {{ counter }} foto y {{ people }} personas del círculo.{% plural %}Se incluirán {{ counter }} fotos y {{ people }} personas del círculo.{% endblocktranslate %}</p>
+    <ul class="family-site-numbers">
+      <li><a href="?tab=fotos">{% blocktranslate count counter=photos|length %}{{ counter }} foto en total{% plural %}{{ counter }} fotos en total{% endblocktranslate %}</a></li>
+      <li><a href="?tab=circulo">{% blocktranslate count counter=circle_count %}{{ counter }} persona del círculo{% plural %}{{ counter }} personas del círculo{% endblocktranslate %}</a></li>
+      <li><a href="?tab=fuera">{% blocktranslate count counter=outsiders|length %}{{ counter }} foto tiene además personas de fuera del círculo{% plural %}{{ counter }} fotos tienen además personas de fuera del círculo{% endblocktranslate %}</a></li>
+      <li><a href="?tab=fotos">{% blocktranslate count counter=selection.undated %}{{ counter }} foto no tiene fecha{% plural %}{{ counter }} fotos no tienen fecha{% endblocktranslate %}</a></li>
+      <li><a href="?tab=nombres">{% blocktranslate count counter=names|length %}{{ counter }} nombre saldrá en la web{% plural %}{{ counter }} nombres saldrán en la web{% endblocktranslate %}</a></li>
+      <li><a href="?tab=excluidas">{% blocktranslate count counter=exclusions|length %}{{ counter }} exclusión{% plural %}{{ counter }} exclusiones{% endblocktranslate %}</a></li>
+    </ul>
+    <p class="muted">{% translate "Solo salen el nombre a mostrar de cada persona, las fechas, los tipos de evento y los lugares aceptados. Nunca apodos, honoríficos, notas, anécdotas, historias ni descripciones de eventos." %}</p>
+  </section>
+
+  {% elif tab == "circulo" %}
+  <section class="stack">
+    <p class="muted">{% translate "Si falta o sobra alguien, suele ser una relación sin aceptar en el árbol." %}</p>
+    {% for group in circle_groups %}
+    <h2>{{ group.label }}</h2>
+    <ul class="family-site-people">
+      {% for person in group.persons %}<li><a class="family-site-person" href="{% url 'person_detail' person.pk %}">{% if person.avatar_id %}<img src="{% face_url person.avatar_id %}" alt="" class="avatar" loading="lazy">{% else %}<span class="avatar placeholder" aria-hidden="true">{% icon "person" %}</span>{% endif %}<span>{{ person.display_name }}</span></a></li>{% endfor %}
+    </ul>
+    {% endfor %}
+  </section>
+
+  {% elif tab == "fuera" %}
+  <section class="stack">
+    <p class="muted">{% translate "Fotos incluidas en las que sale alguien que no es del círculo, con más gente de fuera primero. Es la lista que hay que mirar con calma." %}</p>
+    <ul class="family-site-photos">
+      {% for row in outsiders %}
+      <li class="family-site-photo">
+        <a href="{% url 'photo_detail' row.photo.pk %}"><img src="{% url 'photo_image' row.photo.pk 400 %}?v={{ row.photo.image_version }}" alt="" loading="lazy"></a>
+        <span class="muted">{% for person in row.names %}{{ person.display_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+        {% include "catalog/admin/_family_site_remove.html" with kind="photo" key=row.photo.pk label=_("Quitar de esta web") %}
+      </li>
+      {% empty %}<li class="muted">{% translate "Ninguna: en todas las fotos sale solo gente del círculo." %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  {% elif tab == "fotos" %}
+  <section class="stack">
+    <form method="get" class="family-site-filters">
+      <input type="hidden" name="tab" value="fotos">
+      <label class="field"><span>{% translate "Década" %}</span><select name="decade" onchange="this.form.submit()"><option value="">{% translate "Todas" %}</option>{% for value in decades %}<option value="{{ value }}"{% if decade == value|stringformat:"s" %} selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
+      <label class="field"><span>{% translate "Evento" %}</span><select name="event" onchange="this.form.submit()"><option value="">{% translate "Todos" %}</option>{% for row in events %}<option value="{{ row.key }}"{% if event == row.key %} selected{% endif %}>{{ row.label }} ({{ row.count }})</option>{% endfor %}</select></label>
+      <noscript><button type="submit" class="button">{% translate "Filtrar" %}</button></noscript>
+    </form>
+    {% if event %}{% include "catalog/admin/_family_site_remove.html" with kind="event" key=event label=_("Quitar evento") %}{% endif %}
+    {% if new %}
+    <h2 id="new">{% translate "Nuevas desde la última vez" %}</h2>
+    <ul class="family-site-photos">{% for photo in new %}<li class="family-site-photo"><a href="{% url 'photo_detail' photo.pk %}"><img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}" alt="" loading="lazy"></a>{% include "catalog/admin/_family_site_remove.html" with kind="photo" key=photo.pk label=_("Quitar de esta web") %}</li>{% endfor %}</ul>
+    <h2>{% translate "Todas" %}</h2>
+    {% endif %}
+    <ul class="family-site-photos">
+      {% for photo in shown_photos %}
+      <li class="family-site-photo"><a href="{% url 'photo_detail' photo.pk %}"><img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}" alt="" loading="lazy"></a><span class="muted">{{ photo.date_label|default:_("Sin fecha") }}</span>{% include "catalog/admin/_family_site_remove.html" with kind="photo" key=photo.pk label=_("Quitar de esta web") %}</li>
+      {% empty %}<li class="muted">{% translate "Ninguna foto." %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  {% elif tab == "nombres" %}
+  <section class="stack">
+    <p class="muted">{% translate "Así saldrá cada nombre. Si alguno no está bien, corrígelo en la ficha de la persona." %}</p>
+    <ul class="family-site-people">
+      {% for person in names %}<li><a class="family-site-person" href="{% url 'person_detail' person.pk %}">{% if person.avatar_id %}<img src="{% face_url person.avatar_id %}" alt="" class="avatar" loading="lazy">{% else %}<span class="avatar placeholder" aria-hidden="true">{% icon "person" %}</span>{% endif %}<span>{{ person.display_name }}</span></a>
+        {% include "catalog/admin/_family_site_remove.html" with kind="person" key=person.pk label=_("Quitar sus fotos") %}</li>{% endfor %}
+    </ul>
+  </section>
+
+  {% else %}
+  <section class="stack">
+    <ul class="list compact">
+      {% for exclusion in exclusions %}
+      <li class="list-item family-site-exclusion"><span>{{ exclusion.get_kind_display }} · {{ exclusion.label }}</span>
+        <form method="post" action="{% url 'family_site_include' site.pk exclusion.pk %}">{% csrf_token %}<input type="hidden" name="tab" value="excluidas"><button type="submit" class="button text">{% translate "Volver a incluir" %}</button></form></li>
+      {% empty %}<li class="muted">{% translate "No hay nada excluido." %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

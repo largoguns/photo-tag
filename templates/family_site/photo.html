@@ -1,0 +1,29 @@
+{% extends "family_site/base.html" %}{% load i18n l10n %}
+{% block title %}{% if item.date %}{{ item.date }} · {% endif %}{{ title }}{% endblock %}
+{% block content %}
+<article class="viewer" data-viewer data-id="{{ item.id }}" data-previous="{{ previous }}" data-following="{{ following }}">
+  {% if item.versions|length > 1 %}
+  <div class="versions" role="radiogroup" aria-label="{% translate 'Versión' %}">
+    {% for version in item.versions %}<button type="button" role="radio" aria-checked="{% if forloop.first %}true{% else %}false{% endif %}" data-version="{{ version.key }}">{{ version.label }}</button>{% endfor %}
+  </div>
+  {% endif %}
+  <div class="stage" style="aspect-ratio: {{ item.ratio }};">
+    {% for version in item.versions %}<img class="layer{% if forloop.first %} shown{% endif %}" data-layer="{{ version.key }}" src="{{ root }}{{ version.full }}" alt="{% if forloop.first %}{% for person in item.people %}{{ person.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}"{% if not forloop.first %} loading="lazy"{% endif %}>{% endfor %}
+    {% localize off %}<div class="boxes" hidden>
+      {% for person in item.people %}<span class="box" style="left: {{ person.box.x }}%; top: {{ person.box.y }}%; width: {{ person.box.w }}%; height: {{ person.box.h }}%;"><span class="box-name">{{ person.name }}</span></span>{% endfor %}
+    </div>{% endlocalize %}
+  </div>
+  {% for version in item.versions %}{% if version.note %}<p class="note muted" data-note="{{ version.key }}" hidden>{{ version.note }}</p>{% endif %}{% endfor %}
+  <div class="viewer-nav">
+    <a class="button" data-nav="previous" href="{% if previous %}{{ previous }}.html{% else %}#{% endif %}"{% if not previous %} hidden{% endif %} rel="prev">← {% translate "Anterior" %}</a>
+    {% if item.people %}<button type="button" class="button" data-faces aria-pressed="false">{% translate "Mostrar caras" %}</button>{% endif %}
+    <a class="button" data-nav="following" href="{% if following %}{{ following }}.html{% else %}#{% endif %}"{% if not following %} hidden{% endif %} rel="next">{% translate "Siguiente" %} →</a>
+  </div>
+  <dl class="facts">
+    {% if item.people %}<div><dt>{% translate "Salen" %}</dt><dd>{% for person in item.people %}{% if person.id %}<a href="{{ root }}personas/{{ person.id }}.html">{{ person.name }}</a>{% else %}{{ person.name }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
+    {% if item.date %}<div><dt>{% translate "Fecha" %}</dt><dd>{{ item.date }}</dd></div>{% endif %}
+    {% if item.events %}<div><dt>{% translate "Eventos" %}</dt><dd>{% for event in item.events %}<a href="{{ root }}eventos/{{ event.id }}.html">{{ event.label }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
+    {% if item.place %}<div><dt>{% translate "Lugar" %}</dt><dd>{{ item.place }}</dd></div>{% endif %}
+  </dl>
+</article>
+{% endblock %}

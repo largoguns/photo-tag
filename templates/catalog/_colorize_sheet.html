@@ -19,7 +19,7 @@
       <legend>{% translate "Estilo" %}</legend>
       {% for style in styles %}
       <label class="colorize-style">
-        <input type="radio" name="engine" value="{{ style.name }}"{% if style.hints %} data-hints-style{% endif %}{% if style.name == c.chosen_engine or not c.chosen_engine and forloop.first %} checked{% elif sheet_styles and forloop.first %} checked{% endif %}>
+        <input type="radio" name="engine" value="{{ style.name }}"{% if style.hints %} data-hints-style{% endif %}{% if style.paid %} data-paid-style{% endif %}{% if style.name == c.chosen_engine or not c.chosen_engine and forloop.first %} checked{% elif sheet_styles and forloop.first %} checked{% endif %}>
         <span class="colorize-style-text">
           <span class="colorize-style-name">{{ style.label }}</span>
           {% if style.estimate %}<span class="muted">{{ style.estimate }}</span>{% endif %}
@@ -29,7 +29,7 @@
       {% endfor %}
     </fieldset>
     {% elif styles %}
-    <input type="hidden" name="engine" value="{{ styles.0.name }}"{% if styles.0.hints %} data-hints-style data-hints-always{% endif %}>
+    <input type="hidden" name="engine" value="{{ styles.0.name }}"{% if styles.0.hints %} data-hints-style data-hints-always{% endif %}{% if styles.0.paid %} data-paid-style{% endif %}>
     {% endif %}
     {% if styles|has_hints %}
     {# «Guiado»: tap the photo to say what colour something was (app.js [data-hints]). #}
@@ -56,6 +56,9 @@
     {% if c.restored %}
     <label class="checkbox"><input type="checkbox" name="from_restored" value="1" checked><span>{% translate "Usar la versión restaurada" %}</span></label>
     {% endif %}
+    {# The local styles' settings; «IA de Google» has its own (app.js: one panel at a time). #}
+    <fieldset class="stack colorize-local" data-style-panel="local">
+    <legend class="visually-hidden">{% translate "Ajustes" %}</legend>
     <input type="hidden" name="retouch_sent" value="1">
     <label class="checkbox"><input type="checkbox" name="clean" value="1"{% if c.retouch.clean %} checked{% endif %}><span>{% translate "Colores más limpios" %}</span></label>
     <label class="checkbox"><input type="checkbox" name="skin" value="1"{% if c.retouch.skin %} checked{% endif %}><span>{% translate "Tono de piel natural" %}</span></label>
@@ -68,6 +71,15 @@
     <div class="actions">
       <button type="submit" class="button primary">{% icon "palette" %}{% translate "Generar" %}</button>
     </div>
+    </fieldset>
+    {% if c.paid and styles|has_paid %}
+    <fieldset class="stack" data-style-panel="paid" hidden disabled>
+      <legend class="visually-hidden">{% translate "IA de Google" %}</legend>
+      {% include "catalog/_ai_edit_options.html" with paid=c.paid %}
+      {% translate "Colorear ahora" as now_label %}{% translate "Colorear esta noche" as night_label %}
+      {% include "catalog/_ai_edit_actions.html" with paid=c.paid %}
+    </fieldset>
+    {% endif %}
   </form>
 </dialog>
 {% endwith %}

@@ -1,0 +1,25 @@
+{% load catalog_tags i18n %}
+{# A version waiting for Google's AI (docs/spec/ai-editing-gemini.md): tonight, «now» or in a batch. #}
+<div class="colorize-progress restore-ai-queued ai-edit-pending" role="status">
+  <div class="colorize-progress-text">
+    <span>{% icon "sell" %}{% if job.status == "running" and job.provider_batch %}{% translate "Enviada a la IA de Google: estará lista por la mañana." %}{% elif job.status == "running" %}{% translate "Haciéndose con la IA de Google…" %}{% elif job.schedule == "now" %}{% translate "Se hará con la IA de Google en cuanto se pueda." %}{% else %}{% translate "Se hará esta noche con IA de Google." %}{% endif %}</span>
+  </div>
+  {% if admin %}
+  <div class="restore-ai-queued-actions">
+    {% if job.status == "queued" and job.schedule == "night" %}
+    <form method="post" action="{% url 'ai_edit_now' job.pk %}" hx-post="{% url 'ai_edit_now' job.pk %}{% if params %}?{{ params }}{% endif %}">
+      {% csrf_token %}
+      <button type="submit" class="button tonal">{% icon "speed" %}{% translate "Hacer ahora" %}</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{% url cancel_url job.pk %}" hx-post="{% url cancel_url job.pk %}{% if params %}?{{ params }}{% endif %}">
+      {% csrf_token %}
+      <button type="submit" class="button text">{% if job.status == "running" %}{% translate "Cancelar" %}{% else %}{% translate "Quitar de la cola" %}{% endif %}</button>
+    </form>
+  </div>
+  {% endif %}
+  {% if job.status == "running" and not job.provider_batch %}<div class="scan-progress" aria-hidden="true"></div>{% endif %}
+  {% if job.schedule == "now" %}
+  <div hidden hx-get="{% url box_url photo.pk %}?job={{ job.pk }}{% if params %}&amp;{{ params }}{% endif %}" hx-trigger="every 5s"></div>
+  {% endif %}
+</div>

@@ -1,0 +1,29 @@
+{% load i18n %}<!doctype html>
+{# A page of a website for the family (docs/spec/family-sites.md): static, relative links, nothing external. #}
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>{% block title %}{{ title }}{% endblock %}</title>
+<link rel="stylesheet" href="{{ root }}assets/site.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="{{ root }}index.html">{{ title }}</a>
+  <nav class="nav" aria-label="{% translate 'Secciones' %}">
+    <a href="{{ root }}personas/index.html">{% translate "Personas" %}</a>
+    <a href="{{ root }}arbol.html">{% translate "Árbol" %}</a>
+    <a href="{{ root }}decadas/index.html">{% translate "Décadas" %}</a>
+    <a href="{{ root }}eventos/index.html">{% translate "Eventos" %}</a>
+  </nav>
+</header>
+<main class="main">
+{% block content %}{% endblock %}
+</main>
+<footer class="foot">{% blocktranslate with date=generated %}Generada el {{ date }}. Una web privada de la familia: no la compartas fuera de ella.{% endblocktranslate %}</footer>
+<script src="{{ root }}assets/lists.js"></script>
+<script src="{{ root }}assets/site.js"></script>
+</body>
+</html>

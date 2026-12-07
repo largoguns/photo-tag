@@ -4,7 +4,9 @@
 {% if c.visible or colorize_error %}
 <div id="colorize-box" class="colorize-box" hx-target="this" hx-swap="outerHTML">
   {% if colorize_error %}<p class="message message-error" role="alert">{{ colorize_error }}</p>{% endif %}
-  {% if c.job %}
+  {% if c.paid_job %}
+  {% include "catalog/_ai_edit_pending.html" with job=c.paid_job params=c.params cancel_url="colorize_cancel" box_url="colorize_box" admin=c.paid_admin %}
+  {% elif c.job %}
   <div class="colorize-progress" role="status">
     <div class="colorize-progress-text">
       <span>{% if c.position %}{% blocktranslate with position=c.position %}Versión en color en cola (posición {{ position }})…{% endblocktranslate %}{% else %}{% translate "Coloreando la foto…" %}{% endif %}</span>

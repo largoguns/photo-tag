@@ -394,8 +394,21 @@ def colorize_context(photo, user, color_view=False, in_view=False, engine=None):
 
     variants = color_variants(photo)
     variant = color_variant(photo, engine)
-    job, position, failed = _job_state(photo, (ColorizeJob.Operation.COLORIZE,))
+    job, position, failed = _job_state(
+        photo, (ColorizeJob.Operation.COLORIZE,), exclude_engines=(colorize_jobs.GEMINI_ENGINE,)
+    )
     styles = colorize_engines.choices(user) if colorize_jobs.is_monochrome(photo) else []
+    # Google's AI (docs/spec/ai-editing-gemini.md): one more style, administrators only.
+    from catalog.services import ai_edit_jobs
+
+    paid = (
+        ai_edit_sheet(photo, "colorize")
+        if colorize_jobs.is_monochrome(photo) and ai_edit_jobs.can_use(user)
+        else None
+    )
+    if paid:
+        styles = [*styles, paid["style"]]
+    paid_job = ai_edit_jobs.active(photo, ColorizeJob.Operation.COLORIZE)
     engines = [style["name"] for style in styles]
     made = {v.engine for v in variants}
     restored = colorize_jobs.restored_variant(photo)
@@ -425,11 +438,16 @@ def colorize_context(photo, user, color_view=False, in_view=False, engine=None):
         "failed": failed,
         "engines": colorize.engine_choices(engines),
         "engine_label": colorize.engine_label(variant.engine) if variant else "",
-        "can_generate": bool(engines) and job is None,
+        "paid": paid,
+        "paid_job": paid_job,
+        "paid_admin": bool(user and user.is_authenticated and user.is_catalog_admin),
+        "is_paid": variant is not None and variant.engine == ai_edit_jobs.ENGINE,
+        "paid_facts": paid_facts(variant) if variant is not None else [],
+        "can_generate": bool(engines) and job is None and paid_job is None,
         "can_cancel": job is not None and colorize_jobs.can_cancel(user, job),
         "can_delete": variant is not None and colorize_jobs.can_delete_variant(user, variant),
         "color_view": color_view and variant is not None,
-        "visible": bool(variant or job or engines),
+        "visible": bool(variant or job or engines or paid_job),
         "in_view": in_view,
         # Query string of the box's own requests: what it shows (colour, immersive view).
         "params": urlencode(
@@ -440,15 +458,15 @@ def colorize_context(photo, user, color_view=False, in_view=False, engine=None):
     }
 
 
-def _job_state(photo, operations, exclude_engine=None):
+def _job_state(photo, operations, exclude_engines=()):
     """(active job, its place in the queue, error of the latest one if it failed)."""
     from catalog.models import ColorizeJob
 
     jobs = ColorizeJob.objects.filter(photo=photo, operation__in=operations)
     queue = ColorizeJob.objects.filter(status=ColorizeJob.Status.QUEUED, operation__in=operations)
-    if exclude_engine:
-        jobs = jobs.exclude(engine=exclude_engine)
-        queue = queue.exclude(engine=exclude_engine)
+    if exclude_engines:
+        jobs = jobs.exclude(engine__in=exclude_engines)
+        queue = queue.exclude(engine__in=exclude_engines)
     job = jobs.filter(status__in=ColorizeJob.ACTIVE_STATUSES).order_by("-created_at").first()
     position = None
     if job is not None and job.status == ColorizeJob.Status.QUEUED:
@@ -526,6 +544,8 @@ def restore_options(options):
 
     if (options or {}).get("mode") == "ai":
         return restore_ai_steps(options)
+    if (options or {}).get("mode") == "gemini":  # docs/spec/ai-editing-gemini.md
+        return _("Restaurada con IA de Google")
     options = restore.options_from(options or {})
     strengths = {"low": _("baja"), "medium": _("media"), "high": _("alta")}
     steps = []
@@ -556,16 +576,19 @@ def restore_context(photo, user, restored_view=False, in_view=False):
 
     variant = colorize_jobs.restored_variant(photo)
     job, position, failed = _job_state(
-        photo, (ColorizeJob.Operation.RESTORE,), exclude_engine=colorize_jobs.AI_ENGINE
+        photo, (ColorizeJob.Operation.RESTORE,), exclude_engines=colorize_jobs.OWN_TURNS
     )
     ai_job = restore_ai_jobs.active(photo)
+    from catalog.services import ai_edit_jobs
+
+    paid_job = ai_edit_jobs.active(photo, ColorizeJob.Operation.RESTORE)
     is_admin = bool(user and user.is_authenticated and user.is_catalog_admin)
     ai_offered = restore_ai_steps.offered() if is_admin else []
     ai_options = (variant.options or {}) if variant is not None and variant.engine == "ai" else {}
     metrics = (photo.color_metrics or {}).get("restore") or {}
     color_photo = not colorize_jobs.is_monochrome(photo)
     suggestion = ""
-    if photo.needs_restore and variant is None and job is None and ai_job is None:
+    if photo.needs_restore and variant is None and job is None and ai_job is None and not paid_job:
         many_specks = metrics.get("dust_per_mp", 0) > restore.DUST_MANY
         faded = color_photo and (
             metrics.get("cast", 0) > restore.CAST_MAX
@@ -586,7 +609,7 @@ def restore_context(photo, user, restored_view=False, in_view=False):
         "options": restore.options_from((variant.options if variant else None) or {}),
         "steps": restore_options(variant.options) if variant else "",
         "strengths": DUST_STRENGTHS(),
-        "can_generate": job is None and ai_job is None,
+        "can_generate": job is None and ai_job is None and paid_job is None,
         "can_cancel": job is not None and colorize_jobs.can_cancel(user, job),
         # Restoring with AI (docs/spec/restore-ai.md): administrators, if a step is offered.
         "ai_job": ai_job,
@@ -595,6 +618,11 @@ def restore_context(photo, user, restored_view=False, in_view=False):
         "faces_rebuilt": bool(variant is not None and ai_options.get("faces_restored")),
         "fidelity": ai_options.get("fidelity") if "faces" in ai_options.get("steps", []) else None,
         "ai": _restore_ai_sheet(photo, ai_offered) if ai_offered else None,
+        # Google's AI (docs/spec/ai-editing-gemini.md).
+        "paid": ai_edit_sheet(photo, "restore") if ai_edit_jobs.can_use(user) else None,
+        "paid_job": paid_job,
+        "is_paid": variant is not None and variant.engine == ai_edit_jobs.ENGINE,
+        "paid_facts": paid_facts(variant) if variant is not None else [],
         "can_delete": variant is not None and colorize_jobs.can_delete_variant(user, variant),
         "restored_view": restored_view and variant is not None,
         "in_view": in_view,
@@ -602,6 +630,93 @@ def restore_context(photo, user, restored_view=False, in_view=False):
             [("v", "restored")] * bool(restored_view and variant) + [("in", "view")] * bool(in_view)
         ),
     }
+
+
+def ai_edit_sheet(photo, kind):
+    """What the «IA de Google» part of a sheet needs: the qualities with their prices
+    (tonight and now), whether «now» can be asked and why not, and for colorizing the
+    style card (docs/spec/ai-editing-gemini.md, «Interfaz»)."""
+    from catalog.services import ai_edit_jobs, colorize_jobs
+
+    row = ai_edit_jobs.status()
+    monochrome = colorize_jobs.is_monochrome(photo)
+    operations = ["restore", "restore_colorize"] if kind == "restore" else ["colorize"]
+    qualities = []
+    for quality, label in ai_edit_jobs.qualities(row):
+        prices = {
+            operation: {
+                "night": ai_edit_jobs.money(ai_edit_jobs.price(quality, operation, True, row)),
+                "now": ai_edit_jobs.money(ai_edit_jobs.price(quality, operation, False, row)),
+                "now_value": ai_edit_jobs.price(quality, operation, False, row),
+            }
+            for operation in operations
+        }
+        qualities.append({"value": quality, "label": label, "prices": prices})
+    first = qualities[0]["prices"][operations[0]]
+    now = ai_edit_jobs.now_state(ai_edit_jobs.NORMAL, operations[0], row)
+    sheet = {
+        "kind": kind,
+        "monochrome": monochrome,
+        "qualities": qualities,
+        "night_text": first["night"],
+        "now_text": first["now"],
+        "now": now,
+        "left": ai_budget_left(),
+        "paused": ai_edit_jobs.paused(row)[0],
+    }
+    if kind == "colorize":
+        sheet["style"] = {
+            "name": ai_edit_jobs.ENGINE,
+            "label": _("IA de Google"),
+            "estimate": _("%(night)s de noche · %(now)s ahora")
+            % {"night": first["night"], "now": first["now"]},
+            "warning": "",
+            "heavy": False,
+            "hints": False,
+            "paid": True,
+            "seconds": None,
+        }
+    return sheet
+
+
+def ai_edit_sheet_for_batch(kind):
+    """The quality choice of a batch with Google's AI: the prices of tonight only."""
+    from catalog.services import ai_edit_jobs
+
+    row = ai_edit_jobs.status()
+    operation = "restore" if kind == "restore" else "colorize"
+    return [
+        {
+            "value": quality,
+            "label": label,
+            "night": ai_edit_jobs.money(ai_edit_jobs.price(quality, operation, True, row)),
+        }
+        for quality, label in ai_edit_jobs.qualities(row)
+    ]
+
+
+def ai_budget_left():
+    from catalog.services import ai_budget
+
+    return ai_budget.remaining()
+
+
+def paid_facts(variant):
+    """[(icon, label, value)] of a version made with Google's AI, for its panel."""
+    from catalog.services import ai_edit_jobs
+
+    if variant is None or variant.engine != ai_edit_jobs.ENGINE:
+        return []
+    options = variant.options or {}
+    quality = dict(ai_edit_jobs.qualities()).get(options.get("quality"), options.get("quality"))
+    rows = [
+        ("wand_stars", _("Modelo"), f"{options.get('model', '')} · {quality or ''}".strip(" ·"))
+    ]
+    if options.get("hint"):
+        rows.append(("palette", _("Pista"), options["hint"]))
+    if options.get("cost") is not None:
+        rows.append(("sell", _("Coste"), ai_edit_jobs.money(float(options["cost"]))))
+    return rows
 
 
 def _restore_ai_sheet(photo, offered):

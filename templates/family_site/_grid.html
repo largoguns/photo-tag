@@ -1,0 +1,6 @@
+{# Thumbnails linking to the viewer, with the list they come from (for «anterior / siguiente»). #}
+<ul class="grid">
+  {% for item in photos %}
+  <li><a href="{{ root }}fotos/{{ item.id }}.html{% if list_key %}?l={{ list_key }}{% endif %}"><img src="{{ root }}{{ item.thumb }}" alt="{% if item.date %}{{ item.date }}{% endif %}" loading="lazy" style="aspect-ratio: {{ item.ratio }};"></a></li>
+  {% endfor %}
+</ul>

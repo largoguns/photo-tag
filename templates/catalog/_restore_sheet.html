@@ -1,6 +1,7 @@
 {% load catalog_tags i18n %}
 {# «Automático» or «Ajustar», with a preview in the comparator (docs/spec/restore.md). #}
 {# With AI (docs/spec/restore-ai.md, administrators): a mode switch; the AI preview is asked with a button. #}
+{# With Google's AI (docs/spec/ai-editing-gemini.md): a third mode, paid, without preview. #}
 {# app.js [data-restore-form]: opening the sheet or changing a classic option asks for a preview. #}
 <dialog class="sheet restore-sheet" id="restore-sheet" aria-labelledby="restore-sheet-title">
   <div class="sheet-handle" aria-hidden="true"></div>
@@ -13,10 +14,11 @@
         hx-post="{% url 'restore_box' photo.pk %}{% if r.params %}?{{ r.params }}{% endif %}"
         data-preview-url="{% url 'restore_preview' photo.pk %}">
     {% csrf_token %}
-    {% if r.ai %}
+    {% if r.ai or r.paid %}
     <div class="segmented restore-modes" role="radiogroup" aria-label="{% translate 'Modo' %}">
       <label><input type="radio" name="mode" value="classic" checked data-restore-mode><span><span>{% icon "healing" %}{% translate "Clásica · rápida" %}</span></span></label>
-      <label><input type="radio" name="mode" value="ai" data-restore-mode><span><span>{% icon "wand_stars" %}{% translate "Con IA · de noche" %}</span></span></label>
+      {% if r.ai %}<label><input type="radio" name="mode" value="ai" data-restore-mode><span><span>{% icon "wand_stars" %}{% translate "IA en el NAS · de noche" %}</span></span></label>{% endif %}
+      {% if r.paid %}<label><input type="radio" name="mode" value="gemini" data-restore-mode><span><span>{% icon "sell" %}{% translate "IA de Google · de pago" %}</span></span></label>{% endif %}
     </div>
     {% endif %}
     <fieldset class="restore-mode stack" data-restore-panel="classic">
@@ -32,7 +34,7 @@
     </fieldset>
     {% if r.ai %}
     <fieldset class="restore-mode stack" data-restore-panel="ai" hidden disabled>
-      <legend class="visually-hidden">{% translate "Con IA · de noche" %}</legend>
+      <legend class="visually-hidden">{% translate "IA en el NAS · de noche" %}</legend>
       <p class="restore-ai-honesty" role="note">{% icon "info" %}<span>{% translate "La IA reconstruye detalles que no se ven en la foto. Puede no ser exacto, sobre todo en las caras." %}</span></p>
       <div class="restore-preview restore-ai-preview" data-restore-ai-preview aria-live="polite">
         <p class="muted">{% translate "La vista previa muestra un trozo de la foto con todos los pasos. Tarda medio minuto o más." %}</p>
@@ -43,6 +45,14 @@
         <button type="submit" name="schedule" value="now" class="button">{% icon "speed" %}{% if r.ai.estimate %}{% blocktranslate with estimate=r.ai.estimate %}Restaurar ahora ({{ estimate }}){% endblocktranslate %}{% else %}{% translate "Restaurar ahora" %}{% endif %}</button>
         <button type="submit" name="schedule" value="night" class="button primary">{% icon "history_toggle_off" %}{% translate "Restaurar esta noche" %}</button>
       </div>
+    </fieldset>
+    {% endif %}
+    {% if r.paid %}
+    <fieldset class="restore-mode stack" data-restore-panel="gemini" hidden disabled>
+      <legend class="visually-hidden">{% translate "IA de Google · de pago" %}</legend>
+      {% include "catalog/_ai_edit_options.html" with paid=r.paid %}
+      {% translate "Restaurar ahora" as now_label %}{% translate "Restaurar esta noche" as night_label %}
+      {% include "catalog/_ai_edit_actions.html" with paid=r.paid %}
     </fieldset>
     {% endif %}
   </form>

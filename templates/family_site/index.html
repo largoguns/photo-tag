@@ -1,0 +1,16 @@
+{% extends "family_site/base.html" %}{% load i18n %}
+{% block content %}
+<section class="hero">
+  <h1>{{ title }}</h1>
+  <p class="muted">{% blocktranslate count counter=photos %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %} · {% blocktranslate count counter=people %}{{ counter }} persona{% plural %}{{ counter }} personas{% endblocktranslate %}</p>
+</section>
+<ul class="mosaic">
+  {% for item in mosaic %}<li><a href="fotos/{{ item.id }}.html"><img src="{{ item.thumb }}" alt="" loading="lazy"></a></li>{% endfor %}
+</ul>
+<nav class="cards" aria-label="{% translate 'Secciones' %}">
+  <a class="card" href="personas/index.html"><strong>{% translate "Personas" %}</strong><span class="muted">{% blocktranslate count counter=people %}{{ counter }} persona de la familia{% plural %}{{ counter }} personas de la familia{% endblocktranslate %}</span></a>
+  <a class="card" href="arbol.html"><strong>{% translate "Árbol" %}</strong><span class="muted">{% translate "Quién es quién" %}</span></a>
+  <a class="card" href="decadas/index.html"><strong>{% translate "Décadas" %}</strong><span class="muted">{% for row in decades|slice:":4" %}{{ row.label }}{% if not forloop.last %} · {% endif %}{% endfor %}</span></a>
+  <a class="card" href="eventos/index.html"><strong>{% translate "Eventos" %}</strong><span class="muted">{% blocktranslate count counter=events|length %}{{ counter }} evento{% plural %}{{ counter }} eventos{% endblocktranslate %}</span></a>
+</nav>
+{% endblock %}

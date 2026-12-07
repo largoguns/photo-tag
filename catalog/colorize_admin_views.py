@@ -108,12 +108,63 @@ def batch_form_context(photos, label, hidden, user=None):
     chosen = colorize_batches.candidates(photos, styles[0]["name"]) if styles else []
     for style in styles:
         style["batch_estimate"] = colorize_engines.batch_estimate(style["name"], len(chosen))
+    paid = paid_batch(photos, "colorize", user)
+    if paid is not None and paid["count"]:
+        styles = [
+            *styles,
+            {
+                "name": "gemini",
+                "label": _("IA de Google"),
+                "paid": True,
+                "batch_estimate": paid["text"],
+                "heavy": False,
+                "warning": "",
+            },
+        ]
     return {
         "batch_count": len(chosen),
         "batch_total": len(photos),
         "batch_label": label,
         "batch_hidden": hidden,
         "styles": styles,
+        "paid": paid,
+    }
+
+
+def paid_batch(photos, kind, user):
+    """Google's AI in a batch (docs/spec/ai-editing-gemini.md): at night only, with the
+    total cost and how many fit in this month's budget. None without the engine."""
+    from catalog import presenters
+    from catalog.services import ai_edit_jobs
+
+    if not ai_edit_jobs.can_use(user):
+        return None
+    count = len(ai_edit_jobs.candidates(photos, kind))
+    estimate = ai_edit_jobs.batch_estimate(count, kind)
+    if estimate["fit"] >= count:
+        text = ngettext(
+            "%(count)s foto · unos %(total)s",
+            "%(count)s fotos · unos %(total)s",
+            count,
+        ) % {"count": count, "total": estimate["total_text"]}
+    else:
+        text = ngettext(
+            "%(count)s foto · unos %(total)s · este mes caben %(fit)s; el resto, en %(month)s",
+            "%(count)s fotos · unos %(total)s · este mes caben %(fit)s; el resto, en %(month)s",
+            count,
+        ) % {
+            "count": count,
+            "total": estimate["total_text"],
+            "fit": estimate["fit"],
+            "month": estimate["month"],
+        }
+    row = ai_edit_jobs.status()
+    return {
+        "count": count,
+        "text": text,
+        "qualities": ai_edit_jobs.qualities(row),
+        "kind": kind,
+        "sheet": presenters.ai_edit_sheet_for_batch(kind),
     }
 
 
@@ -164,6 +215,8 @@ def colorize_batch_create(request):
         label = ngettext(
             "Selección de %(count)s foto", "Selección de %(count)s fotos", len(photos)
         ) % {"count": len(photos)}
+    if request.POST.get("engine") == "gemini":
+        return _mark_paid(request, photos, label, "colorize")
     try:
         batch = colorize_batches.create(
             request.user,
@@ -251,7 +304,29 @@ def restore_summary():
     }
 
 
-def restore_form_context(photos, label, hidden):
+def _mark_paid(request, photos, label, kind):
+    """A batch with Google's AI: marked for tonight's batch (no «now» in batches)."""
+    from catalog.colorize_views import paid_data
+    from catalog.services import ai_edit_jobs
+
+    try:
+        count = ai_edit_jobs.mark_many(request.user, photos, kind, paid_data(request.POST), label)
+    except ColorizeError as exc:
+        messages.error(request, str(exc))
+        return _back(request)
+    messages.success(
+        request,
+        ngettext(
+            "%(count)s foto marcada para la IA de Google esta noche.",
+            "%(count)s fotos marcadas para la IA de Google esta noche.",
+            count,
+        )
+        % {"count": count},
+    )
+    return redirect("admin_ai")
+
+
+def restore_form_context(photos, label, hidden, user=None):
     """What the restore batch sheet needs: how many of `photos` have no restored version."""
     from catalog import presenters
     from catalog.services import restore_ai_jobs, restore_ai_steps
@@ -284,6 +359,8 @@ def restore_form_context(photos, label, hidden):
             "details": presenters.DETAIL_STRENGTHS(),
             "nights": restore_ai_steps.nights_text(queued + ai_count) if ai_count else "",
         }
+    # Google's AI (docs/spec/ai-editing-gemini.md): at night, with the cost.
+    context["paid"] = paid_batch(photos, "restore", user)
     return context
 
 
@@ -300,7 +377,9 @@ def restore_batch_sheet(request):
     label = ngettext("Selección de %(count)s foto", "Selección de %(count)s fotos", len(photos)) % {
         "count": len(photos)
     }
-    context = restore_form_context(photos, label, {"ids": ",".join(str(p.pk) for p in photos)})
+    context = restore_form_context(
+        photos, label, {"ids": ",".join(str(p.pk) for p in photos)}, request.user
+    )
     return render(request, "catalog/_restore_batch_sheet.html", context)
 
 
@@ -334,6 +413,8 @@ def restore_batch_create(request):
         ) % {"count": len(photos)}
     if ai:
         return _mark_for_tonight(request, photos, label, ai_options_from_post(request.POST))
+    if request.POST.get("mode") == "gemini":
+        return _mark_paid(request, photos, label, "restore")
     try:
         batch = colorize_batches.create_restore(
             request.user, photos, label, options_from_post(request.POST)

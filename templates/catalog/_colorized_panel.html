@@ -5,7 +5,11 @@
   <p class="muted">{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %} {% include "catalog/_color_mode_badge.html" %}</p>
   <h2 class="facts-title">{% translate "Versión en color" %}</h2>
   {# In the panel, not over the photo: switching versions does not move the page. #}
+  {% if colorize.is_paid %}
+  <p class="color-notice muted ai-edit-notice" role="note">{% icon "sell" %}<span>{% translate "Hecha con IA de Google: puede no ser exacta." %}</span></p>
+  {% else %}
   <p class="color-notice muted" role="note">{% icon "palette" %}<span>{% translate "Coloreada automáticamente: los colores son una aproximación y pueden no ser los reales." %}</span></p>
+  {% endif %}
   {% if colorize.from_older_restoration %}
   <div class="message message-warning restore-stale" role="note">
     <p>{% icon "healing" %}{% translate "Se hizo con una versión restaurada anterior." %}</p>
@@ -15,7 +19,12 @@
   {% include "catalog/_colorize_style_chips.html" %}
   <dl class="facts-list">
     {% if colorize.from_restored %}<div><dt>{% icon "healing" %}{% translate "Partió de" %}</dt><dd>{% translate "La versión restaurada" %}</dd></div>{% endif %}
+    {% if colorize.is_paid %}
+    <div><dt>{% icon "tune" %}{% translate "Estilo" %}</dt><dd>{{ colorize.engine_label }}{% if variant.options.full_detail %} · {% translate "con los detalles de la IA" %}{% else %} · {% translate "solo color" %}{% endif %}</dd></div>
+    {% for icon_name, label, value in colorize.paid_facts %}<div><dt>{% icon icon_name %}{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+    {% else %}
     <div><dt>{% icon "tune" %}{% translate "Estilo e intensidad" %}</dt><dd>{{ colorize.engine_label }} · {{ variant.options.saturation|default:1 }}</dd></div>
+    {% endif %}
     <div><dt>{% icon "history" %}{% translate "Generada" %}</dt><dd>{% if variant.created_by %}{{ variant.created_by }} · {% endif %}{{ variant.created_at|date:"SHORT_DATETIME_FORMAT" }}</dd></div>
   </dl>
   <div class="colorized-actions">

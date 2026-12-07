@@ -2,10 +2,12 @@ from django.urls import path
 
 from catalog import (
     admin_views,
+    ai_edit_views,
     anecdote_views,
     colorize_admin_views,
     colorize_views,
     event_views,
+    family_site_views,
     map_views,
     now_views,
     person_views,
@@ -162,6 +164,50 @@ urlpatterns = [
         colorize_admin_views.colorize_batch_cancel,
         name="admin_colorize_batch_cancel",
     ),
+    # Websites for the family (docs/spec/family-sites.md).
+    path("admin/family-sites/", family_site_views.site_list, name="family_sites"),
+    path("admin/family-sites/new/", family_site_views.site_form, name="family_site_new"),
+    path("admin/family-sites/<int:pk>/", family_site_views.site_review, name="family_site"),
+    path("admin/family-sites/<int:pk>/edit/", family_site_views.site_form, name="family_site_edit"),
+    path(
+        "admin/family-sites/<int:pk>/exclude/",
+        family_site_views.site_exclude,
+        name="family_site_exclude",
+    ),
+    path(
+        "admin/family-sites/<int:pk>/include/<int:exclusion>/",
+        family_site_views.site_include,
+        name="family_site_include",
+    ),
+    path(
+        "admin/family-sites/<int:pk>/build/", family_site_views.site_build, name="family_site_build"
+    ),
+    path(
+        "admin/family-sites/<int:pk>/progress/",
+        family_site_views.site_progress,
+        name="family_site_progress",
+    ),
+    path(
+        "admin/family-sites/<int:pk>/download/",
+        family_site_views.site_download,
+        name="family_site_download",
+    ),
+    path(
+        "admin/family-sites/<int:pk>/delete/",
+        family_site_views.site_delete,
+        name="family_site_delete",
+    ),
+    # Google's AI (docs/spec/ai-editing-gemini.md).
+    path("admin/ai/", ai_edit_views.ai_admin, name="admin_ai"),
+    path("admin/ai/check/", ai_edit_views.ai_check, name="admin_ai_check"),
+    path("admin/ai/resume/", ai_edit_views.ai_resume, name="admin_ai_resume"),
+    path("admin/ai/trials/<int:pk>/save/", ai_edit_views.trial_save, name="admin_ai_trial_save"),
+    path(
+        "admin/ai/trials/<int:pk>/<str:side>/",
+        ai_edit_views.trial_image,
+        name="admin_ai_trial_image",
+    ),
+    path("ai-jobs/<int:pk>/now/", colorize_views.ai_edit_now, name="ai_edit_now"),
     path("admin/review/", admin_views.review_queue, name="admin_review_queue"),
     path("admin/review/<int:pk>/ok/", admin_views.review_mark_ok, name="admin_review_ok"),
     path(

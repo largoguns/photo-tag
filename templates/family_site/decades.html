@@ -1,0 +1,8 @@
+{% extends "family_site/base.html" %}{% load i18n %}
+{% block title %}{% translate "Décadas" %} · {{ title }}{% endblock %}
+{% block content %}
+<h1>{% translate "Décadas" %}</h1>
+<ul class="cards">
+  {% for row in decades %}<li><a class="card" href="{{ row.key }}.html">{% with cover=row.photos.0 %}<img src="{{ root }}{{ cover.thumb }}" alt="" loading="lazy">{% endwith %}<strong>{{ row.label }}</strong><span class="muted">{% blocktranslate count counter=row.photos|length %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</span></a></li>{% endfor %}
+</ul>
+{% endblock %}
