@@ -25,6 +25,16 @@ class LoginView(auth_views.LoginView):
     redirect_authenticated_user = True
 
 
+class LogoutView(auth_views.LogoutView):
+    """Signing out also empties the browser's cache of the site: the images it kept while
+    there was a session (docs/spec/security.md). The push subscription is not touched."""
+
+    def post(self, request, *args, **kwargs):
+        response = super().post(request, *args, **kwargs)
+        response["Clear-Site-Data"] = '"cache"'
+        return response
+
+
 def password_change_forced(request):
     """First-login screen: the user must replace the generic password."""
     form = NewPasswordForm(request.user, request.POST or None)
