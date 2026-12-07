@@ -43,6 +43,7 @@ KINDS = {
     "reviews": Kind("🛠️", _("Para revisar"), "build"),
     "resolved": Kind("✅", _("Tus propuestas"), "check_circle"),
     "backup": Kind("🛟", _("Copia de seguridad"), "backup"),
+    "restore": Kind("🪄", _("Restauración con IA"), "healing"),
     "test": Kind("🔔", "PhotoTag", "notifications"),
 }
 

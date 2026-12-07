@@ -15,6 +15,7 @@ from catalog.services import (
     colorize_jobs,
     home,
     image_cache,
+    restore_ai_jobs,
     stories,
     then_now,
     thumbnails,
@@ -306,6 +307,22 @@ def build_scheduler():
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,
         id="restore_jobs",
+        **common,
+    )
+    # Restoring with AI (docs/spec/restore-ai.md): a turn of its own, heavy, at night
+    # unless asked «now»; the steps not measured yet first, inside the night window.
+    scheduler.add_job(
+        job(restore_ai_jobs.run_next),
+        "interval",
+        seconds=settings.ROTATION_POLL_SECONDS,
+        id="restore_ai_jobs",
+        **common,
+    )
+    scheduler.add_job(
+        job(restore_ai_jobs.send_morning_summary),
+        "interval",
+        minutes=settings.NOTIFY_POLL_MINUTES,
+        id="restore_ai_summary",
         **common,
     )
     return scheduler

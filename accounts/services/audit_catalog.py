@@ -62,6 +62,7 @@ EVENTS = {
     "variant.delete": ("photos", _("Versión de una foto borrada")),
     "restore.request": ("photos", _("Restauración pedida")),
     "restore.cancel": ("photos", _("Restauración cancelada")),
+    "restore.now": ("photos", _("Restauración con IA adelantada")),
     "restore.batch": ("admin", _("Restauración en lote lanzada")),
     "colorize.batch": ("admin", _("Coloreado en lote lanzado")),
     "colorize.batch_cancel": ("admin", _("Coloreado en lote cancelado")),

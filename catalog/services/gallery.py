@@ -78,14 +78,26 @@ COLOR_FILTERS = [
 COLORIZED = "colorized"
 RESTORED = "restored"
 TO_RESTORE = "to_restore"
+# Restoring with AI (docs/spec/restore-ai.md); the queue and last night, administrators only.
+RESTORED_AI = "restored_ai"
+RESTORE_QUEUE = "restore_queue"
+RESTORED_TONIGHT = "restored_tonight"
+ADMIN_COLOR_FILTERS = (RESTORE_QUEUE, RESTORED_TONIGHT)
 
 
-def color_options():
-    return [(mode.value, mode.label) for mode in COLOR_FILTERS] + [
+def color_options(user=None):
+    options = [(mode.value, mode.label) for mode in COLOR_FILTERS] + [
         (COLORIZED, _("Coloreadas")),
         (RESTORED, _("Restauradas")),
+        (RESTORED_AI, _("Restauradas · Con IA")),
         (TO_RESTORE, _("Para restaurar")),
     ]
+    if user is not None and getattr(user, "is_catalog_admin", False):
+        options += [
+            (RESTORE_QUEUE, _("En cola para esta noche")),
+            (RESTORED_TONIGHT, _("Restauradas esta noche")),
+        ]
+    return options
 
 
 def gallery_queryset(params, user):
@@ -136,6 +148,16 @@ def gallery_queryset(params, user):
         photos = photos.filter(needs_restore=True).exclude(
             pk__in=_variants(PhotoVariant.Kind.RESTORED)
         )
+    elif params.get("color") == RESTORED_AI:
+        photos = photos.filter(pk__in=_variants(PhotoVariant.Kind.RESTORED).filter(engine="ai"))
+    elif params.get("color") in ADMIN_COLOR_FILTERS and getattr(user, "is_catalog_admin", False):
+        from catalog.services import restore_ai_jobs
+
+        if params["color"] == RESTORE_QUEUE:
+            ids = restore_ai_jobs.queued_night().values("photo_id")
+        else:
+            ids = restore_ai_jobs.restored_tonight().values("photo_id")
+        photos = photos.filter(pk__in=ids)
     if params.get("mine"):
         photos = photos.filter(pk__in=voting.photos_pending_for_user(user).values("pk"))
     if params.get("maybe_decade", "").isdigit():  # undated, but fits (life-dates.md)

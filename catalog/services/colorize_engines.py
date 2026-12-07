@@ -133,6 +133,8 @@ def batch_estimate(name, count):
 def job_timeout(name):
     """Seconds a job of this engine may take: the general limit, or for heavy engines
     COLORIZE_MAX_SECONDS plus a margin."""
+    if name == "ai":  # restoring with AI (docs/spec/restore-ai.md)
+        return settings.RESTORE_AI_MAX_SECONDS
     engine = colorize.ENGINES.get(name)
     if engine is not None and engine.heavy:
         return max(

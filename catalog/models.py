@@ -1065,6 +1065,37 @@ class ColorizeEngineBenchmark(models.Model):
         return f"{self.engine} {self.seconds} s {self.memory_mb} MB"
 
 
+class RestoreStepBenchmark(models.Model):
+    """How long a step of the AI restoration takes and how much memory it uses on this
+    machine (docs/spec/restore-ai.md, «Recursos y tiempos»), like ColorizeEngineBenchmark."""
+
+    step = models.CharField(max_length=20, db_index=True)
+    model_version = models.CharField(max_length=80)
+    seconds = models.FloatField(null=True, blank=True)
+    memory_mb = models.FloatField(null=True, blank=True)
+    error = models.TextField(blank=True)
+    measured_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-measured_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.step} {self.seconds} s {self.memory_mb} MB"
+
+
+class RestoreNight(models.Model):
+    """One night of the AI restore queue, for the administrators' morning summary."""
+
+    started_at = models.DateTimeField(unique=True)  # start of the night window
+    notified_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-started_at"]
+
+    def __str__(self):
+        return f"restore night {self.started_at:%Y-%m-%d}"
+
+
 class ColorizeBatch(models.Model):
     """The monochrome photos of an event or a selection, colorized a few at a time.
 
@@ -1119,6 +1150,11 @@ class ColorizeJob(models.Model):
         RESTORE = "restore", _("Restaurar")
         RESTORE_PREVIEW = "restore_preview", _("Vista previa de la restauración")
 
+    class Schedule(models.TextChoices):
+        # Restoring with AI (docs/spec/restore-ai.md): at night by default, or right away.
+        NIGHT = "night", _("Esta noche")
+        NOW = "now", _("Ahora")
+
     ACTIVE_STATUSES = (Status.QUEUED, Status.RUNNING)
 
     photo = models.ForeignKey(Photo, on_delete=models.CASCADE, related_name="colorize_jobs")
@@ -1149,6 +1185,10 @@ class ColorizeJob(models.Model):
     batch = models.ForeignKey(
         ColorizeBatch, null=True, blank=True, on_delete=models.SET_NULL, related_name="jobs"
     )
+    # Only AI restorations (engine «ai»): when it runs and when it was marked (the order of
+    # the night queue).
+    schedule = models.CharField(max_length=8, choices=Schedule.choices, blank=True)
+    marked_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["created_at", "id"]

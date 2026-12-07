@@ -158,16 +158,18 @@ RESTORING = (ColorizeJob.Operation.RESTORE_PREVIEW, ColorizeJob.Operation.RESTOR
 
 def claim_next(operations=COLORIZING):
     """Mark the oldest queued job of `operations` as running and return it (None if one of
-    them is running or there is none). Previews go before full restorations."""
+    them is running or there is none). Previews go before full restorations. AI
+    restorations have their own turn (catalog/services/restore_ai_jobs.py)."""
     from django.db.models import Case, IntegerField, Value, When
 
-    jobs = ColorizeJob.objects.filter(operation__in=operations)
+    jobs = ColorizeJob.objects.filter(operation__in=operations).exclude(engine=AI_ENGINE)
     if jobs.filter(status=Status.RUNNING).exists():
         return None
-    # A heavy engine never runs beside a video (docs/spec/colorize-engines.md): it waits.
+    # A heavy engine never runs beside a video nor another heavy job (an AI restoration):
+    # it waits (docs/spec/colorize-engines.md, restore-ai.md).
     from videos.models import VideoJob
 
-    if VideoJob.objects.filter(status=VideoJob.Status.RUNNING).exists():
+    if VideoJob.objects.filter(status=VideoJob.Status.RUNNING).exists() or heavy_running():
         jobs = jobs.exclude(engine__in=heavy_engines())
     queued = jobs.filter(status=Status.QUEUED).annotate(
         first=Case(
@@ -213,11 +215,13 @@ def run_next_restore():
 
 
 def heavy_engines():
-    return [name for name, engine in colorize.ENGINES.items() if engine.heavy]
+    """Heavy colorize engines and the AI restoration (docs/spec/restore-ai.md)."""
+    return [name for name, engine in colorize.ENGINES.items() if engine.heavy] + [AI_ENGINE]
 
 
 def heavy_running():
-    """Is a heavy colorize job running? Videos wait for it (videos/services/queue.py)."""
+    """Is a heavy job (colorize or AI restoration) running? Videos wait for it
+    (videos/services/queue.py)."""
     return ColorizeJob.objects.filter(status=Status.RUNNING, engine__in=heavy_engines()).exists()
 
 
@@ -302,11 +306,13 @@ def _faces_of(photo):
 
 
 def _restore(job, image, watch):
-    """A restored version (or the preview of one): classic processing, no AI."""
+    """A restored version (or the preview of one): classic processing or with AI."""
     from scanner.services import restore
 
     color_photo = not is_monochrome(job.photo)
     faces = _faces_of(job.photo)
+    if job.engine == AI_ENGINE:
+        return _restore_ai(job, image, faces, color_photo, watch)
     if job.operation == ColorizeJob.Operation.RESTORE_PREVIEW:
         before, after = restore.preview(image, job.options, faces, color_photo)
         watch.check()
@@ -320,6 +326,48 @@ def _restore(job, image, watch):
     watch.check()
     variant = _save_variant(job, data, PhotoVariant.Kind.RESTORED)
     if settings.RESTORE_EXPORT:  # the export carries the restored version (restore.md)
+        Photo.objects.filter(pk=job.photo_id).update(catalog_changed_at=timezone.now())
+    return variant
+
+
+def _restore_ai(job, image, faces, color_photo, watch):
+    """docs/spec/restore-ai.md: the whole photo, or for the preview a 512 px crop around the
+    largest face (or the most damaged area) with every step. Faces are always those of the
+    catalogue, on the original: nothing is ever detected or computed from a variant."""
+    from scanner.services import restore, restore_ai
+
+    if job.operation == ColorizeJob.Operation.RESTORE_PREVIEW:
+        x0, y0, x1, y1 = restore_ai.preview_area(image, faces)
+        crop = image[y0:y1, x0:x1].copy()
+        inside = [
+            restore.Box(f.x - x0, f.y - y0, f.w, f.h)
+            for f in faces
+            if f.x >= x0 and f.y >= y0 and f.x + f.w <= x1 and f.y + f.h <= y1
+        ]
+        after, info = restore_ai.restore_ai(
+            crop, job.options, inside, color_photo, check=watch.check
+        )
+        watch.check()
+        before_key, _size = variant_storage.store(colorize.encode_jpeg(crop), "previews")
+        after_key, _size = variant_storage.store(colorize.encode_jpeg(after), "previews")
+        ColorizeJob.objects.filter(pk=job.pk).update(
+            options={
+                **job.options,
+                "before": before_key,
+                "after": after_key,
+                "left": x0,
+                "top": y0,
+                "width": x1 - x0,
+                "height": y1 - y0,
+                "info": info,
+            }
+        )
+        return None
+    result, info = restore_ai.restore_ai(image, job.options, faces, color_photo, check=watch.check)
+    watch.check()
+    job.options = {**job.options, **info, "mode": AI_ENGINE}
+    variant = _save_variant(job, colorize.encode_jpeg(result), PhotoVariant.Kind.RESTORED)
+    if settings.RESTORE_EXPORT:
         Photo.objects.filter(pk=job.photo_id).update(catalog_changed_at=timezone.now())
     return variant
 
@@ -399,6 +447,13 @@ def _save_variant(job, data, kind=PhotoVariant.Kind.COLORIZED):
         )
         if old_key and old_key != key and not PhotoVariant.objects.filter(image_key=old_key):
             FileCleanup.objects.create(kind=FileCleanup.Kind.PHOTO, name=old_key)
+        if kind == PhotoVariant.Kind.RESTORED:
+            # One restored version per photo: the one of the other mode goes (its files
+            # through catalog/signals.py), docs/spec/restore-ai.md «Datos».
+            for other in PhotoVariant.objects.filter(photo_id=job.photo_id, kind=kind).exclude(
+                pk=variant.pk
+            ):
+                other.delete()
     return variant
 
 
@@ -473,6 +528,7 @@ def discard_variants(photo):
 # ---------------------------------------------------------------------------
 
 RESTORE_ENGINE = "classic"
+AI_ENGINE = "ai"  # docs/spec/restore-ai.md
 
 
 def enqueue_restore(user, photo, options=None, *, batch=None, audit_it=True):
@@ -485,6 +541,7 @@ def enqueue_restore(user, photo, options=None, *, batch=None, audit_it=True):
         existing = ColorizeJob.objects.filter(
             photo=photo,
             operation=ColorizeJob.Operation.RESTORE,
+            engine=RESTORE_ENGINE,
             status__in=ColorizeJob.ACTIVE_STATUSES,
         ).first()
         if existing is not None:
@@ -492,6 +549,7 @@ def enqueue_restore(user, photo, options=None, *, batch=None, audit_it=True):
         active = ColorizeJob.objects.filter(
             requested_by=user,
             operation=ColorizeJob.Operation.RESTORE,
+            engine=RESTORE_ENGINE,
             status__in=ColorizeJob.ACTIVE_STATUSES,
         ).count()
         if active >= MAX_ACTIVE_PER_USER:
@@ -512,10 +570,10 @@ def enqueue_restore(user, photo, options=None, *, batch=None, audit_it=True):
     return job
 
 
-def enqueue_preview(user, photo, options=None):
-    """A preview of the restoration (the worker makes it in seconds); the user's previous
-    previews of the photo go."""
-    from scanner.services import restore
+def enqueue_preview(user, photo, options=None, engine=RESTORE_ENGINE):
+    """A preview of the restoration (the worker makes it in seconds, or in half a minute
+    or more with AI); the user's previous previews of the photo go."""
+    from scanner.services import restore, restore_ai
 
     old = ColorizeJob.objects.filter(
         photo=photo, requested_by=user, operation=ColorizeJob.Operation.RESTORE_PREVIEW
@@ -525,11 +583,19 @@ def enqueue_preview(user, photo, options=None):
     FileCleanup.objects.bulk_create(
         [FileCleanup(kind=FileCleanup.Kind.PHOTO, name=key) for key in keys]
     )
+    if engine == AI_ENGINE:
+        from catalog.services import restore_ai_steps
+
+        if not restore_ai_steps.can_use(user):
+            raise PermissionDenied
+        options = restore_ai.options_from(options or {}, restore_ai_steps.offered())
+    else:
+        engine, options = RESTORE_ENGINE, restore.options_from(options or {})
     return ColorizeJob.objects.create(
         photo=photo,
         operation=ColorizeJob.Operation.RESTORE_PREVIEW,
-        engine=RESTORE_ENGINE,
-        options=restore.options_from(options or {}),
+        engine=engine,
+        options=options,
         requested_by=user,
     )
 
