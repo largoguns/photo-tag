@@ -170,6 +170,10 @@ Algunos puntos se han concretado al implementarla:
   - Una tarea pesada no se toma mientras haya un vídeo en marcha (las ligeras siguen), y un vídeo no empieza mientras corre una tarea pesada.
   - El tiempo máximo de las pesadas es el mayor entre `COLORIZE_JOB_TIMEOUT_SECONDS` y `COLORIZE_MAX_SECONDS` × 1,5.
   - `COLORIZE_THREADS` se aplica solo mientras se colorea y luego se restablece. Los modelos ligeros se quedan en caché (hasta 3); los pesados se cargan en cada tarea y se liberan al acabar.
+  - Antes de cargar un modelo pesado se vacía la caché de los ligeros y se devuelve la memoria al sistema (`malloc_trim`); al terminar, también. Medido con los límites del NAS (2 núcleos, 4 GB):
+    - Los ligeros en caché ocupan unos 2 GB.
+    - Con DeOldify encima, Docker mataba el `worker`.
+    - Así, el pico se queda en 2,5 GB y, tras la tarea, el proceso vuelve a unos 300 MB.
 - **Modelos grandes**: `models/remote.json` y `scripts/fetch_models.py` (solo biblioteca estándar), que el Dockerfile ejecuta antes de copiar el código. Esa capa se reutiliza mientras no cambie `remote.json`. Los ficheros están en `.gitignore` y `.dockerignore`.
   - Cómo convertir y publicar: `scripts/agents/publish_models.md`. Hasta que se publique la Release, la descarga falla y esos dos motores quedan no disponibles.
 - **Pistas (interfaz)**: se guardan en las opciones como `x`, `y` (0–1), `a`, `b` y el color elegido (`#rrggbb`), para volver a mostrarlas al regenerar.
