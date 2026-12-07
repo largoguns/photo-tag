@@ -15,6 +15,8 @@ x-app: &app
     VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
     VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
     VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.com}
+    # Image cache (face avatars, veto-blurred photos): the worker keeps it under this size.
+    IMAGE_CACHE_MAX_MB: ${IMAGE_CACHE_MAX_MB:-1024}
     # Network scanner (eSCL), e.g. http://192.168.1.50/eSCL. Empty hides "Scan".
     SCANNER_URL: ${SCANNER_URL:-}
     # Colour mode of each photo (black and white, sepia, tinted or colour): the worker
@@ -95,6 +97,8 @@ services:
       SUPERADMIN_USERNAME: ${SUPERADMIN_USERNAME:-admin}
       SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:-}
       DEFAULT_USER_PASSWORD: ${DEFAULT_USER_PASSWORD:?DEFAULT_USER_PASSWORD is required}
+      # Versioned images the installed app keeps on the device (docs/spec/ui.md, PWA).
+      SW_IMAGE_CACHE_ENTRIES: ${SW_IMAGE_CACHE_ENTRIES:-1500}
       FACE_MATCH_THRESHOLD: ${FACE_MATCH_THRESHOLD:-0.363}
       SCENE_MATCH_THRESHOLD: ${SCENE_MATCH_THRESHOLD:-0.5}
       SCENE_MATCH_STRONG: ${SCENE_MATCH_STRONG:-0.75}
@@ -121,6 +125,9 @@ services:
       - ${HOST_SCANS_DIR}/incoming:/data/scans/incoming
       # Memory videos are written by the worker; the web only serves them.
       - ${HOST_VIDEOS_DIR:?HOST_VIDEOS_DIR is required}:/data/videos:ro
+      # Images that can be made again (avatars, veto-blurred photos), shared with the
+      # worker. A Docker volume by default; HOST_CACHE_DIR puts it in a NAS folder.
+      - ${HOST_CACHE_DIR:-phototag-cache}:/data/cache
     networks: [internal, edge]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz', timeout=5)"]
@@ -176,6 +183,7 @@ services:
       # Music for the videos, shared with Navidrome (docs/spec/music-tags.md). Without
       # HOST_MUSIC_DIR, a Docker volume Navidrome does not see (the importer is pointless).
       - ${HOST_MUSIC_DIR:-phototag-music}:/data/music
+      - ${HOST_CACHE_DIR:-phototag-cache}:/data/cache
     depends_on:
       db:
         condition: service_healthy
@@ -234,3 +242,4 @@ volumes:
   pgdata:
   tailscale-state:
   phototag-music:
+  phototag-cache:

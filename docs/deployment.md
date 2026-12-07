@@ -349,6 +349,8 @@ chown 1000:100 /srv/mergerfs/storage/phototag/scans/incoming   # tu PUID:PGID
 
 **Al estrenar los vídeos de recuerdos**, antes de actualizar crea la carpeta `videos` (paso 1, con el mismo propietario) y añade `HOST_VIDEOS_DIR` a las variables del stack; sin ella el despliegue se detiene con «HOST_VIDEOS_DIR is required».
 
+**Al estrenar la caché de imágenes** no hay que hacer nada: `web` y `worker` comparten el volumen Docker `phototag-cache` (`/data/cache`) con los avatares y las fotos difuminadas por vetos, que se regeneran solos si se borra. Si prefieres tenerlo en una carpeta del NAS, créala con el mismo propietario que las demás y pon su ruta en `HOST_CACHE_DIR`; su tamaño máximo es `IMAGE_CACHE_MAX_MB` (1024). No hace falta incluirla en las copias de seguridad. Para comprobar que ninguna foto se ha quedado sin miniaturas: `python manage.py check_thumbnails` en el `worker` (`--fix` las regenera; el `worker` también lo revisa cada noche y Administración avisa si falta alguna).
+
 Las variables de entorno se cambian en la misma pantalla del stack (**Environment variables**) y se aplican con **Update the stack**.
 
 **Al estrenar la gamificación** (niveles y ranking), ejecuta una vez en la consola del contenedor `worker` el cálculo de puntos de lo que la familia ya ha hecho:
