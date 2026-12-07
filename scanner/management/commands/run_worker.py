@@ -7,6 +7,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import close_old_connections
+from django.utils import timezone
 
 from catalog.services import (
     apparent_age,
@@ -18,7 +19,7 @@ from catalog.services import (
     thumbnails,
 )
 from exporter.services import backup, export, remote_backup
-from notifications.services import digest
+from notifications.services import digest, whats_new
 from scanner.management.commands.process_scans import watch_inbox
 from scanner.services import deletion, embeddings, recrop, rotation, scanning, scene
 from videos.services import auto as video_auto
@@ -169,6 +170,16 @@ def build_scheduler():
         "interval",
         minutes=settings.NOTIFY_POLL_MINUTES,
         id="push_digests",
+        **common,
+    )
+    # What's new (docs/spec/whats-new.md): right after a deployment (the worker starts)
+    # and then every pass, so a release deployed at night goes out after the quiet hours.
+    scheduler.add_job(
+        job(whats_new.announce),
+        "interval",
+        minutes=settings.NOTIFY_POLL_MINUTES,
+        next_run_time=timezone.now(),
+        id="whats_new",
         **common,
     )
     scheduler.add_job(

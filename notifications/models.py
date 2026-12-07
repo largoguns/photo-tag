@@ -53,6 +53,8 @@ class NotificationSettings(models.Model):
     birthdays = models.BooleanField(_("Cumpleaños"), default=True)
     birthdays_deceased = models.BooleanField(_("Cumpleaños de quienes ya no están"), default=False)
     birthdays_pets = models.BooleanField(_("Incluir mascotas en los cumpleaños"), default=False)
+    # One notification per release with what's new (docs/spec/whats-new.md), collaborators.
+    whats_new = models.BooleanField(_("Novedades de PhotoTag"), default=True)
     # Start "now" so a new user is not notified about the whole history.
     new_photos_sent_at = models.DateTimeField(default=timezone.now)
     pending_votes_sent_at = models.DateTimeField(default=timezone.now)
@@ -71,3 +73,17 @@ class NotificationSettings(models.Model):
     def for_user(cls, user):
         obj, _ = cls.objects.get_or_create(user=user)
         return obj
+
+
+class WhatsNewState(models.Model):
+    """Singleton: the highest «seq» of phototag/whats_new.json already announced by push
+    (docs/spec/whats-new.md), so a release is never announced twice."""
+
+    announced_seq = models.PositiveIntegerField(default=0)
+
+    def __str__(self):
+        return f"announced up to {self.announced_seq}"
+
+    @classmethod
+    def load(cls):
+        return cls.objects.get_or_create(pk=1)[0]

@@ -19,4 +19,12 @@ class NotificationSettingsForm(forms.ModelForm):
             "birthdays",
             "birthdays_deceased",
             "birthdays_pets",
+            "whats_new",
         ]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # What's new is announced to collaborators only (docs/spec/whats-new.md).
+        user = getattr(self.instance, "user", None)
+        if user is None or not user.is_player:
+            self.fields.pop("whats_new")
