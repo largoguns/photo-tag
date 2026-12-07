@@ -1,11 +1,12 @@
 # Quiz familiar
 
-Un juego para repasar el álbum: **10 preguntas con 4 opciones** (en «Emojis», un emparejamiento por foto) construidas solo con datos aceptados. Se entra desde una tarjeta en Inicio y desde el Ranking (`/ranking/quiz/`); no ocupa sitio en la barra de navegación. La página del quiz ordena las tarjetas por afinidad: ¿Quién es?, ¿Quién se esconde?, Apodos, Emojis, Fechas, ¿Dónde es? y Parentescos.
+Un juego para repasar el álbum: **10 preguntas con 4 opciones** (en «Emojis», un emparejamiento por foto) construidas solo con datos aceptados. Se entra desde una tarjeta en Inicio y desde el Ranking (`/ranking/quiz/`); no ocupa sitio en la barra de navegación. La página del quiz ordena las tarjetas por afinidad: ¿Quién es?, ¿Quién se esconde?, Apodos, Anécdotas, Emojis, Fechas, Edades, ¿Dónde es? y Parentescos.
 
 | Tipo | Pregunta | Opciones incorrectas |
 |---|---|---|
 | **¿Quién es?** | Una cara recortada (su URL solo lleva el id de la cara) | Personas con cara, sobre todo de la misma época (año medio de sus fotos fechadas) |
 | **Apodos** | «¿De quién es el apodo «Pico pata»?» (solo apodos de una única persona) | Otras personas, con su avatar |
+| **Anécdotas** ([anécdotas](anecdotes.md)) | El texto de una anécdota con los nombres de sus protagonistas ocultos: «¿De quién es esta anécdota?» o, con varios protagonistas, «¿Quiénes son? Elige N» (casillas; acierto solo si coinciden todas). Se activa con 10 anécdotas jugables para ese usuario (`QUIZ_ANECDOTES_MIN`) | 3 (o 5 o 7 con varios protagonistas), primero familiares cercanos y de la misma época |
 | **Fechas** | Una foto con fecha: «¿De qué año es?» o, si la fecha es por década, «¿De qué década?» | Años cercanos (±8) o décadas vecinas, nunca futuros |
 | **Parentescos** | «¿Qué es A de B?», con las dos caras; parentescos explícitos o deducidos de la familia ([árbol genealógico](family-tree.md)) | Otros parentescos familiares |
 | **¿Dónde es?** | Una foto con ubicación aceptada (las fusionadas cuentan como la superviviente): «¿Dónde se hizo esta foto?». Las 10 fotos se reparten entre ubicaciones y solo se repite una cuando no hay bastantes | Siempre la más parecida (la de la misma localidad y, si no, la más cercana en el mapa) y otras dos sorteadas entre las siguientes |
@@ -29,5 +30,5 @@ Un juego para repasar el álbum: **10 preguntas con 4 opciones** (en «Emojis»,
   - al final aparecen los aciertos, los puntos y los logros nuevos, con «Otra vez».
   - Cada intento es solo de su dueño y no se puede volver a contestar una vez terminado.
 - **Puntos** ([gamificación](gamification.md)): 1 por acierto (3, 2 o 1 en los de contrarreloj) y +10 por un pleno, solo para colaboradores. Cada día puntúan los **3 primeros quizzes de cada tipo**; se decide al empezar, así que abandonar uno no da otra oportunidad. Después se puede seguir jugando sin puntos, y la pantalla lo avisa. `rebuild_scores` conserva los puntos del quiz.
-- **Logros:** Pleno (un 10/10), Memoria de elefante (10 plenos) y, por tipo, Fisonomista, Experto en apodos, Viajero en el tiempo, Raíces, Explorador, Ojo de lince y Emojiólogo (3 plenos de ¿Quién es?, Apodos, Fechas, Parentescos, ¿Dónde es?, ¿Quién se esconde? y Emojis).
+- **Logros:** Pleno (un 10/10), Memoria de elefante (10 plenos) y, por tipo, Fisonomista, Experto en apodos, Viajero en el tiempo, Raíces, Explorador, Ojo de lince, Emojiólogo y Confidente (3 plenos de ¿Quién es?, Apodos, Fechas, Parentescos, ¿Dónde es?, ¿Quién se esconde?, Emojis y Anécdotas).
 - **Implementación:** la lógica está en `gamification/services/quiz.py` (disponibilidad, generación, respuesta y puntos) y reutiliza `scoring.award`, `achievements` y `kinship`. El pixelado está en `gamification/services/pixelate.py`. Sin dependencias nuevas.

@@ -39,6 +39,7 @@ La especificación está dividida por capacidad: este índice recoge lo común a
 | [videos.md](videos.md) | `videos` | Vídeos de recuerdos: selección, estilos, generación, música de Navidrome e interfaz (numeración propia) |
 | [exporter.md](exporter.md) | `exporter` | Exportación a Immich con XMP |
 | [security.md](security.md) | — | Exposición pública con Tailscale Funnel, redes, login y secretos |
+| [anecdotes.md](anecdotes.md) | `catalog`, `gamification` | Anécdotas: escritas para 1–4 personas, nombres ocultos, página y ficha sin destripar el juego, tipo de quiz «Anécdotas», puntos, avisos de error y privacidad |
 | [whats-new.md](whats-new.md) | — | Novedades: fichero de entradas en el repositorio, ventana al entrar tras un despliegue (colaboradores), página «Novedades» y un aviso push por versión |
 | [remote-backup.md](remote-backup.md) | `exporter` | Copia externa de la base de datos con rclone (Google Drive): subida, retención de las dos últimas, avisos, tarjeta de Administración y comandos |
 | [deploy.md](deploy.md) | — | Volúmenes, variables de entorno y requisitos del stack (la guía paso a paso está en [docs/deployment.md](../deployment.md)) |
