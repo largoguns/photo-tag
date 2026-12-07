@@ -189,3 +189,36 @@ def test_rotating_clears_the_sharpness(data_dirs, settings, fake_faces):
     rotation.request_rotation(None, photo)
     rotation.apply_pending_rotations()
     assert Photo.objects.get(pk=photo.pk).sharpness is None
+
+
+def test_wrong_scene_embeddings_are_forgotten_by_the_migration(photo):
+    """OpenCV 5 stored 1000 class scores instead of the 1280-value descriptor."""
+    import importlib
+
+    from django.apps import apps
+
+    migration = importlib.import_module("catalog.migrations.0043_recompute_scene_embeddings")
+    other = Photo.objects.create(
+        scan=photo.scan, file_name=photo.file_name, index=1, width=800, height=600
+    )
+    good = scene.to_bytes(np.ones(scene.SCENE_DIM, np.float32))
+    Photo.objects.filter(pk=photo.pk).update(scene_embedding=good)
+    Photo.objects.filter(pk=other.pk).update(scene_embedding=scene.to_bytes(np.ones(1000)))
+
+    migration.forget_wrong_embeddings(apps, None)
+
+    kept = dict(Photo.objects.values_list("pk", "scene_embedding"))
+    assert bytes(kept[photo.pk]) == good and kept[other.pk] is None
+
+
+def test_another_layer_is_never_stored(monkeypatch):
+    class Classes:  # what OpenCV 5's new engine returns for any layer
+        def setInput(self, tensor):
+            pass
+
+        def forward(self, layer):
+            return np.ones((1, 1000, 1, 1), np.float32)
+
+    monkeypatch.setattr(scene, "_network", lambda path: (Classes(), scene.SCENE_LAYER))
+    with pytest.raises(ValueError):
+        scene.compute_scene_embedding(picture(0))
