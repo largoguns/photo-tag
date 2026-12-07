@@ -8,7 +8,15 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import close_old_connections
 
-from catalog.services import apparent_age, colorize_engines, colorize_jobs, stories, then_now
+from catalog.services import (
+    apparent_age,
+    colorize_engines,
+    colorize_jobs,
+    image_cache,
+    stories,
+    then_now,
+    thumbnails,
+)
 from exporter.services import backup, export, remote_backup
 from notifications.services import digest
 from scanner.management.commands.process_scans import watch_inbox
@@ -102,6 +110,30 @@ def build_scheduler():
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,
         id="file_cleanups",
+        **common,
+    )
+    # Image cache (fix-image-cache): missing thumbnails and derived images.
+    scheduler.add_job(
+        job(thumbnails.regenerate_pending),
+        "interval",
+        seconds=settings.ROTATION_POLL_SECONDS,
+        id="missing_thumbnails",
+        **common,
+    )
+    scheduler.add_job(
+        job(thumbnails.check),
+        "cron",
+        hour=4,
+        minute=10,
+        id="check_thumbnails",
+        **common,
+    )
+    scheduler.add_job(
+        job(image_cache.cleanup),
+        "cron",
+        hour=4,
+        minute=20,
+        id="image_cache_cleanup",
         **common,
     )
     scheduler.add_job(

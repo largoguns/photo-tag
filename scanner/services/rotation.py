@@ -82,6 +82,14 @@ def _apply(photo):
         ]
     )
     _discard_variants(photo)
+    _warm_avatars(photo)
+
+
+def _warm_avatars(photo):
+    """The faces moved: their avatars have a new version (catalog/services/image_cache.py)."""
+    from catalog.services import image_cache
+
+    image_cache.warm_faces(photo)
 
 
 def _discard_variants(photo):

@@ -166,6 +166,14 @@ def _flag_duplicates(scan, duplicates):
         scan.needs_review, scan.review_reasons = True, reasons
 
 
+def _warm_avatars(photos):
+    """Face avatars ready before the first visit (catalog/services/image_cache.py)."""
+    from catalog.services import image_cache
+
+    for photo in photos:
+        image_cache.warm_faces(photo)
+
+
 def _write_files(sha, processed):
     names = []
     for index, item in enumerate(processed):
@@ -299,6 +307,7 @@ def _process(path, data, sha, upload):
     shutil.move(str(path), target)
     _embed_photos(created)
     _score_photos(photo for _image, photo in created)
+    _warm_avatars(photo for _image, photo in created)
     logger.info(
         "event=scan_processed file=%s sha=%s photos=%d faces=%d needs_review=%s seconds=%.1f",
         path.name,
@@ -520,6 +529,7 @@ def reprocess(scan):
 
     _embed_photos(refreshed)
     _score_photos(photo for _image, photo in refreshed)
+    _warm_avatars(photo for _image, photo in refreshed)
     logger.info(
         "event=scan_reprocessed sha=%s photos=%d kept=%d removed=%d needs_review=%s",
         scan.sha256[:12],

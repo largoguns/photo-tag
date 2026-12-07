@@ -409,6 +409,9 @@ def _apply(photo, scan_image):
     from catalog.services.colorize_jobs import discard_variants
 
     discard_variants(photo)  # its colorized versions no longer match the new crop
+    from catalog.services import image_cache
+
+    image_cache.warm_faces(photo)  # the faces moved: new avatar versions
     return image
 
 
