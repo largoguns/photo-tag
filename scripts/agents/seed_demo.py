@@ -348,6 +348,48 @@ def seed_restored(demo):
         color.apply(photo, image)
     if faded:
         run(faded[0])
+        seed_restored_ai(demo, faded[0])
+
+
+def seed_restored_ai(demo, restored):
+    """Restoring with AI (docs/spec/restore-ai.md): its steps measured when the models are in
+    REMOTE_MODELS_DIR (otherwise the mode is not offered), a version «Restaurada con IA»
+    with rebuilt faces (the classic one relabelled: the real models take minutes) and a
+    photo marked for tonight."""
+    from django.utils import timezone
+
+    from catalog.models import ColorizeJob, PhotoVariant, RestoreStepBenchmark
+    from scanner.services import restore_ai
+
+    for step, seconds in (("damage", 9.5), ("detail", 290.0), ("faces", 21.0)):
+        model = restore_ai.model_for(step)
+        if model.available():
+            RestoreStepBenchmark.objects.create(
+                step=step, model_version=model.version(), seconds=seconds, memory_mb=1850
+            )
+    PhotoVariant.objects.filter(photo=restored, kind="restored").update(
+        engine="ai",
+        options={
+            "mode": "ai",
+            "steps": ["damage", "color", "contrast", "detail", "faces"],
+            "detail": "medium",
+            "fidelity": 0.7,
+            "faces_restored": 2,
+            "face_engine": "codeformer",
+        },
+    )
+    used = set(PhotoVariant.objects.values_list("photo_id", flat=True))
+    marked = Photo.objects.exclude(pk__in=used).filter(needs_restore=False).order_by("-pk").first()
+    if marked is not None:
+        ColorizeJob.objects.create(
+            photo=marked,
+            operation=ColorizeJob.Operation.RESTORE,
+            engine="ai",
+            options=restore_ai.DEFAULT_OPTIONS,
+            requested_by=demo,
+            schedule=ColorizeJob.Schedule.NIGHT,
+            marked_at=timezone.now(),
+        )
 
 
 def seed_then_now(demo):

@@ -1300,10 +1300,39 @@ async function restoreFlows(page, variant, problems) {
       await page.click('#restore-sheet label:has([data-restore-preset][value="custom"])');
       await page.waitForTimeout(200);
       await tap('#restore-sheet [data-restore-options] .checkbox', "option");
-      await page.locator("#restore-sheet .restore-form .actions").scrollIntoViewIfNeeded();
+      await page.locator('#restore-sheet [data-restore-panel="classic"] .actions').scrollIntoViewIfNeeded();
       await check("adjust");
+      // «Con IA · de noche» (docs/spec/restore-ai.md): only with the models measured (README).
+      if (await page.locator("#restore-sheet [data-restore-mode][value='ai']").count()) {
+        await page.click('#restore-sheet label:has([data-restore-mode][value="ai"])');
+        await page.waitForTimeout(200);
+        if (!(await page.locator("#restore-sheet .restore-ai-honesty").isVisible())) fail("ai", "no honesty note");
+        await tap('#restore-sheet [data-restore-panel="ai"] .actions button', "ai-buttons");
+        await check("ai-mode");
+        await page.click('#restore-sheet label:has([name="ai_preset"][value="custom"])');
+        await page.waitForTimeout(200);
+        await tap('#restore-sheet [name="ai_fidelity"]', "fidelity");
+        await page.locator('#restore-sheet [data-restore-panel="ai"] .actions').scrollIntoViewIfNeeded();
+        await check("ai-adjust");
+      } else fail("data", "no AI mode: put the models in REMOTE_MODELS_DIR before seeding");
       await page.keyboard.press("Escape");
     }
+    // A photo marked for tonight and a version «Restaurada con IA».
+    const queued = await page.evaluate(async () => (await (await fetch("/gallery/?color=restore_queue")).text()).match(/href="(\/photos\/\d+\/)[?"]/)?.[1]);
+    if (queued) {
+      await page.goto(`${base}${queued}?edit=1`, { waitUntil: "networkidle" });
+      await page.locator("#restore-box").scrollIntoViewIfNeeded();
+      if (!(await page.locator(".restore-ai-queued").count())) fail("ai-queued", "no «Se restaurará esta noche»");
+      await tap(".restore-ai-queued-actions button", "ai-queued");
+      await check("ai-queued");
+    } else fail("data", "no photo in the night queue");
+    const ai = await page.evaluate(async () => (await (await fetch("/gallery/?color=restored_ai")).text()).match(/href="(\/photos\/\d+\/)[?"]/)?.[1]);
+    if (ai) {
+      await page.goto(`${base}${ai}?edit=1&v=restored`, { waitUntil: "networkidle" });
+      await page.locator(".restored-panel").scrollIntoViewIfNeeded();
+      if (!(await page.locator(".restored-panel .restore-ai-faces").count())) fail("ai-panel", "no warning about rebuilt faces");
+      await check("ai-panel");
+    } else fail("data", "no photo restored with AI");
     if (three) {
       await page.goto(`${base}${three}?edit=1&v=restored`, { waitUntil: "networkidle" });
       await tap(".color-switch a", "switch");
