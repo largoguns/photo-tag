@@ -7,7 +7,7 @@ La web debe funcionar igual de bien en escritorio y en móvil. Es un requisito d
 - **Vista de foto en móvil**: imagen a ancho completo arriba y paneles de caras, evento y fecha debajo, plegables. **En escritorio**: imagen a la izquierda y paneles en una columna lateral a la derecha.
 - Interacción táctil de primera clase: usar Pointer Events para seleccionar y dibujar recuadros de cara, de modo que funcione igual con ratón y con dedo. Nada debe depender solo de `hover`.
 - Objetivos táctiles de al menos 44 × 44 px (botones de voto, recuadros de cara pequeños con área ampliada).
-- **Material Design 3 (Material You)**: paleta tonal clara y oscura, botones en píldora, chips e iconos Material Symbols Rounded (sprite SVG propio, sin CDN). Barra superior con la marca y el **avatar del usuario arriba a la derecha**, que abre su menú (perfil, administración, usuarios, idioma y cerrar sesión).
+- **Material Design 3 (Material You)**: paleta tonal clara y oscura, botones en píldora, chips e iconos Material Symbols Rounded (sprite SVG propio, sin CDN). Barra superior con la marca y el **avatar del usuario arriba a la derecha**, que abre su menú (perfil, [novedades](whats-new.md), administración, usuarios, idioma y cerrar sesión). Un punto en el avatar avisa de preguntas pendientes o de novedades sin ver.
 - Navegación: **barra de navegación flotante** en móvil (se oculta al bajar y reaparece al subir) y **navigation rail** a la izquierda desde 840 px, con cinco destinos: Inicio, Galería, Personas, Árbol y Mapa. Botón flotante (FAB) «Subir» en Inicio y Galería.
 - **Escritorio y móvil:** todo cambio de la interfaz se diseña y se prueba en los dos y debe ser cómodo en ambos:
   - en móvil, hojas inferiores y controles al alcance del pulgar, de 44 px o más;

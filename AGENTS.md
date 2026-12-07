@@ -30,6 +30,7 @@ Los scripts auxiliares (traducciones, datos de demo, revisión visual) están en
 - Todo texto nuevo de la interfaz se traduce al inglés en `locale/en/LC_MESSAGES/django.po` y se recompila el `.mo` (ambos se commitean; ver README). `tests/test_ui.py` falla si queda alguna entrada sin traducir.
 - La lógica de negocio (votación, recorte, exportación) va en módulos de servicio testeables, no en las vistas.
 - Cada funcionalidad nueva incluye sus tests.
+- Cuando una tarea añade o cambia algo que **los colaboradores** notarán en la aplicación, añade una entrada a `phototag/whats_new.json` (ver `docs/spec/whats-new.md`): `seq` siguiente, textos en español e inglés para la familia, sin términos técnicos, y diciendo dónde está. No añadas entradas para cambios internos ni de administración. Inclúyela en el commit de la funcionalidad y muéstrame el texto al proponer los commits.
 - **Todo cambio de la interfaz se implementa para escritorio y para móvil, y debe ser cómodo de usar en ambos**, no solo «que quepa»:
   - objetivos táctiles de 44 px o más y sin scroll horizontal;
   - en móvil, hojas inferiores y botones al alcance del pulgar en lugar de menús o controles pequeños;
