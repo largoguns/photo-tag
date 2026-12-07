@@ -925,6 +925,28 @@ async function anecdotesFlows(page, variant, problems) {
   }
 }
 
+// Inicio (docs/spec/home.md): whole-page screenshots on a phone and on desktop, and
+// «Otra foto» changing «Tu siguiente paso» without reloading.
+async function homeFlows(page, variant, problems) {
+  for (const width of [390, 1440]) {
+    const fail = (issue) => problems.push({ variant: variant.name, width, url: "home", issues: [issue] });
+    await page.setViewportSize({ width, height: width < 600 ? 800 : 900 });
+    await page.goto(`${base}/`, { waitUntil: "networkidle" });
+    if (!(await page.locator(".memory-card, .home-welcome").count())) fail("no memory of the day");
+    await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-home-full.png`), fullPage: true });
+    const issues = await findIssues(page);
+    if (issues.length) problems.push({ variant: variant.name, width, url: "home-full", issues });
+    const skip = page.locator('#home-next-step input[name="skip"]');
+    if (await skip.count()) {
+      const before = await skip.getAttribute("value");
+      await page.click("#home-next-step form button");
+      await page.waitForTimeout(600);
+      const after = await page.locator('#home-next-step input[name="skip"]').getAttribute("value").catch(() => null);
+      if (after === before) fail(`«Otra» did not change the next step (${before})`);
+    }
+  }
+}
+
 // Rich notifications (docs/spec/rich-notifications.md): a push delivered to the real
 // service worker (DevTools protocol) must show its kind's icon, the image and the buttons.
 async function pushFlows(_page, variant, problems) {
@@ -1138,7 +1160,7 @@ async function storiesFlows(page, variant, problems) {
 async function lifeDatesFlows(page, variant, problems) {
   const person = await page.evaluate(async () => {
     const html = await (await fetch("/")).text();
-    return html.match(/class="birthday-person" href="(\/persons\/\d+\/)"/)?.[1] || null;
+    return html.match(/class="home-birthday-face" href="(\/persons\/\d+\/)"/)?.[1] || null;
   });
   if (!person) {
     problems.push({ variant: variant.name, url: "life-dates", issues: ["no birthday today in the demo data"] });
@@ -1172,9 +1194,11 @@ async function lifeDatesFlows(page, variant, problems) {
 // with the old photo over it (Chromium's fake camera: shoot and review, never saved) and
 // the manual alignment with its points.
 async function thenNowFlows(page, variant, problems) {
+  // Inicio no longer has its own «Antes y ahora» section: the gallery filter finds one.
   const view = await page.evaluate(async () => {
-    const html = await (await fetch("/")).text();
-    return html.match(/class="card home-now-card" href="([^"]+)"/)?.[1]?.replace(/&amp;/g, "&") || null;
+    const html = await (await fetch("/gallery/?then_now=1")).text();
+    const photo = html.match(/href="\/photos\/(\d+)\/[?"]/)?.[1];
+    return photo ? `/photos/${photo}/now/` : null;
   });
   if (!view) {
     problems.push({ variant: variant.name, url: "then-now", issues: ["no then-and-now photo in the demo data"] });
@@ -1322,7 +1346,7 @@ for (const variant of variants) {
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
-    thenNow: thenNowFlows, restore: restoreFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
+    thenNow: thenNowFlows, restore: restoreFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
   };
   if (onlyFlows.length) {
     for (const name of onlyFlows) await flows[name](page, variant, problems);

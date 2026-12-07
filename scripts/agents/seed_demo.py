@@ -277,6 +277,7 @@ def main():
     seed_then_now(demo)
     seed_restored(demo)
     seed_anecdotes(maria)
+    seed_home()
     print(
         f"Seeded {Photo.objects.count()} photos. Users: demo / maria / pablo / lucia, "
         f"password {PASSWORD}"
@@ -434,6 +435,38 @@ ANECDOTES = [
     "Aprendió a montar en bici con cuarenta años y el primer día se metió en la fuente de la "
     "plaza.",
 ]
+
+
+def seed_home():
+    """Inicio (docs/spec/home.md): a catalogued photo taken on this day years ago (the
+    «Recuerdo del día»), and faces without a name that look alike (fake fingerprints)."""
+    import datetime
+
+    import numpy as np
+    from django.utils import timezone
+
+    from catalog.services import home
+    from scanner.services.embeddings import to_bytes
+
+    today = timezone.localdate()
+    known = Face.objects.filter(person__isnull=False, status=Face.Status.ACTIVE)
+    photo = (
+        Photo.objects.visible()
+        .filter(status=Photo.Status.CATALOGED, faces__in=known)
+        .order_by("pk")
+        .first()
+    )
+    if photo is not None:
+        photo.date_value = datetime.date(1979, today.month, min(today.day, 28))
+        photo.date_precision = Photo.DatePrecision.EXACT
+        photo.save(update_fields=["date_value", "date_precision"])
+    rng = np.random.default_rng(7)
+    base = rng.normal(size=128).astype(np.float32)
+    unnamed = Face.objects.filter(person__isnull=True, status=Face.Status.ACTIVE).order_by("pk")
+    for face in unnamed[:5]:
+        vector = base + rng.normal(scale=0.05, size=128).astype(np.float32)
+        Face.objects.filter(pk=face.pk).update(embedding=to_bytes(vector))
+    home.refresh_unnamed_groups()
 
 
 def seed_anecdotes(maria):
