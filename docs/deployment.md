@@ -37,13 +37,13 @@ PhotoTag necesita cinco carpetas en el NAS:
 | `backups` | Copias diarias de la base de datos |
 | `videos` | Vídeos de recuerdos y sus miniaturas |
 
-En esta guía las carpetas viven en un pool **mergerfs** de OMV (varios discos unidos), en `/srv/mergerfs/storage/phototag`. Si usas un solo disco, la ruta será del estilo `/srv/dev-disk-by-uuid-1234abcd-…/phototag`; sustitúyela en todos los pasos.
+En esta guía las carpetas viven en un pool **mergerfs** de OMV (varios discos unidos), en `/srv/mergerfs/storage/data/phototag`. Si usas un solo disco, la ruta será del estilo `/srv/dev-disk-by-uuid-1234abcd-…/phototag`; sustitúyela en todos los pasos.
 
 1. Elige dónde irá la carpeta `phototag`: dentro del pool mergerfs, o en OMV **Almacenamiento → Carpetas compartidas → Crear** sobre el disco que prefieras (copia su **ruta absoluta**).
 2. Por SSH, crea las subcarpetas:
 
    ```bash
-   mkdir -p /srv/mergerfs/storage/phototag/{scans/inbox,scans/incoming,scans/processed,photos,export,backups,videos,models}
+   mkdir -p /srv/mergerfs/storage/data/phototag/{scans/inbox,scans/incoming,scans/processed,photos,export,backups,videos,models}
    ```
 
 3. Averigua qué usuario de OMV será el propietario (el que usarás para copiar escaneos por SMB). Lista los usuarios reales del NAS:
@@ -57,9 +57,9 @@ En esta guía las carpetas viven en un pool **mergerfs** de OMV (varios discos u
 4. Asigna las carpetas a ese usuario (sustituye `1000:100` por tus valores):
 
    ```bash
-   chown -R 1000:100 /srv/mergerfs/storage/phototag
-   chmod -R u+rwX,g+rwX /srv/mergerfs/storage/phototag
-   ls -ln /srv/mergerfs/storage/phototag   # todas deben mostrar tu uid:gid
+   chown -R 1000:100 /srv/mergerfs/storage/data/phototag
+   chmod -R u+rwX,g+rwX /srv/mergerfs/storage/data/phototag
+   ls -ln /srv/mergerfs/storage/data/phototag   # todas deben mostrar tu uid:gid
    ```
 
 5. Con mergerfs, ten en cuenta:
@@ -142,12 +142,12 @@ La clave solo se usa en el primer arranque: después, la identidad del NAS queda
    VAPID_SUBJECT=mailto:tu-email@ejemplo.com
    PUID=1000
    PGID=100
-   HOST_SCANS_DIR=/srv/mergerfs/storage/phototag/scans
-   HOST_PHOTOS_DIR=/srv/mergerfs/storage/phototag/photos
-   HOST_EXPORT_DIR=/srv/mergerfs/storage/phototag/export
-   HOST_BACKUPS_DIR=/srv/mergerfs/storage/phototag/backups
-   HOST_VIDEOS_DIR=/srv/mergerfs/storage/phototag/videos
-   HOST_MODELS_DIR=/srv/mergerfs/storage/phototag/models
+   HOST_SCANS_DIR=/srv/mergerfs/storage/data/phototag/scans
+   HOST_PHOTOS_DIR=/srv/mergerfs/storage/data/phototag/photos
+   HOST_EXPORT_DIR=/srv/mergerfs/storage/data/phototag/export
+   HOST_BACKUPS_DIR=/srv/mergerfs/storage/data/phototag/backups
+   HOST_VIDEOS_DIR=/srv/mergerfs/storage/data/phototag/videos
+   HOST_MODELS_DIR=/srv/mergerfs/storage/data/phototag/models
    ```
 
    Para los secretos, genera valores aleatorios en el NAS por SSH:
@@ -245,7 +245,7 @@ Immich sigue en su propio stack; solo necesita leer la carpeta `export`:
 
    ```yaml
    volumes:
-     - /srv/mergerfs/storage/phototag/export:/mnt/phototag:ro
+     - /srv/mergerfs/storage/data/phototag/export:/mnt/phototag:ro
    ```
 
 2. Redespliega Immich.
@@ -354,8 +354,8 @@ y después, en Portainer, **Stacks → phototag → Stop** y **Start** (o *Updat
 **Al estrenar las historias contadas**, antes de actualizar crea la carpeta `scans/incoming` con el mismo propietario que las demás (si no existe, Docker la crea como `root` y la web no podrá guardar los audios):
 
 ```bash
-mkdir -p /srv/mergerfs/storage/phototag/scans/incoming
-chown 1000:100 /srv/mergerfs/storage/phototag/scans/incoming   # tu PUID:PGID
+mkdir -p /srv/mergerfs/storage/data/phototag/scans/incoming
+chown 1000:100 /srv/mergerfs/storage/data/phototag/scans/incoming   # tu PUID:PGID
 ```
 
 **Al estrenar los vídeos de recuerdos**, antes de actualizar crea la carpeta `videos` (paso 1, con el mismo propietario) y añade `HOST_VIDEOS_DIR` a las variables del stack; sin ella el despliegue se detiene con «HOST_VIDEOS_DIR is required».
@@ -363,8 +363,8 @@ chown 1000:100 /srv/mergerfs/storage/phototag/scans/incoming   # tu PUID:PGID
 **Al estrenar restaurar con IA** (la carpeta de modelos), antes de actualizar crea la carpeta `models` con el mismo propietario que las demás y añade `HOST_MODELS_DIR` a las variables del stack; sin ella el despliegue se detiene con «HOST_MODELS_DIR is required». El primer despliegue descarga unos 1,5 GB (ver el apartado 7g):
 
 ```bash
-mkdir -p /srv/mergerfs/storage/phototag/models
-chown 1000:100 /srv/mergerfs/storage/phototag/models   # tu PUID:PGID
+mkdir -p /srv/mergerfs/storage/data/phototag/models
+chown 1000:100 /srv/mergerfs/storage/data/phototag/models   # tu PUID:PGID
 ```
 
 **Al estrenar la caché de imágenes** no hay que hacer nada: `web` y `worker` comparten el volumen Docker `phototag-cache` (`/data/cache`) con los avatares y las fotos difuminadas por vetos, que se regeneran solos si se borra. Si prefieres tenerlo en una carpeta del NAS, créala con el mismo propietario que las demás y pon su ruta en `HOST_CACHE_DIR`; su tamaño máximo es `IMAGE_CACHE_MAX_MB` (1024). No hace falta incluirla en las copias de seguridad. Para comprobar que ninguna foto se ha quedado sin miniaturas: `python manage.py check_thumbnails` en el `worker` (`--fix` las regenera; el `worker` también lo revisa cada noche y Administración avisa si falta alguna).
@@ -393,7 +393,7 @@ Restaurar una copia (por SSH en el NAS):
 
 ```bash
 docker exec -i phototag-db-1 pg_restore -U phototag -d phototag --clean --if-exists \
-  < /srv/mergerfs/storage/phototag/backups/phototag-AAAAMMDD-HHMMSS.dump
+  < /srv/mergerfs/storage/data/phototag/backups/phototag-AAAAMMDD-HHMMSS.dump
 ```
 
 ### 9.1 Autorizar Google Drive para la copia externa
