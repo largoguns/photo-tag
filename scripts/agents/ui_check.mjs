@@ -25,7 +25,7 @@ const variants = [
   { name: "light-es", scheme: "light", locale: "es-ES" },
   { name: "dark-en", scheme: "dark", locale: "en-GB" },
 ];
-const pages = ["/", "/gallery/", "/persons/", "/accounts/profile/", "/upload/", "/admin/", "/admin/scan/", "/accounts/users/", "/accounts/audit/", "/ranking/", "/ranking/quiz/", "/questions/", "/questions/?box=all", "/admin/honorifics/", "/map/", "/admin/locations/", "/admin/locations/1/", "/admin/export/", "/tree/", "/tree/?mode=social&depth=2", "/tree/?view=list", "/videos/", "/videos/?source=event&origin=auto", "/videos/admin/", "/events/", "/events/?q=boda", "/events/?q=zzz", "/whats-new/"];
+const pages = ["/", "/gallery/", "/persons/", "/accounts/profile/", "/upload/", "/admin/", "/admin/scan/", "/accounts/users/", "/accounts/audit/", "/ranking/", "/ranking/quiz/", "/questions/", "/questions/?box=all", "/admin/honorifics/", "/map/", "/admin/locations/", "/admin/locations/1/", "/admin/export/", "/tree/", "/tree/?mode=social&depth=2", "/tree/?view=list", "/videos/", "/videos/?source=event&origin=auto", "/videos/admin/", "/events/", "/events/?q=boda", "/events/?q=zzz", "/whats-new/", "/anecdotes/"];
 
 async function findIssues(page) {
   return page.evaluate(() => {
@@ -856,6 +856,73 @@ async function galleryNavFlows(page, variant, problems) {
   await page.screenshot({ path: path.join(outDir, `${variant.name}-1440-gallery-nav.png`) });
 }
 
+// Anecdotes (docs/spec/anecdotes.md): the writing sheet with a protagonist chosen, its
+// preview with the names hidden, and an «Anécdotas» quiz question and its answer.
+async function anecdotesFlows(page, variant, problems) {
+  for (const width of [390, 1440]) {
+    const fail = (issue) => problems.push({ variant: variant.name, width, url: "anecdotes", issues: [issue] });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: name, issues });
+    };
+    await page.setViewportSize({ width, height: width < 600 ? 800 : 900 });
+    await page.goto(`${base}/anecdotes/`, { waitUntil: "networkidle" });
+    await page.click('.page-header [data-open-sheet="anecdote-sheet"]');
+    try {
+      await page.waitForSelector("#anecdote-sheet[open] [data-anecdote-form]", { timeout: 5000 });
+    } catch (error) { fail("the writing sheet did not open"); continue; }
+    const name = await page.evaluate(() => JSON.parse(document.getElementById("people-data").textContent)[0].name);
+    await page.locator("#anecdote-persons").pressSequentially(name.slice(0, 3));
+    await page.waitForSelector("#anecdote-persons-list li");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    if (!(await page.locator('#anecdote-sheet input[name="persons"]').count())) fail("no protagonist chip");
+    await page.fill("#anecdote-text", `${name} se quedó dormido en el tren de vuelta y se despertó en la última estación, en otra provincia.`);
+    await page.click("#anecdote-sheet .anecdote-more > summary");
+    await page.waitForTimeout(500);  // the protagonist's photos
+    await check("anecdote-form");
+    await page.click("#anecdote-sheet .anecdote-actions .button.primary");
+    try {
+      await page.waitForSelector("#anecdote-sheet .quiz-anecdote", { timeout: 5000 });
+    } catch (error) { fail("no preview"); continue; }
+    if (!(await page.locator("#anecdote-sheet .quiz-anecdote-text").innerText()).includes("███")) fail("the preview shows the name");
+    await check("anecdote-preview");
+    await page.keyboard.press("Escape");
+
+    // The quiz, as Pablo: the demo user's visits to person pages take those anecdotes
+    // out of their quiz for 30 days (on purpose).
+    const context = await page.context().browser().newContext({ colorScheme: variant.scheme, locale: variant.locale, viewport: { width, height: width < 600 ? 800 : 900 } });
+    const pablo = await context.newPage();
+    await pablo.goto(`${base}/accounts/login/`);
+    await pablo.fill("#id_username", "pablo");
+    await pablo.fill("#id_password", password);
+    await Promise.all([pablo.waitForNavigation(), pablo.click('button[type="submit"]')]);
+    await pablo.goto(`${base}/ranking/quiz/`, { waitUntil: "networkidle" });
+    const start = pablo.locator('form:has(input[name="kind"][value="anecdotes"]) button');
+    if (!(await start.count())) { fail("the «Anécdotas» quiz is not available (seed_demo.py)"); await context.close(); continue; }
+    await Promise.all([pablo.waitForNavigation(), start.click()]);
+    const shoot = async (name) => {
+      await pablo.screenshot({ path: path.join(outDir, `${variant.name}-${width}-${name}.png`) });
+      const issues = await findIssues(pablo);
+      if (issues.length) problems.push({ variant: variant.name, width, url: name, issues });
+    };
+    await shoot("anecdote-question");
+    const choose = pablo.locator("form[data-quiz-choose]");
+    if (await choose.count()) {
+      const need = Number(await choose.getAttribute("data-quiz-choose"));
+      const boxes = choose.locator('input[name="pick"]');
+      for (let index = 0; index < need; index += 1) await boxes.nth(index).check();
+      await choose.locator("[data-quiz-choose-submit]").click();
+    } else {
+      await pablo.click("#quiz-card button.quiz-option");
+    }
+    await pablo.waitForSelector(".quiz-feedback");
+    await shoot("anecdote-answer");
+    await context.close();
+  }
+}
+
 // What's new (docs/spec/whats-new.md): the window a collaborator gets after a release
 // (Lucía has seen nothing in the demo) on a phone and on desktop, and the page. Marking
 // it seen is intercepted, so every width and variant still gets the window.
@@ -1194,7 +1261,7 @@ for (const variant of variants) {
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
-    thenNow: thenNowFlows, restore: restoreFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
+    thenNow: thenNowFlows, restore: restoreFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
   };
   if (onlyFlows.length) {
     for (const name of onlyFlows) await flows[name](page, variant, problems);

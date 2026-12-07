@@ -276,6 +276,7 @@ def main():
     seed_life_dates(demo, maria)
     seed_then_now(demo)
     seed_restored(demo)
+    seed_anecdotes(maria)
     print(
         f"Seeded {Photo.objects.count()} photos. Users: demo / maria / pablo / lucia, "
         f"password {PASSWORD}"
@@ -411,6 +412,44 @@ def seed_life_dates(demo, maria):
         sonia = Person.objects.create(display_name="Sonia")
         life_dates.propose(demo, sonia, "birth", "year", 2000)
         Face.objects.filter(pk=face.pk).update(person=sonia)
+
+
+ANECDOTES = [
+    "Se quedó encerrada en el baño en la boda de la prima y nadie la oía porque la orquesta "
+    "no paraba de tocar pasodobles.",
+    "En la feria se perdió buscando los churros y apareció dos horas después montado en los "
+    "caballitos, tan tranquilo.",
+    "Intentó hacer una paella para cuarenta personas y acabó pidiendo bocadillos al bar de "
+    "la esquina.",
+    "Se subió al tejado a por los higos de la vecina y tuvieron que bajarle los bomberos del "
+    "pueblo entre aplausos.",
+    "Cantó en la misa del gallo con tanto entusiasmo que el cura le pidió que bajara un poco "
+    "el volumen.",
+    "Llevó el coche nuevo a la playa y se le quedó atascado en la arena con la marea subiendo.",
+    "Confundió la sal con el azúcar en la tarta de cumpleaños y todos se la comieron por "
+    "educación.",
+    "Ganó el concurso de disfraces vestido de buzón de correos con una carta de verdad dentro.",
+    "Se durmió en el tren de vuelta de las vacaciones y se despertó en la última estación, en "
+    "otra provincia.",
+    "Aprendió a montar en bici con cuarenta años y el primer día se metió en la fuente de la "
+    "plaza.",
+]
+
+
+def seed_anecdotes(maria):
+    """Ten anecdotes by María (docs/spec/anecdotes.md): the «Anécdotas» quiz is playable
+    for everyone else; one of them has two protagonists."""
+    from catalog.services import anecdotes
+
+    people = list(Person.objects.active().filter(is_provisional=False, is_pet=False)[:10])
+    if len(people) < 4:
+        return
+    for index, text in enumerate(ANECDOTES):
+        group = [people[index % len(people)]]
+        if index == 2:
+            group.append(people[(index + 1) % len(people)])
+        values = anecdotes.clean([p.pk for p in group], text, era_year=1970 + index * 3)
+        anecdotes.create(maria, **values)
 
 
 def seed_stories(demo, maria):
