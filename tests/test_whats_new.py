@@ -260,9 +260,9 @@ def test_one_notification_per_release_and_collaborator(maria, sent):
     assert announcer.announce(NOON) == 1
     payloads = {sub.language: payload for sub, payload in sent}
     assert set(payloads) == {"es", "en"}  # both of María's devices, nobody else
-    assert payloads["es"]["title"] == "7 novedades en PhotoTag"
+    assert payloads["es"]["title"] == "✨ 7 novedades en PhotoTag"
     assert payloads["es"]["body"] == "Novedad 7"
-    assert payloads["en"]["title"] == "7 news in PhotoTag"
+    assert payloads["en"]["title"] == "✨ 7 news in PhotoTag"
     assert payloads["es"]["url"] == reverse("whats_new")
 
     assert announcer.announce(NOON) == 0  # a restart never repeats it
@@ -280,7 +280,7 @@ def test_a_single_entry_is_named_and_what_was_seen_is_skipped(maria, sent, setti
     assert announcer.announce(NOON) == 1
     ((subscription, payload),) = sent
     assert subscription.user == maria
-    assert payload["title"] == "Novedad en PhotoTag: Novedad 7"
+    assert payload["title"] == "✨ Novedad en PhotoTag: Novedad 7"
     assert payload["body"] == "Texto 7"
 
 

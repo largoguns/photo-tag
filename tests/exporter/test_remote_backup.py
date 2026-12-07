@@ -262,7 +262,8 @@ def test_a_failure_alerts_the_superadmins_after_the_quiet_hours_once_a_day(
     assert remote_backup.send_failure_alert(MORNING) == 1  # 10:00
     assert sent == [
         {
-            "title": "PhotoTag",
+            "kind": "backup",
+            "title": "🛟 Copia de seguridad",
             "body": "La copia de seguridad externa ha fallado",
             "url": reverse("admin_home"),
             "tag": "backup",
