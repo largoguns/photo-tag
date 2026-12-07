@@ -856,6 +856,39 @@ async function galleryNavFlows(page, variant, problems) {
   await page.screenshot({ path: path.join(outDir, `${variant.name}-1440-gallery-nav.png`) });
 }
 
+// Image cache (fix-image-cache): going back to the gallery must not download its images
+// again (HTTP cache or the service worker's), and signing out forgets them. Last flow:
+// it signs out.
+async function imageCacheFlows(page, variant, problems) {
+  await page.setViewportSize({ width: 390, height: 800 });
+  const fail = (issue) => problems.push({ variant: variant.name, width: 390, url: "image-cache", issues: [issue] });
+  const isImage = (pathname) => /^\/(photos\/\d+\/(image|color|restored)|faces\/\d+\/image|videos\/\d+\/thumbnail)\//.test(pathname);
+  const downloaded = () => page.evaluate((source) => {
+    const test = new Function("pathname", `return (${source})(pathname)`);
+    return performance.getEntriesByType("resource")
+      .filter((entry) => test(new URL(entry.name).pathname))
+      .map((entry) => ({ url: entry.name, transfer: entry.transferSize, body: entry.encodedBodySize, worker: entry.workerStart > 0 }));
+  }, isImage.toString());
+  await page.goto(`${base}/gallery/`, { waitUntil: "networkidle" });
+  await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 5000 }).catch(() => {});
+  await page.goto(`${base}/gallery/`, { waitUntil: "networkidle" });  // now under the service worker
+  await page.goto(`${base}/persons/`, { waitUntil: "networkidle" });
+  await page.goto(`${base}/gallery/`, { waitUntil: "networkidle" });
+  const entries = await downloaded();
+  if (!entries.length) { fail("no images in the gallery"); return; }
+  // A full download moves the whole body; a cache hit moves nothing, a 304 only headers.
+  const again = entries.filter((entry) => entry.body > 0 && entry.transfer >= entry.body);
+  if (again.length) fail(`${again.length} of ${entries.length} images downloaded again: ${again.slice(0, 3).map((e) => e.url).join(" ")}`);
+  const unversioned = entries.filter((entry) => !new URL(entry.url).searchParams.has("v"));
+  if (unversioned.length) fail(`images without a version: ${unversioned.slice(0, 3).map((e) => e.url).join(" ")}`);
+  const kept = await page.evaluate(async () => (await caches.has("phototag-images")) && (await (await caches.open("phototag-images")).keys()).length);
+  if (!kept) fail("the service worker kept no images");
+  await page.click(".avatar-button");
+  await Promise.all([page.waitForNavigation(), page.click("form[data-logout] button")]);
+  const left = await page.evaluate(async () => (await caches.has("phototag-images")) ? (await (await caches.open("phototag-images")).keys()).length : 0);
+  if (left) fail(`${left} images still in the service worker after signing out`);
+}
+
 // Voice stories (docs/spec/voice-stories.md): the stories of a complete photo from the
 // indicator of the immersive view, the player, the recording sheet (with Chromium's fake
 // microphone: record, stop, listen and save, first variant only) and the writing mode.
@@ -1124,7 +1157,7 @@ for (const variant of variants) {
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
-    thenNow: thenNowFlows, restore: restoreFlows,
+    thenNow: thenNowFlows, restore: restoreFlows, imageCache: imageCacheFlows,
   };
   if (onlyFlows.length) {
     for (const name of onlyFlows) await flows[name](page, variant, problems);
