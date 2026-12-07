@@ -33,6 +33,12 @@ EVENTS = {
     "vote.cast": ("catalog", _("Voto")),
     "question.create": ("catalog", _("Pregunta hecha")),
     "story.create": ("catalog", _("Historia contada")),
+    "anecdote.create": ("catalog", _("Anécdota publicada")),
+    "anecdote.edit": ("catalog", _("Anécdota editada")),
+    "anecdote.delete": ("catalog", _("Anécdota borrada")),
+    "anecdote.hide_from_quiz": ("catalog", _("Anécdota sacada del juego (o devuelta)")),
+    "anecdote.report": ("catalog", _("Aviso de protagonistas incorrectos")),
+    "anecdote.report_resolve": ("catalog", _("Aviso de una anécdota resuelto")),
     "now_photo.create": ("catalog", _("Foto de antes y ahora hecha")),
     "now_photo.align": ("catalog", _("Foto de antes y ahora alineada a mano")),
     "now_photo.delete": ("catalog", _("Foto de antes y ahora borrada")),
@@ -136,6 +142,7 @@ TARGET_NAMES = {
     "catalog.upload": _("Subida"),
     "catalog.eventtype": _("Tipo de evento"),
     "catalog.location": _("Ubicación"),
+    "catalog.anecdote": _("Anécdota"),
     "accounts.user": _("Usuario"),
     "videos.videojob": _("Vídeo"),
     "catalog.colorizebatch": _("Lote de coloreado"),
@@ -287,6 +294,9 @@ def _target_text_and_url(entry, targets):
             return obj.title, reverse("video_detail", args=[obj.pk])
         if kind == "catalog.colorizebatch":
             return obj.label, reverse("admin_colorize")
+        if kind == "catalog.anecdote":
+            text = _("Anécdota %(id)s") % {"id": obj.pk}
+            return str(text), f"{reverse('anecdote_list')}#anecdote-{obj.pk}"
     except NoReverseMatch:
         pass
     return str(obj), ""

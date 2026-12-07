@@ -1388,3 +1388,128 @@ class Answer(models.Model):
 
     def __str__(self):
         return f"{self.author} → {self.question_id}"
+
+
+class Anecdote(models.Model):
+    """A short written family anecdote about one to four persons (docs/spec/anecdotes.md),
+    played in the quiz with the protagonists' names hidden. Not voted: it is the memory of
+    whoever tells it, but anyone can report wrong protagonists."""
+
+    class EraPrecision(models.TextChoices):
+        YEAR = "year", _("Año")
+        DECADE = "decade", _("Década")
+
+    text = models.TextField(_("anécdota"))
+    protagonists = models.ManyToManyField(
+        Person, related_name="anecdotes", verbose_name=_("protagonistas")
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="anecdotes",
+    )
+    # The person who told it, when it is not the author (as in voice stories).
+    told_by = models.ForeignKey(
+        Person, null=True, blank=True, on_delete=models.SET_NULL, related_name="told_anecdotes"
+    )
+    era_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    era_precision = models.CharField(max_length=10, choices=EraPrecision.choices, blank=True)
+    photo = models.ForeignKey(
+        Photo, null=True, blank=True, on_delete=models.SET_NULL, related_name="anecdotes"
+    )
+    hidden_from_quiz = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return self.text[:60]
+
+    @property
+    def era_label(self):
+        """«Hacia 1988» or «Años 80» (empty without an era)."""
+        if not self.era_year:
+            return ""
+        if self.era_precision == self.EraPrecision.DECADE:
+            label = short_decade(self.era_year // 10 * 10)
+            return label[:1].upper() + label[1:]
+        return gettext("Hacia %(year)s") % {"year": self.era_year}
+
+
+class AnecdoteReport(models.Model):
+    """«Los protagonistas no son correctos»: the anecdote leaves the quiz while it is open."""
+
+    class Status(models.TextChoices):
+        OPEN = "open", _("Abierto")
+        RESOLVED = "resolved", _("Corregido")
+        DISMISSED = "dismissed", _("Descartado")
+
+    anecdote = models.ForeignKey(Anecdote, on_delete=models.CASCADE, related_name="reports")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="anecdote_reports"
+    )
+    reason = models.CharField(_("motivo"), max_length=300)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
+    created_at = models.DateTimeField(default=timezone.now)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["anecdote", "user"],
+                condition=models.Q(status="open"),
+                name="one_open_anecdote_report_per_user",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.anecdote_id}: {self.reason[:40]}"
+
+
+class AnecdoteSeen(models.Model):
+    """An anecdote a user has seen: played (solved or not), revealed or read on a person's
+    page. Unseen ones come first in the quiz; solved ones are shown complete."""
+
+    class Source(models.TextChoices):
+        QUIZ = "quiz", _("Quiz")
+        PAGE = "page", _("Página de anécdotas")
+        PERSON = "person", _("Ficha de persona")
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="anecdotes_seen"
+    )
+    anecdote = models.ForeignKey(Anecdote, on_delete=models.CASCADE, related_name="seen_by")
+    seen_at = models.DateTimeField(default=timezone.now)
+    source = models.CharField(max_length=10, choices=Source.choices, default=Source.QUIZ)
+    solved = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "anecdote"], name="unique_anecdote_seen")
+        ]
+
+    def __str__(self):
+        return f"{self.user_id} → {self.anecdote_id}"
+
+
+class AnecdoteGuess(models.Model):
+    """Someone guessed an anecdote in the quiz: +1 point to its author, 5 at most."""
+
+    anecdote = models.ForeignKey(Anecdote, on_delete=models.CASCADE, related_name="guesses")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="anecdote_guesses"
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["anecdote", "user"], name="unique_anecdote_guess")
+        ]
+
+    def __str__(self):
+        return f"{self.user_id} guessed {self.anecdote_id}"

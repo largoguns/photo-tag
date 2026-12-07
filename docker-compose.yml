@@ -15,6 +15,8 @@ x-app: &app
     VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
     VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
     VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.com}
+    # Anecdotes a user can play needed to offer that quiz kind (docs/spec/anecdotes.md).
+    QUIZ_ANECDOTES_MIN: ${QUIZ_ANECDOTES_MIN:-10}
     # Image cache (face avatars, veto-blurred photos): the worker keeps it under this size.
     IMAGE_CACHE_MAX_MB: ${IMAGE_CACHE_MAX_MB:-1024}
     # Network scanner (eSCL), e.g. http://192.168.1.50/eSCL. Empty hides "Scan".

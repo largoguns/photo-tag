@@ -17,6 +17,17 @@ def _move_stories(source, target):
     for story in PhotoStory.objects.filter(persons=source):
         story.persons.remove(source)
         story.persons.add(target)
+    _move_anecdotes(source, target)
+
+
+def _move_anecdotes(source, target):
+    """Anecdotes told by or about `source` now are `target`'s (anecdotes.md)."""
+    from catalog.models import Anecdote
+
+    Anecdote.objects.filter(told_by=source).update(told_by=target)
+    for anecdote in Anecdote.objects.filter(protagonists=source):
+        anecdote.protagonists.remove(source)
+        anecdote.protagonists.add(target)
 
 
 def merge_persons(admin, source, target):
