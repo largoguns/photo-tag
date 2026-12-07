@@ -1,0 +1,17 @@
+{% load i18n %}{# «Entre todos» (docs/spec/home.md): the family's progress, the week and, for collaborators, their level. #}
+<section class="card home-together" aria-labelledby="together-title">
+  <h2 id="together-title">{% translate "Entre todos" %}</h2>
+  <div class="together-row">
+    <div class="progress-ring" role="img" aria-label="{% blocktranslate with percent=together.percent %}{{ percent }} % de las fotos catalogadas{% endblocktranslate %}" style="--percent: {{ together.percent }}">
+      <span aria-hidden="true">{{ together.percent }} %</span>
+    </div>
+    <div class="together-text">
+      <p>{% blocktranslate with done=together.cataloged total=together.total %}<strong>{{ done }}</strong> de {{ total }} fotos catalogadas{% endblocktranslate %}</p>
+      <p class="muted">{% if together.week_faces %}{% blocktranslate count counter=together.week_faces %}Esta semana habéis identificado <strong>{{ counter }} cara</strong>{% plural %}Esta semana habéis identificado <strong>{{ counter }} caras</strong>{% endblocktranslate %}{% else %}{% translate "Esta semana: todavía nada. ¿Empiezas tú?" %}{% endif %}</p>
+    </div>
+  </div>
+  {% if milestone %}<p class="together-milestone">{{ milestone }}</p>{% endif %}
+  {% if progress %}
+  <p class="together-me">{% blocktranslate with number=progress.level.number name=progress.level.name points=progress.points %}Tú: <strong>Nivel {{ number }} · {{ name }}</strong> · {{ points }} pts{% endblocktranslate %} <a href="{% url 'ranking' %}">{% translate "Ranking" %}</a></p>
+  {% endif %}
+</section>

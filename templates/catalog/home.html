@@ -1,112 +1,22 @@
 {% extends "base.html" %}{% load i18n catalog_tags %}
 {% block title %}{% translate "Inicio" %}{% endblock %}
+{% block main_class %}container home-page{% endblock %}
 {% block content %}
-<h1>{% blocktranslate with name=user.get_display_name %}Hola, {{ name }}{% endblocktranslate %}</h1>
-<section class="card stack" aria-labelledby="progress-title">
-  <h2 id="progress-title">{% translate "Progreso" %}</h2>
-  <p>{% blocktranslate %}<strong>{{ cataloged }}</strong> de <strong>{{ total }}</strong> fotos catalogadas ({{ percent }} %){% endblocktranslate %}</p>
-  <progress max="100" value="{{ percent }}" aria-label="{% translate 'Fotos catalogadas' %}">{{ percent }} %</progress>
-  {% if milestone %}<p class="milestone">{{ milestone }}</p>{% endif %}
-  <a class="button primary big" href="{% url 'next_uncataloged' %}">{% translate "Siguiente foto sin catalogar" %} →</a>
-</section>
-
-{% if progress %}
-<section class="card stack" aria-labelledby="level-title">
-  <div class="page-header">
-    <h2 id="level-title">{% translate "Tu nivel" %}</h2>
-    <a class="button small" href="{% url 'ranking' %}">{% icon "how_to_vote" %}{% translate "Ranking" %}</a>
+{# Inicio (docs/spec/home.md): first a memory; then, what can I do today. #}
+<p class="home-greeting">{% blocktranslate with name=user.get_display_name %}{{ greeting }}, {{ name }}{% endblocktranslate %}</p>
+<div class="home-layout">
+  <div class="home-main">
+    {% if birthdays %}{% include "catalog/home/_birthdays.html" with first=True %}{% endif %}
+    {% include "catalog/home/_memory.html" %}
+    <div id="home-next-step">{% include "catalog/home/_next_step.html" %}</div>
+    {% if new_videos %}{% include "catalog/home/_videos.html" %}{% endif %}
+    {% if recent_stories %}{% include "catalog/home/_stories.html" %}{% endif %}
   </div>
-  {% include "gamification/_level.html" %}
-</section>
-{% endif %}
-
-{% if nav_questions %}
-<a class="card quiz-banner questions-banner" href="{% url 'questions' %}">
-  <span class="quiz-kind-icon" aria-hidden="true">{% icon "help" %}</span>
-  <span class="quiz-banner-text"><strong>{% blocktranslate count counter=nav_questions %}{{ counter }} pregunta para ti{% plural %}{{ counter }} preguntas para ti{% endblocktranslate %}</strong><span class="muted">{% translate "La familia tiene dudas sobre algunas fotos: ¿las sabes?" %}</span></span>
-  {% icon "chevron_right" %}
-</a>
-{% endif %}
-<a class="card quiz-banner" href="{% url 'quiz_home' %}">
-  <span class="quiz-kind-icon" aria-hidden="true">{% icon "quiz" %}</span>
-  <span class="quiz-banner-text"><strong>{% translate "Quiz familiar" %}</strong><span class="muted">{% translate "¿Cuánto sabes de la familia? 10 preguntas sobre caras, apodos, fechas y parentescos." %}</span></span>
-  {% icon "chevron_right" %}
-</a>
-
-{% if new_videos %}
-<section class="stack home-videos" aria-labelledby="new-videos-title">
-  <div class="page-header">
-    <h2 id="new-videos-title">{% translate "Vídeos nuevos" %}</h2>
-    <a class="button small" href="{% url 'video_list' %}">{% translate "Todos los vídeos" %}</a>
-  </div>
-  {% include "videos/_video_cards.html" with videos=new_videos %}
-</section>
-{% endif %}
-{% if birthdays.today or birthdays.upcoming %}
-{# Birthdays (docs/spec/life-dates.md): today's, and the next days' folded. #}
-<section class="stack home-birthdays" id="birthdays" aria-labelledby="birthdays-title">
-  <h2 id="birthdays-title">{% icon "cake" %}{% translate "Cumpleaños de hoy" %}</h2>
-  {% for row in birthdays.today %}
-  <article class="card birthday-card">
-    <a class="birthday-person" href="{% url 'person_detail' row.person.pk %}">
-      {% if row.avatar_id %}<img src="{% face_url row.avatar_id %}" alt="" width="56" height="56">{% else %}<span class="avatar-mini" aria-hidden="true">{{ row.person.display_name|first|upper }}</span>{% endif %}
-      <span><strong>{{ row.person }}</strong><span class="muted">{% if row.gone %}{% blocktranslate with age=row.age %}habría cumplido {{ age }} años{% endblocktranslate %}{% else %}{% blocktranslate with age=row.age %}cumple {{ age }} años{% endblocktranslate %}{% endif %}</span></span>
-    </a>
-    {% if row.photos %}<ul class="birthday-photos">{% for photo in row.photos %}<li><a href="{% url 'photo_detail' photo.pk %}"><img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}"></a></li>{% endfor %}</ul>{% endif %}
-    {% if row.video %}<a class="button tonal" href="{% url 'video_detail' row.video.pk %}">{% icon "movie" %}<span>{% translate "Ver su vídeo de cumpleaños" %}</span></a>{% endif %}
-  </article>
-  {% empty %}
-  <p class="muted">{% translate "Hoy no cumple años nadie." %}</p>
-  {% endfor %}
-  {% if birthdays.upcoming %}
-  <details class="panel birthday-upcoming">
-    <summary><span class="panel-title">{% translate "Próximos cumpleaños" %}</span><span class="badge">{{ birthdays.upcoming|length }}</span></summary>
-    <ul class="list panel-body">
-      {% for day, person, age in birthdays.upcoming %}
-      <li class="list-item"><a href="{% url 'person_detail' person.pk %}"><strong>{{ person }}</strong></a><span class="muted">{{ day|date:"j F" }} · {% if person.death_date %}{% blocktranslate %}habría cumplido {{ age }} años{% endblocktranslate %}{% else %}{% blocktranslate %}cumplirá {{ age }} años{% endblocktranslate %}{% endif %}</span></li>
-      {% endfor %}
-    </ul>
-  </details>
-  {% endif %}
-</section>
-{% endif %}
-{% if latest_now %}
-<section class="stack home-now" aria-labelledby="home-now-title">
-  <div class="page-header">
-    <h2 id="home-now-title">{% translate "Antes y ahora" %}</h2>
-    <a class="button small" href="{% url 'gallery' %}?then_now=1">{% translate "Todas" %}</a>
-  </div>
-  <a class="card home-now-card" href="{% url 'now_view' latest_now.photo_id %}?now={{ latest_now.pk }}"><img src="{% url 'now_image' latest_now.pk 'share' '1600' %}" alt="{% translate 'Antes y ahora' %}" loading="lazy"></a>
-</section>
-{% endif %}
-{% if recent_stories %}
-<section class="stack home-stories" aria-labelledby="recent-stories-title">
-  <div class="page-header">
-    <h2 id="recent-stories-title">{% translate "Historias recientes" %}</h2>
-    <a class="button small" href="{% url 'gallery' %}?stories=1">{% translate "Fotos con historias" %}</a>
-  </div>
-  {% for story in recent_stories %}{% include "catalog/_story_card.html" with with_photo=True %}{% endfor %}
-</section>
-{% endif %}
-<section class="stack" aria-labelledby="pending-title">
-  <div class="page-header">
-    <h2 id="pending-title">{% blocktranslate %}Pendientes de mi voto ({{ pending_count }}){% endblocktranslate %}</h2>
-    {% if pending_count %}<a class="button small" href="{% url 'gallery' %}?mine=1">{% translate "Ver todas" %}</a>{% endif %}
-  </div>
-  <ul class="list">
-    {% for proposal in pending %}
-    <li class="list-item">
-      {% include "catalog/_proposal_thumb.html" %}
-      <div class="list-main">
-        <strong>{{ proposal.get_kind_display }}</strong>: {{ proposal.label }}
-        <div class="meta muted">{% blocktranslate with author=proposal.author %}por {{ author }}{% endblocktranslate %} · 👍 {{ proposal.ups }} · 👎 {{ proposal.downs }}</div>
-      </div>
-      <a class="button small" href="{% if proposal.photo_id %}{% url 'photo_detail' proposal.photo_id %}{% if proposal.face_id %}?face={{ proposal.face_id }}{% endif %}{% else %}{% url 'person_detail' proposal.person_id %}#life-dates{% endif %}">{% translate "Votar" %}</a>
-    </li>
-    {% empty %}
-    <li class="empty">{% translate "No tienes propuestas pendientes de votar." %}</li>
-    {% endfor %}
-  </ul>
-</section>
+  <aside class="home-side">
+    {% include "catalog/home/_together.html" %}
+    {% include "catalog/home/_games.html" %}
+    {% if decades %}{% include "catalog/home/_decades.html" %}{% endif %}
+  </aside>
+</div>
 {% endblock %}
 {% block fab %}<a class="fab" href="{% url 'upload' %}">{% icon "add_photo_alternate" %}<span>{% translate "Subir" %}</span></a>{% endblock %}

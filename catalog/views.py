@@ -17,7 +17,7 @@ from django.http import (
 )
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import formats
+from django.utils import formats, timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
@@ -32,7 +32,6 @@ from catalog.models import (
     EventType,
     Face,
     LifePrecision,
-    NowPhoto,
     Person,
     Photo,
     PhotoEvent,
@@ -59,6 +58,7 @@ from catalog.services import (
     vetoes,
     voting,
 )
+from catalog.services import home as home_service
 from scanner.services.images import photo_path, thumb_path
 
 QUESTIONS_STATUS = "questions"  # gallery «Estado»: photos with open questions (5.17)
@@ -73,40 +73,55 @@ IMAGE_SIZES = ("400", "1600", "full")
 
 
 def home(request):
+    """Inicio (docs/spec/home.md): first a memory; then, what can I do today."""
     from videos.services import listing
 
-    photos = Photo.objects.visible()
-    total = photos.count()
-    cataloged = photos.filter(status=Photo.Status.CATALOGED).count()
-    pending = presenters.with_tally(voting.pending_for_user(request.user), request.user)
-    percent = round(100 * cataloged / total) if total else 0
-    progress = None
-    if request.user.is_player:
-        from gamification.services import scoring
-
-        progress = scoring.progress(request.user)
+    user = request.user
+    shared = home_service.together()
+    birthdays = presenters.birthdays(user, upcoming=False)["today"]
     return render(
         request,
         "catalog/home.html",
         {
-            "total": total,
-            "cataloged": cataloged,
-            "percent": percent,
-            "milestone": presenters.family_milestone(percent),
-            "pending_count": pending.count(),
-            "pending": pending.order_by("created_at")[:10],
-            "progress": progress,
-            "new_videos": listing.new_videos(request.user),
-            "recent_stories": stories.recent(request.user),
-            # The newest «antes y ahora» (docs/spec/then-and-now.md).
-            "latest_now": NowPhoto.objects.filter(
-                status=NowPhoto.Status.READY, photo__discarded=False
-            )
-            .select_related("photo")
-            .order_by("-created_at")
-            .first(),
-            "birthdays": presenters.birthdays(request.user),
+            "memory": home_service.memory_for(user),
+            "birthdays": birthdays,
+            "step": home_service.next_step(user, home_service.skipped(request.session)),
+            "votes_waiting": home_service.votes_waiting(user),
+            "together": shared,
+            "milestone": presenters.family_milestone(shared["percent"]),
+            "progress": home_service.progress(user),
+            "games": home_service.games(user),
+            "new_videos": listing.new_videos(user),
+            "recent_stories": stories.recent(user),
+            "decades": [
+                {**card, "label": home_service.decade_label(card["decade"])}
+                for card in home_service.decades()
+            ],
+            "greeting": _greeting(),
         },
+    )
+
+
+def _greeting():
+    hour = timezone.localtime().hour
+    if 6 <= hour < 13:
+        return _("Buenos días")
+    if 13 <= hour < 21:
+        return _("Buenas tardes")
+    return _("Buenas noches")
+
+
+@require_POST
+def home_next_step(request):
+    """«Otra foto» / «Otra»: the next candidate of «Tu siguiente paso» (HTMX)."""
+    item = request.POST.get("skip", "")
+    if item:
+        home_service.skip(request.session, item)
+    step = home_service.next_step(request.user, home_service.skipped(request.session))
+    return render(
+        request,
+        "catalog/home/_next_step.html",
+        {"step": step, "votes_waiting": home_service.votes_waiting(request.user)},
     )
 
 
@@ -211,8 +226,48 @@ def gallery(request):
     )
 
 
+UPCOMING_BIRTHDAY_DAYS = 30  # «Próximos cumpleaños» in Personas (docs/spec/home.md)
+
+
+def _upcoming_birthdays(user):
+    """The next birthdays (30 days), with the user's preferences and vetoes, as in the
+    birthday notification (docs/spec/life-dates.md)."""
+    from notifications.models import NotificationSettings
+
+    today = timezone.localdate()
+    prefs = NotificationSettings.for_user(user)
+    rows = life_dates.upcoming_birthdays(
+        today,
+        UPCOMING_BIRTHDAY_DAYS,
+        deceased=prefs.birthdays_deceased,
+        pets=prefs.birthdays_pets,
+        exclude=set(vetoes.vetoed_ids(user)),
+    )
+    avatars = presenters.person_avatars([person.pk for _day, person, _age in rows])
+    return [
+        {
+            "day": day,
+            "in_days": (day - today).days,
+            "person": person,
+            "age": age,
+            "avatar_id": avatars.get(person.pk),
+        }
+        for day, person, age in rows
+    ]
+
+
 def persons(request):
     query = request.GET.get("q", "").strip()
+    if request.GET.get("filter") == "birthdays":
+        return render(
+            request,
+            "catalog/persons_birthdays.html",
+            {
+                "rows": _upcoming_birthdays(request.user),
+                "days": UPCOMING_BIRTHDAY_DAYS,
+                "has_pets": Person.objects.active().filter(is_pet=True).exists(),
+            },
+        )
     # Pets have their own tab (spec 5.16), shown once there is any.
     accepted = vetoes.hide(Person.objects.active(), request.user).filter(is_provisional=False)
     has_pets = accepted.filter(is_pet=True).exists()

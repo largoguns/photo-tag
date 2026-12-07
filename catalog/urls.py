@@ -18,6 +18,7 @@ from catalog import (
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("home/next-step/", views.home_next_step, name="home_next_step"),
     path("gallery/", views.gallery, name="gallery"),
     path("map/", map_views.photo_map, name="photo_map"),
     path("questions/", question_views.inbox, name="questions"),

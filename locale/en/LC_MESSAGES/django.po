@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 16:37+0100\n"
+"POT-Creation-Date: 2026-12-07 17:30+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1531,6 +1531,100 @@ msgstr "Restored"
 msgid "Sin fecha"
 msgstr "Undated"
 
+#, python-format
+msgid "Hace %(count)d año · %(year)d"
+msgid_plural "Hace %(count)d años · %(year)d"
+msgstr[0] "%(count)d year ago · %(year)d"
+msgstr[1] "%(count)d years ago · %(year)d"
+
+#, python-format
+msgid "%(names)s y %(count)d más"
+msgid_plural "%(names)s y %(count)d más"
+msgstr[0] "%(names)s and %(count)d more"
+msgstr[1] "%(names)s and %(count)d more"
+
+#, python-format
+msgid "%(names)s y %(last)s"
+msgstr "%(names)s and %(last)s"
+
+msgid "el evento"
+msgstr "the event"
+
+msgid "la fecha"
+msgstr "the date"
+
+msgid "la ubicación"
+msgstr "the location"
+
+#, python-format
+msgid "el nombre de %(count)d cara"
+msgid_plural "el nombre de %(count)d caras"
+msgstr[0] "the name of %(count)d face"
+msgstr[1] "the names of %(count)d faces"
+
+msgid "Le faltan votos para quedar catalogada"
+msgstr "It needs votes to be catalogued"
+
+#, python-format
+msgid "Le falta %(what)s"
+msgstr "It is missing %(what)s"
+
+msgid "Juega cuando quieras"
+msgstr "Play whenever you like"
+
+#, python-format
+msgid "%(count)d partida con puntos hoy"
+msgid_plural "%(count)d partidas con puntos hoy"
+msgstr[0] "%(count)d scored game today"
+msgstr[1] "%(count)d scored games today"
+
+#, python-format
+msgid "Ya has jugado tus %(count)d de hoy"
+msgstr "You have played your %(count)d for today"
+
+msgid "Quiz familiar"
+msgstr "Family quiz"
+
+#, python-format
+msgid "%(count)d nueva por adivinar"
+msgid_plural "%(count)d nuevas por adivinar"
+msgstr[0] "%(count)d new to guess"
+msgstr[1] "%(count)d new to guess"
+
+msgid "Vuelve a jugarlas"
+msgstr "Play them again"
+
+#, python-format
+msgid "Falta %(count)d para empezar"
+msgid_plural "Faltan %(count)d para empezar"
+msgstr[0] "%(count)d more to start"
+msgstr[1] "%(count)d more to start"
+
+msgid "Anécdotas"
+msgstr "Anecdotes"
+
+msgid "¿Quién se esconde?"
+msgstr "Who is hiding?"
+
+msgid "Contrarreloj"
+msgstr "Against the clock"
+
+#, python-format
+msgid "%(count)d es para ti"
+msgid_plural "%(count)d son para ti"
+msgstr[0] "%(count)d is for you"
+msgstr[1] "%(count)d are for you"
+
+msgid "Ninguna pendiente"
+msgstr "None waiting"
+
+msgid "Preguntas"
+msgstr "Questions"
+
+#, python-format
+msgid "Años %(decade)d"
+msgstr "The %(decade)ds"
+
 msgid "Hijo"
 msgstr "Child"
 
@@ -1937,6 +2031,15 @@ msgstr "In-laws"
 
 msgid "Enlaces directos"
 msgstr "Direct links"
+
+msgid "Buenos días"
+msgstr "Good morning"
+
+msgid "Buenas tardes"
+msgstr "Good afternoon"
+
+msgid "Buenas noches"
+msgstr "Good evening"
 
 msgid "Con preguntas abiertas"
 msgstr "With open questions"
@@ -2346,17 +2449,11 @@ msgstr "Kinship"
 msgid "¿Dónde es?"
 msgstr "Where is it?"
 
-msgid "¿Quién se esconde?"
-msgstr "Who is hiding?"
-
 msgid "Emojis"
 msgstr "Emojis"
 
 msgid "Edades"
 msgstr "Ages"
-
-msgid "Anécdotas"
-msgstr "Anecdotes"
 
 msgid "Adivina quién sale en cada cara."
 msgstr "Guess who is in each face."
@@ -2558,7 +2655,9 @@ msgid ""
 "Las imágenes pueden verse en la pantalla de bloqueo. En Android puedes "
 "ocultar el contenido de los avisos con el móvil bloqueado desde los ajustes "
 "del sistema."
-msgstr "Pictures may show on the lock screen. On Android you can hide the content of notifications while the phone is locked in the system settings."
+msgstr ""
+"Pictures may show on the lock screen. On Android you can hide the content of "
+"notifications while the phone is locked in the system settings."
 
 msgid "dispositivo"
 msgstr "device"
@@ -2769,18 +2868,11 @@ msgid "Hoy es el cumpleaños de %(name)s: %(age)s años 🎂"
 msgstr "Today is %(name)s's birthday: %(age)s years 🎂"
 
 #, python-format
-msgid "%(names)s y %(last)s"
-msgstr "%(names)s and %(last)s"
-
-#, python-format
 msgid "Hoy es el cumpleaños de %(names)s 🎂"
 msgstr "Today is the birthday of %(names)s 🎂"
 
 msgid "Los avisos funcionan en este dispositivo."
 msgstr "Notifications work on this device."
-
-msgid "Preguntas"
-msgstr "Questions"
 
 msgid "Respuestas"
 msgstr "Answers"
@@ -3888,6 +3980,15 @@ msgstr "Remove the relationship with %(name)s (%(label)s)"
 #, python-format
 msgid "Todavía no se sabe con quién está relacionado %(person)s."
 msgstr "Nobody knows yet who %(person)s is related to."
+
+msgid "Qué ver"
+msgstr "What to see"
+
+msgid "Mascotas"
+msgstr "Pets"
+
+msgid "Próximos cumpleaños"
+msgstr "Upcoming birthdays"
 
 msgid "Datos de la foto"
 msgstr "Photo details"
@@ -5646,91 +5747,131 @@ msgid "Subir"
 msgstr "Upload"
 
 #, python-format
-msgid "Hola, %(name)s"
-msgstr "Hello, %(name)s"
-
-#, python-format
-msgid ""
-"<strong>%(cataloged)s</strong> de <strong>%(total)s</strong> fotos "
-"catalogadas (%(percent)s %%)"
-msgstr ""
-"<strong>%(cataloged)s</strong> of <strong>%(total)s</strong> photos "
-"cataloged (%(percent)s%%)"
-
-msgid "Fotos catalogadas"
-msgstr "Cataloged photos"
-
-msgid "Siguiente foto sin catalogar"
-msgstr "Next uncataloged photo"
-
-msgid "Tu nivel"
-msgstr "Your level"
-
-#, python-format
-msgid "%(counter)s pregunta para ti"
-msgid_plural "%(counter)s preguntas para ti"
-msgstr[0] "%(counter)s question for you"
-msgstr[1] "%(counter)s questions for you"
-
-msgid "La familia tiene dudas sobre algunas fotos: ¿las sabes?"
-msgstr "The family has doubts about some photos: do you know?"
-
-msgid "Quiz familiar"
-msgstr "Family quiz"
-
-msgid ""
-"¿Cuánto sabes de la familia? 10 preguntas sobre caras, apodos, fechas y "
-"parentescos."
-msgstr ""
-"How well do you know the family? 10 questions about faces, nicknames, dates "
-"and kinship."
-
-msgid "Todos los vídeos"
-msgstr "All videos"
+msgid "%(greeting)s, %(name)s"
+msgstr "%(greeting)s, %(name)s"
 
 msgid "Cumpleaños de hoy"
 msgstr "Today's birthdays"
 
 #, python-format
-msgid "habría cumplido %(age)s años"
-msgstr "would have turned %(age)s"
+msgid "Hoy %(name)s habría cumplido %(age)s"
+msgstr "Today %(name)s would have turned %(age)s"
 
 #, python-format
-msgid "cumple %(age)s años"
-msgstr "turns %(age)s"
+msgid "Hoy cumple %(age)s %(name)s"
+msgstr "%(name)s turns %(age)s today"
 
-msgid "Ver su vídeo de cumpleaños"
-msgstr "Watch their birthday video"
+msgid "Su vídeo de recuerdo ya está listo"
+msgstr "Their memorial video is ready"
 
-msgid "Hoy no cumple años nadie."
-msgstr "No birthdays today."
+msgid "Su vídeo de cumpleaños ya está listo"
+msgstr "Their birthday video is ready"
 
-msgid "Próximos cumpleaños"
-msgstr "Upcoming birthdays"
+msgid "Explorar por décadas"
+msgstr "Explore by decade"
+
+msgid "Jugar"
+msgstr "Play"
 
 #, python-format
-msgid "cumplirá %(age)s años"
-msgstr "will turn %(age)s"
+msgid "Foto del recuerdo del día: %(title)s, %(when)s, con %(names)s"
+msgstr "Photo of the memory of the day: %(title)s, %(when)s, with %(names)s"
+
+msgid "Foto del recuerdo del día"
+msgstr "Photo of the memory of the day"
+
+msgid "Vuestro primer recuerdo"
+msgstr "Your first memory"
+
+msgid "Recuerdo del día"
+msgstr "Memory of the day"
+
+msgid "Un recuerdo de la familia"
+msgstr "A family memory"
+
+msgid "Ver recuerdo"
+msgstr "See the memory"
+
+msgid "Bienvenida a PhotoTag"
+msgstr "Welcome to PhotoTag"
+
+msgid ""
+"Todavía no hay fotos catalogadas. Empieza por una: quién sale, de qué evento "
+"es y cuándo fue."
+msgstr "No photos are catalogued yet. Start with one: who is in it, what event it is and when it was."
+
+msgid "Empezar a catalogar"
+msgstr "Start cataloguing"
+
+msgid "Tu siguiente paso"
+msgstr "Your next step"
+
+msgid "Te han hecho una pregunta"
+msgstr "You have a question"
+
+msgid "Otra"
+msgstr "Another"
+
+msgid "¿Sabes quién es?"
+msgstr "Do you know who this is?"
+
+#, python-format
+msgid "Esta cara parece salir en %(counter)s foto más."
+msgid_plural "Esta cara parece salir en %(counter)s fotos más."
+msgstr[0] "This face seems to be in %(counter)s more photo."
+msgstr[1] "This face seems to be in %(counter)s more photos."
+
+msgid "Sé quién es"
+msgstr "I know who it is"
+
+msgid "Otra foto"
+msgstr "Another photo"
+
+msgid "Esta foto está a medias"
+msgstr "This photo is half done"
+
+msgid "Catalogarla"
+msgstr "Catalogue it"
+
+msgid "¡Todo catalogado!"
+msgstr "Everything catalogued!"
+
+msgid "La familia lo tiene todo al día. ¿Una partida?"
+msgstr "The family is all caught up. A game?"
+
+#, python-format
+msgid "<strong>%(counter)s propuesta</strong> espera tu voto"
+msgid_plural "<strong>%(counter)s propuestas</strong> esperan tu voto"
+msgstr[0] "<strong>%(counter)s proposal</strong> waits for your vote"
+msgstr[1] "<strong>%(counter)s proposals</strong> wait for your vote"
 
 msgid "Historias recientes"
 msgstr "Recent stories"
 
-msgid "Fotos con historias"
-msgstr "Photos with stories"
+msgid "Entre todos"
+msgstr "All together"
 
 #, python-format
-msgid "Pendientes de mi voto (%(pending_count)s)"
-msgstr "Waiting for my vote (%(pending_count)s)"
-
-msgid "Ver todas"
-msgstr "See all"
+msgid "%(percent)s %% de las fotos catalogadas"
+msgstr "%(percent)s %% of the photos catalogued"
 
 #, python-format
-msgid "por %(author)s"
-msgstr "by %(author)s"
+msgid "<strong>%(done)s</strong> de %(total)s fotos catalogadas"
+msgstr "<strong>%(done)s</strong> of %(total)s photos catalogued"
 
-msgid "No tienes propuestas pendientes de votar."
-msgstr "You have no proposals waiting for your vote."
+#, python-format
+msgid "Esta semana habéis identificado <strong>%(counter)s cara</strong>"
+msgid_plural ""
+"Esta semana habéis identificado <strong>%(counter)s caras</strong>"
+msgstr[0] "This week you identified <strong>%(counter)s face</strong>"
+msgstr[1] "This week you identified <strong>%(counter)s faces</strong>"
+
+msgid "Esta semana: todavía nada. ¿Empiezas tú?"
+msgstr "This week: nothing yet. Will you start?"
+
+#, python-format
+msgid "Tú: <strong>Nivel %(number)s · %(name)s</strong> · %(points)s pts"
+msgstr "You: <strong>Level %(number)s · %(name)s</strong> · %(points)s pts"
 
 #, python-format
 msgid "%(counter)s lugar"
@@ -5959,12 +6100,6 @@ msgstr "Main photo"
 msgid "Elige la cara que identifica a %(person)s en toda la app."
 msgstr "Choose the face that identifies %(person)s across the app."
 
-msgid "Personas o mascotas"
-msgstr "People or pets"
-
-msgid "Mascotas"
-msgstr "Pets"
-
 msgid "Buscar personas"
 msgstr "Search people"
 
@@ -5985,6 +6120,24 @@ msgstr "No pets with that name."
 
 msgid "Todavía no hay personas identificadas."
 msgstr "No people have been identified yet."
+
+#, python-format
+msgid "habría cumplido %(age)s"
+msgstr "would have turned %(age)s"
+
+#, python-format
+msgid "cumple %(age)s"
+msgstr "turns %(age)s"
+
+#, python-format
+msgid "mañana"
+msgid_plural "dentro de %(counter)s días"
+msgstr[0] "tomorrow"
+msgstr[1] "in %(counter)s days"
+
+#, python-format
+msgid "No hay cumpleaños en los próximos %(days)s días."
+msgstr "No birthdays in the next %(days)s days."
 
 msgid "Buzón"
 msgstr "Inbox"
@@ -6225,9 +6378,6 @@ msgstr ""
 msgid "Juegas sin puntos: el ranking es solo para colaboradores."
 msgstr "You play without points: the ranking is for collaborators only."
 
-msgid "Contrarreloj"
-msgstr "Against the clock"
-
 #, python-format
 msgid "Hoy te queda %(counter)s con puntos."
 msgid_plural "Hoy te quedan %(counter)s con puntos."
@@ -6236,9 +6386,6 @@ msgstr[1] "%(counter)s scoring quizzes left today."
 
 msgid "Hoy ya no puntúa: juega por diversión."
 msgstr "No more points today: play for fun."
-
-msgid "Jugar"
-msgstr "Play"
 
 msgid "Volver al quiz"
 msgstr "Back to the quiz"

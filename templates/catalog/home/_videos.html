@@ -1,0 +1,5 @@
+{% load i18n %}
+<section class="home-videos" aria-labelledby="videos-title">
+  <div class="section-header"><h2 id="videos-title">{% translate "Vídeos nuevos" %}</h2><a class="section-link" href="{% url 'video_list' %}">{% translate "Todos" %}</a></div>
+  <div class="home-carousel" tabindex="0" aria-label="{% translate 'Vídeos nuevos' %}">{% include "videos/_video_cards.html" with videos=new_videos %}</div>
+</section>

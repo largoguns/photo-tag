@@ -586,7 +586,7 @@ def versions(photo, colorize, restore):
     return {"rows": rows, "shown": shown, "active": active, "count": len(rows)}
 
 
-def birthdays(user, today=None):
+def birthdays(user, today=None, upcoming=True):
     """Inicio (docs/spec/life-dates.md): today's birthdays (face, age, a few photos and the
     birthday video) and the next days' ones. Never persons `user` vetoed; those who are gone
     and pets only with the user's notification preferences."""
@@ -624,5 +624,7 @@ def birthdays(user, today=None):
                 "video": birthday_videos.video_for(person, today),
             }
         )
+    if not upcoming:  # Inicio only shows today's (docs/spec/home.md)
+        return {"today": rows, "upcoming": []}
     upcoming = life_dates.upcoming_birthdays(today, settings.BIRTHDAY_UPCOMING_DAYS, **filters)
     return {"today": rows, "upcoming": upcoming}

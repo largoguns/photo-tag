@@ -1,0 +1,12 @@
+{% load i18n catalog_tags %}{# «Jugar» (docs/spec/home.md): one card per game, with a hook from real data. #}
+<section class="home-games" aria-labelledby="games-title">
+  <h2 id="games-title">{% translate "Jugar" %}</h2>
+  <ul class="games-grid">
+    {% for card in games %}
+    <li><a class="game-card game-{{ card.key }}" href="{% if card.key == 'questions' %}{% url 'questions' %}{% elif card.key == 'anecdotes' %}{% url 'anecdote_list' %}{% else %}{% url 'quiz_home' %}{% endif %}">
+      {% icon card.icon %}
+      <span><strong>{{ card.label }}</strong><span class="game-hook">{{ card.hook }}</span></span>
+    </a></li>
+    {% endfor %}
+  </ul>
+</section>

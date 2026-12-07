@@ -1,0 +1,5 @@
+{% load i18n %}
+<section class="home-stories" aria-labelledby="stories-home-title">
+  <div class="section-header"><h2 id="stories-home-title">{% translate "Historias recientes" %}</h2><a class="section-link" href="{% url 'gallery' %}?stories=1">{% translate "Todas" %}</a></div>
+  <div class="home-story-list">{% for story in recent_stories %}{% include "catalog/_story_card.html" with with_photo=True %}{% endfor %}</div>
+</section>

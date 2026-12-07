@@ -1,0 +1,31 @@
+{% load i18n catalog_tags %}{# «Recuerdo del día» (docs/spec/home.md): stable for the day; tapping it opens the photo. #}
+{% if memory %}
+<section class="home-memory" aria-labelledby="memory-title">
+  {% with photo=memory.photo %}
+  <a class="memory-card" href="{% if memory.now_photo %}{% url 'now_view' photo.pk %}{% else %}{% url 'photo_detail' photo.pk %}{% endif %}">
+    <img class="memory-image" src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }}"
+         srcset="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:400 }}w, {% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:1600 }}w"
+         sizes="(min-width: 960px) 800px, 100vw" fetchpriority="high" width="{{ photo.width }}" height="{{ photo.height }}"
+         alt="{% if memory.title %}{% blocktranslate with title=memory.title when=memory.when names=memory.all_names %}Foto del recuerdo del día: {{ title }}, {{ when }}, con {{ names }}{% endblocktranslate %}{% else %}{% translate 'Foto del recuerdo del día' %}{% endif %}">
+    <span class="memory-label">{% if memory.now_photo %}{% icon "compare" %}{% translate "Antes y ahora" %}{% elif memory.first %}{% translate "Vuestro primer recuerdo" %}{% else %}{% translate "Recuerdo del día" %}{% endif %}</span>
+    <span class="memory-caption">
+      {% if memory.when %}<span class="memory-when">{{ memory.when }}</span>{% endif %}
+      <h1 id="memory-title" class="memory-title">{{ memory.title|default:_("Un recuerdo de la familia") }}</h1>
+      {% if memory.people %}
+      <span class="memory-people">
+        <span class="memory-faces" aria-hidden="true">{% for person, face in memory.people %}{% if face %}<img src="{% face_url face %}" alt="" width="32" height="32" loading="lazy">{% else %}<span class="avatar-mini">{{ person.display_name|first|upper }}</span>{% endif %}{% endfor %}</span>
+        <span>{{ memory.who }}</span>
+      </span>
+      {% endif %}
+      <span class="button memory-open" aria-hidden="true">{% translate "Ver recuerdo" %}</span>
+    </span>
+  </a>
+  {% endwith %}
+</section>
+{% else %}
+<section class="card home-welcome stack" aria-labelledby="welcome-title">
+  <h1 id="welcome-title">{% translate "Bienvenida a PhotoTag" %}</h1>
+  <p>{% translate "Todavía no hay fotos catalogadas. Empieza por una: quién sale, de qué evento es y cuándo fue." %}</p>
+  <a class="button primary" href="{% url 'next_uncataloged' %}">{% translate "Empezar a catalogar" %}</a>
+</section>
+{% endif %}

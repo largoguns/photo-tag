@@ -1,0 +1,12 @@
+{% load i18n %}
+<section class="home-decades" aria-labelledby="decades-title">
+  <h2 id="decades-title">{% translate "Explorar por décadas" %}</h2>
+  <ul class="decades-grid">
+    {% for card in decades %}
+    <li><a class="decade-card" href="{% url 'gallery' %}?decade={{ card.decade }}">
+      <img src="{% url 'photo_image' card.cover 400 %}?v={{ card.version }}{{ image_key }}" alt="" loading="lazy" width="{{ card.width }}" height="{{ card.height }}">
+      <span class="decade-text"><strong>{{ card.label }}</strong><span>{% blocktranslate count counter=card.count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</span></span>
+    </a></li>
+    {% endfor %}
+  </ul>
+</section>

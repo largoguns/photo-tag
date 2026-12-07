@@ -1,0 +1,62 @@
+{% load i18n catalog_tags %}{# «Tu siguiente paso» (docs/spec/home.md): one concrete action, with a picture. #}
+<section class="home-step" aria-labelledby="step-title" aria-live="polite">
+  <h2 id="step-title">{% translate "Tu siguiente paso" %}</h2>
+  <article class="step-card">
+    {% if step.kind == "question" %}
+    {% with photo=step.question.photo %}
+    <a class="step-photo" href="{% url 'photo_detail' photo.pk %}#questions"><img src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }}" alt="" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}"></a>
+    <div class="step-body">
+      <p class="step-title">{% translate "Te han hecho una pregunta" %}</p>
+      <p class="step-text">«{{ step.question.text|truncatechars:160 }}»</p>
+      <div class="step-actions">
+        <a class="button primary" href="{% url 'photo_detail' photo.pk %}#questions">{% translate "Responder" %}</a>
+        {% include "catalog/home/_skip.html" with label=_("Otra") %}
+      </div>
+    </div>
+    {% endwith %}
+    {% elif step.kind == "face" %}
+    {% with photo=step.photo %}
+    <a class="step-photo step-face" href="{% url 'photo_detail' photo.pk %}?face={{ step.face.pk }}">
+      {# The frame has the photo's proportions, so the box falls on the face. #}
+      <span class="step-face-frame" style="aspect-ratio: {{ photo.width }} / {{ photo.height }};">
+        <img src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }}" alt="" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}">
+        <span class="step-face-box" aria-hidden="true" style="left: {{ step.box.left|css_num }}%; top: {{ step.box.top|css_num }}%; width: {{ step.box.width|css_num }}%; height: {{ step.box.height|css_num }}%;"></span>
+      </span>
+    </a>
+    <div class="step-body">
+      <p class="step-title">{% translate "¿Sabes quién es?" %}</p>
+      <p class="step-text">{% blocktranslate count counter=step.count %}Esta cara parece salir en {{ counter }} foto más.{% plural %}Esta cara parece salir en {{ counter }} fotos más.{% endblocktranslate %}</p>
+      <div class="step-actions">
+        <a class="button primary" href="{% url 'photo_detail' photo.pk %}?face={{ step.face.pk }}">{% translate "Sé quién es" %}</a>
+        {% include "catalog/home/_skip.html" with label=_("Otra foto") %}
+      </div>
+    </div>
+    {% endwith %}
+    {% elif step.kind == "photo" %}
+    {% with photo=step.photo %}
+    <a class="step-photo" href="{% url 'photo_detail' photo.pk %}"><img src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }}" alt="" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}"></a>
+    <div class="step-body">
+      <p class="step-title">{% translate "Esta foto está a medias" %}</p>
+      <p class="step-text">{{ step.missing }}.</p>
+      <div class="step-actions">
+        <a class="button primary" href="{% url 'photo_detail' photo.pk %}">{% translate "Catalogarla" %}</a>
+        {% include "catalog/home/_skip.html" with label=_("Otra foto") %}
+      </div>
+    </div>
+    {% endwith %}
+    {% else %}
+    <div class="step-body">
+      <p class="step-title">{% translate "¡Todo catalogado!" %}</p>
+      <p class="step-text">{% translate "La familia lo tiene todo al día. ¿Una partida?" %}</p>
+      <div class="step-actions"><a class="button primary" href="{% url 'quiz_home' %}">{% translate "Jugar" %}</a></div>
+    </div>
+    {% endif %}
+  </article>
+  {% if votes_waiting %}
+  <a class="step-votes" href="{% url 'gallery' %}?mine=1">
+    <span class="step-votes-icon" aria-hidden="true">{% icon "how_to_vote" %}</span>
+    <span>{% blocktranslate count counter=votes_waiting %}<strong>{{ counter }} propuesta</strong> espera tu voto{% plural %}<strong>{{ counter }} propuestas</strong> esperan tu voto{% endblocktranslate %}</span>
+    <span class="step-votes-link">{% translate "Votar" %}</span>
+  </a>
+  {% endif %}
+</section>

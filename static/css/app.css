@@ -2192,3 +2192,176 @@ body.now-page .banner { display: none !important; }
 .quiz-pick { cursor: pointer; position: relative; }
 .quiz-pick input { width: 22px; height: 22px; accent-color: var(--md-primary); flex: none; margin: 0; }
 .quiz-pick:has(input:checked) { background: var(--md-secondary-container); border-color: var(--md-primary); }
+
+/* Inicio (docs/spec/home.md): first a memory; then, what can I do today. One column on a
+   phone; on wide screens a main column and a 340 px side column (max 1280 px). */
+:root {
+  --game-quiz: #d8e2ff; --on-game-quiz: #001a42;
+  --game-anecdotes: #ffdcbe; --on-game-anecdotes: #2e1500;
+  --game-hidden: #b9f0cf; --on-game-hidden: #002112;
+  --game-questions: #f5d9ff; --on-game-questions: #2d0a33;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --game-quiz: #134494; --on-game-quiz: #d8e2ff;
+    --game-anecdotes: #5a3e1b; --on-game-anecdotes: #ffdcbe;
+    --game-hidden: #1e4d36; --on-game-hidden: #b9f0cf;
+    --game-questions: #4a2c4d; --on-game-questions: #f5d9ff;
+  }
+}
+:root[data-theme="dark"] {
+  --game-quiz: #134494; --on-game-quiz: #d8e2ff;
+  --game-anecdotes: #5a3e1b; --on-game-anecdotes: #ffdcbe;
+  --game-hidden: #1e4d36; --on-game-hidden: #b9f0cf;
+  --game-questions: #4a2c4d; --on-game-questions: #f5d9ff;
+}
+.home-page { max-width: 1280px; }
+.home-greeting { margin: 0 0 .6rem; color: var(--md-on-surface-variant); font-size: 1rem; }
+.home-layout { display: flex; flex-direction: column; gap: 1.75rem; }
+.home-main, .home-side { display: flex; flex-direction: column; gap: 1.75rem; min-width: 0; }
+.home-page h2 { font-size: 1.25rem; font-weight: 500; margin: 0 0 .75rem; }
+.home-page .section-header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.home-page .section-link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; }
+@media (min-width: 1100px) {
+  .home-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 2rem; align-items: start; }
+}
+
+/* Recuerdo del día */
+.memory-card {
+  position: relative; display: block; height: min(460px, 62dvh); border-radius: 24px; overflow: hidden;
+  background: #2a2420; color: #fff; text-decoration: none;
+}
+.memory-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.memory-label {
+  position: absolute; top: 14px; left: 14px; display: inline-flex; align-items: center; gap: .35rem;
+  padding: .35rem .8rem; border-radius: 999px; background: rgb(0 0 0 / .5); font-size: .85rem; font-weight: 500;
+}
+.memory-label .icon { width: 18px; height: 18px; }
+.memory-caption {
+  position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: .35rem;
+  padding: 5rem 1.1rem 1.1rem; background: linear-gradient(to top, rgb(0 0 0 / .85), rgb(0 0 0 / 0));
+}
+.memory-when { font-size: .85rem; color: #e2e2e9; }
+.memory-title { margin: 0; font-size: 1.75rem; line-height: 1.15; font-weight: 700; color: #fff; overflow-wrap: anywhere; }
+.memory-people { display: flex; align-items: center; gap: .5rem; font-size: .9rem; min-width: 0; }
+.memory-faces { display: flex; flex: none; }
+.memory-faces img, .memory-faces .avatar-mini { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #111318; object-fit: cover; }
+.memory-faces > * + * { margin-left: -8px; }
+.memory-open { display: none; }
+.home-welcome { padding: 1.5rem; }
+@media (min-width: 1100px) {
+  .memory-card { height: 440px; border-radius: 28px; }
+  .memory-caption { padding: 6rem 1.75rem 1.6rem; flex-direction: column; }
+  .memory-title { font-size: 2.5rem; }
+  .memory-open { display: inline-flex; align-self: flex-end; margin-top: -3rem; background: #fff; color: #111318; }
+}
+
+/* Cumpleaños */
+.home-birthday-row { list-style: none; margin: 0; padding: 0; display: flex; gap: .75rem; overflow-x: auto; scroll-snap-type: x mandatory; }
+.home-birthday {
+  flex: 1 0 min(100%, 20rem); scroll-snap-align: start; display: flex; align-items: center; gap: .9rem;
+  padding: .9rem; border-radius: 20px; background: var(--md-surface-container);
+}
+.home-birthday-face { flex: none; width: 62px; height: 62px; padding: 3px; border-radius: 50%; background: #ffb77c; box-sizing: border-box; display: block; }
+.home-birthday.gone .home-birthday-face { background: var(--md-outline); }
+.home-birthday-face img, .home-birthday-face .avatar-mini { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 2px solid var(--md-surface-container); box-sizing: border-box; display: grid; place-items: center; }
+.home-birthday.gone .home-birthday-face img { filter: grayscale(1); }
+.home-birthday-text { flex: 1; min-width: 0; }
+.home-birthdays .home-birthday-text h2 { display: block; margin: 0; font-size: 1rem; font-weight: 500; overflow-wrap: anywhere; }
+.home-birthday-text p { margin: .15rem 0 0; font-size: .85rem; }
+.home-play {
+  flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--md-primary); color: var(--md-on-primary);
+}
+.home-play .icon { width: 24px; height: 24px; }
+
+/* Tu siguiente paso */
+.step-card { border-radius: 24px; background: var(--md-surface-container-low); border: 1px solid var(--md-outline-variant); overflow: hidden; display: flex; flex-direction: column; }
+.step-photo { position: relative; display: block; height: 220px; overflow: hidden; background: var(--md-surface-container-high); }
+.step-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.step-face { display: flex; align-items: center; justify-content: center; background: #111318; }
+/* As tall as the card; a very wide photo is cropped at the sides, the box still on the face. */
+.step-face-frame { position: relative; display: block; height: 100%; flex: none; overflow: hidden; }
+.step-face-frame img { width: 100%; height: 100%; object-fit: fill; }
+.step-face-box { position: absolute; border: 3px solid #adc6ff; border-radius: 10px; box-shadow: 0 0 0 999px rgb(0 0 0 / .4); }
+.step-body { padding: 1rem; display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
+.step-title { margin: 0; font-size: 1.15rem; font-weight: 500; }
+.step-text { margin: 0 0 .6rem; color: var(--md-on-surface-variant); overflow-wrap: anywhere; }
+.step-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.step-actions > * { flex: 1 1 9rem; }
+.step-actions form { display: flex; margin: 0; }
+.step-actions .button { width: 100%; justify-content: center; }
+.step-votes {
+  margin-top: .6rem; display: flex; align-items: center; gap: .75rem; min-height: 44px; padding: .75rem 1rem;
+  border-radius: 16px; background: var(--md-surface-container); color: var(--md-on-surface); text-decoration: none;
+}
+.step-votes > span:nth-child(2) { flex: 1; min-width: 0; }
+.step-votes strong { font-weight: 500; }
+.step-votes-icon { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--md-primary-container); color: var(--md-on-primary-container); }
+.step-votes-link { color: var(--md-primary); font-weight: 500; }
+@media (min-width: 700px) {
+  .step-card { flex-direction: row; }
+  .step-photo { flex: 1 1 50%; height: 300px; }
+  .step-body { flex: 1 1 50%; justify-content: center; padding: 1.5rem; }
+  .step-actions > * { flex: 0 1 auto; }
+}
+
+/* Entre todos */
+.home-together h2 { margin-bottom: 1rem; }
+.together-row { display: flex; align-items: center; gap: 1.1rem; }
+.progress-ring {
+  --percent: 0; flex: none; width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--md-primary) calc(var(--percent) * 1%), var(--md-surface-container-highest) 0);
+}
+.progress-ring span { width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; background: var(--md-surface-container-low); font-size: 1.3rem; font-weight: 700; }
+.together-text p { margin: 0; }
+.together-text p + p { margin-top: .35rem; }
+.together-text strong { font-weight: 500; color: var(--md-on-surface); }
+.together-milestone { margin: .9rem 0 0; font-weight: 500; color: var(--md-primary); }
+.together-me { margin: 1rem 0 0; padding-top: .9rem; border-top: 1px solid var(--md-outline-variant); color: var(--md-on-surface-variant); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.together-me strong { color: var(--md-on-surface); font-weight: 500; }
+.together-me a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; }
+
+/* Jugar */
+.games-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.game-card {
+  display: flex; flex-direction: column; justify-content: space-between; gap: .75rem; min-height: 110px; height: 100%;
+  padding: 1rem; border-radius: 20px; text-decoration: none; box-sizing: border-box;
+}
+.game-card .icon { width: 26px; height: 26px; }
+.game-card strong { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.game-hook { font-size: .85rem; overflow-wrap: anywhere; }
+.game-quiz { background: var(--game-quiz); color: var(--on-game-quiz); }
+.game-anecdotes { background: var(--game-anecdotes); color: var(--on-game-anecdotes); }
+.game-hidden { background: var(--game-hidden); color: var(--on-game-hidden); }
+.game-questions { background: var(--game-questions); color: var(--on-game-questions); }
+
+/* Vídeos nuevos: a carousel on a phone, three across on desktop */
+.home-carousel { overflow-x: auto; scroll-snap-type: x mandatory; border-radius: 16px; }
+.home-carousel .video-grid { display: flex; gap: .75rem; }
+.home-carousel .video-card { flex: 0 0 min(15rem, 75%); scroll-snap-align: start; }
+@media (min-width: 1100px) {
+  .home-carousel { overflow: visible; }
+  .home-carousel .video-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Historias recientes: two columns on desktop, the third one hidden there */
+.home-story-list { display: flex; flex-direction: column; gap: .75rem; }
+@media (min-width: 1100px) {
+  .home-story-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-story-list > :nth-child(n + 3) { display: none; }
+}
+
+/* Explorar por décadas */
+.decades-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.decade-card { position: relative; display: block; height: 88px; border-radius: 16px; overflow: hidden; color: #fff; text-decoration: none; background: #3f3a34; }
+.decade-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.decade-text { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: .7rem; background: linear-gradient(to top, rgb(0 0 0 / .7), rgb(0 0 0 / .05)); }
+.decade-text strong { font-size: 1.1rem; }
+.decade-text span { font-size: .8rem; }
+
+/* Personas → Próximos cumpleaños */
+.birthday-row { display: flex; align-items: center; gap: .9rem; width: 100%; min-height: 56px; color: inherit; text-decoration: none; }
+.birthday-row .list-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.avatar-48 { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex: none; display: grid; place-items: center; }
+.persons-tabs { flex-wrap: wrap; }

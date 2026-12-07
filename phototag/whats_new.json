@@ -99,5 +99,20 @@
       "url": "/accounts/profile/",
       "label": {"es": "Ver mis avisos", "en": "See my notifications"}
     }
+  },
+  {
+    "seq": 8,
+    "id": "new-home",
+    "date": "2026-12-07",
+    "icon": "home",
+    "title": {"es": "Un Inicio nuevo", "en": "A new home page"},
+    "body": {
+      "es": "Al entrar verás cada día un recuerdo de la familia de hace años, y debajo lo que más ayuda ahora: una cara sin nombre, una foto a medias o una pregunta para ti. También los juegos, los vídeos, las historias y las fotos por décadas.",
+      "en": "Every day you will see a family memory from years ago, and below it what helps most right now: a face without a name, a half-done photo or a question for you. Also the games, the videos, the stories and the photos by decade."
+    },
+    "link": {
+      "url": "/",
+      "label": {"es": "Ir al Inicio", "en": "Go to the home page"}
+    }
   }
 ]

@@ -1,0 +1,21 @@
+{% load i18n catalog_tags %}{# Today's birthdays (docs/spec/life-dates.md): before the memory that day. #}
+<section class="home-birthdays" id="birthdays" aria-label="{% translate 'Cumpleaños de hoy' %}">
+  <ul class="home-birthday-row">
+    {% for row in birthdays %}
+    <li class="home-birthday{% if row.gone %} gone{% endif %}">
+      <a class="home-birthday-face" href="{% url 'person_detail' row.person.pk %}" aria-label="{{ row.person.shown_name }}">
+        {% if row.avatar_id %}<img src="{% face_url row.avatar_id %}" alt="" width="56" height="56">{% else %}<span class="avatar-mini" aria-hidden="true">{{ row.person.display_name|first|upper }}</span>{% endif %}
+      </a>
+      <div class="home-birthday-text">
+        <h2>{% if row.gone %}{% blocktranslate with name=row.person.shown_name age=row.age %}Hoy {{ name }} habría cumplido {{ age }}{% endblocktranslate %}{% else %}{% blocktranslate with name=row.person.shown_name age=row.age %}Hoy cumple {{ age }} {{ name }}{% endblocktranslate %}{% endif %}</h2>
+        {% if row.video %}<p class="muted">{% if row.gone %}{% translate "Su vídeo de recuerdo ya está listo" %}{% else %}{% translate "Su vídeo de cumpleaños ya está listo" %}{% endif %}</p>{% endif %}
+      </div>
+      {% if row.video %}
+      <a class="home-play" href="{% url 'video_detail' row.video.pk %}" aria-label="{% translate 'Ver su vídeo' %}">{% icon "play_arrow-fill" %}</a>
+      {% else %}
+      <a class="button tonal small" href="{% url 'gallery' %}?person={{ row.person.pk }}">{% translate "Ver sus fotos" %}</a>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>

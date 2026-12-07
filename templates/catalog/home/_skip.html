@@ -1,0 +1,1 @@
+{% load i18n %}<form method="post" action="{% url 'home_next_step' %}" hx-post="{% url 'home_next_step' %}" hx-target="#home-next-step" hx-swap="innerHTML">{% csrf_token %}<input type="hidden" name="skip" value="{{ step.key }}"><button type="submit" class="button">{{ label }}</button></form>
