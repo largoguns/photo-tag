@@ -63,6 +63,24 @@ def can_use(user):
     return bool(user and user.is_authenticated and user.is_catalog_admin and offered())
 
 
+def unavailable():
+    """For the restore sheet: the steps not offered yet and why, in a few words, so a step
+    that is missing does not just disappear (e.g. «Mejorar caras · se mide esta noche»)."""
+    if not settings.RESTORE_AI_ENABLED:
+        return []
+    rows = []
+    for step in restore_ai.STEPS:
+        if not restore_ai.model_for(step).available():
+            reason = _("falta el modelo")
+        else:
+            benchmark = latest(step)
+            if within_limits(benchmark):
+                continue
+            reason = _("se mide esta noche") if benchmark is None else _("no cabe en el NAS")
+        rows.append({"step": step, "label": LABELS[step], "reason": reason})
+    return rows
+
+
 def status(step):
     """For Administration: what is known about a step."""
     model = restore_ai.model_for(step)

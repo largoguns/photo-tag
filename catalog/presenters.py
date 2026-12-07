@@ -618,6 +618,7 @@ def _restore_ai_sheet(photo, offered):
         "options": restore_ai.options_from({}, offered),
         "details": DETAIL_STRENGTHS(),
         "estimate": restore_ai_steps.estimate(offered, faces),
+        "unavailable": restore_ai_steps.unavailable(),
     }
 
 

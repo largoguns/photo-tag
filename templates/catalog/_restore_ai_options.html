@@ -1,6 +1,9 @@
 {% load catalog_tags i18n %}
 {# The options of restoring with AI (docs/spec/restore-ai.md): «Automático» uses every step offered. #}
 <div class="stack" data-preset-scope>
+  {% if ai.unavailable %}
+  <p class="restore-ai-unavailable muted">{% icon "pending" %}<span>{% translate "Aún no disponible:" %} {% for row in ai.unavailable %}{{ row.label }} ({{ row.reason }}){% if not forloop.last %} · {% endif %}{% endfor %}</span></p>
+  {% endif %}
   <div class="segmented restore-presets" role="radiogroup" aria-label="{% translate 'Ajustes' %}">
     <label><input type="radio" name="ai_preset" value="auto" checked data-restore-preset><span><span>{% icon "wand_stars" %}{% translate "Automático" %}</span></span></label>
     <label><input type="radio" name="ai_preset" value="custom" data-restore-preset><span><span>{% icon "tune" %}{% translate "Ajustar" %}</span></span></label>

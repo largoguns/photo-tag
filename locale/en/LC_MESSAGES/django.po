@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 19:36+0100\n"
+"POT-Creation-Date: 2026-12-07 23:13+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1964,6 +1964,15 @@ msgstr "Detail and grain"
 
 msgid "Mejorar caras"
 msgstr "Enhance faces"
+
+msgid "falta el modelo"
+msgstr "the model is missing"
+
+msgid "se mide esta noche"
+msgstr "measured tonight"
+
+msgid "no cabe en el NAS"
+msgstr "too heavy for the NAS"
 
 msgid "Sin medir todavía: se mide la primera noche."
 msgstr "Not measured yet: it is measured the first night."
@@ -4558,6 +4567,9 @@ msgstr "To everyone · choose who"
 msgid "Si no eliges a nadie, es para todos. Todos pueden leerla y responder."
 msgstr ""
 "If you choose nobody, it is for everyone. Everyone can read and answer it."
+
+msgid "Aún no disponible:"
+msgstr "Not available yet:"
 
 msgid "Ajustes"
 msgstr "Settings"

@@ -125,6 +125,34 @@ def test_without_any_step_there_is_no_ai_mode(ai_ready, admin_user):
     assert restore_ai_steps.pending() == ["damage", "detail", "faces"]
 
 
+def test_the_sheet_says_which_steps_are_not_offered_yet_and_why(
+    ai_ready, admin_user, client, photo
+):
+    RestoreStepBenchmark.objects.filter(step__in=["detail", "faces"]).delete()  # measuring
+
+    assert restore_ai_steps.unavailable() == [
+        {"step": "detail", "label": "Detalle y grano", "reason": "se mide esta noche"},
+        {"step": "faces", "label": "Mejorar caras", "reason": "se mide esta noche"},
+    ]
+    client.force_login(admin_user)
+    page = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
+    assert "Aún no disponible:" in page
+    assert "Detalle y grano (se mide esta noche) · Mejorar caras (se mide esta noche)" in page
+
+    restore_ai.ESRGAN.path.unlink()
+    RestoreStepBenchmark.objects.create(
+        step="faces", model_version=restore_ai.CODEFORMER.version(), seconds=99_999
+    )
+    reasons = {row["step"]: row["reason"] for row in restore_ai_steps.unavailable()}
+    assert reasons == {"detail": "falta el modelo", "faces": "no cabe en el NAS"}
+
+
+def test_with_every_step_offered_the_sheet_has_no_notice(ai_ready, admin_user, client, photo):
+    client.force_login(admin_user)
+    page = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
+    assert restore_ai_steps.unavailable() == [] and "Aún no disponible:" not in page
+
+
 def test_the_ai_mode_can_be_turned_off(ai_ready, admin_user):
     ai_ready.RESTORE_AI_ENABLED = False
     assert not restore_ai_steps.can_use(admin_user)

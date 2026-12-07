@@ -2027,6 +2027,8 @@ body.now-page .banner { display: none !important; }
 .restore-mode[hidden] { display: none; }
 .restore-ai-honesty { display: flex; align-items: flex-start; gap: .5rem; padding: .6rem .75rem; border-radius: 12px; background: var(--md-secondary-container); color: var(--md-on-secondary-container); font-size: .9rem; }
 .restore-ai-honesty .icon { flex: none; width: 20px; height: 20px; }
+.restore-ai-unavailable { display: flex; align-items: flex-start; gap: .5rem; margin: 0; font-size: .9rem; }
+.restore-ai-unavailable .icon { flex: none; width: 20px; height: 20px; }
 .restore-ai-preview { padding: 1rem; border: 1px dashed var(--md-outline-variant); border-radius: 16px; text-align: center; }
 .restore-ai-preview:has([data-comparator]) { padding: 0; border: 0; }
 .restore-ai-preview-button { align-self: flex-start; justify-self: start; }

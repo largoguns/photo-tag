@@ -1311,7 +1311,9 @@ async function restoreFlows(page, variant, problems) {
         await check("ai-mode");
         await page.click('#restore-sheet label:has([name="ai_preset"][value="custom"])');
         await page.waitForTimeout(200);
-        await tap('#restore-sheet [name="ai_fidelity"]', "fidelity");
+        // «Mejorar caras» not measured yet: no slider, but the sheet says why.
+        if (await page.locator('#restore-sheet [name="ai_fidelity"]').count()) await tap('#restore-sheet [name="ai_fidelity"]', "fidelity");
+        else if (!(await page.locator("#restore-sheet .restore-ai-unavailable").isVisible())) fail("ai", "a step is missing without saying why");
         await page.locator('#restore-sheet [data-restore-panel="ai"] .actions').scrollIntoViewIfNeeded();
         await check("ai-adjust");
       } else fail("data", "no AI mode: put the models in REMOTE_MODELS_DIR before seeding");
