@@ -899,6 +899,8 @@ async function anecdotesFlows(page, variant, problems) {
     await pablo.fill("#id_password", password);
     await Promise.all([pablo.waitForNavigation(), pablo.click('button[type="submit"]')]);
     await pablo.goto(`${base}/ranking/quiz/`, { waitUntil: "networkidle" });
+    // What's new may greet him first (docs/spec/whats-new.md): close it.
+    if (await pablo.locator("#whats-new[open]").count()) await pablo.click("#whats-new .sheet-actions button");
     const start = pablo.locator('form:has(input[name="kind"][value="anecdotes"]) button');
     if (!(await start.count())) { fail("the «Anécdotas» quiz is not available (seed_demo.py)"); await context.close(); continue; }
     await Promise.all([pablo.waitForNavigation(), start.click()]);
@@ -921,6 +923,65 @@ async function anecdotesFlows(page, variant, problems) {
     await shoot("anecdote-answer");
     await context.close();
   }
+}
+
+// Rich notifications (docs/spec/rich-notifications.md): a push delivered to the real
+// service worker (DevTools protocol) must show its kind's icon, the image and the buttons.
+async function pushFlows(_page, variant, problems) {
+  const fail = (issue) => problems.push({ variant: variant.name, width: 0, url: "push", issues: [issue] });
+  // The headless shell has no notifications: the new headless mode («chromium» channel) does.
+  const browser = await chromium.launch({ channel: "chromium" });
+  try {
+    await pushCheck(browser, fail);
+  } finally {
+    await browser.close();
+  }
+}
+
+async function pushCheck(browser, fail) {
+  const context = await browser.newContext();
+  await context.grantPermissions(["notifications"], { origin: base });
+  const page = await context.newPage();
+  await page.goto(`${base}/accounts/login/`);
+  await page.fill("#id_username", user);
+  await page.fill("#id_password", password);
+  await Promise.all([page.waitForNavigation(), page.click('button[type="submit"]')]);
+  await page.goto(`${base}/`, { waitUntil: "networkidle" });
+  const ready = await page.evaluate(async () => {
+    if (!("serviceWorker" in navigator)) return false;
+    await navigator.serviceWorker.register("/sw.js");
+    const registration = await navigator.serviceWorker.ready;
+    return Boolean(registration.active);
+  });
+  if (!ready) { fail("no service worker"); return; }
+  const cdp = await page.context().newCDPSession(page);
+  const registrations = [];
+  cdp.on("ServiceWorker.workerRegistrationUpdated", (event) => registrations.push(...event.registrations));
+  await cdp.send("ServiceWorker.enable");
+  await page.waitForTimeout(500);
+  const registration = registrations.find((r) => r.scopeURL.startsWith(base) && !r.isDeleted);
+  if (!registration) { fail("no registration through the DevTools protocol"); return; }
+  const payload = {
+    kind: "birthdays", title: "🎂 Cumpleaños", body: "Hoy es el cumpleaños de prueba", url: "/persons/",
+    tag: "phototag-birthdays", image: "/static/img/icons/icon-512.png",
+    actions: [{ action: "photos", title: "Ver sus fotos", url: "/gallery/" }, { action: "video", title: "Ver su vídeo", url: "/videos/" }],
+  };
+  await cdp.send("ServiceWorker.deliverPushMessage", { origin: new URL(base).origin, registrationId: registration.registrationId, data: JSON.stringify(payload) });
+  await page.waitForTimeout(800);
+  const shown = await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    return (await registration.getNotifications()).map((n) => ({
+      title: n.title, icon: n.icon, image: n.image, actions: (n.actions || []).map((a) => a.action),
+      vibrate: n.vibrate ? [...n.vibrate] : [], urls: n.data && n.data.actions,
+    }));
+  });
+  const birthday = shown.find((n) => n.title === "🎂 Cumpleaños");
+  if (!birthday) { fail(`the push was not shown (${JSON.stringify(shown)})`); return; }
+  if (!birthday.icon.includes("/notifications/cake")) fail(`wrong icon ${birthday.icon}`);
+  if (!birthday.image.endsWith("icon-512.png")) fail("no image");
+  if (birthday.actions.join() !== "photos,video") fail(`wrong buttons ${birthday.actions}`);
+  if (!birthday.urls || birthday.urls.photos !== "/gallery/") fail("the buttons lost their URLs");
+  if (birthday.vibrate.join() !== "100,50,100,50,200") fail(`vibration ${birthday.vibrate}`);
 }
 
 // What's new (docs/spec/whats-new.md): the window a collaborator gets after a release
@@ -1261,7 +1322,7 @@ for (const variant of variants) {
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
-    thenNow: thenNowFlows, restore: restoreFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
+    thenNow: thenNowFlows, restore: restoreFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
   };
   if (onlyFlows.length) {
     for (const name of onlyFlows) await flows[name](page, variant, problems);
