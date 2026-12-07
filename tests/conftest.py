@@ -14,6 +14,13 @@ def colorize_engines_measured(settings):
     settings.COLORIZE_REQUIRE_BENCHMARK = False
 
 
+@pytest.fixture(autouse=True)
+def image_cache_dir(settings, tmp_path):
+    """Every test has its own image cache (catalog/services/image_cache.py): ids and
+    versions repeat between tests, so a shared folder would serve another test's image."""
+    settings.CACHE_DIR = tmp_path / "cache"
+
+
 @pytest.fixture
 def data_dirs(settings, tmp_path):
     """Point every data directory at a fresh temporary tree."""

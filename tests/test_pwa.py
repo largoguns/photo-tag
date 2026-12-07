@@ -59,13 +59,13 @@ def test_service_worker_is_served_from_root(client):
     assert '"/offline/"' in body
 
 
-def test_service_worker_never_caches_private_content(client):
+def test_service_worker_never_caches_private_pages(client):
     body = client.get("/sw.js").content.decode()
-    # Only static files and the offline page are put in the cache.
-    assert "/photos/" not in body
-    assert "/faces/" not in body
-    assert body.count("cache.put(") == 1
+    # Static files, and images only when versioned and immutable (fix-image-cache, 8);
+    # pages and fragments always go to the network.
+    assert body.count("cache.put(") == 2
     assert "url.pathname.startsWith(STATIC_PREFIX)" in body
+    assert 'url.searchParams.has("v")' in body and '.includes("immutable")' in body
 
 
 def test_service_worker_version_is_stable_between_requests(client):

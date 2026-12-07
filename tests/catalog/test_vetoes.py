@@ -140,7 +140,7 @@ def test_the_vetoed_face_is_blurred_and_nothing_else(client, alice, bob, family,
     original = _pixels(_content(client.get(url)))
     client.force_login(alice)
     response = client.get(url)
-    assert response["Cache-Control"] == "private, max-age=86400"
+    assert response["Cache-Control"] == "private, max-age=300"  # no ?v=: short cache
     blurred = _pixels(_content(response))
     assert blurred.shape == original.shape
     scale = original.shape[1] / 800
@@ -156,12 +156,12 @@ def test_face_crops_downloads_and_zip_are_blurred(client, alice, bob, family, te
     vetoes.veto(alice, marta)
     marta_face = textured.faces.get(person=marta)
     client.force_login(bob)
-    crop = _pixels(client.get(reverse("face_image", args=[marta_face.pk])).content)
+    crop = _pixels(_content(client.get(reverse("face_image", args=[marta_face.pk]))))
     single = _content(client.get(reverse("download_photos") + f"?ids={textured.pk}"))
     client.force_login(alice)
     assert (
         np.abs(
-            _pixels(client.get(reverse("face_image", args=[marta_face.pk])).content) - crop
+            _pixels(_content(client.get(reverse("face_image", args=[marta_face.pk])))) - crop
         ).mean()
         > 30
     )

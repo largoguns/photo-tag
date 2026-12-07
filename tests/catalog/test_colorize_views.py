@@ -8,7 +8,7 @@ from django.utils import translation
 
 from accounts.models import AuditLog
 from catalog.models import ColorizeJob, Face, Person, Photo, PhotoVariant
-from catalog.services import colorize_jobs, vetoes
+from catalog.services import colorize_jobs, variant_storage, vetoes
 from scanner.services import colorize
 from tests.catalog.test_colorize_jobs import FakeEngine, another_photo
 from tests.catalog.test_photo_view import complete, is_view_mode, page  # noqa: F401
@@ -273,7 +273,10 @@ def test_vetoed_faces_are_blurred_in_the_colour_version_too(client, mono, colori
 
     response = client.get(reverse("color_image", args=[mono.pk, "full"]))
 
-    assert response.status_code == 200 and not hasattr(response, "streaming_content")
+    # The blurred copy (from the image cache), never the colorized file as it is.
+    served = b"".join(response.streaming_content) if response.streaming else response.content
+    original = variant_storage.path(colorized.image_key).read_bytes()
+    assert response.status_code == 200 and served != original
 
 
 def test_downloading_the_colour_version(client, mono, colorized, alice):

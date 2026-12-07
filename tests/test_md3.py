@@ -151,7 +151,9 @@ def test_people_json_includes_avatars(client, alice, photo):
     client.force_login(alice)
     response = client.get(reverse("photo_detail", args=[photo.pk]))
     entry = next(p for p in response.context["people_json"] if p["name"] == "Carmen")
-    assert entry["avatar"] == reverse("face_image", args=[face.pk])
+    # With its version, filled in on the page (catalog.middleware.FaceVersionMiddleware).
+    assert entry["avatar"] == f"{reverse('face_image', args=[face.pk])}?v=__fv{face.pk}__"
+    assert "__fv" not in response.content.decode()
     # Names repeat: the id is what a choice sends, and the photo count tells namesakes apart.
     assert entry["id"] == person.pk and entry["photos"] == 1
     assert 'id="combobox-texts"' in response.content.decode()
