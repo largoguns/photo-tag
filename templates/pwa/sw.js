@@ -99,7 +99,11 @@ self.addEventListener("message", (event) => {
 });
 
 // --- Push notifications ----------------------------------------------------
-// Payload: {title, body, url, tag}. The text never contains people's names.
+// Payload (docs/spec/rich-notifications.md): {kind, title, body, url, tag, image?,
+// actions?: [{action, title, url}]}. `kind` picks the icon, badge, vibration and whether
+// it sounds again; unknown kinds (an older payload) get the app's icon. Names only where
+// the spec allows them (birthdays, who told a story).
+const KINDS = {{ notification_kinds|safe }};
 // The scan screen already shows the result: skip the scan notification while it is on view.
 async function scanScreenVisible() {
   const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
@@ -116,20 +120,32 @@ self.addEventListener("push", (event) => {
   }
   event.waitUntil((async () => {
     if (data.tag === "phototag-scan" && await scanScreenVisible()) return;
-    await self.registration.showNotification(data.title || "PhotoTag", {
+    const kind = KINDS[data.kind] || {};
+    const actions = (data.actions || []).slice(0, 2);
+    const options = {
       body: data.body || "",
-      icon: "{{ icon_url|escapejs }}",
-      badge: "{{ badge_url|escapejs }}",
+      icon: kind.icon || "{{ icon_url|escapejs }}",
+      badge: kind.badge || "{{ badge_url|escapejs }}",
       tag: data.tag || "phototag",
-      renotify: true,
-      data: { url: data.url || "/" },
-    });
+      renotify: data.kind ? Boolean(kind.renotify) : true,
+      actions: actions.map(({ action, title }) => ({ action, title })),
+      data: {
+        url: data.url || "/",
+        actions: Object.fromEntries(actions.map(({ action, url }) => [action, url])),
+      },
+    };
+    if (data.image) options.image = data.image;
+    if (kind.vibrate && kind.vibrate.length) options.vibrate = kind.vibrate;
+    await self.registration.showNotification(data.title || "PhotoTag", options);
   })());
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = new URL(event.notification.data.url || "/", self.location.origin).href;
+  // A button opens its own page; the notification itself, the main one.
+  const data = event.notification.data || {};
+  const chosen = event.action && data.actions ? data.actions[event.action] : null;
+  const target = new URL(chosen || data.url || "/", self.location.origin).href;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
       const open = windows.find((client) => client.url.startsWith(self.location.origin));

@@ -5,6 +5,7 @@ contain no private data.
 """
 
 import hashlib
+import json
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_not_required
@@ -104,6 +105,8 @@ def image_patterns():
 @require_GET
 @cache_control(no_cache=True)
 def service_worker(request):
+    from notifications.services import payloads
+
     shell = [static(path) for path in SHELL_STATIC]
     return render(
         request,
@@ -117,6 +120,9 @@ def service_worker(request):
             "icon_url": static("img/icons/icon-192.png"),
             "badge_url": static("img/icons/badge-96.png"),
             "image_patterns": image_patterns(),
+            # Icon, badge, vibration and «renotify» of each kind (rich-notifications.md).
+            # Static URLs, booleans and numbers only: safe as a JS literal.
+            "notification_kinds": json.dumps(payloads.service_worker_kinds()),
             "image_cache_entries": settings.SW_IMAGE_CACHE_ENTRIES,
         },
         content_type="application/javascript",
