@@ -10,7 +10,7 @@ Se añade un modo **«Con IA»** que combina modelos especializados, todos abier
 
 | Paso | Modelo | Qué hace |
 |---|---|---|
-| Rellenar daños | LaMa (*big-lama*) | Reconstruye las motas, arañazos y roturas que marca la detección clásica, a partir de lo que los rodea (en lugar de `cv2.inpaint`) |
+| Rellenar daños | LaMa (*big-lama*) | Reconstruye las motas y arañazos que marca la detección clásica y las roturas anchas, a partir de lo que los rodea (en lugar de `cv2.inpaint`) |
 | Detalle y grano | Real-ESRGAN x2plus | Quita grano y ruido de escaneo y devuelve nitidez |
 | Caras | CodeFormer (alternativa: GFPGAN v1.4) | Reconstruye caras pequeñas o borrosas |
 
@@ -30,7 +30,8 @@ Se aplican en este orden; cada uno se puede desactivar.
 
 ### 1. Daños: detectar y rellenar
 
-1. **Máscara de daños**: unión de las máscaras clásicas ya existentes, `dust_mask` y `scratch_mask`, dilatada 2–3 px. La detección no cambia; lo que mejora es el relleno.
+1. **Máscara de daños**: unión de las máscaras clásicas ya existentes, `dust_mask` y `scratch_mask`, dilatada 2–3 px, y de la máscara de **roturas anchas**. La detección clásica no cambia.
+   - **Roturas anchas** (solo en este modo): zonas donde se ha perdido la emulsión y asoma el papel, más anchas que un arañazo (la clásica solo admite 6 px). Se marcan las componentes que, a la vez, son mucho más claras que lo que las rodea (*top-hat* con un elemento de `min(ancho, alto) / 25` px, como mínimo 31, y subida de más de 60 de luminosidad), casi blancas (luminosidad > 170), alargadas (lado largo / lado corto ≥ 2,5: pendientes, botones y brillos son redondos), de más de 6 px de grosor y de un área mínima. Su borde está deshilachado, así que se dilatan 9 px en lugar de 2–3. Sobre un fondo claro no se detectan (no hay contraste), y ahí casi no se ven.
 2. **Proteger caras**: dentro de los recuadros de cara del original, la máscara solo se conserva en componentes alargadas (arañazos), para no borrar ojos, bocas ni lunares.
 3. **Relleno con LaMa**: para cada grupo de componentes de la máscara, un recorte con contexto alrededor (la zona dañada más un margen del 50 %, mínimo 256 px), escalado a 512 × 512, rellenado con LaMa y devuelto a su tamaño. Se pegan **solo los píxeles de la máscara**, con un borde suavizado de 2 px. Las zonas sin daños no pasan por el modelo.
 4. Si la máscara cubre más del 25 % de la foto, el paso se omite y se avisa («Demasiado daño para repararlo automáticamente»), porque LaMa inventaría media foto.
@@ -39,9 +40,11 @@ Se aplican en este orden; cada uno se puede desactivar.
 
 Los pasos 3 y 4 de la [restauración clásica](restore.md#3-color-desvaído-y-dominantes-solo-fotos-en-color) (color desvaído y contraste), con las mismas opciones. Van antes del detalle para que Real-ESRGAN trabaje sobre la foto ya corregida.
 
+El **contraste** se calcula como el clásico, pero sobre una copia suavizada (desenfoque gaussiano de `min(ancho, alto) / 400` px, como mínimo 3), y se suma a la foto como cambio de luminosidad. Así ganan contraste las formas y los tonos, pero no se refuerzan el grano ni la textura fina del papel (las rayas del papel gofrado), que el clásico amplifica al estirar cada píxel. El grano lo trata el paso de detalle.
+
 ### 3. Detalle y grano
 
-1. Real-ESRGAN x2plus sobre la foto entera, **por teselas** (512 px con 32 px de solape, para que la memoria no dependa del tamaño de la foto).
+1. Real-ESRGAN x2plus sobre la foto entera, **por teselas** (512 px con 32 px de solape, para que la memoria no dependa del tamaño de la foto). El modelo necesita lados pares: una tesela impar (el borde de una foto de ancho o alto impar) se amplía por reflejo y se recorta después.
 2. El resultado (el doble de grande) se reduce a las dimensiones originales con `INTER_AREA`. **La variante tiene siempre el tamaño del original** (lo necesitan la exportación y los recuadros de cara).
 3. Se mezcla con la entrada según la intensidad: baja 40 %, **media 70 %** (por defecto), alta 100 %. Real-ESRGAN tiende a dejar texturas de «pintura»; la mezcla lo evita.
 4. En fotos monocromas o sepia, el modelo recibe la luminancia como RGB gris y se conserva el tono original (solo se sustituye la luminancia).
@@ -146,6 +149,7 @@ La restauración con IA es **una tarea nocturna por defecto**. Solo los **admini
   - «Detalle y grano»: no / baja / media / alta,
   - «Mejorar caras» (sí/no) y «Fidelidad» (deslizador, de «Más nítida» a «Más fiel»).
 - Texto fijo bajo el modo IA: «La IA reconstruye detalles que no se ven en la foto. Puede no ser exacto, sobre todo en las caras.»
+- Si algún paso no se ofrece todavía, la hoja lo dice en vez de omitirlo sin más: «Aún no disponible: Detalle y grano (se mide esta noche) · Mejorar caras (se mide esta noche)». Los motivos: «falta el modelo», «se mide esta noche» (sin medir) y «no cabe en el NAS» (la medición falló o supera los límites). Una tarea pedida entonces se hace sin esos pasos.
 - **Vista previa** en modo IA: un recorte de 512 px alrededor de la cara más grande (o de la zona con más daños si no hay caras), con todos los pasos. Tarda medio minuto o más, así que se pide con un botón «Ver vista previa» (no al cambiar cada opción), con indicador de progreso por HTMX, y se muestra en el comparador antes/después. Pasa por delante de cualquier tarea en cola, pero no interrumpe la que esté en marcha.
 - Dos botones en modo IA: **«Restaurar esta noche»** (principal) y **«Restaurar ahora»** (secundario, con la estimación: «unos 6 min»).
 
@@ -192,11 +196,14 @@ Sin modelos reales (con sustitutos que devuelven la entrada o un valor fijo), sa
 
 - Relleno: solo cambian los píxeles de la máscara; con más del 25 % de máscara el paso se omite y se avisa.
 - La máscara dentro de una cara conserva los arañazos alargados y descarta las motas redondas.
+- Roturas anchas: una rotura clara y ancha sobre una zona oscura entra en la máscara; un pendiente redondo, una línea fina y el fondo claro no; una foto sin roturas da una máscara vacía.
+- Contraste: sube el contraste de las formas sin reforzar la textura fina del papel (el clásico sí la refuerza); en sepia conserva el tono.
+- Una tesela de lados impares se procesa con un modelo que solo admite lados pares y vuelve con el doble de su tamaño.
 - Detalle: la variante tiene las dimensiones del original; la mezcla respeta la intensidad; en monocromo solo cambia la luminancia.
 - Teselas: una imagen procesada por teselas con un sustituto identidad es igual a la original (sin costuras).
 - Caras: alinear y deshacer la alineación con un sustituto identidad devuelve la misma cara (error pequeño); se omiten las caras por debajo del mínimo; como mucho `RESTORE_AI_FACE_MAX`; `faces_restored` correcto.
 - **Nunca** se calculan embeddings, recortes de cara ni sugerencias a partir de una variante.
-- Un paso sin modelo o que no pasa la medición no se ofrece; sin pasos, no aparece el modo IA.
+- Un paso sin modelo o que no pasa la medición no se ofrece; sin pasos, no aparece el modo IA. La hoja dice qué pasos no están disponibles y por qué.
 - Cola: las tareas `night` solo se toman dentro de `RESTORE_AI_HOURS`, por orden de marcado y hasta `RESTORE_AI_NIGHTLY_MAX`; una tarea a medias al acabar la franja termina y no empieza otra; `now` se toma a cualquier hora y antes que cualquier `night`; «Restaurar ahora» sobre una foto marcada no la duplica; una tarea IA no coincide con un vídeo.
 - Permisos: solo los administradores ven el modo IA, marcan y piden «ahora»; los colaboradores ven las versiones resultantes.
 - Aviso resumen de la mañana: uno por noche con fotos restauradas, con el número correcto y los fallos.
