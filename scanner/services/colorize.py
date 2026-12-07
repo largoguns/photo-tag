@@ -6,6 +6,7 @@ full-resolution lightness (docs/spec/colorize.md, 3.1 and 3.2). Optional retouch
 the colour and keep skin natural (docs/spec/colorize-engines.md, «Retoques»).
 """
 
+import ctypes
 import gc
 import hashlib
 import math
@@ -117,16 +118,30 @@ def _grey_rgb(lightness, size):
     return np.ascontiguousarray(grey.transpose(2, 0, 1)[np.newaxis], np.float32)
 
 
+def release_memory(drop_cached=False):
+    """Give memory back to the system. With `drop_cached`, the light models kept between
+    jobs go too: they hold about 2 GB, and with a heavy model on top the worker would go
+    over its 4 GB limit and Docker would stop it (measured, colorize-engines.md)."""
+    if drop_cached:
+        _network.cache_clear()
+    gc.collect()
+    try:  # glibc keeps freed memory otherwise; elsewhere this is just skipped
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
+
+
 def _run_heavy(path, blob):
     """Load a heavy model for one prediction and let it go (colorize-engines.md, «Ejecución»):
-    gigabytes are not kept between jobs."""
+    gigabytes are not kept between jobs, and the light models make room for it first."""
+    release_memory(drop_cached=True)
     net = cv2.dnn.readNetFromONNX(str(path))
     try:
         net.setInput(blob)
         return net.forward()
     finally:
         del net
-        gc.collect()
+        release_memory()
 
 
 class DDColor(Colorizer):

@@ -219,7 +219,12 @@ def test_heavy_models_are_loaded_per_job_and_released(monkeypatch, tmp_path, set
     monkeypatch.setattr(colorize.cv2.dnn, "readNetFromONNX", read)
     settings.COLORIZE_DEOLDIFY_RENDER_FACTOR = 8
     lightness = np.full((64, 64), 50, np.float32)
+    colorize._network.cache_clear()
+    colorize._network("light-model.onnx")  # a light model kept between jobs
+    loads.clear()
     colorize.DeOldify().predict_ab(lightness)
+    # The light models make room first: with them, the worker went over its 4 GB.
+    assert colorize._network.cache_info().currsize == 0
     colorize.DeOldify().predict_ab(lightness)
     assert len(loads) == 2  # not cached between jobs
 
