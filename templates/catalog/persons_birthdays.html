@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "Próximos cumpleaños" %}{% endblock %}
+{% block content %}
+<h1>{% translate "Personas" %}</h1>
+{% include "catalog/_persons_tabs.html" with current="birthdays" %}
+<ul class="list birthday-list">
+  {% for row in rows %}
+  <li class="list-item">
+    <a class="birthday-row" href="{% url 'person_detail' row.person.pk %}">
+      {% if row.avatar_id %}<img src="{% face_url row.avatar_id %}" alt="" width="48" height="48" loading="lazy" class="avatar-48">{% else %}<span class="avatar-mini avatar-48" aria-hidden="true">{{ row.person.display_name|first|upper }}</span>{% endif %}
+      <span class="list-main">
+        <strong>{{ row.person.shown_name }}</strong>
+        <span class="muted">{{ row.day|date:"j F" }} · {% if row.person.death_date %}{% blocktranslate with age=row.age %}habría cumplido {{ age }}{% endblocktranslate %}{% else %}{% blocktranslate with age=row.age %}cumple {{ age }}{% endblocktranslate %}{% endif %}</span>
+      </span>
+      <span class="badge">{% blocktranslate count counter=row.in_days %}mañana{% plural %}dentro de {{ counter }} días{% endblocktranslate %}</span>
+    </a>
+  </li>
+  {% empty %}
+  <li class="empty">{% blocktranslate %}No hay cumpleaños en los próximos {{ days }} días.{% endblocktranslate %}</li>
+  {% endfor %}
+</ul>
+{% endblock %}

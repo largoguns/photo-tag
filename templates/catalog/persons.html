@@ -2,12 +2,7 @@
 {% block title %}{% translate "Personas" %}{% endblock %}
 {% block content %}
 <h1>{% translate "Personas" %}</h1>
-{% if has_pets %}
-<nav class="segmented audit-tabs" aria-label="{% translate 'Personas o mascotas' %}">
-  <a href="{% url 'persons' %}" {% if not show_pets %}aria-current="page"{% endif %}><span><span>{% translate "Personas" %}</span></span></a>
-  <a href="{% url 'persons' %}?type=pets" {% if show_pets %}aria-current="page"{% endif %}><span><span>🐾 {% translate "Mascotas" %}</span></span></a>
-</nav>
-{% endif %}
+{% include "catalog/_persons_tabs.html" with current=show_pets|yesno:"pets,persons" %}
 <form method="get" class="search" role="search">
   {% if show_pets %}<input type="hidden" name="type" value="pets">{% endif %}
   <label for="q" class="visually-hidden">{% translate "Buscar personas" %}</label>
