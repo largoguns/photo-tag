@@ -9,9 +9,10 @@
 | `/data/export` | Salida para Immich | worker (rw); Immich lo monta como biblioteca externa (ro) |
 | `/data/backups` | Copias de la BD | worker (rw) |
 | `/data/music` | Música de PhotoTag compartida con Navidrome ([música etiquetada](music-tags.md)): `Jamendo/` (importada) y `Etiquetas/<etiqueta>/` | worker (rw); Navidrome la escanea |
+| `/data/cache` | Imágenes derivadas que se pueden regenerar: avatares de cara (`faces/`) y fotos con caras vetadas difuminadas (`vetoed/`). Se puede borrar entera; no entra en las copias de seguridad | web y worker (rw) |
 | `pgdata` | Datos de PostgreSQL | db |
 
-Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PHOTOS_DIR`, `HOST_EXPORT_DIR`, `HOST_BACKUPS_DIR`, `HOST_MUSIC_DIR`). Sin `HOST_MUSIC_DIR`, la música va a un volumen Docker que Navidrome no ve.
+Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PHOTOS_DIR`, `HOST_EXPORT_DIR`, `HOST_BACKUPS_DIR`, `HOST_MUSIC_DIR`, `HOST_CACHE_DIR`). Sin `HOST_MUSIC_DIR`, la música va a un volumen Docker que Navidrome no ve. Sin `HOST_CACHE_DIR`, la caché de imágenes va al volumen Docker `phototag-cache`.
 
 ## Variables de entorno
 
@@ -69,6 +70,8 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `BACKUP_REMOTE_KEEP` / `BACKUP_REMOTE_TIMEOUT_SECONDS` | worker | `2` / `600` |
 | `RCLONE_CONFIG_GDRIVE_TYPE` / `RCLONE_CONFIG_GDRIVE_SCOPE` | worker | `drive` / `drive.file` |
 | `RCLONE_CONFIG_GDRIVE_TOKEN` | worker | Token de Google en JSON, una línea (**secreto**: solo en Portainer) |
+| `IMAGE_CACHE_MAX_MB` | web, worker | `1024` (tamaño máximo de `/data/cache`; el worker borra lo menos usado al pasarse) |
+| `SW_IMAGE_CACHE_ENTRIES` | web | `1500` (imágenes que la app instalada guarda en el dispositivo) |
 
 ## Requisitos del stack
 
