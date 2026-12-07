@@ -70,6 +70,7 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `BACKUP_REMOTE_KEEP` / `BACKUP_REMOTE_TIMEOUT_SECONDS` | worker | `2` / `600` |
 | `RCLONE_CONFIG_GDRIVE_TYPE` / `RCLONE_CONFIG_GDRIVE_SCOPE` | worker | `drive` / `drive.file` |
 | `RCLONE_CONFIG_GDRIVE_TOKEN` | worker | Token de Google en JSON, una línea (**secreto**: solo en Portainer) |
+| `NOTIFY_IMAGE_TTL_HOURS` | web, worker | `72` (validez de las URLs firmadas de las imágenes de los avisos, [avisos enriquecidos](rich-notifications.md)) |
 | `QUIZ_ANECDOTES_MIN` | web, worker | `10` (anécdotas jugables necesarias para el tipo de quiz «Anécdotas», [anécdotas](anecdotes.md)) |
 | `IMAGE_CACHE_MAX_MB` | web, worker | `1024` (tamaño máximo de `/data/cache`; el worker borra lo menos usado al pasarse) |
 | `SW_IMAGE_CACHE_ENTRIES` | web | `1500` (imágenes que la app instalada guarda en el dispositivo) |

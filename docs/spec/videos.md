@@ -289,6 +289,7 @@ Incluyen el título del vídeo, el rango de años, «Creado con PhotoTag» y, si
 
 - Sección **«Vídeos»** en la ficha de la persona, la página del evento y la página del tipo de evento: miniatura, título, estilo, rango de años, origen (manual o automático), creador, fecha, duración y aviso de desactualizado si procede.
 - Sección **«Vídeos nuevos»** en la página de inicio con los vídeos generados en los últimos 14 días, marcando como «nuevo» los que el usuario aún no ha visto.
+- Aviso push **«Vídeos nuevos»** (preferencia propia): los automáticos y los manuales de otros, nunca los de cumpleaños, con la miniatura del vídeo ([avisos enriquecidos](rich-notifications.md)).
 - Pantalla **«Vídeos»** con todos los vídeos y filtros por fuente, persona, tipo de evento y origen.
 - Reproductor HTML5 (`<video>` con URL prefirmada del almacenamiento federado). Se registra cada reproducción (usuario y fecha) para el criterio de borrado de 8.4 y la marca de «nuevo».
 - Descarga con URL prefirmada, `Content-Disposition: attachment` y nombre legible (por ejemplo, `navidades-1970-2005.mp4`).
