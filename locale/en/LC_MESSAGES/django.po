@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 17:30+0100\n"
+"POT-Creation-Date: 2026-12-07 19:36+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -201,6 +201,9 @@ msgstr "Restoration requested"
 
 msgid "Restauración cancelada"
 msgstr "Restoration cancelled"
+
+msgid "Restauración con IA adelantada"
+msgstr "AI restoration moved ahead"
 
 msgid "Restauración en lote lanzada"
 msgstr "Restore batch started"
@@ -674,6 +677,12 @@ msgstr[1] "Batch created: %(count)s photos."
 msgid "Lote «%(label)s» cancelado."
 msgstr "Batch «%(label)s» cancelled."
 
+#, python-format
+msgid "%(count)s foto marcada para restaurar con IA de noche."
+msgid_plural "%(count)s fotos marcadas para restaurar con IA de noche."
+msgstr[0] "%(count)s photo marked to be restored with AI at night."
+msgstr[1] "%(count)s photos marked to be restored with AI at night."
+
 msgid "Para restaurar"
 msgstr "To restore"
 
@@ -1119,6 +1128,12 @@ msgstr "Restore"
 msgid "Vista previa de la restauración"
 msgstr "Restoration preview"
 
+msgid "Esta noche"
+msgstr "Tonight"
+
+msgid "Ahora"
+msgstr "Now"
+
 msgid "Progenitor"
 msgstr "Parent"
 
@@ -1333,6 +1348,25 @@ msgstr "Medium"
 msgid "Alta"
 msgstr "High"
 
+msgid "No"
+msgstr "No"
+
+msgid "color y contraste"
+msgstr "colour and contrast"
+
+#, python-format
+msgid "detalle y grano (intensidad %(strength)s)"
+msgstr "detail and grain (%(strength)s strength)"
+
+#, python-format
+msgid "%(count)s cara reconstruida"
+msgid_plural "%(count)s caras reconstruidas"
+msgstr[0] "%(count)s face rebuilt"
+msgstr[1] "%(count)s faces rebuilt"
+
+msgid "ninguno"
+msgstr "none"
+
 msgid "baja"
 msgstr "low"
 
@@ -1361,9 +1395,6 @@ msgstr "grain"
 msgid "nitidez"
 msgstr "sharpness"
 
-msgid "ninguno"
-msgstr "none"
-
 msgid "Esta foto parece desvaída. ¿Restaurarla?"
 msgstr "This photo looks faded. Restore it?"
 
@@ -1375,6 +1406,12 @@ msgstr "Original"
 
 msgid "Restauración pedida. Estará lista en unos segundos."
 msgstr "Restoration requested. It will be ready in a few seconds."
+
+msgid "Restauración con IA pedida: empieza en cuanto se pueda."
+msgstr "AI restoration requested: it starts as soon as possible."
+
+msgid "Marcada para restaurar con IA esta noche."
+msgstr "Marked to be restored with AI tonight."
 
 msgid "Versión restaurada borrada."
 msgstr "Restored version deleted."
@@ -1527,6 +1564,15 @@ msgstr "Colorized"
 
 msgid "Restauradas"
 msgstr "Restored"
+
+msgid "Restauradas · Con IA"
+msgstr "Restored · With AI"
+
+msgid "En cola para esta noche"
+msgstr "Queued for tonight"
+
+msgid "Restauradas esta noche"
+msgstr "Restored last night"
 
 msgid "Sin fecha"
 msgstr "Undated"
@@ -1885,6 +1931,54 @@ msgstr "Invalid relationship type."
 
 msgid "Escribe qué actividad comparten."
 msgstr "Write which activity they share."
+
+msgid "Todas esas fotos ya están restauradas con IA o en la cola."
+msgstr "All those photos are already restored with AI or queued."
+
+msgid "La foto restaurada con IA ya está lista."
+msgstr "The photo restored with AI is ready."
+
+msgid "No se pudo restaurar la foto con IA."
+msgstr "The photo could not be restored with AI."
+
+#, python-format
+msgid "Esta noche se restauró %(count)s foto"
+msgid_plural "Esta noche se restauraron %(count)s fotos"
+msgstr[0] "%(count)s photo was restored last night"
+msgstr[1] "%(count)s photos were restored last night"
+
+#, python-format
+msgid "%(count)s no se pudo restaurar."
+msgid_plural "%(count)s no se pudieron restaurar."
+msgstr[0] "%(count)s could not be restored."
+msgstr[1] "%(count)s could not be restored."
+
+msgid "Toca para verlas."
+msgstr "Tap to see them."
+
+msgid "Reparar arañazos y roturas"
+msgstr "Repair scratches and tears"
+
+msgid "Detalle y grano"
+msgstr "Detail and grain"
+
+msgid "Mejorar caras"
+msgstr "Enhance faces"
+
+msgid "Sin medir todavía: se mide la primera noche."
+msgstr "Not measured yet: it is measured the first night."
+
+msgid "Supera los límites del NAS: no se ofrece."
+msgstr "Over the NAS limits: not offered."
+
+msgid "esta noche"
+msgstr "tonight"
+
+#, python-format
+msgid "una noche"
+msgid_plural "unas %(n)s noches"
+msgstr[0] "one night"
+msgstr[1] "about %(n)s nights"
 
 msgid "sin-fecha"
 msgstr "undated"
@@ -2894,6 +2988,9 @@ msgstr "To review"
 
 msgid "Tus propuestas"
 msgstr "Your proposals"
+
+msgid "Restauración con IA"
+msgstr "AI restoration"
 
 #, python-format
 msgid "%(count)s foto lista del escaneo de las %(time)s"
@@ -4031,6 +4128,12 @@ msgstr "Info"
 msgid "Información (i)"
 msgstr "Info (i)"
 
+msgid "Restaurada con IA"
+msgstr "Restored with AI"
+
+msgid "Caras reconstruidas: pueden no ser exactas."
+msgstr "Rebuilt faces: they may not be exact."
+
 msgid "Versión restaurada"
 msgstr "Restored version"
 
@@ -4456,6 +4559,33 @@ msgid "Si no eliges a nadie, es para todos. Todos pueden leerla y responder."
 msgstr ""
 "If you choose nobody, it is for everyone. Everyone can read and answer it."
 
+msgid "Ajustes"
+msgstr "Settings"
+
+msgid "Ajustar"
+msgstr "Adjust"
+
+msgid "Color y contraste"
+msgstr "Colour and contrast"
+
+msgid "Fidelidad"
+msgstr "Fidelity"
+
+msgid "Más nítida"
+msgstr "Sharper"
+
+msgid "Más fiel"
+msgstr "More faithful"
+
+msgid "Modo"
+msgstr "Mode"
+
+msgid "Clásica · rápida"
+msgstr "Classic · fast"
+
+msgid "Con IA · de noche"
+msgstr "With AI · at night"
+
 #, python-format
 msgid "%(counter)s de %(total)s fotos no tiene versión restaurada."
 msgid_plural "%(counter)s de %(total)s fotos no tienen versión restaurada."
@@ -4478,8 +4608,49 @@ msgstr[1] "Restore %(counter)s photos"
 msgid "Todas estas fotos ya tienen versión restaurada."
 msgstr "All these photos already have a restored version."
 
+#, python-format
+msgid "%(counter)s de %(total)s fotos se puede restaurar con IA."
+msgid_plural "%(counter)s de %(total)s fotos se pueden restaurar con IA."
+msgstr[0] "%(counter)s of %(total)s photos can be restored with AI."
+msgstr[1] "%(counter)s of %(total)s photos can be restored with AI."
+
+#, python-format
+msgid ""
+"Se restauran solas de noche: %(nights)s. Por la mañana te llega un resumen."
+msgstr ""
+"They are restored on their own at night: %(nights)s. You get a summary in "
+"the morning."
+
+msgid ""
+"La IA reconstruye detalles que no se ven en la foto. Puede no ser exacto, "
+"sobre todo en las caras."
+msgstr ""
+"AI rebuilds details that cannot be seen in the photo. It may not be exact, "
+"especially in faces."
+
+msgid "Marcar para restaurar de noche"
+msgstr "Mark to restore at night"
+
+msgid "Todas estas fotos ya están restauradas con IA o en la cola."
+msgstr "All these photos are already restored with AI or queued."
+
 msgid "Restaurar en lote"
 msgstr "Restore in batch"
+
+msgid "Restaurando con IA… Puede tardar unos minutos."
+msgstr "Restoring with AI… It may take a few minutes."
+
+msgid "Se restaurará con IA en cuanto termine la tarea en curso."
+msgstr "It will be restored with AI as soon as the current task ends."
+
+msgid "Se restaurará esta noche."
+msgstr "It will be restored tonight."
+
+msgid "Restaurar ahora"
+msgstr "Restore now"
+
+msgid "Quitar de la cola"
+msgstr "Remove from the queue"
 
 #, python-format
 msgid "Restauración en cola (posición %(position)s)…"
@@ -4491,12 +4662,6 @@ msgstr "Restoring the photo…"
 #, python-format
 msgid "No se pudo restaurar la foto: %(error)s"
 msgstr "The photo could not be restored: %(error)s"
-
-msgid "Ajustes"
-msgstr "Settings"
-
-msgid "Ajustar"
-msgstr "Adjust"
 
 msgid "Polvo y motas"
 msgstr "Dust and specks"
@@ -4525,6 +4690,9 @@ msgstr "Sharpness"
 msgid "No se pudo preparar la vista previa."
 msgstr "The preview could not be prepared."
 
+msgid "Preparando la vista previa con IA… Puede tardar un minuto."
+msgstr "Preparing the AI preview… It may take a minute."
+
 msgid "Preparando la vista previa…"
 msgstr "Preparing the preview…"
 
@@ -4545,14 +4713,45 @@ msgid "Guardar versión restaurada"
 msgstr "Save restored version"
 
 msgid ""
+"La vista previa muestra un trozo de la foto con todos los pasos. Tarda medio "
+"minuto o más."
+msgstr ""
+"The preview shows a piece of the photo with every step. It takes half a "
+"minute or more."
+
+msgid "Ver vista previa"
+msgstr "See preview"
+
+#, python-format
+msgid "Restaurar ahora (%(estimate)s)"
+msgstr "Restore now (%(estimate)s)"
+
+msgid "Restaurar esta noche"
+msgstr "Restore tonight"
+
+msgid ""
+"Restaurada con IA: algunos detalles son reconstruidos. La original no cambia."
+msgstr ""
+"Restored with AI: some details are rebuilt. The original does not change."
+
+msgid ""
 "Versión restaurada: limpia de polvo y con los colores corregidos. La "
 "original no cambia."
 msgstr ""
 "Restored version: dust removed and colours corrected. The original does not "
 "change."
 
+msgid "Con IA"
+msgstr "With AI"
+
+msgid "Clásica"
+msgstr "Classic"
+
 msgid "Pasos aplicados"
 msgstr "Steps applied"
+
+msgid "Fidelidad de las caras"
+msgstr "Face fidelity"
 
 msgid ""
 "¿Borrar la versión restaurada? La foto original no cambia y se puede volver "
@@ -4884,6 +5083,63 @@ msgstr[0] ""
 msgstr[1] ""
 "Restore %(counter)s photos with the automatic setting? The originals do not "
 "change."
+
+msgid "Restaurar con IA"
+msgstr "Restore with AI"
+
+msgid ""
+"El <code>worker</code> mide cada paso la primera noche con un modelo nuevo; "
+"también con <code>manage.py restore_benchmark</code>. La cara se mide para "
+"una cara y el relleno para una zona dañada."
+msgstr ""
+"The <code>worker</code> measures each step the first night with a new model; "
+"also with <code>manage.py restore_benchmark</code>. Faces are measured for "
+"one face and filling for one damaged area."
+
+msgid "Restauradas con IA"
+msgstr "Restored with AI"
+
+msgid "La última noche"
+msgstr "Last night"
+
+#, python-format
+msgid "%(counter)s restaurada"
+msgid_plural "%(counter)s restauradas"
+msgstr[0] "%(counter)s restored"
+msgstr[1] "%(counter)s restored"
+
+#, python-format
+msgid "%(counter)s fallo"
+msgid_plural "%(counter)s fallos"
+msgstr[0] "%(counter)s failure"
+msgstr[1] "%(counter)s failures"
+
+#, python-format
+msgid ""
+"¿Marcar %(counter)s foto para restaurarla con IA de noche? La original no "
+"cambia."
+msgid_plural ""
+"¿Marcar %(counter)s fotos para restaurarlas con IA de noche? Las originales "
+"no cambian."
+msgstr[0] ""
+"Mark %(counter)s photo to restore it with AI at night? The original does not "
+"change."
+msgstr[1] ""
+"Mark %(counter)s photos to restore them with AI at night? The originals do "
+"not change."
+
+msgid "Marcar"
+msgstr "Mark"
+
+msgid "Marcar todas las Para restaurar"
+msgstr "Mark every «To restore»"
+
+msgid ""
+"El modo «Con IA» no se ofrece: falta algún modelo o ningún paso ha pasado la "
+"medición."
+msgstr ""
+"The «With AI» mode is not offered: a model is missing or no step has passed "
+"the measurement."
 
 msgid "Lotes"
 msgstr "Batches"
@@ -5798,7 +6054,9 @@ msgstr "Welcome to PhotoTag"
 msgid ""
 "Todavía no hay fotos catalogadas. Empieza por una: quién sale, de qué evento "
 "es y cuándo fue."
-msgstr "No photos are catalogued yet. Start with one: who is in it, what event it is and when it was."
+msgstr ""
+"No photos are catalogued yet. Start with one: who is in it, what event it is "
+"and when it was."
 
 msgid "Empezar a catalogar"
 msgstr "Start cataloguing"
@@ -5906,9 +6164,6 @@ msgstr ""
 
 msgid "La foto antigua"
 msgstr "The old photo"
-
-msgid "Ahora"
-msgstr "Now"
 
 msgid "La foto de hoy"
 msgstr "Today's photo"

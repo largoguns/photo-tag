@@ -31,6 +31,25 @@ def options_from_post(post):
     return options
 
 
+AI_FLAGS = ("damage", "faces")
+
+
+def ai_options_from_post(post):
+    """The options of the AI mode (docs/spec/restore-ai.md); «Automático» sends none (every
+    step offered, with the defaults)."""
+    if post.get("ai_preset", "auto") == "auto":
+        return {}
+    options = {key: f"ai_{key}" in post for key in AI_FLAGS}
+    options["color"] = options["contrast"] = "ai_color" in post
+    options["detail"] = post.get("ai_detail", "medium")
+    options["fidelity"] = post.get("ai_fidelity", "0.7")
+    return options
+
+
+def is_ai(post):
+    return post.get("mode") == colorize_jobs.AI_ENGINE
+
+
 def _box(request, photo, error=""):
     context = presenters.restore_context(
         photo,
@@ -62,6 +81,8 @@ def restore_box(request, pk):
 
 
 def _request(request, photo):
+    if is_ai(request.POST):
+        return _request_ai(request, photo)
     try:
         colorize_jobs.enqueue_restore(request.user, photo, options_from_post(request.POST))
     except colorize_jobs.ColorizeError as exc:
@@ -75,11 +96,52 @@ def _request(request, photo):
     return _box(request, photo)
 
 
+def _request_ai(request, photo):
+    """«Restaurar esta noche» or «Restaurar ahora» (administrators; 403 otherwise)."""
+    from catalog.services import restore_ai_jobs
+
+    now = request.POST.get("schedule") == ColorizeJob.Schedule.NOW
+    restore_ai_jobs.mark(
+        request.user,
+        photo,
+        ai_options_from_post(request.POST),
+        schedule=ColorizeJob.Schedule.NOW if now else ColorizeJob.Schedule.NIGHT,
+    )
+    if not request.htmx_partial:
+        if now:
+            messages.success(request, _("Restauración con IA pedida: empieza en cuanto se pueda."))
+        else:
+            messages.success(request, _("Marcada para restaurar con IA esta noche."))
+        return redirect("photo_detail", pk=photo.pk)
+    return _box(request, photo)
+
+
+@require_POST
+def restore_now(request, pk):
+    """«Restaurar ahora» on a photo of the night queue."""
+    from catalog.services import restore_ai_jobs
+
+    job = get_object_or_404(
+        ColorizeJob.objects.select_related("photo"),
+        pk=pk,
+        operation=ColorizeJob.Operation.RESTORE,
+        engine=colorize_jobs.AI_ENGINE,
+    )
+    restore_ai_jobs.restore_now(request.user, job)  # PermissionDenied → 403
+    if not request.htmx_partial:
+        return redirect("photo_detail", pk=job.photo_id)
+    return _box(request, job.photo)
+
+
 def restore_preview(request, pk):
     """The preview of the sheet: POST asks for one with the options of the form; GET (with
     ?job=) polls it until the worker has made it, then shows the comparator."""
     photo = get_object_or_404(Photo, pk=pk)
-    if request.method == "POST":
+    if request.method == "POST" and is_ai(request.POST):
+        job = colorize_jobs.enqueue_preview(
+            request.user, photo, ai_options_from_post(request.POST), colorize_jobs.AI_ENGINE
+        )
+    elif request.method == "POST":
         job = colorize_jobs.enqueue_preview(request.user, photo, options_from_post(request.POST))
     else:
         job = get_object_or_404(
@@ -92,7 +154,9 @@ def restore_preview(request, pk):
     ready = job.status == ColorizeJob.Status.DONE and job.options.get("after")
     context = {"photo": photo, "job": job, "ready": ready}
     if ready:
-        width, height = photo.width, photo.height
+        # The AI preview is a crop of the photo (docs/spec/restore-ai.md).
+        width = job.options.get("width", photo.width)
+        height = job.options.get("height", photo.height)
         context.update(
             {
                 "width": width,
@@ -121,10 +185,13 @@ def restore_preview_image(request, pk, side):
     if not path.exists():
         raise Http404
     boxes = vetoes.faces_to_blur(request.user, job.photo)
+    width = job.photo.width
+    if "left" in job.options:  # the AI preview is a crop: its own coordinates
+        left, top = job.options["left"], job.options["top"]
+        boxes = [(x - left, y - top, w, h) for x, y, w, h in boxes]
+        width = job.options["width"]
     if boxes:
-        response = HttpResponse(
-            vetoes.blurred_jpeg(path, boxes, job.photo.width), content_type="image/jpeg"
-        )
+        response = HttpResponse(vetoes.blurred_jpeg(path, boxes, width), content_type="image/jpeg")
     else:
         response = FileResponse(path.open("rb"), content_type="image/jpeg")
     response["Cache-Control"] = "private, no-store"

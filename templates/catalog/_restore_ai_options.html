@@ -1,0 +1,29 @@
+{% load catalog_tags i18n %}
+{# The options of restoring with AI (docs/spec/restore-ai.md): «Automático» uses every step offered. #}
+<div class="stack" data-preset-scope>
+  <div class="segmented restore-presets" role="radiogroup" aria-label="{% translate 'Ajustes' %}">
+    <label><input type="radio" name="ai_preset" value="auto" checked data-restore-preset><span><span>{% icon "wand_stars" %}{% translate "Automático" %}</span></span></label>
+    <label><input type="radio" name="ai_preset" value="custom" data-restore-preset><span><span>{% icon "tune" %}{% translate "Ajustar" %}</span></span></label>
+  </div>
+  <fieldset class="restore-options stack" data-restore-options disabled>
+    <legend class="visually-hidden">{% translate "Ajustar" %}</legend>
+    {% if "damage" in ai.offered %}<label class="checkbox"><input type="checkbox" name="ai_damage" {% if ai.options.damage %}checked{% endif %}><span>{% translate "Reparar arañazos y roturas" %}</span></label>{% endif %}
+    <label class="checkbox"><input type="checkbox" name="ai_color" {% if ai.options.color %}checked{% endif %}><span>{% translate "Color y contraste" %}</span></label>
+    {% if "detail" in ai.offered %}
+    <p class="restore-option-label">{% translate "Detalle y grano" %}</p>
+    <div class="segmented restore-strength" role="radiogroup" aria-label="{% translate 'Detalle y grano' %}">
+      {% for value, label in ai.details %}
+      <label><input type="radio" name="ai_detail" value="{{ value }}"{% if value == ai.options.detail %} checked{% endif %}><span><span>{{ label }}</span></span></label>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if "faces" in ai.offered %}
+    <label class="checkbox"><input type="checkbox" name="ai_faces" {% if ai.options.faces %}checked{% endif %}><span>{% translate "Mejorar caras" %}</span></label>
+    <label class="restore-fidelity">
+      <span>{% translate "Fidelidad" %}</span>
+      <input type="range" name="ai_fidelity" min="0" max="1" step="0.05" value="{{ ai.options.fidelity|stringformat:'.2f' }}" aria-describedby="restore-fidelity-ends">
+      <span class="restore-fidelity-ends muted" id="restore-fidelity-ends"><span>{% translate "Más nítida" %}</span><span>{% translate "Más fiel" %}</span></span>
+    </label>
+    {% endif %}
+  </fieldset>
+</div>

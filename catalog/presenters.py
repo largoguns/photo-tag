@@ -1,7 +1,9 @@
 """Query helpers that shape catalog data for templates."""
 
+from django.conf import settings
 from django.db.models import Count, OuterRef, Q, Subquery
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from catalog.models import Face, Photo, Proposal, Vote
 from catalog.services import photo_events, photo_suggestions, vetoes
@@ -438,17 +440,21 @@ def colorize_context(photo, user, color_view=False, in_view=False, engine=None):
     }
 
 
-def _job_state(photo, operations):
+def _job_state(photo, operations, exclude_engine=None):
     """(active job, its place in the queue, error of the latest one if it failed)."""
     from catalog.models import ColorizeJob
 
     jobs = ColorizeJob.objects.filter(photo=photo, operation__in=operations)
+    queue = ColorizeJob.objects.filter(status=ColorizeJob.Status.QUEUED, operation__in=operations)
+    if exclude_engine:
+        jobs = jobs.exclude(engine=exclude_engine)
+        queue = queue.exclude(engine=exclude_engine)
     job = jobs.filter(status__in=ColorizeJob.ACTIVE_STATUSES).order_by("-created_at").first()
     position = None
     if job is not None and job.status == ColorizeJob.Status.QUEUED:
-        ahead = ColorizeJob.objects.filter(
-            status=ColorizeJob.Status.QUEUED, operation__in=operations
-        ).filter(Q(created_at__lt=job.created_at) | Q(created_at=job.created_at, pk__lt=job.pk))
+        ahead = queue.filter(
+            Q(created_at__lt=job.created_at) | Q(created_at=job.created_at, pk__lt=job.pk)
+        )
         position = ahead.count() + 1
     latest = jobs.order_by("-created_at", "-pk").first()
     failed = (
@@ -483,10 +489,43 @@ def DUST_STRENGTHS():  # noqa: N802 - a constant, translated when asked for
     return [("low", _("Baja")), ("medium", _("Media")), ("high", _("Alta"))]
 
 
+def DETAIL_STRENGTHS():  # noqa: N802 - a constant, translated when asked for
+    """«Detalle y grano» of the AI mode (docs/spec/restore-ai.md)."""
+    return [("no", _("No")), ("low", _("Baja")), ("medium", _("Media")), ("high", _("Alta"))]
+
+
+def restore_ai_steps(options):
+    """The steps an AI restoration applied, in one line, for the panel."""
+    from catalog.services.restore_ai_steps import LABELS
+
+    options = options or {}
+    done = options.get("steps") or []
+    strengths = dict(DETAIL_STRENGTHS())
+    steps = []
+    if "damage" in done:
+        steps.append(str(LABELS["damage"]).lower())
+    if "color" in done or "contrast" in done:
+        steps.append(_("color y contraste"))
+    if "detail" in done:
+        steps.append(
+            _("detalle y grano (intensidad %(strength)s)")
+            % {"strength": str(strengths.get(options.get("detail"), "")).lower()}
+        )
+    if "faces" in done:
+        count = options.get("faces_restored", 0)
+        steps.append(
+            ngettext("%(count)s cara reconstruida", "%(count)s caras reconstruidas", count)
+            % {"count": count}
+        )
+    return (" · ".join(steps) or _("ninguno")).capitalize()
+
+
 def restore_options(options):
     """The steps a restoration applied, in one line, for the panel (docs/spec/restore.md)."""
     from scanner.services import restore
 
+    if (options or {}).get("mode") == "ai":
+        return restore_ai_steps(options)
     options = restore.options_from(options or {})
     strengths = {"low": _("baja"), "medium": _("media"), "high": _("alta")}
     steps = []
@@ -512,15 +551,21 @@ def restore_context(photo, user, restored_view=False, in_view=False):
     from urllib.parse import urlencode
 
     from catalog.models import ColorizeJob
-    from catalog.services import colorize_jobs
+    from catalog.services import colorize_jobs, restore_ai_jobs, restore_ai_steps
     from scanner.services import restore
 
     variant = colorize_jobs.restored_variant(photo)
-    job, position, failed = _job_state(photo, (ColorizeJob.Operation.RESTORE,))
+    job, position, failed = _job_state(
+        photo, (ColorizeJob.Operation.RESTORE,), exclude_engine=colorize_jobs.AI_ENGINE
+    )
+    ai_job = restore_ai_jobs.active(photo)
+    is_admin = bool(user and user.is_authenticated and user.is_catalog_admin)
+    ai_offered = restore_ai_steps.offered() if is_admin else []
+    ai_options = (variant.options or {}) if variant is not None and variant.engine == "ai" else {}
     metrics = (photo.color_metrics or {}).get("restore") or {}
     color_photo = not colorize_jobs.is_monochrome(photo)
     suggestion = ""
-    if photo.needs_restore and variant is None and job is None:
+    if photo.needs_restore and variant is None and job is None and ai_job is None:
         many_specks = metrics.get("dust_per_mp", 0) > restore.DUST_MANY
         faded = color_photo and (
             metrics.get("cast", 0) > restore.CAST_MAX
@@ -541,14 +586,38 @@ def restore_context(photo, user, restored_view=False, in_view=False):
         "options": restore.options_from((variant.options if variant else None) or {}),
         "steps": restore_options(variant.options) if variant else "",
         "strengths": DUST_STRENGTHS(),
-        "can_generate": job is None,
+        "can_generate": job is None and ai_job is None,
         "can_cancel": job is not None and colorize_jobs.can_cancel(user, job),
+        # Restoring with AI (docs/spec/restore-ai.md): administrators, if a step is offered.
+        "ai_job": ai_job,
+        "ai_admin": is_admin,
+        "is_ai": variant is not None and variant.engine == "ai",
+        "faces_rebuilt": bool(variant is not None and ai_options.get("faces_restored")),
+        "fidelity": ai_options.get("fidelity") if "faces" in ai_options.get("steps", []) else None,
+        "ai": _restore_ai_sheet(photo, ai_offered) if ai_offered else None,
         "can_delete": variant is not None and colorize_jobs.can_delete_variant(user, variant),
         "restored_view": restored_view and variant is not None,
         "in_view": in_view,
         "params": urlencode(
             [("v", "restored")] * bool(restored_view and variant) + [("in", "view")] * bool(in_view)
         ),
+    }
+
+
+def _restore_ai_sheet(photo, offered):
+    """The AI part of the restore sheet: the steps offered and the estimate of «ahora»."""
+    from catalog.models import Face
+    from catalog.services import restore_ai_steps
+    from scanner.services import restore_ai
+
+    faces = Face.objects.filter(
+        photo=photo, status=Face.Status.ACTIVE, h__gte=settings.RESTORE_AI_FACE_MIN_PX
+    ).count()
+    return {
+        "offered": offered,
+        "options": restore_ai.options_from({}, offered),
+        "details": DETAIL_STRENGTHS(),
+        "estimate": restore_ai_steps.estimate(offered, faces),
     }
 
 

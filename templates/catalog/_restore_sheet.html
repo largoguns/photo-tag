@@ -1,6 +1,7 @@
 {% load catalog_tags i18n %}
 {# «Automático» or «Ajustar», with a preview in the comparator (docs/spec/restore.md). #}
-{# app.js [data-restore-form]: opening the sheet or changing an option asks for a preview. #}
+{# With AI (docs/spec/restore-ai.md, administrators): a mode switch; the AI preview is asked with a button. #}
+{# app.js [data-restore-form]: opening the sheet or changing a classic option asks for a preview. #}
 <dialog class="sheet restore-sheet" id="restore-sheet" aria-labelledby="restore-sheet-title">
   <div class="sheet-handle" aria-hidden="true"></div>
   <div class="sheet-header">
@@ -12,13 +13,37 @@
         hx-post="{% url 'restore_box' photo.pk %}{% if r.params %}?{{ r.params }}{% endif %}"
         data-preview-url="{% url 'restore_preview' photo.pk %}">
     {% csrf_token %}
-    <p class="muted">{% translate "Limpia el polvo y los arañazos y corrige los colores desvaídos, sin inventar nada. La foto original no cambia." %}</p>
-    <div class="restore-preview" data-restore-preview aria-live="polite">
-      <p class="restore-preview-wait muted">{% translate "Preparando la vista previa…" %}</p>
+    {% if r.ai %}
+    <div class="segmented restore-modes" role="radiogroup" aria-label="{% translate 'Modo' %}">
+      <label><input type="radio" name="mode" value="classic" checked data-restore-mode><span><span>{% icon "healing" %}{% translate "Clásica · rápida" %}</span></span></label>
+      <label><input type="radio" name="mode" value="ai" data-restore-mode><span><span>{% icon "wand_stars" %}{% translate "Con IA · de noche" %}</span></span></label>
     </div>
-    {% include "catalog/_restore_options.html" %}
-    <div class="actions">
-      <button type="submit" class="button primary">{% icon "wand_stars" %}{% translate "Guardar versión restaurada" %}</button>
-    </div>
+    {% endif %}
+    <fieldset class="restore-mode stack" data-restore-panel="classic">
+      <legend class="visually-hidden">{% translate "Clásica · rápida" %}</legend>
+      <p class="muted">{% translate "Limpia el polvo y los arañazos y corrige los colores desvaídos, sin inventar nada. La foto original no cambia." %}</p>
+      <div class="restore-preview" data-restore-preview aria-live="polite">
+        <p class="restore-preview-wait muted">{% translate "Preparando la vista previa…" %}</p>
+      </div>
+      {% include "catalog/_restore_options.html" %}
+      <div class="actions">
+        <button type="submit" class="button primary">{% icon "wand_stars" %}{% translate "Guardar versión restaurada" %}</button>
+      </div>
+    </fieldset>
+    {% if r.ai %}
+    <fieldset class="restore-mode stack" data-restore-panel="ai" hidden disabled>
+      <legend class="visually-hidden">{% translate "Con IA · de noche" %}</legend>
+      <p class="restore-ai-honesty" role="note">{% icon "info" %}<span>{% translate "La IA reconstruye detalles que no se ven en la foto. Puede no ser exacto, sobre todo en las caras." %}</span></p>
+      <div class="restore-preview restore-ai-preview" data-restore-ai-preview aria-live="polite">
+        <p class="muted">{% translate "La vista previa muestra un trozo de la foto con todos los pasos. Tarda medio minuto o más." %}</p>
+      </div>
+      <button type="button" class="button tonal restore-ai-preview-button" hx-post="{% url 'restore_preview' photo.pk %}" hx-target="previous [data-restore-ai-preview]" hx-swap="innerHTML">{% icon "visibility" %}{% translate "Ver vista previa" %}</button>
+      {% include "catalog/_restore_ai_options.html" with ai=r.ai %}
+      <div class="actions restore-ai-actions">
+        <button type="submit" name="schedule" value="now" class="button">{% icon "speed" %}{% if r.ai.estimate %}{% blocktranslate with estimate=r.ai.estimate %}Restaurar ahora ({{ estimate }}){% endblocktranslate %}{% else %}{% translate "Restaurar ahora" %}{% endif %}</button>
+        <button type="submit" name="schedule" value="night" class="button primary">{% icon "history_toggle_off" %}{% translate "Restaurar esta noche" %}</button>
+      </div>
+    </fieldset>
+    {% endif %}
   </form>
 </dialog>

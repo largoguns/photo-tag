@@ -69,6 +69,7 @@ urlpatterns = [
         name="restore_preview_image",
     ),
     path("restore-jobs/<int:pk>/cancel/", restore_views.restore_cancel, name="restore_cancel"),
+    path("restore-jobs/<int:pk>/now/", restore_views.restore_now, name="restore_now"),
     path(
         "photos/<int:pk>/restored/download/",
         restore_views.restored_download,

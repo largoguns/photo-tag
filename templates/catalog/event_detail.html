@@ -22,8 +22,8 @@
   {% if colorize_batch.batch_count %}
   <button type="button" class="button tonal small" data-open-sheet="sheet-colorize-batch" aria-haspopup="dialog">{% icon "palette" %}<span>{% blocktranslate count counter=colorize_batch.batch_count %}Colorear {{ counter }} monocroma{% plural %}Colorear {{ counter }} monocromas{% endblocktranslate %}</span></button>
   {% endif %}
-  {% if restore_batch.batch_count %}
-  <button type="button" class="button tonal small" data-open-sheet="sheet-restore-batch" aria-haspopup="dialog">{% icon "wand_stars" %}<span>{% blocktranslate count counter=restore_batch.batch_count %}Restaurar {{ counter }} foto{% plural %}Restaurar {{ counter }} fotos{% endblocktranslate %}</span></button>
+  {% if restore_batch.batch_count or restore_batch.ai_count %}
+  <button type="button" class="button tonal small" data-open-sheet="sheet-restore-batch" aria-haspopup="dialog">{% icon "wand_stars" %}<span>{% with n=restore_batch.batch_count|default:restore_batch.ai_count %}{% blocktranslate count counter=n %}Restaurar {{ counter }} foto{% plural %}Restaurar {{ counter }} fotos{% endblocktranslate %}{% endwith %}</span></button>
   {% endif %}
 </div>
 <ul class="photo-grid">
@@ -70,14 +70,14 @@
   {% endwith %}
 </dialog>
 {% endif %}
-{% if restore_batch.batch_count %}
+{% if restore_batch.batch_count or restore_batch.ai_count %}
 <dialog class="sheet" id="sheet-restore-batch" aria-labelledby="sheet-restore-batch-title">
   <div class="sheet-handle" aria-hidden="true"></div>
   <div class="sheet-header">
     <h2 id="sheet-restore-batch-title">{% translate "Restaurar en lote" %}</h2>
     <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
   </div>
-  {% with batch_count=restore_batch.batch_count batch_total=restore_batch.batch_total batch_hidden=restore_batch.batch_hidden restore=restore_batch.restore %}
+  {% with batch_count=restore_batch.batch_count batch_total=restore_batch.batch_total batch_hidden=restore_batch.batch_hidden restore=restore_batch.restore ai=restore_batch.ai ai_count=restore_batch.ai_count %}
   {% include "catalog/_restore_batch_form.html" %}
   {% endwith %}
 </dialog>

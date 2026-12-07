@@ -64,6 +64,42 @@
     </form>
     {% endif %}
   </section>
+  {# Restoring with AI (docs/spec/restore-ai.md): each step measured here, the night queue. #}
+  {% with ai=restore_ai %}
+  <section class="card stack" aria-labelledby="restore-ai-admin-title">
+    <h2 id="restore-ai-admin-title">{% translate "Restaurar con IA" %}</h2>
+    <ul class="list compact colorize-engines restore-ai-steps">
+      {% for step in ai.steps %}
+      <li class="list-item colorize-engine{% if not step.available %} off{% endif %}">
+        <div class="colorize-engine-head">
+          <strong>{{ step.label }}</strong>
+          <span class="badge">{% translate "Pesado" %}</span>
+          {% if step.ok %}<span class="badge ok">{% translate "Se ofrece" %}</span>{% endif %}
+        </div>
+        <span class="muted">{% if step.benchmark and step.benchmark.seconds %}{% blocktranslate with seconds=step.benchmark.seconds|floatformat:1 memory=step.benchmark.memory_mb|floatformat:0 when=step.benchmark.measured_at|date:"SHORT_DATE_FORMAT" %}{{ seconds }} s · {{ memory }} MB · medido el {{ when }}{% endblocktranslate %}{% elif step.available %}{% translate "Sin medir" %}{% endif %} · <code>{{ step.model }}</code></span>
+        {% if step.warning %}<span class="colorize-style-warning">{% icon "warning" %}{{ step.warning }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="muted">{% blocktranslate %}El <code>worker</code> mide cada paso la primera noche con un modelo nuevo; también con <code>manage.py restore_benchmark</code>. La cara se mide para una cara y el relleno para una zona dañada.{% endblocktranslate %}</p>
+    <dl class="video-facts">
+      <div><dt>{% translate "Restauradas con IA" %}</dt><dd><a href="{% url 'gallery' %}?color=restored_ai">{{ ai.restored }}</a></dd></div>
+      <div><dt>{% translate "En cola para esta noche" %}</dt><dd><a href="{% url 'gallery' %}?color=restore_queue">{{ ai.queued }}</a>{% if ai.nights %} <span class="muted">({{ ai.nights }})</span>{% endif %}</dd></div>
+      <div><dt>{% translate "La última noche" %}</dt><dd><a href="{% url 'gallery' %}?color=restored_tonight">{% blocktranslate count counter=ai.last_night.done %}{{ counter }} restaurada{% plural %}{{ counter }} restauradas{% endblocktranslate %}</a>{% if ai.last_night.failed %} · {% blocktranslate count counter=ai.last_night.failed %}{{ counter }} fallo{% plural %}{{ counter }} fallos{% endblocktranslate %}{% endif %}</dd></div>
+    </dl>
+    {% if ai.enabled and ai_to_restore %}
+    <form method="post" action="{% url 'admin_restore_batch' %}"
+          data-confirm="{% blocktranslate count counter=ai_to_restore %}¿Marcar {{ counter }} foto para restaurarla con IA de noche? La original no cambia.{% plural %}¿Marcar {{ counter }} fotos para restaurarlas con IA de noche? Las originales no cambian.{% endblocktranslate %}"
+          data-confirm-ok="{% translate 'Marcar' %}">
+      {% csrf_token %}
+      <input type="hidden" name="all" value="1"><input type="hidden" name="mode" value="ai"><input type="hidden" name="ai_preset" value="auto">
+      <button type="submit" class="button tonal">{% icon "history_toggle_off" %}{% translate "Marcar todas las Para restaurar" %} ({{ ai_to_restore }})</button>
+    </form>
+    {% elif not ai.enabled %}
+    <p class="muted">{% translate "El modo «Con IA» no se ofrece: falta algún modelo o ningún paso ha pasado la medición." %}</p>
+    {% endif %}
+  </section>
+  {% endwith %}
   <section class="card stack video-admin-history" aria-labelledby="colorize-batches-title">
     <h2 id="colorize-batches-title">{% translate "Lotes" %}</h2>
     <p class="muted">{% translate "Se lanzan desde la página de un evento o seleccionando fotos en la Galería. Se procesan unas pocas cada vez para no acaparar la cola." %}</p>

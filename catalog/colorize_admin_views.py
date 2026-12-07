@@ -18,7 +18,13 @@ from django.views.decorators.http import require_POST
 from accounts.permissions import admin_required
 from catalog.colorize_views import retouch_from_post
 from catalog.models import ColorizeBatch, ColorizeJob, EventType, Photo, PhotoVariant
-from catalog.services import batch_tagging, colorize_batches, colorize_engines, variant_storage
+from catalog.services import (
+    batch_tagging,
+    colorize_batches,
+    colorize_engines,
+    restore_ai_jobs,
+    variant_storage,
+)
 from catalog.services.colorize_jobs import ColorizeError
 from scanner.services import colorize
 
@@ -71,6 +77,14 @@ def colorize_admin(request):
             "variants": PhotoVariant.objects.filter(kind=PhotoVariant.Kind.COLORIZED).count(),
             "used_bytes": variant_storage.used_bytes(),
             "restore": restore_summary(),
+            "restore_ai": restore_ai_jobs.summary(),
+            "ai_to_restore": ai_to_restore()
+            .exclude(
+                pk__in=ColorizeJob.objects.filter(
+                    engine="ai", status__in=ColorizeJob.ACTIVE_STATUSES
+                ).values("photo_id")
+            )
+            .count(),
             # Every engine, measured on this machine (docs/spec/colorize-engines.md).
             "engine_rows": [colorize_engines.status(name) for name in colorize.ENGINES],
             "limits": {
@@ -195,9 +209,40 @@ def to_restore():
     )
 
 
+def ai_to_restore():
+    """«Marcar todas las Para restaurar» with AI: those without an AI version, any mode."""
+    return (
+        Photo.objects.visible()
+        .filter(needs_restore=True)
+        .exclude(
+            pk__in=PhotoVariant.objects.filter(kind=PhotoVariant.Kind.RESTORED, engine="ai").values(
+                "photo_id"
+            )
+        )
+    )
+
+
+def _mark_for_tonight(request, photos, label, options):
+    try:
+        count = restore_ai_jobs.mark_many(request.user, photos, options, label)  # 403 if not
+    except ColorizeError as exc:
+        messages.error(request, str(exc))
+        return _back(request)
+    messages.success(
+        request,
+        ngettext(
+            "%(count)s foto marcada para restaurar con IA de noche.",
+            "%(count)s fotos marcadas para restaurar con IA de noche.",
+            count,
+        )
+        % {"count": count},
+    )
+    return redirect("admin_colorize")
+
+
 def restore_summary():
     restored = PhotoVariant.objects.filter(kind=PhotoVariant.Kind.RESTORED)
-    jobs = ColorizeJob.objects.filter(operation=ColorizeJob.Operation.RESTORE)
+    jobs = ColorizeJob.objects.filter(operation=ColorizeJob.Operation.RESTORE).exclude(engine="ai")
     return {
         "restored": restored.count(),
         "to_restore": to_restore().count(),
@@ -209,10 +254,11 @@ def restore_summary():
 def restore_form_context(photos, label, hidden):
     """What the restore batch sheet needs: how many of `photos` have no restored version."""
     from catalog import presenters
-    from scanner.services import restore
+    from catalog.services import restore_ai_jobs, restore_ai_steps
+    from scanner.services import restore, restore_ai
 
     chosen = colorize_batches.restore_candidates(photos)
-    return {
+    context = {
         "batch_count": len(chosen),
         "batch_total": len(photos),
         "batch_label": label,
@@ -222,7 +268,23 @@ def restore_form_context(photos, label, hidden):
             "strengths": presenters.DUST_STRENGTHS(),
             "color_photo": True,
         },
+        "ai": None,
+        "ai_count": 0,
     }
+    # Restoring with AI (docs/spec/restore-ai.md): marked for the night queue, no «now».
+    offered = restore_ai_steps.offered()
+    if offered:
+        ai_count = len(restore_ai_jobs.candidates(photos))
+        context["ai_count"] = ai_count
+        queued = restore_ai_jobs.queued_night().count()
+        context["ai"] = {
+            "count": ai_count,
+            "offered": offered,
+            "options": restore_ai.options_from({}, offered),
+            "details": presenters.DETAIL_STRENGTHS(),
+            "nights": restore_ai_steps.nights_text(queued + ai_count) if ai_count else "",
+        }
+    return context
 
 
 @admin_required
@@ -247,10 +309,13 @@ def restore_batch_sheet(request):
 def restore_batch_create(request):
     """A batch from a gallery selection (`ids`), an event (`event_type` + `d`) or every
     photo «Para restaurar» (`all`)."""
-    from catalog.restore_views import options_from_post
+    from catalog.restore_views import ai_options_from_post, is_ai, options_from_post
 
+    ai = is_ai(request.POST)
     if request.POST.get("all"):
-        photos = list(to_restore().order_by("pk"))  # all of them: the batch feeds a few at a time
+        photos = list(
+            (ai_to_restore() if ai else to_restore()).order_by("pk")
+        )  # all of them: the batch feeds a few at a time
         label = _("Para restaurar")
     elif request.POST.get("event_type", "").isdigit():
         event_type = get_object_or_404(EventType, pk=request.POST["event_type"])
@@ -267,6 +332,8 @@ def restore_batch_create(request):
         label = ngettext(
             "Selección de %(count)s foto", "Selección de %(count)s fotos", len(photos)
         ) % {"count": len(photos)}
+    if ai:
+        return _mark_for_tonight(request, photos, label, ai_options_from_post(request.POST))
     try:
         batch = colorize_batches.create_restore(
             request.user, photos, label, options_from_post(request.POST)

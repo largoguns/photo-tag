@@ -5,7 +5,7 @@
 {% elif job.status == "failed" %}
 <p class="message message-error">{% translate "No se pudo preparar la vista previa." %}</p>
 {% else %}
-<p class="restore-preview-wait muted" hx-get="{% url 'restore_preview' photo.pk %}?job={{ job.pk }}" hx-trigger="load delay:1s" hx-target="closest [data-restore-preview]" hx-swap="innerHTML">
-  <span class="color-switch-spinner" aria-hidden="true"></span>{% translate "Preparando la vista previa…" %}
+<p class="restore-preview-wait muted" hx-get="{% url 'restore_preview' photo.pk %}?job={{ job.pk }}" hx-trigger="load delay:{% if job.engine == 'ai' %}3s{% else %}1s{% endif %}" hx-target="closest .restore-preview" hx-swap="innerHTML">
+  <span class="color-switch-spinner" aria-hidden="true"></span>{% if job.engine == "ai" %}{% translate "Preparando la vista previa con IA… Puede tardar un minuto." %}{% else %}{% translate "Preparando la vista previa…" %}{% endif %}
 </p>
 {% endif %}

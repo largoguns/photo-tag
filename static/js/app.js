@@ -3802,9 +3802,13 @@
   // --- Restore sheet (docs/spec/restore.md): opening it or changing an option asks the
   // worker for a preview (a few seconds), shown in the before/after comparator. «Automático»
   // keeps the options folded; «Ajustar» opens them.
+  function restoreMode(form) {
+    const mode = form.querySelector("[data-restore-mode]:checked");
+    return mode ? mode.value : "classic";
+  }
   function requestRestorePreview(form) {
     const box = form.querySelector("[data-restore-preview]");
-    if (!box || !window.htmx) return;
+    if (!box || !window.htmx || restoreMode(form) !== "classic") return;
     clearTimeout(form.previewTimer);
     form.previewTimer = setTimeout(() => {
       box.querySelectorAll("[data-comparator]").forEach((c) => c.classList.add("stale"));
@@ -3819,12 +3823,24 @@
   });
   document.addEventListener("change", (event) => {
     if (event.target.matches && event.target.matches("[data-restore-preset]")) {
-      const scope = event.target.closest("form");
+      const scope = event.target.closest("[data-preset-scope]") || event.target.closest("form");
       const custom = scope.querySelector('[data-restore-preset][value="custom"]').checked;
       scope.querySelector("[data-restore-options]").disabled = !custom;
     }
+    // «Clásica · rápida» / «Con IA · de noche» (docs/spec/restore-ai.md): one panel at a time,
+    // the other one disabled so its fields are not sent.
+    if (event.target.matches && event.target.matches("[data-restore-mode]")) {
+      const scope = event.target.closest("form");
+      scope.querySelectorAll("[data-restore-panel]").forEach((panel) => {
+        const shown = panel.dataset.restorePanel === event.target.value;
+        panel.hidden = !shown;
+        panel.disabled = !shown;
+      });
+    }
     const form = event.target.closest && event.target.closest("[data-restore-form]");
     if (!form || event.target.matches("[data-comparator-mode], [data-comparator-range]")) return;
+    if (event.target.closest("[data-restore-panel='ai']")) return; // asked with its button
+    if (form.querySelector("[data-restore-preview] [data-comparator]") && event.target.matches("[data-restore-mode]")) return;
     requestRestorePreview(form);
   });
 
