@@ -920,6 +920,8 @@ input[type="text"].emoji-input { flex: none; width: 5.5rem; min-height: 44px; te
 .relation-person img, .relation-person .avatar-mini { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none; }
 .relation-text { display: flex; flex-direction: column; min-width: 0; }
 .relation-name, .relation-role { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The years of life on a line of their own (life-dates.md): never cut by a long name. */
+.relation-years { font-size: .8rem; white-space: nowrap; }
 .relation.deduced .relation-name { font-style: italic; }
 .crop-stage { position: relative; }
 .crop-zoom { position: absolute; right: .5rem; bottom: .5rem; display: flex; gap: .25rem; }
@@ -1824,6 +1826,9 @@ body.immersive-page .banner { display: none !important; }
 .story-who .muted { font-size: .85rem; }
 .story-text { margin: 0; overflow-wrap: anywhere; }
 .story-mentions, .story-persons .chips { list-style: none; padding: 0; margin: 0; }
+/* A long name wraps inside its chip instead of pushing the page sideways. */
+.story-mentions li { min-width: 0; max-width: 100%; }
+.story-mentions .chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; padding-block: .25rem; }
 .story-persons .chips:empty { display: none; }
 .story-failed { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .story-failed p { margin: 0; flex: 1; }
