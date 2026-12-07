@@ -168,7 +168,9 @@ def _auto_jobs(source_type, person=None, event_type=None, description=None):
     jobs = (
         VideoJob.objects.filter(origin=VideoJob.Origin.AUTO, source_type=source_type)
         .exclude(status__in=[VideoJob.Status.CANCELLED, VideoJob.Status.FAILED])
-        .exclude(options__has_key="birthday")  # birthday videos go their own way
+        # Birthday videos go their own way. Every person video stores the key (null when
+        # it is not one), so look inside it.
+        .exclude(options__birthday__has_key="year")
     )
     if person is not None:
         jobs = jobs.filter(person=person)

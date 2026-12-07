@@ -122,6 +122,21 @@ def test_an_up_to_date_automatic_video_is_not_made_again(wedding):
     assert again.previous == job and again.new_photos == 1
 
 
+def test_an_up_to_date_person_video_is_not_made_again(grandma, settings):
+    """Person videos store every render option, «birthday» too (as null): they are
+    still not taken for birthday videos, so they are not made again every night."""
+    settings.VIDEO_AUTO_PERSON_MIN_YEARS = 5
+    (candidate,) = [c for c in auto.candidates() if c.source_type == "person"]
+    job = auto.enqueue(candidate)
+    assert job.options["birthday"] is None
+    VideoJob.objects.filter(pk=job.pk).update(status=Status.DONE)
+    assert [c for c in auto.candidates() if c.source_type == "person"] == []
+
+    make_face(grandma, 2000)  # the person changes: the new video replaces this one
+    (again,) = [c for c in auto.candidates() if c.source_type == "person"]
+    assert again.previous == job and auto.enqueue(again).replaces == job
+
+
 def test_automatic_options(wedding, grandma, christmases, settings):
     settings.VIDEO_AUTO_PERSON_MIN_YEARS = 5
     jobs = {c.source_type: auto.enqueue(c) for c in auto.candidates()}
@@ -145,10 +160,11 @@ def test_one_at_a_time_and_a_maximum_per_night(wedding, christmases, grandma, se
     first = auto.tick(at(2))
     assert first is not None
     assert auto.tick(at(2, 5)) is None  # the first one is still waiting
-    VideoJob.objects.filter(pk=first.pk).update(status=Status.DONE)
+    # Made at the simulated night, not at the real date the tests run.
+    VideoJob.objects.filter(pk=first.pk).update(status=Status.DONE, created_at=at(2))
     second = auto.tick(at(2, 10))
     assert second is not None and second.source_type != first.source_type
-    VideoJob.objects.filter(pk=second.pk).update(status=Status.DONE)
+    VideoJob.objects.filter(pk=second.pk).update(status=Status.DONE, created_at=at(2, 10))
     assert auto.tick(at(2, 15)) is None  # two tonight
     # The next night starts again.
     assert auto.tick(at(2, day=3)) is not None

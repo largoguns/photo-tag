@@ -35,7 +35,7 @@ def jobs_for(person, year=None):
         origin=VideoJob.Origin.AUTO,
         source_type=VideoJob.SourceType.PERSON,
         person=person,
-        options__has_key="birthday",
+        options__birthday__has_key="year",  # other person videos store it as null
     )
     if year is not None:
         jobs = jobs.filter(options__birthday__year=year)
