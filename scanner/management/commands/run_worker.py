@@ -13,6 +13,7 @@ from catalog.services import (
     apparent_age,
     colorize_engines,
     colorize_jobs,
+    home,
     image_cache,
     stories,
     then_now,
@@ -43,6 +44,13 @@ def job(func):
             close_old_connections()
 
     return wrapper
+
+
+def embeddings_and_groups():
+    """New face fingerprints (after a scan), then the faces without a name that repeat
+    («Tu siguiente paso» in Inicio, docs/spec/home.md)."""
+    if embeddings.compute_missing():
+        home.refresh_unnamed_groups()
 
 
 def build_scheduler():
@@ -130,6 +138,14 @@ def build_scheduler():
         **common,
     )
     scheduler.add_job(
+        job(home.refresh_unnamed_groups),
+        "cron",
+        hour=4,
+        minute=40,
+        id="unnamed_face_groups",
+        **common,
+    )
+    scheduler.add_job(
         job(image_cache.cleanup),
         "cron",
         hour=4,
@@ -152,7 +168,7 @@ def build_scheduler():
         **common,
     )
     scheduler.add_job(
-        job(embeddings.compute_missing),
+        job(embeddings_and_groups),
         "interval",
         seconds=settings.EMBEDDING_POLL_SECONDS,
         id="face_embeddings",

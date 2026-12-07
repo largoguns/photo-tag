@@ -1513,3 +1513,41 @@ class AnecdoteGuess(models.Model):
 
     def __str__(self):
         return f"{self.user_id} guessed {self.anecdote_id}"
+
+
+class HomeMemory(models.Model):
+    """The «Recuerdo del día» shown to a user (docs/spec/home.md): one a day, and never
+    the same photo again within 60 days."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="home_memories"
+    )
+    photo = models.ForeignKey(Photo, on_delete=models.CASCADE, related_name="+")
+    shown_on = models.DateField()
+    # A new «antes y ahora» took the place of the memory that day.
+    now_photo = models.ForeignKey(
+        NowPhoto, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "shown_on"], name="one_home_memory_a_day")
+        ]
+
+    def __str__(self):
+        return f"{self.user_id} {self.shown_on}: {self.photo_id}"
+
+
+class UnnamedFaceGroup(models.Model):
+    """A face without a name that looks like others without a name (docs/spec/home.md,
+    «Tu siguiente paso»): computed by the worker, read by Inicio."""
+
+    face = models.OneToOneField(Face, on_delete=models.CASCADE, related_name="+")
+    photo_count = models.PositiveIntegerField()  # other photos where it seems to be
+    computed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-photo_count", "face_id"]
+
+    def __str__(self):
+        return f"{self.face_id}: {self.photo_count}"
