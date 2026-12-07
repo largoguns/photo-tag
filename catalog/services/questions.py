@@ -179,6 +179,28 @@ def new_for(user, since):
     return _for_me(user).filter(created_at__gt=since).count()
 
 
+def new_photo_ids(user, since, limit=3):
+    """Photos of the newest questions for `user` since `since` (the notification's image)."""
+    ids = (
+        _for_me(user)
+        .filter(created_at__gt=since)
+        .order_by("-created_at", "-pk")
+        .values_list("photo_id", flat=True)
+    )
+    return list(dict.fromkeys(ids))[:limit]
+
+
+def answer_photo_ids(user, since, limit=1):
+    """Photo of the question that got the newest answer (the notification's image)."""
+    ids = (
+        Answer.objects.filter(question__author=user, created_at__gt=since)
+        .exclude(author=user)
+        .order_by("-created_at", "-pk")
+        .values_list("question__photo_id", flat=True)
+    )
+    return list(dict.fromkeys(ids))[:limit]
+
+
 def answers_for(user, since):
     """Answers by others to `user`'s questions since `since` (push digest)."""
     return (

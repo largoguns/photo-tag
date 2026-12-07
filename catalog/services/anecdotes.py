@@ -379,7 +379,7 @@ def _tell_author(anecdote):
     from django.utils import translation
 
     from notifications.models import NotificationSettings, PushSubscription
-    from notifications.services import push
+    from notifications.services import payloads, push
 
     author = anecdote.author
     if author is None or not push.is_enabled():
@@ -389,12 +389,12 @@ def _tell_author(anecdote):
     url = f"{reverse('anecdote_list')}#anecdote-{anecdote.pk}"
     for subscription in PushSubscription.objects.filter(user=author):
         with translation.override(subscription.language):
-            payload = {
-                "title": "PhotoTag",
-                "body": _("Alguien cree que los protagonistas de tu anécdota no son correctos."),
-                "url": url,
-                "tag": "phototag-anecdote-report",
-            }
+            payload = payloads.build(
+                "anecdotes",
+                _("Alguien cree que los protagonistas de tu anécdota no son correctos."),
+                url,
+                "phototag-anecdote-report",
+            )
         try:
             push.send(subscription, payload)
         except Exception:

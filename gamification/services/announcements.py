@@ -7,7 +7,7 @@ from django.utils import translation
 from django.utils.translation import gettext
 
 from notifications.models import NotificationSettings, PushSubscription
-from notifications.services import push
+from notifications.services import payloads, push
 
 logger = logging.getLogger("gamification")
 
@@ -21,12 +21,10 @@ def _send(user, make_body):
     for subscription in PushSubscription.objects.filter(user=user):
         try:
             with translation.override(subscription.language):
-                payload = {
-                    "title": "PhotoTag",
-                    "body": make_body(),
-                    "url": reverse("profile") + "#setting-progress",
-                    "tag": TAG,
-                }
+                # A new level or badge: «Retos» (docs/spec/rich-notifications.md).
+                payload = payloads.build(
+                    "challenge", make_body(), reverse("profile") + "#setting-progress", TAG
+                )
             sent += push.send(subscription, payload)
         except Exception:  # a notification never breaks scoring
             logger.exception("event=progress_notification_failed user=%s", user.pk)

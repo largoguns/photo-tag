@@ -344,7 +344,7 @@ def send_failure_alert(now=None):
 def _push_to_superadmins():
     from accounts.models import Role
     from notifications.models import PushSubscription
-    from notifications.services import push
+    from notifications.services import payloads, push
 
     if not push.is_enabled():
         return 0
@@ -355,12 +355,12 @@ def _push_to_superadmins():
     for subscription in subscriptions:
         try:
             with translation.override(subscription.language):
-                payload = {
-                    "title": "PhotoTag",
-                    "body": gettext("La copia de seguridad externa ha fallado"),
-                    "url": reverse("admin_home"),
-                    "tag": "backup",
-                }
+                payload = payloads.build(
+                    "backup",
+                    gettext("La copia de seguridad externa ha fallado"),
+                    reverse("admin_home"),
+                    "backup",
+                )
             sent += push.send(subscription, payload)
         except Exception:  # an alert must never break the worker
             logger.exception("event=backup_alert_failed subscription=%s", subscription.pk)

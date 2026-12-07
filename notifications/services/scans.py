@@ -19,8 +19,10 @@ logger = logging.getLogger("notifications")
 TAG = "phototag-scan"
 
 
-def _payload(job, outcome):
-    """Title/body/url in the active language. `outcome`: processed, duplicate or failed."""
+def _payload(job, outcome, image=None):
+    """Payload in the active language. `outcome`: processed, duplicate or failed."""
+    from notifications.services import payloads
+
     when = formats.time_format(timezone.localtime(job.created_at), "TIME_FORMAT")
     if outcome == "processed":
         photos = list(job.upload.scan.photos.filter(discarded=False).order_by("index"))
@@ -31,6 +33,8 @@ def _payload(job, outcome):
             count,
         ) % {"count": count, "time": when}
         url = reverse("photo_detail", args=[photos[0].pk]) if photos else reverse("scan")
+        actions = [payloads.action("photos", gettext("Ver fotos"), url)] if photos else []
+        return payloads.build("scan", body, url, TAG, actions=actions, image=image)
     elif outcome == "duplicate":
         body = gettext("El escaneo de las %(time)s ya estaba en PhotoTag.") % {"time": when}
         url = reverse("scan")
@@ -39,7 +43,19 @@ def _payload(job, outcome):
             "reason": job.error or gettext("error al procesar la imagen.")
         }
         url = reverse("scan")
-    return {"title": "PhotoTag", "body": body, "url": url, "tag": TAG}
+    return payloads.build("scan", body, url, TAG)
+
+
+def _first_photo_image(job, user):
+    """The first cropped photo of the scan, as the notification's image."""
+    from notifications.services import images
+
+    try:
+        first = job.upload.scan.photos.filter(discarded=False).order_by("index").first()
+        return images.url_for(images.PHOTOS, [first.pk], user) if first else None
+    except Exception:
+        logger.exception("event=notify_image_failed job=%s", job.pk)
+        return None
 
 
 def notify(job, outcome):
@@ -47,13 +63,15 @@ def notify(job, outcome):
     user = job.requested_by
     if user is None or not push.is_enabled():
         return 0
-    if not NotificationSettings.for_user(user).scans:
+    prefs = NotificationSettings.for_user(user)
+    if not prefs.scans:
         return 0
+    image = _first_photo_image(job, user) if outcome == "processed" and prefs.images else None
     sent = 0
     for subscription in PushSubscription.objects.filter(user=user):
         try:
             with translation.override(subscription.language):
-                payload = _payload(job, outcome)
+                payload = _payload(job, outcome, image)
             sent += push.send(subscription, payload)
         except Exception:  # a notification must never break scanning or processing
             logger.exception("event=scan_notification_failed job=%s", job.pk)
