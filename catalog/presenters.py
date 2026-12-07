@@ -5,6 +5,7 @@ from django.utils.translation import gettext as _
 
 from catalog.models import Face, Photo, Proposal, Vote
 from catalog.services import photo_events, photo_suggestions, vetoes
+from catalog.services.avatars import face_url
 from catalog.services.similarity import IdentityIndex
 
 
@@ -152,7 +153,17 @@ def _neighbour_urls(photo, user, nav_query):
     def url(pk):
         return f"{reverse('photo_detail', args=[pk])}?{nav}" if pk else ""
 
+    # The 1600 px image of both, prefetched by app.js to show them at once (fix-image-cache).
+    from catalog.services import vetoes
+
+    key = vetoes.image_key(user)
+    versions = Photo.objects.filter(pk__in=[pk for pk in (previous, following) if pk])
+    prefetch = [
+        f"{reverse('photo_image', args=[pk, '1600'])}?v={version}{key}"
+        for pk, version in versions.values_list("pk", "image_version")
+    ]
     return {
+        "prefetch_urls": " ".join(prefetch),
         "prev_photo": previous,
         "next_photo": following,
         "prev_url": url(previous),
@@ -251,7 +262,6 @@ def people_json(exclude=None, user=None):
     `nicknames` and `photos` are for display, search and telling namesakes apart. Avatars
     are face crops behind the login."""
     from django.db.models import Count, Q
-    from django.urls import reverse
 
     from catalog.models import Face, Person
 
@@ -271,7 +281,6 @@ def people_json(exclude=None, user=None):
     ids = [person.pk for person in people]
     avatars = person_avatars(ids)
     nicknames = person_nicknames(ids)
-    face_url = reverse("face_image", args=[0]).replace("/0/", "/{id}/")
     return [
         {
             "id": person.pk,
@@ -280,9 +289,7 @@ def people_json(exclude=None, user=None):
             "pet": person.is_pet,
             "photos": person.photo_count,
             "nicknames": nicknames.get(person.pk, []),
-            "avatar": face_url.replace("{id}", str(avatars[person.pk]))
-            if person.pk in avatars
-            else "",
+            "avatar": face_url(avatars.get(person.pk)),
         }
         for person in people
     ]
@@ -341,18 +348,28 @@ def color_variant(photo, engine=None):
     return chosen or (variants[0] if variants else None)
 
 
+def variant_stem(variant):
+    return f"c{variant.pk}-{int(variant.created_at.timestamp())}"
+
+
+def image_version(photo, user, variant=None):
+    """Current ``?v=`` of the image of a photo (or of its variant) as seen by `user`:
+    changes when the image changes or the user's vetoes do (catalog/http.py)."""
+    from catalog.services import vetoes
+
+    stem = str(photo.image_version) if variant is None else variant_stem(variant)
+    return f"{stem}{vetoes.image_key(user)}"
+
+
 def stage_urls(photo, user, variant=None):
     """URLs of the image shown on the photo page, by size: the original or its variant."""
     from django.urls import reverse
 
-    from catalog.services import vetoes
-
-    key = vetoes.image_key(user)
+    version = image_version(photo, user, variant)
     if variant is None:
-        name, version = "photo_image", f"{photo.image_version}{key}"
+        name = "photo_image"
     else:
         name = "restored_image" if variant.kind == "restored" else "color_image"
-        version = f"c{variant.pk}-{int(variant.created_at.timestamp())}{key}"
         if variant.kind == "colorized":
             version += f"&engine={variant.engine}"
     return {

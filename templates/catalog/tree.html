@@ -18,7 +18,7 @@
       {% for person in people %}
       <li data-option-label="{{ person.shown_name }}">
         <a class="option" href="{% qs params 'person' person.pk %}">
-          {% if person.avatar_id %}<img src="{% url 'face_image' person.avatar_id %}" alt="" loading="lazy" width="36" height="36">{% else %}<span class="avatar-mini" aria-hidden="true">{{ person.display_name|first|upper }}</span>{% endif %}
+          {% if person.avatar_id %}<img src="{% face_url person.avatar_id %}" alt="" loading="lazy" width="36" height="36">{% else %}<span class="avatar-mini" aria-hidden="true">{{ person.display_name|first|upper }}</span>{% endif %}
           <span>{{ person }}</span>
         </a>
       </li>

@@ -42,7 +42,8 @@
          {% if restored_stage %}data-restored-src="{{ restored_stage.1600 }}" data-restored-full-url="{{ restored_stage.full }}"{% endif %}
          title="{% translate 'Toca la foto para verla a pantalla completa' %}"
          {% if prev_photo %}data-prev-url="{{ prev_url }}"{% endif %}
-         {% if next_photo %}data-next-url="{{ next_url }}"{% endif %}>
+         {% if next_photo %}data-next-url="{{ next_url }}"{% endif %}
+     {% if prefetch_urls %}data-prefetch="{{ prefetch_urls }}"{% endif %}>
       <img id="photo-image-{{ photo.pk }}-{{ photo.image_version }}" hx-preserve class="photo-original" src="{{ stage.1600 }}"
            srcset="{{ stage.400 }} {{ photo|thumb_width:400 }}w, {{ stage.1600 }} {{ photo|thumb_width:1600 }}w"
            sizes="(min-width: 1024px) 62vw, 100vw"

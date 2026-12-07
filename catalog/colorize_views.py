@@ -14,9 +14,10 @@ from django.views.decorators.http import require_POST
 
 from accounts.services import audit
 from catalog import presenters
+from catalog.http import photo_image_response
 from catalog.models import ColorizeJob, Photo
-from catalog.services import colorize_jobs, sharing, variant_storage, vetoes
-from catalog.views import IMAGE_CACHE
+from catalog.services import colorize_jobs, sharing, thumbnails, variant_storage, vetoes
+from catalog.views import IMAGE_SIZES
 from scanner.services import colorize
 
 
@@ -116,27 +117,33 @@ def _variant_or_404(photo, engine=None):
 
 
 def color_image(request, pk, size):
+    if size not in IMAGE_SIZES:
+        raise Http404
     photo = get_object_or_404(Photo, pk=pk)
     variant = _variant_or_404(photo, request.GET.get("engine"))
-    if size == "full":
-        path = variant_storage.path(variant.image_key)
-    elif size in ("400", "1600"):
-        path = variant_storage.thumb_path(variant.image_key, int(size))
-        if not path.exists():
-            path = variant_storage.path(variant.image_key)
-    else:
-        raise Http404
+    return variant_image(request, photo, variant, size)
+
+
+def variant_image(request, photo, variant, size):
+    """A colorized or restored version: same faces, same geometry as the original
+    (docs/spec/vetoes.md), same caching as the photo (catalog/http.py)."""
+    path, stand_in = thumbnails.pick(
+        variant_storage.path(variant.image_key),
+        lambda s: variant_storage.thumb_path(variant.image_key, s),
+        size,
+        variant=variant,
+    )
     if not path.exists():
         raise Http404
-    boxes = vetoes.faces_to_blur(request.user, photo)
-    if boxes:  # same faces, same geometry as the original (docs/spec/vetoes.md)
-        response = HttpResponse(
-            vetoes.blurred_jpeg(path, boxes, photo.width), content_type="image/jpeg"
-        )
-    else:
-        response = FileResponse(path.open("rb"), content_type="image/jpeg")
-    response["Cache-Control"] = IMAGE_CACHE
-    return response
+    return photo_image_response(
+        request,
+        photo=photo,
+        path=path,
+        version=presenters.image_version(photo, request.user, variant),
+        stem=presenters.variant_stem(variant),
+        size=size,
+        stand_in=stand_in,
+    )
 
 
 def color_download(request, pk):

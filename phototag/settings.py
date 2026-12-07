@@ -54,6 +54,8 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # First, so it is the last to touch the response: image responses lose their Vary.
+    "phototag.middleware.ImageVaryMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -69,6 +71,8 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "axes.middleware.AxesMiddleware",
     "phototag.middleware.HtmxMiddleware",
+    # Fills in the version of the face avatars of a page with one query.
+    "catalog.middleware.FaceVersionMiddleware",
 ]
 
 ROOT_URLCONF = "phototag.urls"
@@ -186,6 +190,11 @@ THUMBS_DIR = PHOTOS_DIR / "thumbs"
 EXPORT_DIR = DATA_DIR / "export"
 BACKUPS_DIR = DATA_DIR / "backups"
 VIDEOS_DIR = DATA_DIR / "videos"  # memory videos and their thumbnails (docs/spec/videos.md)
+# Images that can be made again at any time: face avatars, veto-blurred photos.
+CACHE_DIR = DATA_DIR / "cache"
+IMAGE_CACHE_MAX_MB = int(env("IMAGE_CACHE_MAX_MB", "1024"))
+# Versioned images kept by the service worker of the installed app (docs/spec/ui.md).
+SW_IMAGE_CACHE_ENTRIES = int(env("SW_IMAGE_CACHE_ENTRIES", "1500"))
 
 # Scanner
 POLL_INTERVAL_SECONDS = int(env("POLL_INTERVAL_SECONDS", "60"))

@@ -32,6 +32,25 @@ def avatar_faces(person_ids):
     return avatars
 
 
+# Placeholder of a face avatar's version, filled in by catalog.middleware.
+# FaceVersionMiddleware with one query for the whole page (or JSON response).
+VERSION_PLACEHOLDER = "__fv{id}__"
+
+
+def face_url(face_id):
+    """URL of the avatar of a face, with its version (docs/spec/security.md, images).
+
+    The version depends on the photo, the face box and the user's vetoes; it is filled in
+    when the response is complete, so templates and lists only need the face id.
+    """
+    from django.urls import reverse
+
+    if not face_id:
+        return ""
+    url = reverse("face_image", args=[face_id])
+    return f"{url}?v={VERSION_PLACEHOLDER.format(id=face_id)}"
+
+
 def avatar_face_id(person):
     return avatar_faces([person.pk]).get(person.pk)
 

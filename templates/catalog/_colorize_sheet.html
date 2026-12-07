@@ -37,7 +37,7 @@
          data-remove-text="{% translate 'Quitar' %}" data-point-text="{% translate 'Pista de color' %}">
       <p class="muted">{% translate "Toca la foto para indicar un color (opcional)." %}</p>
       <div class="colorize-hints-stage" data-hints-stage style="aspect-ratio: {{ photo.width }} / {{ photo.height }}; --ar: {{ photo|aspect_ratio }};">
-        <img src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}" alt="" draggable="false" loading="lazy">
+        <img src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }}" alt="" draggable="false" loading="lazy">
       </div>
       <div class="colorize-palette" role="radiogroup" aria-label="{% translate 'Color de la pista' %}">
         {% for hex, name in c.hint_palette %}

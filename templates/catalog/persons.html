@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load i18n %}
+{% extends "base.html" %}{% load i18n catalog_tags %}
 {% block title %}{% translate "Personas" %}{% endblock %}
 {% block content %}
 <h1>{% translate "Personas" %}</h1>
@@ -19,7 +19,7 @@
   <li>
     <a class="person-card" href="{% url 'person_detail' person.pk %}">
       {% if person.avatar_id %}
-      <img src="{% url 'face_image' person.avatar_id %}" alt="" loading="lazy" width="96" height="96">
+      <img src="{% face_url person.avatar_id %}" alt="" loading="lazy" width="96" height="96">
       {% else %}
       <span class="avatar-placeholder" aria-hidden="true">{{ person.display_name|first|upper }}</span>
       {% endif %}

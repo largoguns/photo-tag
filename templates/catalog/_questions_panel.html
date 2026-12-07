@@ -11,7 +11,7 @@
       {% for q in questions %}
       <li class="question{% if not q.is_open %} resolved{% endif %}" id="question-{{ q.pk }}">
         <div class="question-head">
-          {% if q.face_id %}<img src="{% url 'face_image' q.face_id %}" alt="" width="40" height="40" class="question-face">{% endif %}
+          {% if q.face_id %}<img src="{% face_url q.face_id %}" alt="" width="40" height="40" class="question-face">{% endif %}
           <div class="question-meta">
             <span class="question-topic">{{ q.topic_label }}</span>
             <span class="muted">{% blocktranslate with author=q.author.get_display_name when=q.created_at|timesince %}{{ author }} · hace {{ when }}{% endblocktranslate %}</span>

@@ -1017,6 +1017,35 @@ class PhotoVariant(models.Model):
         return f"{self.photo_id}:{self.kind}:{self.engine}"
 
 
+class MissingThumbnail(models.Model):
+    """A photo or variant with a thumbnail missing: the worker makes them again
+    (catalog/services/thumbnails.py). Until then the views serve the other size."""
+
+    photo = models.ForeignKey(
+        Photo, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
+    )
+    variant = models.ForeignKey(
+        PhotoVariant, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["photo"], condition=models.Q(photo__isnull=False), name="one_missing_photo"
+            ),
+            models.UniqueConstraint(
+                fields=["variant"],
+                condition=models.Q(variant__isnull=False),
+                name="one_missing_variant",
+            ),
+        ]
+
+    def __str__(self):
+        return f"photo={self.photo_id} variant={self.variant_id}"
+
+
 class ColorizeEngineBenchmark(models.Model):
     """How long a colorize engine takes and how much memory it uses on this machine
     (docs/spec/colorize-engines.md, «Control de recursos»): one row per measurement; the

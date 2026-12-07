@@ -7,7 +7,7 @@
 <div class="person-header">
   {% if avatar_id %}
   <button type="button" class="person-avatar-button" data-open-sheet="sheet-avatar" aria-haspopup="dialog" aria-label="{% translate 'Cambiar foto principal' %}" title="{% translate 'Cambiar foto principal' %}">
-    <img class="person-avatar" src="{% url 'face_image' avatar_id %}" alt="" width="96" height="96">
+    <img class="person-avatar" src="{% face_url avatar_id %}" alt="" width="96" height="96">
     <span class="person-avatar-edit" aria-hidden="true">{% icon "draw" %}</span>
   </button>
   {% else %}<span class="person-avatar avatar-placeholder" aria-hidden="true">{{ person.display_name|first|upper }}</span>{% endif %}
@@ -73,7 +73,7 @@
     {% for candidate in candidates %}
     <li class="candidate-card">
       <a href="{% url 'photo_detail' candidate.face.photo_id %}?face={{ candidate.face.pk }}">
-        <img src="{% url 'face_image' candidate.face.pk %}" alt="{% blocktranslate with id=candidate.face.photo_id %}Cara sin identificar en la foto {{ id }}{% endblocktranslate %}" loading="lazy" width="120" height="120">
+        <img src="{% face_url candidate.face.pk %}" alt="{% blocktranslate with id=candidate.face.photo_id %}Cara sin identificar en la foto {{ id }}{% endblocktranslate %}" loading="lazy" width="120" height="120">
       </a>
       <form method="post" action="{% url 'propose_identity' candidate.face.pk %}">
         {% csrf_token %}
@@ -134,7 +134,7 @@
         <li>
           <button type="submit" name="face" value="{{ face.pk }}" class="avatar-choice" {% if face.pk == avatar_id %}aria-current="true"{% endif %}
                   aria-label="{% blocktranslate with id=face.photo_id %}Cara de la foto {{ id }}{% endblocktranslate %}">
-            <img src="{% url 'face_image' face.pk %}" alt="" loading="lazy" width="96" height="96">
+            <img src="{% face_url face.pk %}" alt="" loading="lazy" width="96" height="96">
             {% if face.pk == avatar_id %}<span class="avatar-choice-check">{% icon "check" %}</span>{% endif %}
           </button>
         </li>

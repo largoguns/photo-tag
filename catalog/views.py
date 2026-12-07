@@ -22,12 +22,12 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
-from PIL import Image
 
 from accounts.models import User
 from accounts.permissions import admin_required
 from accounts.services import audit
 from catalog import presenters
+from catalog.http import image_response, photo_image_response
 from catalog.models import (
     EventType,
     Face,
@@ -45,6 +45,7 @@ from catalog.services import (
     avatars,
     batch_tagging,
     event_people,
+    image_cache,
     life_dates,
     person_details,
     photo_suggestions,
@@ -53,6 +54,7 @@ from catalog.services import (
     similarity,
     stories,
     then_now,
+    thumbnails,
     vetoes,
     voting,
 )
@@ -60,7 +62,8 @@ from scanner.services.images import photo_path, thumb_path
 
 QUESTIONS_STATUS = "questions"  # gallery «Estado»: photos with open questions (5.17)
 PERSON_PREVIEW_PHOTOS = 10  # person page; «Ver todas las fotos» opens the gallery
-IMAGE_CACHE = "private, max-age=86400"
+IMAGE_CACHE = "private, max-age=86400"  # images without a version (then and now)
+IMAGE_SIZES = ("400", "1600", "full")
 
 
 # ---------------------------------------------------------------------------
@@ -1058,9 +1061,7 @@ def scan_preview(request, pk):
     path = preview_path(scan.sha256)
     if not path.exists():
         raise Http404
-    response = FileResponse(path.open("rb"), content_type="image/jpeg")
-    response["Cache-Control"] = IMAGE_CACHE
-    return response
+    return image_response(request, version=scan.sha256[:16], path=path)
 
 
 def _run_about_person(request, proposal, action):
@@ -1126,30 +1127,30 @@ def propose_life_date(request, pk):
 
 
 def photo_image(request, pk, size):
-    photo = get_object_or_404(Photo, pk=pk)
-    if size == "full":
-        path = photo_path(photo.file_name)
-    elif size in ("400", "1600"):
-        path = thumb_path(photo.file_name, int(size))
-        if not path.exists():
-            path = photo_path(photo.file_name)
-    else:
+    if size not in IMAGE_SIZES:
         raise Http404
+    photo = get_object_or_404(Photo, pk=pk)
+    path, stand_in = thumbnails.pick(
+        photo_path(photo.file_name),
+        lambda s: thumb_path(photo.file_name, s),
+        size,
+        photo=photo,
+    )
     if not path.exists():
         raise Http404
-    boxes = vetoes.faces_to_blur(request.user, photo)
-    if boxes:  # faces this user vetoed (docs/spec/vetoes.md)
-        response = HttpResponse(
-            vetoes.blurred_jpeg(path, boxes, photo.width), content_type="image/jpeg"
-        )
-    else:
-        response = FileResponse(path.open("rb"), content_type="image/jpeg")
-    response["Cache-Control"] = IMAGE_CACHE
-    return response
+    return photo_image_response(
+        request,
+        photo=photo,
+        path=path,
+        version=presenters.image_version(photo, request.user),
+        stem=f"{photo.pk}-{photo.image_version}",
+        size=size,
+        stand_in=stand_in,
+    )
 
 
 def face_image(request, pk):
-    """Square-ish crop around a face, used as person avatar."""
+    """Square-ish crop around a face, used as person avatar (made once, then cached)."""
     face = get_object_or_404(Face.objects.select_related("photo"), pk=pk)
     photo = face.photo
     source = thumb_path(photo.file_name, 1600)
@@ -1157,23 +1158,12 @@ def face_image(request, pk):
         source = photo_path(photo.file_name)
     if not source.exists():
         raise Http404
-    with Image.open(source) as img:
-        boxes = vetoes.faces_to_blur(request.user, photo)
-        if boxes:
-            img = vetoes.blur(img, boxes, photo.width)
-        scale = img.width / photo.width
-        margin = 0.3 * max(face.w, face.h)
-        box = (
-            max(0, (face.x - margin) * scale),
-            max(0, (face.y - margin) * scale),
-            min(img.width, (face.x + face.w + margin) * scale),
-            min(img.height, (face.y + face.h + margin) * scale),
-        )
-        avatar = img.convert("RGB").crop(tuple(round(v) for v in box))
-        avatar.thumbnail((240, 240))
-        buffer = BytesIO()
-        avatar.save(buffer, "JPEG", quality=85)
-    response = HttpResponse(buffer.getvalue(), content_type="image/jpeg")
-    # Short cache: the crop changes when the photo is rotated or the box is moved.
-    response["Cache-Control"] = "private, max-age=300"
-    return response
+    boxes = vetoes.faces_to_blur(request.user, photo)
+    version = image_cache.face_version(face, photo.image_version, vetoes.image_key(request.user))
+    return image_response(
+        request,
+        version=version,
+        tag_parts=("face", face.pk, image_cache.boxes_key(boxes) if boxes else ""),
+        mtime=source.stat().st_mtime,
+        body=lambda: image_cache.face_avatar(face, request.user, boxes),
+    )

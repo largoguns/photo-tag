@@ -24,7 +24,7 @@
           {% for candidate in choice.candidates %}
           <label class="video-face-option">
             <input type="radio" name="year-{{ choice.year }}" value="{{ candidate.face.pk }}" {% if forloop.first %}checked{% endif %}>
-            <img src="{% url 'face_image' candidate.face.pk %}" alt="{% blocktranslate with year=candidate.label %}Cara de {{ year }}{% endblocktranslate %}" loading="lazy" width="72" height="72">
+            <img src="{% face_url candidate.face.pk %}" alt="{% blocktranslate with year=candidate.label %}Cara de {{ year }}{% endblocktranslate %}" loading="lazy" width="72" height="72">
           </label>
           {% endfor %}
           <label class="video-face-option video-face-none">

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 15:40+0100\n"
+"POT-Creation-Date: 2026-12-07 13:29+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -3235,7 +3235,9 @@ msgstr[1] ""
 msgid ""
 "Se colorean unas pocas cada vez, a tu nombre, para no acaparar la cola. El "
 "progreso se ve en Administración → Coloreado y restauración."
-msgstr "A few are colorized at a time, in your name, so as not to hog the queue. Progress is shown in Administration → Colorizing and restoring."
+msgstr ""
+"A few are colorized at a time, in your name, so as not to hog the queue. "
+"Progress is shown in Administration → Colorizing and restoring."
 
 msgid "Estilo"
 msgstr "Style"
@@ -4678,6 +4680,18 @@ msgstr "Export to Immich"
 
 msgid "XMP con caras y eventos"
 msgstr "XMP with faces and events"
+
+msgid "Miniaturas"
+msgstr "Thumbnails"
+
+#, python-format
+msgid "%(counter)s foto sin miniaturas"
+msgid_plural "%(counter)s fotos sin miniaturas"
+msgstr[0] "%(counter)s photo without thumbnails"
+msgstr[1] "%(counter)s photos without thumbnails"
+
+msgid "Se están generando de nuevo en segundo plano."
+msgstr "They are being made again in the background."
 
 msgid "Altas, roles y contraseñas"
 msgstr "Accounts, roles and passwords"

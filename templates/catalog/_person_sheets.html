@@ -124,7 +124,7 @@
       {% for relation in relations %}
       <li class="relation{% if relation.deduced %} deduced{% endif %}">
         <a class="relation-person" href="{% url 'person_detail' relation.person.pk %}" hx-boost="false">
-          {% if relation.avatar_id %}<img src="{% url 'face_image' relation.avatar_id %}" alt="" loading="lazy" width="40" height="40">{% else %}<span class="avatar-mini" aria-hidden="true">{{ relation.person.display_name|first|upper }}</span>{% endif %}
+          {% if relation.avatar_id %}<img src="{% face_url relation.avatar_id %}" alt="" loading="lazy" width="40" height="40">{% else %}<span class="avatar-mini" aria-hidden="true">{{ relation.person.display_name|first|upper }}</span>{% endif %}
           <span class="relation-text">
             <span class="relation-name">{{ relation.person }}</span>
             <span class="relation-role">{{ relation.label }}{% if relation.activity %} · {{ relation.activity }}{% endif %}{% if relation.deduced %} · {% translate "deducida" %}{% endif %}</span>

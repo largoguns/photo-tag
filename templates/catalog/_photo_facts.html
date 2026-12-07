@@ -8,7 +8,7 @@
     <ul class="facts-people">
       {% for face in faces %}{% if face.person %}
       <li><a class="chip facts-person" href="{% url 'person_detail' face.person.pk %}" data-highlight-face="{{ face.pk }}">
-        <img src="{% url 'face_image' face.pk %}" alt="" width="28" height="28" loading="lazy">{{ face.person }}{% if face.age_label %}<span class="muted">, {{ face.age_label }}</span>{% endif %}
+        <img src="{% face_url face.pk %}" alt="" width="28" height="28" loading="lazy">{{ face.person }}{% if face.age_label %}<span class="muted">, {{ face.age_label }}</span>{% endif %}
       </a></li>
       {% endif %}{% endfor %}
     </ul>

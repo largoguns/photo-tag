@@ -49,7 +49,7 @@
   {% for row in birthdays.today %}
   <article class="card birthday-card">
     <a class="birthday-person" href="{% url 'person_detail' row.person.pk %}">
-      {% if row.avatar_id %}<img src="{% url 'face_image' row.avatar_id %}" alt="" width="56" height="56">{% else %}<span class="avatar-mini" aria-hidden="true">{{ row.person.display_name|first|upper }}</span>{% endif %}
+      {% if row.avatar_id %}<img src="{% face_url row.avatar_id %}" alt="" width="56" height="56">{% else %}<span class="avatar-mini" aria-hidden="true">{{ row.person.display_name|first|upper }}</span>{% endif %}
       <span><strong>{{ row.person }}</strong><span class="muted">{% if row.gone %}{% blocktranslate with age=row.age %}habría cumplido {{ age }} años{% endblocktranslate %}{% else %}{% blocktranslate with age=row.age %}cumple {{ age }} años{% endblocktranslate %}{% endif %}</span></span>
     </a>
     {% if row.photos %}<ul class="birthday-photos">{% for photo in row.photos %}<li><a href="{% url 'photo_detail' photo.pk %}"><img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}"></a></li>{% endfor %}</ul>{% endif %}

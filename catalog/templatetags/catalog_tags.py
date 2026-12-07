@@ -36,6 +36,14 @@ def icon(name, label=""):
 
 
 @register.simple_tag
+def face_url(face):
+    """Versioned URL of a face avatar; `face` is a Face or its id."""
+    from catalog.services.avatars import face_url as build
+
+    return build(getattr(face, "pk", face))
+
+
+@register.simple_tag
 def qs_without(params, key, value):
     """Query string without one of the values of a repeated parameter (e.g. one person)."""
     query = params.copy()

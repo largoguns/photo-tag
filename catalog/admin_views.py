@@ -16,7 +16,14 @@ from accounts.services import audit, audit_catalog
 from catalog import colorize_admin_views, presenters
 from catalog.forms import EventTypeForm, MergePersonsForm, ThresholdsForm
 from catalog.models import CatalogSettings, EventType, Location, Person, Photo, Scan
-from catalog.services import catalog_review, event_people, geo, life_dates, person_details
+from catalog.services import (
+    catalog_review,
+    event_people,
+    geo,
+    life_dates,
+    person_details,
+    thumbnails,
+)
 from catalog.services import locations as location_service
 from catalog.services.persons import merge_persons
 from exporter.services import remote_backup
@@ -163,6 +170,7 @@ def admin_home(request):
             "videos_suspended": _videos_suspended(),
             "colorize": colorize_admin_views.summary(),
             "backups": remote_backup.summary(),
+            "missing_thumbnails": thumbnails.pending_count(),
         },
     )
 

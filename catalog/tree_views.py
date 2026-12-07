@@ -2,13 +2,13 @@
 
 from django.db.models import Count, Q
 from django.shortcuts import render
-from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
 from catalog import presenters
 from catalog.models import Face, Person, RelationshipKind
 from catalog.services import kinship, life_dates, tree_layout, vetoes
+from catalog.services.avatars import face_url
 
 NAME_CHARS = 16  # longer names are cut in the drawing (the full one is in the title)
 
@@ -125,7 +125,6 @@ def tree(request):
 
     persons = Person.objects.in_bulk([node.person_id for node in layout.nodes])
     avatars = presenters.person_avatars(list(persons))
-    face_url = reverse("face_image", args=[0]).replace("/0/", "/{id}/")
     nodes = []
     for node in layout.nodes:
         person = persons.get(node.person_id)
@@ -143,7 +142,7 @@ def tree(request):
                 # «1950–2010» (docs/spec/life-dates.md).
                 "years": life_dates.years_label(person),
                 "role": label,
-                "avatar_url": face_url.replace("{id}", str(avatar)) if avatar else "",
+                "avatar_url": face_url(avatar),
                 "image_x": node.x - tree_layout.NODE_R,
                 "image_y": node.y - tree_layout.NODE_R,
                 "name_y": node.y + tree_layout.NODE_R + 18,

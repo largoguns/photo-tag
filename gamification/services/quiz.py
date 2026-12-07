@@ -24,7 +24,6 @@ from datetime import datetime
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -141,7 +140,9 @@ def _people():
 
 
 def _face_url(face_id):
-    return reverse("face_image", args=[face_id]) if face_id else ""
+    from catalog.services.avatars import face_url
+
+    return face_url(face_id)
 
 
 def _avatars(person_ids):

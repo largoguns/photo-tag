@@ -33,7 +33,7 @@
     <a class="brand" href="{% url 'home' %}"><img src="{% static 'img/icons/icon-192.png' %}" alt="" width="32" height="32"><span>PhotoTag</span></a>
     <details class="user-menu">
       <summary class="avatar-button" aria-label="{% blocktranslate with name=user.get_display_name %}Menú de {{ name }}{% endblocktranslate %}">
-        {% if nav_level %}<span {% level_ring nav_level %}>{% endif %}{% if nav_avatar_face_id %}<img src="{% url 'face_image' nav_avatar_face_id %}" alt="" width="40" height="40">{% else %}<span class="avatar-initial" aria-hidden="true">{{ nav_initial }}</span>{% endif %}{% if nav_level %}</span>{% endif %}
+        {% if nav_level %}<span {% level_ring nav_level %}>{% endif %}{% if nav_avatar_face_id %}<img src="{% face_url nav_avatar_face_id %}" alt="" width="40" height="40">{% else %}<span class="avatar-initial" aria-hidden="true">{{ nav_initial }}</span>{% endif %}{% if nav_level %}</span>{% endif %}
         {% if nav_questions %}<span class="avatar-dot" title="{% translate 'Preguntas para ti' %}"></span>{% endif %}
       </summary>
       <div class="menu">
@@ -56,7 +56,7 @@
           {% include "_language_switch.html" %}
         </div>
         <div class="menu-divider" role="separator"></div>
-        <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+        <form method="post" action="{% url 'logout' %}" data-logout>{% csrf_token %}
           <button type="submit" class="menu-item">{% icon "logout" %}<span>{% translate "Cerrar sesión" %}</span></button>
         </form>
       </div>

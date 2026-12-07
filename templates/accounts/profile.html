@@ -7,7 +7,7 @@
   <div class="settings-layout">
     <aside class="settings-aside">
       <header class="profile-header">
-        {% if progress %}<span {% level_ring progress.level %}>{% endif %}{% if nav_avatar_face_id %}<img class="profile-avatar" src="{% url 'face_image' nav_avatar_face_id %}" alt="" width="72" height="72">{% else %}<span class="profile-avatar" aria-hidden="true">{{ nav_initial }}</span>{% endif %}{% if progress %}</span>{% endif %}
+        {% if progress %}<span {% level_ring progress.level %}>{% endif %}{% if nav_avatar_face_id %}<img class="profile-avatar" src="{% face_url nav_avatar_face_id %}" alt="" width="72" height="72">{% else %}<span class="profile-avatar" aria-hidden="true">{{ nav_initial }}</span>{% endif %}{% if progress %}</span>{% endif %}
         <div class="profile-identity">
           <strong>{{ user.get_display_name }}</strong>
           <span class="muted">@{{ user.username }} · {{ user.get_role_display }}</span>
@@ -84,7 +84,7 @@
             <li>
               <button type="submit" name="profile_face" value="{{ face.pk }}" class="avatar-choice" {% if face.pk == profile_face_id %}aria-current="true"{% endif %}
                       aria-label="{% blocktranslate with id=face.photo_id %}Cara de la foto {{ id }}{% endblocktranslate %}">
-                <img src="{% url 'face_image' face.pk %}" alt="" loading="lazy" width="96" height="96">
+                <img src="{% face_url face.pk %}" alt="" loading="lazy" width="96" height="96">
                 {% if face.pk == profile_face_id %}<span class="avatar-choice-check">{% icon "check" %}</span>{% endif %}
               </button>
             </li>
