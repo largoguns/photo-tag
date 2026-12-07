@@ -140,6 +140,9 @@ services:
       - ${HOST_SCANS_DIR}/incoming:/data/scans/incoming
       # Memory videos are written by the worker; the web only serves them.
       - ${HOST_VIDEOS_DIR:?HOST_VIDEOS_DIR is required}:/data/videos:ro
+      # The export, read-only: the web serves the ZIP of the websites for the family
+      # (docs/spec/family-sites.md); the worker writes them in /data/export/webs.
+      - ${HOST_EXPORT_DIR:?HOST_EXPORT_DIR is required}:/data/export:ro
       # The big models, read-only: the web only checks which ones are there to decide what
       # to offer (colorize engines, restore with AI); the worker runs them.
       - ${HOST_MODELS_DIR:?HOST_MODELS_DIR is required}:/data/models:ro
@@ -177,6 +180,19 @@ services:
       VIDEO_JOB_TIMEOUT_SECONDS: ${VIDEO_JOB_TIMEOUT_SECONDS:-900}
       # Colorized versions: maximum time of one job.
       COLORIZE_JOB_TIMEOUT_SECONDS: ${COLORIZE_JOB_TIMEOUT_SECONDS:-180}
+      # Google's AI (docs/spec/ai-editing-gemini.md): only the worker gets the key (web reads
+      # what is offered from the database). Without a key the engine does not exist.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-image}
+      GEMINI_MODEL_PRO: ${GEMINI_MODEL_PRO-gemini-3-pro-image}
+      GEMINI_MONTHLY_BUDGET_USD: ${GEMINI_MONTHLY_BUDGET_USD:-5}
+      GEMINI_RESTORE_SIZE: ${GEMINI_RESTORE_SIZE:-2K}
+      GEMINI_COLORIZE_SIZE: ${GEMINI_COLORIZE_SIZE:-1K}
+      GEMINI_BATCH_HOUR: ${GEMINI_BATCH_HOUR:-1}
+      GEMINI_BATCH_POLL_MINUTES: ${GEMINI_BATCH_POLL_MINUTES:-15}
+      GEMINI_BATCH_TIMEOUT_HOURS: ${GEMINI_BATCH_TIMEOUT_HOURS:-36}
+      GEMINI_ALIGN_MIN: ${GEMINI_ALIGN_MIN:-0.6}
+      GEMINI_PRICES: ${GEMINI_PRICES:-}
       VIDEO_MAX_DURATION_SECONDS: ${VIDEO_MAX_DURATION_SECONDS:-300}
       # How close faces are in person videos (eye distance / width): 0.18 head and shoulders.
       VIDEO_FACE_EYE_DISTANCE: ${VIDEO_FACE_EYE_DISTANCE:-0.18}

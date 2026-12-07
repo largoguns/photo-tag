@@ -248,6 +248,19 @@ RESTORE_AI_FACE_MAX = int(env("RESTORE_AI_FACE_MAX", "20"))
 RESTORE_AI_MAX_SECONDS = int(env("RESTORE_AI_MAX_SECONDS", "1200"))
 RESTORE_AI_HOURS = env("RESTORE_AI_HOURS", "1-7")
 RESTORE_AI_NIGHTLY_MAX = int(env("RESTORE_AI_NIGHTLY_MAX", "60"))
+# Restoring and colorizing with Google's AI (docs/spec/ai-editing-gemini.md): a paid,
+# optional engine. Only the worker gets these; without a key the engine does not exist.
+GEMINI_API_KEY = env("GEMINI_API_KEY", "")
+GEMINI_MODEL = env("GEMINI_MODEL", "gemini-3.1-flash-image")
+GEMINI_MODEL_PRO = env("GEMINI_MODEL_PRO", "gemini-3-pro-image")
+GEMINI_MONTHLY_BUDGET_USD = float(env("GEMINI_MONTHLY_BUDGET_USD", "5"))
+GEMINI_RESTORE_SIZE = env("GEMINI_RESTORE_SIZE", "2K")
+GEMINI_COLORIZE_SIZE = env("GEMINI_COLORIZE_SIZE", "1K")
+GEMINI_BATCH_HOUR = int(env("GEMINI_BATCH_HOUR", "1"))
+GEMINI_BATCH_POLL_MINUTES = int(env("GEMINI_BATCH_POLL_MINUTES", "15"))
+GEMINI_BATCH_TIMEOUT_HOURS = float(env("GEMINI_BATCH_TIMEOUT_HOURS", "36"))
+GEMINI_ALIGN_MIN = float(env("GEMINI_ALIGN_MIN", "0.6"))
+GEMINI_PRICES = env("GEMINI_PRICES", "")
 # Life dates (docs/spec/life-dates.md): optional apparent-age model to date photos, the
 # birthday videos and how many days «Próximos cumpleaños» covers.
 LIFE_DATES_AGE_MODEL = env_bool("LIFE_DATES_AGE_MODEL", True)

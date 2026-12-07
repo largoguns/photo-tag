@@ -17,3 +17,6 @@ STORAGES = {
     **STORAGES,
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
+# The paid AI engine is never called by the tests (a fake provider stands in); the one
+# real, optional test reads the key from the environment itself.
+GEMINI_API_KEY = ""

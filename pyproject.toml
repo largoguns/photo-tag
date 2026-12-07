@@ -18,6 +18,8 @@ dependencies = [
     "pywebpush>=2.0",
     # Only for the models OpenCV cannot run well (docs/spec/restore-ai.md, models/NOTICE.md).
     "onnxruntime>=1.20,<2",
+    # Only for the paid, optional AI engine of Google (docs/spec/ai-editing-gemini.md).
+    "google-genai>=1.30,<2",
 ]
 
 [project.optional-dependencies]
