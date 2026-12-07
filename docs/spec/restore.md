@@ -8,6 +8,8 @@ Las fotos escaneadas arrastran defectos de la copia en papel y del propio escane
 
 Se quiere generar una **versión restaurada** de la foto con **algoritmos clásicos** de procesado de imagen (OpenCV y NumPy), sin modelos de IA: no se inventa nada, solo se limpia y se corrige.
 
+Este es el modo **«Clásica»**. El modo **«Con IA»** (rellenar roturas, quitar grano y reconstruir caras con modelos locales, de noche) está en [restaurar con IA](restore-ai.md).
+
 ## Principios
 
 - **El original nunca se toca.** La versión restaurada es una variante más, como la coloreada.
@@ -147,7 +149,7 @@ Con imágenes sintéticas:
 
 ## Fuera de alcance
 
-- Restauración con modelos de IA (reconstruir zonas rotas o caras, eliminar desenfoque).
+- Restauración con modelos de IA (reconstruir zonas rotas o caras, eliminar desenfoque): ver [restaurar con IA](restore-ai.md).
 - Reparar dobleces, roturas o zonas grandes perdidas.
 - Retoque manual (pincel, tampón de clonar).
 

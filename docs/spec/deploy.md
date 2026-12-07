@@ -9,10 +9,11 @@
 | `/data/export` | Salida para Immich | worker (rw); Immich lo monta como biblioteca externa (ro) |
 | `/data/backups` | Copias de la BD | worker (rw) |
 | `/data/music` | Música de PhotoTag compartida con Navidrome ([música etiquetada](music-tags.md)): `Jamendo/` (importada) y `Etiquetas/<etiqueta>/` | worker (rw); Navidrome la escanea |
+| `/data/models` | Modelos grandes (`deoldify`, `ddcolor_large` y los de [restaurar con IA](restore-ai.md)), descargados por el servicio `models` en cada despliegue | models (rw); worker y web (ro: la web solo comprueba qué modelos hay para ofrecer motores y pasos) |
 | `/data/cache` | Imágenes derivadas que se pueden regenerar: avatares de cara (`faces/`) y fotos con caras vetadas difuminadas (`vetoed/`). Se puede borrar entera; no entra en las copias de seguridad | web y worker (rw) |
 | `pgdata` | Datos de PostgreSQL | db |
 
-Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PHOTOS_DIR`, `HOST_EXPORT_DIR`, `HOST_BACKUPS_DIR`, `HOST_MUSIC_DIR`, `HOST_CACHE_DIR`). Sin `HOST_MUSIC_DIR`, la música va a un volumen Docker que Navidrome no ve. Sin `HOST_CACHE_DIR`, la caché de imágenes va al volumen Docker `phototag-cache`.
+Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PHOTOS_DIR`, `HOST_EXPORT_DIR`, `HOST_BACKUPS_DIR`, `HOST_MUSIC_DIR`, `HOST_CACHE_DIR`, `HOST_MODELS_DIR`). `HOST_MODELS_DIR` es obligatoria: se crea en el NAS **antes de desplegar**, con el mismo propietario que las demás (`PUID`/`PGID`). Sin `HOST_MUSIC_DIR`, la música va a un volumen Docker que Navidrome no ve. Sin `HOST_CACHE_DIR`, la caché de imágenes va al volumen Docker `phototag-cache`.
 
 ## Variables de entorno
 
@@ -53,6 +54,10 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `COLORIZE_MAX_SECONDS` / `COLORIZE_MAX_MEMORY_MB` | web, worker | `180` / `3000` (límites medidos para ofrecer un motor) |
 | `COLORIZE_THREADS` / `COLORIZE_DEOLDIFY_RENDER_FACTOR` / `COLORIZE_BLEND_WEIGHT` | worker | `3` / `35` / `0.5` |
 | `RESTORE_MAX_CHROMA_GAIN` / `RESTORE_DUST_MAX_AREA` / `RESTORE_EXPORT` | worker | `1.3` / `0.0002` / `false` ([restaurar fotos](restore.md)) |
+| `RESTORE_AI_ENABLED` / `RESTORE_AI_FACE_ENGINE` | web, worker | `true` / `codeformer` ([restaurar con IA](restore-ai.md)) |
+| `RESTORE_AI_FACE_MIN_PX` / `RESTORE_AI_FACE_MAX` / `RESTORE_AI_MAX_SECONDS` | web, worker | `24` / `20` / `1200` |
+| `RESTORE_AI_HOURS` / `RESTORE_AI_NIGHTLY_MAX` | web, worker | `1-7` / `60` (franja y máximo por noche de la cola nocturna) |
+| `HOST_MODELS_DIR` / `REMOTE_MODELS_DIR` | models, worker, web | (obligatoria) / `/data/models` |
 | `WORKER_MEM_LIMIT` | worker (`mem_limit`) | `4g` (si algo se dispara, Docker detiene el `worker` y no el NAS) |
 | `TZ` | todos | `Europe/Madrid` |
 | `PUID` / `PGID` | web, worker | `1000` / `100` (propietario de las carpetas del NAS) |
@@ -78,7 +83,7 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 ## Requisitos del stack
 
 - `docker-compose.yml` compatible con Portainer como stack desde repositorio Git: `web` construye la imagen en cada despliegue (`pull_policy: build`) y `worker` la reutiliza. Guía completa en `docs/deployment.md`.
-- Dockerfile multi-stage; usuario no root; incluye `exiftool` y los modelos YuNet, SFace y MobileNetV2. Los modelos que no caben en el repositorio (`models/remote.json`) se descargan **al construir la imagen** desde la Release `models-v1`, comprobando su sha256; si la descarga falla, la construcción sigue y ese motor no está disponible ([más motores de coloreado](colorize-engines.md#modelos-grandes)).
+- Dockerfile multi-stage; usuario no root; incluye `exiftool` y los modelos YuNet, SFace y MobileNetV2. Los modelos que no caben en el repositorio (`models/remote.json`) ya no van en la imagen: los descarga el servicio de un solo uso **`models`** (misma imagen, red `egress`, `restart: "no"`, `HOST_MODELS_DIR` en lectura y escritura) en cada despliegue, solo lo que falta o no coincide con su sha256. El `worker` espera a que termine (`service_completed_successfully`). Si una descarga falla, el servicio termina bien igualmente y ese motor o paso queda no disponible (Administración lo muestra); para reintentarlo basta con **volver a desplegar** ([restaurar con IA](restore-ai.md), [más motores de coloreado](colorize-engines.md#modelos-grandes)).
 - `worker` con límite de memoria (`mem_limit: ${WORKER_MEM_LIMIT:-4g}`).
 - `healthcheck` en `db` y `web`; `web` y `worker` dependen de `db` sano.
 - `web` ejecuta migraciones, `collectstatic` y la creación del superadmin al arrancar.

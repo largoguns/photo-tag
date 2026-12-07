@@ -43,7 +43,7 @@ En esta guía las carpetas viven en un pool **mergerfs** de OMV (varios discos u
 2. Por SSH, crea las subcarpetas:
 
    ```bash
-   mkdir -p /srv/mergerfs/storage/phototag/{scans/inbox,scans/incoming,scans/processed,photos,export,backups,videos}
+   mkdir -p /srv/mergerfs/storage/phototag/{scans/inbox,scans/incoming,scans/processed,photos,export,backups,videos,models}
    ```
 
 3. Averigua qué usuario de OMV será el propietario (el que usarás para copiar escaneos por SMB). Lista los usuarios reales del NAS:
@@ -147,6 +147,7 @@ La clave solo se usa en el primer arranque: después, la identidad del NAS queda
    HOST_EXPORT_DIR=/srv/mergerfs/storage/phototag/export
    HOST_BACKUPS_DIR=/srv/mergerfs/storage/phototag/backups
    HOST_VIDEOS_DIR=/srv/mergerfs/storage/phototag/videos
+   HOST_MODELS_DIR=/srv/mergerfs/storage/phototag/models
    ```
 
    Para los secretos, genera valores aleatorios en el NAS por SSH:
@@ -317,9 +318,19 @@ Para tener música adecuada (emotiva, alegre, festiva, Navidad, sevillanas, chil
 Los estilos de coloreado ([más motores de coloreado](spec/colorize-engines.md)) solo se ofrecen a los usuarios cuando se han medido en el NAS y no pasan de `COLORIZE_MAX_SECONDS` (180 s) ni de `COLORIZE_MAX_MEMORY_MB` (3000 MB):
 
 - El `worker` mide los ligeros nada más arrancar y el resto de noche (a las 3:15). Para medir ya: Portainer → `phototag-worker-1` → **Console** → `python manage.py colorize_benchmark`. Los resultados se ven en Administración → Coloreado y restauración.
-- «Fotos antiguas» (DeOldify) y «Más vivo · alta calidad» (DDColor grande) no caben en el repositorio: la imagen los descarga **al construirse** desde la Release `models-v1` del repositorio (`models/remote.json`). Si la descarga falla, la imagen se construye igual y esos estilos no están disponibles. «Más vivo · alta calidad» además está desactivado: añádelo a `COLORIZE_ENGINES` para probarlo.
+- «Fotos antiguas» (DeOldify) y «Más vivo · alta calidad» (DDColor grande) no caben en el repositorio: viven en la carpeta `models` del NAS (`HOST_MODELS_DIR`) y los descarga el servicio `models` en cada despliegue (ver «Restaurar con IA», abajo). Si la descarga falla, el despliegue sigue y esos estilos no están disponibles. «Más vivo · alta calidad» además está desactivado: añádelo a `COLORIZE_ENGINES` para probarlo.
 - El `worker` tiene un **límite de memoria** (`WORKER_MEM_LIMIT`, por defecto `4g`): si el coloreado (o cualquier otra cosa) se dispara, Docker detiene el `worker` y no el NAS entero; Portainer lo vuelve a arrancar. Con 8 GB en el NAS no conviene subirlo de 4 GB.
 - `COLORIZE_THREADS` (3) deja libre uno de los cuatro hilos del i3 mientras se colorea.
+
+## 7g. Restaurar con IA y la carpeta de modelos
+
+[Restaurar con IA](spec/restore-ai.md) usa modelos ONNX públicos (LaMa, Real-ESRGAN, CodeFormer y GFPGAN, unos 1,5 GB con los de coloreado) que viven en una carpeta del NAS, `HOST_MODELS_DIR`, montada en `/data/models`:
+
+- En cada despliegue arranca primero el servicio de un solo uso **`models`** (`phototag-models-1`): descarga solo lo que falta o no coincide con su sha256 y termina. El `worker` espera a que acabe; el primer despliegue tarda unos minutos más por la descarga. Su registro (Portainer → `phototag-models-1` → **Logs**) dice qué se descargó, qué ya estaba y qué ficheros sobran (no borra nada: bórralos tú si quieres).
+- Si una descarga falla, el despliegue sigue y ese paso o estilo no está disponible (Administración → Coloreado y restauración lo muestra). Para reintentarlo, **vuelve a desplegar**.
+- Cada paso se mide en el NAS la primera noche (entre la 1 y las 7, `RESTORE_AI_HOURS`) y solo se ofrece si no pasa de `RESTORE_AI_MAX_SECONDS` (1200 s) ni de `COLORIZE_MAX_MEMORY_MB`. Para medir ya: consola de `phototag-worker-1` → `python manage.py restore_benchmark` (el detalle tarda unos minutos).
+- Solo los administradores lo piden. Las fotos marcadas se restauran de noche, como mucho `RESTORE_AI_NIGHTLY_MAX` (60) por noche, y por la mañana llega un aviso resumen; «Restaurar ahora» la hace en cuanto el `worker` termina lo que esté haciendo.
+- La cara se reconstruye con CodeFormer (licencia no comercial S-Lab, válida para el uso familiar); `RESTORE_AI_FACE_ENGINE=gfpgan` usa GFPGAN (Apache-2.0).
 
 ---
 
@@ -348,6 +359,13 @@ chown 1000:100 /srv/mergerfs/storage/phototag/scans/incoming   # tu PUID:PGID
 ```
 
 **Al estrenar los vídeos de recuerdos**, antes de actualizar crea la carpeta `videos` (paso 1, con el mismo propietario) y añade `HOST_VIDEOS_DIR` a las variables del stack; sin ella el despliegue se detiene con «HOST_VIDEOS_DIR is required».
+
+**Al estrenar restaurar con IA** (la carpeta de modelos), antes de actualizar crea la carpeta `models` con el mismo propietario que las demás y añade `HOST_MODELS_DIR` a las variables del stack; sin ella el despliegue se detiene con «HOST_MODELS_DIR is required». El primer despliegue descarga unos 1,5 GB (ver el apartado 7g):
+
+```bash
+mkdir -p /srv/mergerfs/storage/phototag/models
+chown 1000:100 /srv/mergerfs/storage/phototag/models   # tu PUID:PGID
+```
 
 **Al estrenar la caché de imágenes** no hay que hacer nada: `web` y `worker` comparten el volumen Docker `phototag-cache` (`/data/cache`) con los avatares y las fotos difuminadas por vetos, que se regeneran solos si se borra. Si prefieres tenerlo en una carpeta del NAS, créala con el mismo propietario que las demás y pon su ruta en `HOST_CACHE_DIR`; su tamaño máximo es `IMAGE_CACHE_MAX_MB` (1024). No hace falta incluirla en las copias de seguridad. Para comprobar que ninguna foto se ha quedado sin miniaturas: `python manage.py check_thumbnails` en el `worker` (`--fix` las regenera; el `worker` también lo revisa cada noche y Administración avisa si falta alguna).
 
