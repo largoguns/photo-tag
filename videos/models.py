@@ -105,6 +105,21 @@ class VideoJob(models.Model):
     def is_active(self):
         return self.status in self.ACTIVE_STATUSES
 
+    @staticmethod
+    def _version(key):
+        import hashlib
+
+        return hashlib.sha1(key.encode()).hexdigest()[:12] if key else ""
+
+    @property
+    def video_version(self):
+        """``?v=`` of the video file: a new file always has a new key (catalog/http.py)."""
+        return self._version(self.video_key)
+
+    @property
+    def thumbnail_version(self):
+        return self._version(self.thumbnail_key)
+
     @property
     def canvas(self):
         from videos.services.canvas import SQUARE, for_format

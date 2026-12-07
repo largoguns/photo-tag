@@ -15,6 +15,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required
 from accounts.services import audit
+from catalog import http as image_http
 from catalog.models import EventType, Face, Person
 from videos.forms import EventVideoForm, PersonVideoForm, parse_photo_picks, parse_picks
 from videos.http import ranged_file_response
@@ -446,7 +447,12 @@ def video_file(request, pk):
     path = _stored(job, job.video_key)
     if plays.from_start(request, path.stat().st_size):
         plays.register(job, request.user)
-    return ranged_file_response(request, path, "video/mp4")
+    # A video never changes its file: with its version in the URL, the browser keeps it.
+    current = image_http.is_current(request, job.video_version)
+    response = ranged_file_response(
+        request, path, "video/mp4", cache_control=image_http.IMMUTABLE if current else None
+    )
+    return image_http.mark(response)
 
 
 def video_download(request, pk):
@@ -464,4 +470,5 @@ def video_download(request, pk):
 
 def video_thumbnail(request, pk):
     job = _job(pk, request.user)
-    return ranged_file_response(request, _stored(job, job.thumbnail_key), "image/jpeg")
+    path = _stored(job, job.thumbnail_key)
+    return image_http.image_response(request, version=job.thumbnail_version, path=path)

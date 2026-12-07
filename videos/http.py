@@ -50,7 +50,9 @@ def parse_range(header, size):
     return start, end
 
 
-def ranged_file_response(request, path, content_type, filename=None, attachment=False):
+def ranged_file_response(
+    request, path, content_type, filename=None, attachment=False, cache_control=None
+):
     size = path.stat().st_size
     byte_range = parse_range(request.headers.get("Range"), size)
     if byte_range == "invalid":
@@ -71,5 +73,5 @@ def ranged_file_response(request, path, content_type, filename=None, attachment=
             disposition = "attachment" if attachment else "inline"
             response["Content-Disposition"] = f'{disposition}; filename="{filename}"'
     response["Accept-Ranges"] = "bytes"
-    response["Cache-Control"] = "private, max-age=3600"
+    response["Cache-Control"] = cache_control or "private, max-age=3600"
     return response

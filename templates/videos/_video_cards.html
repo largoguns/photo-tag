@@ -4,7 +4,7 @@
   <li class="video-card">
     <a href="{% url 'video_detail' video.pk %}">
       <span class="video-thumb">
-        {% if video.status == "done" %}<img src="{% url 'video_thumbnail' video.pk %}" alt="" loading="lazy" width="640" height="{{ video.thumbnail_height }}">
+        {% if video.status == "done" %}<img src="{% url 'video_thumbnail' video.pk %}?v={{ video.thumbnail_version }}" alt="" loading="lazy" width="640" height="{{ video.thumbnail_height }}">
         <span class="video-play" aria-hidden="true">{% icon "play_circle" %}</span>
         {% else %}<span class="video-thumb-status">{% icon "movie" %}<span>{{ video.get_status_display }}{% if video.status == "running" %} · {{ video.progress }} %{% endif %}</span></span>{% endif %}
         {% if video.duration_seconds %}<span class="video-duration">{{ video.duration_seconds|video_duration }}</span>{% endif %}
