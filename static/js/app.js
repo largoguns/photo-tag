@@ -2038,7 +2038,32 @@
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     });
+    // Signing out: the service worker forgets the images it kept (sw.js, "clear-images").
+    document.addEventListener("submit", (event) => {
+      if (event.target.matches && event.target.matches("form[data-logout]")) {
+        const worker = navigator.serviceWorker.controller;
+        if (worker) worker.postMessage({ type: "clear-images" });
+      }
+    });
   }
+
+  // --- Photo view: prefetch the previous and next photos -------------------------------
+  // Only on connections without data saving, so swiping shows them at once.
+  function prefetchNeighbours(root) {
+    if (navigator.connection && navigator.connection.saveData) return;
+    root.querySelectorAll("[data-prefetch]").forEach((el) => {
+      el.dataset.prefetch.split(" ").filter(Boolean).forEach((href) => {
+        if (document.head.querySelector(`link[rel="prefetch"][href="${CSS.escape(href)}"]`)) return;
+        const link = document.createElement("link");
+        link.rel = "prefetch";
+        link.as = "image";
+        link.href = href;
+        document.head.appendChild(link);
+      });
+    });
+  }
+  prefetchNeighbours(document);
+  document.body.addEventListener("htmx:afterSwap", (event) => prefetchNeighbours(event.target));
 
   const INSTALL_DISMISS_KEY = "phototag:install-dismissed-at";
   const PUSH_DISMISS_KEY = "phototag:push-prompt-dismissed-at";

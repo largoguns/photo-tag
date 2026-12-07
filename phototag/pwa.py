@@ -75,6 +75,31 @@ def manifest(request):
     )
 
 
+# Image views whose versioned URLs the service worker may keep (docs/spec/ui.md, PWA).
+IMAGE_ROUTES = [
+    ("photo_image", [0, "400"]),
+    ("color_image", [0, "400"]),
+    ("restored_image", [0, "400"]),
+    ("face_image", [0]),
+    ("scan_preview", [0]),
+    ("video_thumbnail", [0]),
+]
+
+
+def image_patterns():
+    """Regular expressions (as JS source) of the paths of the image views."""
+    import re
+
+    from django.urls import reverse
+
+    patterns = []
+    for name, args in IMAGE_ROUTES:
+        path = re.escape(reverse(name, args=args))
+        path = path.replace("/0/", r"/\d+/").replace(r"/400/", r"/[^/]+/")
+        patterns.append(f"^{path}$")
+    return patterns
+
+
 @login_not_required
 @require_GET
 @cache_control(no_cache=True)
@@ -91,6 +116,8 @@ def service_worker(request):
             "static_prefix": settings.STATIC_URL,
             "icon_url": static("img/icons/icon-192.png"),
             "badge_url": static("img/icons/badge-96.png"),
+            "image_patterns": image_patterns(),
+            "image_cache_entries": settings.SW_IMAGE_CACHE_ENTRIES,
         },
         content_type="application/javascript",
     )

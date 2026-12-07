@@ -1,8 +1,10 @@
 /* PhotoTag service worker. Served from /sw.js so it controls the whole site.
  *
- * Privacy rule: only public static files and the offline page are cached.
- * Photos, faces and every authenticated page always go to the network, so nothing
- * private stays on the device after signing out.
+ * Privacy rule: public static files and the offline page are cached; pages and HTMX
+ * fragments always go to the network. Images with a version in their URL (?v=) never
+ * change, so they are kept while there is a session, in the browser's HTTP cache and in
+ * the IMAGE_CACHE below; signing out empties both (Clear-Site-Data and the
+ * "clear-images" message), so nothing private stays on the device.
  */
 const CACHE = "phototag-{{ cache_version }}";
 const OFFLINE_URL = "{{ offline_url }}";
@@ -11,6 +13,11 @@ const SHELL = [
 {% for url in shell_urls %}  "{{ url|escapejs }}",
 {% endfor %}];
 const STATIC_PREFIX = "{{ static_prefix|escapejs }}";
+const IMAGE_CACHE = "phototag-images";
+const IMAGE_CACHE_ENTRIES = {{ image_cache_entries }};
+const IMAGE_PATHS = [
+{% for pattern in image_patterns %}  new RegExp("{{ pattern|escapejs }}"),
+{% endfor %}];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
@@ -20,7 +27,9 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys
+        .filter((key) => key !== CACHE && key !== IMAGE_CACHE)
+        .map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
@@ -50,11 +59,43 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Versioned images: cache first. Unversioned ones are left to the browser.
+  if (url.searchParams.has("v") && IMAGE_PATHS.some((path) => path.test(url.pathname))) {
+    event.respondWith(cachedImage(request));
+    return;
+  }
+
   // Page navigations: always the network; the offline page only when it fails.
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).catch(() => caches.match(OFFLINE_URL)));
   }
-  // Anything else (images, HTMX fragments…) is left to the browser, uncached.
+  // Anything else (HTMX fragments, unversioned images…) is left to the browser.
+});
+
+async function cachedImage(request) {
+  const cache = await caches.open(IMAGE_CACHE);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  // Only complete images (not 206 ranges) that the server marked as immutable.
+  if (response.status === 200 && (response.headers.get("Cache-Control") || "").includes("immutable")) {
+    await cache.put(request, response.clone());
+    trimImages(cache);
+  }
+  return response;
+}
+
+async function trimImages(cache) {
+  const keys = await cache.keys();  // in insertion order: the oldest first
+  const extra = keys.length - IMAGE_CACHE_ENTRIES;
+  for (let index = 0; index < extra; index += 1) await cache.delete(keys[index]);
+}
+
+// Signing out (app.js): forget every image kept while there was a session.
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "clear-images") {
+    event.waitUntil(caches.delete(IMAGE_CACHE));
+  }
 });
 
 // --- Push notifications ----------------------------------------------------
