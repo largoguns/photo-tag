@@ -30,7 +30,21 @@ A4_LONG_SIDE_CM = 29.7
 
 @lru_cache(maxsize=2)
 def _network(model_path):
-    return cv2.dnn.readNetFromONNX(str(model_path))
+    """The MobileNetV2 network and the name of its pooling layer.
+
+    OpenCV 5's new DNN engine fuses the graph and only returns the network's final output
+    (1000 ImageNet classes) whatever layer is asked for: there the classic engine is used,
+    whose layers are named after the ONNX nodes («onnx_node!…»).
+    """
+    if hasattr(cv2.dnn, "ENGINE_CLASSIC"):
+        net = cv2.dnn.readNetFromONNX(str(model_path), engine=cv2.dnn.ENGINE_CLASSIC)
+    else:
+        net = cv2.dnn.readNetFromONNX(str(model_path))
+    names = set(net.getLayerNames())
+    for layer in (SCENE_LAYER, f"onnx_node!{SCENE_LAYER}"):
+        if layer in names:
+            return net, layer
+    raise RuntimeError(f"No layer {SCENE_LAYER} in {model_path}")
 
 
 def to_bytes(vector):
@@ -48,9 +62,11 @@ def compute_scene_embedding(image):
         cv2.COLOR_BGR2RGB,
     )
     tensor = (rgb.astype(np.float32) / 255.0 - IMAGENET_MEAN) / IMAGENET_STD
-    net = _network(str(settings.SCENE_MODEL_PATH))
+    net, layer = _network(str(settings.SCENE_MODEL_PATH))
     net.setInput(tensor.transpose(2, 0, 1)[np.newaxis])
-    vector = net.forward(SCENE_LAYER).astype(np.float32).ravel()
+    vector = net.forward(layer).astype(np.float32).ravel()
+    if vector.shape != (SCENE_DIM,):  # never store another layer's output
+        raise ValueError(f"Scene descriptor of {vector.size} values, expected {SCENE_DIM}")
     norm = float(np.linalg.norm(vector))
     return vector / norm if norm else vector
 
