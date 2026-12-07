@@ -349,14 +349,14 @@ def test_only_administrators_mark_and_ask_now(ai_ready, alice, admin_user, clien
     assert client.post(reverse("restore_cancel", args=[job.pk])).status_code == 403
 
     page = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
-    assert "Con IA · de noche" not in page and "Se restaurará esta noche." in page
+    assert "IA en el NAS · de noche" not in page and "Se restaurará esta noche." in page
     assert "Restaurar ahora" not in page
 
 
 def test_an_administrator_marks_from_the_sheet(ai_ready, admin_user, client, photo):
     client.force_login(admin_user)
     page = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
-    assert "Con IA · de noche" in page and "Restaurar esta noche" in page
+    assert "IA en el NAS · de noche" in page and "Restaurar esta noche" in page
     assert "Restaurar ahora (unos 5 min)" in page
 
     response = client.post(
