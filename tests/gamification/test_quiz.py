@@ -112,7 +112,10 @@ def test_nothing_is_available_without_data(alice):
             quiz.start(alice, kind)
 
 
-@pytest.mark.parametrize("kind", [kind for kind in Kind.values if kind != Kind.EMOJIS])
+# Anecdotes depend on the player and have 4 to 8 options: tests/gamification/test_quiz_anecdotes.py.
+@pytest.mark.parametrize(
+    "kind", [kind for kind in Kind.values if kind not in (Kind.EMOJIS, Kind.ANECDOTES)]
+)
 def test_ten_questions_with_four_different_options(album, alice, kind):
     assert quiz.availability(kind).ready
     attempt = quiz.start(alice, kind, rng=random.Random(7))
