@@ -159,7 +159,7 @@ def test_levels(value, number, name):
 def test_level_progress():
     level = levels.level_for(100)
     assert level.missing == 50 and level.percent == 50
-    assert levels.level_for(5000).percent == 100
+    assert levels.level_for(45000).percent == 100
 
 
 def test_badges_are_unlocked_once(alice, bob, photo):
@@ -366,8 +366,8 @@ def test_belt_ring_around_the_avatar_of_players_only(client, alice, superadmin):
 def test_top_level_ring_is_complete():
     from gamification.templatetags.gamification_tags import level_ring
 
-    ring = level_ring(levels.level_for(5000))
-    assert "belt-7" in ring and "--p: 0;" in ring and "var(--belt-7)" in ring
+    ring = level_ring(levels.level_for(45000))
+    assert "belt-7 stars-2" in ring and "--p: 100;" in ring and "--next: var(--belt-7)" in ring
 
 
 def test_a_vetoed_user_is_not_in_the_ranking(client, alice, bob, carol):

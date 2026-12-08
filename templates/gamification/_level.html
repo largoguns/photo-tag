@@ -1,7 +1,7 @@
 {% load i18n %}
 <div class="level-card">
   <div class="level-head">
-    <span><span class="muted">{% blocktranslate with number=progress.level.number %}Nivel {{ number }}{% endblocktranslate %}</span> · <strong class="level-name">{{ progress.level.name }}</strong></span>
+    <span><span class="muted">{% if progress.level.is_max %}{% translate "Nivel máximo" %}{% else %}{% blocktranslate with number=progress.level.number %}Nivel {{ number }}{% endblocktranslate %}{% endif %}</span> · <strong class="level-name">{{ progress.level.name }}</strong> · <span class="level-belt">{{ progress.level.belt_label }}</span></span>
     <span>{% blocktranslate with points=progress.points %}{{ points }} pts{% endblocktranslate %}</span>
   </div>
   <progress max="100" value="{{ progress.level.percent }}" aria-label="{% translate 'Progreso hasta el siguiente nivel' %}">{{ progress.level.percent }} %</progress>
