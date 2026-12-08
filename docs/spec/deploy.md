@@ -57,6 +57,7 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `RESTORE_AI_ENABLED` / `RESTORE_AI_FACE_ENGINE` | web, worker | `true` / `codeformer` ([restaurar con IA](restore-ai.md)) |
 | `RESTORE_AI_FACE_MIN_PX` / `RESTORE_AI_FACE_MAX` / `RESTORE_AI_MAX_SECONDS` | web, worker | `24` / `20` / `1200` |
 | `RESTORE_AI_HOURS` / `RESTORE_AI_NIGHTLY_MAX` | web, worker | `1-7` / `60` (franja y máximo por noche de la cola nocturna) |
+| `EXTERNAL_VERSION_MAX_UPLOAD_MB` / `EXTERNAL_VERSION_MAX_PIXELS` / `EXTERNAL_VERSION_ALIGN_MIN` | web, worker | `25` / `40000000` / `0.6` ([versiones hechas fuera](external-versions.md)) |
 | `GEMINI_API_KEY` | worker | (vacía) — clave de la [IA de Google](ai-editing-gemini.md), **secreta**; vacía, el motor no existe |
 | `GEMINI_MODEL` / `GEMINI_MODEL_PRO` | worker | `gemini-3.1-flash-image` / `gemini-3-pro-image` (vacía: sin calidad «Máxima») |
 | `GEMINI_MONTHLY_BUDGET_USD` | worker | `5` (presupuesto mensual de la aplicación) |
