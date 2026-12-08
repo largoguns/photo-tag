@@ -269,6 +269,16 @@ GEMINI_PRICES = env("GEMINI_PRICES", "")
 EXTERNAL_VERSION_MAX_UPLOAD_MB = int(env("EXTERNAL_VERSION_MAX_UPLOAD_MB", "25"))
 EXTERNAL_VERSION_MAX_PIXELS = int(env("EXTERNAL_VERSION_MAX_PIXELS", "40000000"))
 EXTERNAL_VERSION_ALIGN_MIN = float(env("EXTERNAL_VERSION_ALIGN_MIN", "0.6"))
+# Scanning with the phone (docs/spec/mobile-scan.md): largest side of the fused image, days
+# the shots are kept, memory of one batch and the glare thresholds (HSV value, saturation).
+MOBILE_SCAN_MAX_SIDE = int(env("MOBILE_SCAN_MAX_SIDE", "6000"))
+MOBILE_SCAN_KEEP_SHOTS_DAYS = int(env("MOBILE_SCAN_KEEP_SHOTS_DAYS", "30"))
+MOBILE_SCAN_MAX_MEMORY_MB = int(env("MOBILE_SCAN_MAX_MEMORY_MB", "1500"))
+MOBILE_SCAN_GLARE_V = float(env("MOBILE_SCAN_GLARE_V", "0.90"))
+MOBILE_SCAN_GLARE_S = float(env("MOBILE_SCAN_GLARE_S", "0.18"))
+# The web receives the shots in incoming/mobile; the worker keeps them in scans/mobile.
+MOBILE_INCOMING_DIR = INCOMING_DIR / "mobile"
+MOBILE_SHOTS_DIR = DATA_DIR / "scans" / "mobile"
 # Life dates (docs/spec/life-dates.md): optional apparent-age model to date photos, the
 # birthday videos and how many days «Próximos cumpleaños» covers.
 LIFE_DATES_AGE_MODEL = env_bool("LIFE_DATES_AGE_MODEL", True)

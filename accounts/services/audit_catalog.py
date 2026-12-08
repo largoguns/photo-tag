@@ -88,6 +88,7 @@ EVENTS = {
     "event.link_protagonists": ("catalog", _("Protagonistas enlazados a un evento")),
     "event.link_protagonists_skip": ("catalog", _("Evento sin protagonistas revisado")),
     "upload.create": ("scans", _("Subida")),
+    "upload.mobile": ("scans", _("Escaneo con el móvil")),
     "scan.request": ("scans", _("Escaneo pedido")),
     "scan.reviewed": ("scans", _("Escaneo revisado")),
     "scan.reprocess": ("scans", _("Escaneo reprocesado")),

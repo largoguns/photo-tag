@@ -16,6 +16,8 @@ from catalog.models import Scan, Upload
 # Pillow format → file extension the pipeline accepts.
 ALLOWED_FORMATS = {"JPEG": ".jpg", "MPO": ".jpg", "PNG": ".png", "TIFF": ".tif"}
 CHUNK = 1024 * 1024
+# Kinds of a plain web upload (the phone's batches go through mobile_batches).
+WEB_KINDS = (Upload.Kind.SCAN, Upload.Kind.SINGLE)
 
 
 @dataclass
@@ -62,7 +64,7 @@ def _write_atomically(uploaded, target):
 def save_upload(user, uploaded, kind):
     """Validate one uploaded file and queue it for processing."""
     name = Path(uploaded.name or "imagen").name[:255]
-    if kind not in Upload.Kind.values:
+    if kind not in WEB_KINDS:
         return UploadResult(name, False, _("Tipo de subida no válido."))
     if uploaded.size > settings.UPLOAD_MAX_MB * 1024 * 1024:
         return UploadResult(

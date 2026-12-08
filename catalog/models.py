@@ -28,6 +28,9 @@ class Scan(models.Model):
         related_name="uploaded_scans",
         verbose_name=_("subido por"),
     )
+    # «mobile»: made from the shots of a phone (docs/spec/mobile-scan.md), with how many.
+    source = models.CharField(max_length=10, blank=True)
+    shots = models.PositiveSmallIntegerField(null=True, blank=True)
 
     class Meta:
         ordering = ["-processed_at", "-id"]
@@ -55,6 +58,13 @@ def review_reason_label(reason):
         return gettext("Fotos pegadas separadas automáticamente: comprueba los recortes")
     if code == "duplicate":
         return gettext("Posible duplicado de la foto %(photo)s") % {"photo": reason.get("photo")}
+    # Scanned with the phone (docs/spec/mobile-scan.md).
+    if code == "mobile_unsplit":
+        return gettext("No se han podido separar las fotos de la página")
+    if code == "mobile_glare":
+        return gettext("Queda brillo sin quitar en el %(percent)s %% de la foto") % {
+            "percent": reason.get("percent")
+        }
     return str(code)
 
 
@@ -917,6 +927,9 @@ class Upload(models.Model):
     class Kind(models.TextChoices):
         SCAN = "scan", _("Escaneo con varias fotos")
         SINGLE = "single", _("Foto suelta")
+        # docs/spec/mobile-scan.md: several shots fused by the worker.
+        MOBILE_SINGLE = "mobile_single", _("Foto suelta con el móvil")
+        MOBILE_PAGE = "mobile_page", _("Página de álbum con el móvil")
 
     class Status(models.TextChoices):
         PENDING = "pending", _("En cola")
@@ -929,7 +942,7 @@ class Upload(models.Model):
     )
     original_name = models.CharField(max_length=255)
     stored_name = models.CharField(max_length=255, unique=True)
-    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.SCAN)
+    kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.SCAN)
     sha256 = models.CharField(max_length=64, db_index=True)
     size = models.PositiveBigIntegerField()
     status = models.CharField(
@@ -1890,3 +1903,42 @@ class ExternalUpload(models.Model):
 
     def __str__(self):
         return f"external upload {self.photo_id} ({self.status})"
+
+
+# ---------------------------------------------------------------------------
+# Scanning with the phone (docs/spec/mobile-scan.md)
+# ---------------------------------------------------------------------------
+
+
+class MobileScanBatch(models.Model):
+    """The shots of one print (3 to 5) taken with the phone. The worker fuses them into one
+    straightened image without glare, which goes into the inbox as the upload's file."""
+
+    class Status(models.TextChoices):
+        RECEIVED = "received", _("Recibida")
+        RUNNING = "running", _("Uniendo las tomas")
+        FUSED = "fused", _("Unida")
+        FAILED = "failed", _("Error")
+
+    upload = models.OneToOneField(Upload, on_delete=models.CASCADE, related_name="mobile_batch")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    kind = models.CharField(max_length=20, choices=Upload.Kind.choices)
+    sha256 = models.CharField(max_length=64, unique=True)  # of the shots, concatenated
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.RECEIVED)
+    shots_received = models.PositiveSmallIntegerField(default=0)
+    shots_used = models.PositiveSmallIntegerField(default=0)
+    shots_path = models.CharField(max_length=255, blank=True)  # while the shots are kept
+    shots_deleted_at = models.DateTimeField(null=True, blank=True)
+    glare_percent = models.FloatField(default=0)  # unresolved glare, share of the photo
+    warnings = models.JSONField(default=list, blank=True)  # codes, translated when shown
+    error = models.CharField(max_length=40, blank=True)  # code, translated when shown
+    seconds = models.FloatField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"mobile batch {self.pk} ({self.status})"

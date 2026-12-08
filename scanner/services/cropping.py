@@ -92,6 +92,53 @@ def _foreground_mask(image):
     )
 
 
+BORDER_SHARE = 0.03  # strip along the page edge whose median is the background colour
+BACKGROUND_DISTANCE = 18.0  # Lab distance from it that already counts as photo
+
+
+def _estimated_background_mask(image):
+    """Foreground of an album page photographed with the phone (docs/spec/mobile-scan.md):
+    the background (dark, coloured or textured) is not the white scanner lid, so its colour
+    is estimated from a strip along the four edges, and whatever is far from it in Lab is a
+    photo. The texture is smoothed away first."""
+    height, width = image.shape[:2]
+    lab = cv2.cvtColor(cv2.GaussianBlur(image, (0, 0), 3), cv2.COLOR_BGR2LAB).astype(np.float32)
+    band = max(2, int(round(min(height, width) * BORDER_SHARE)))
+    strip = np.concatenate(
+        [
+            lab[:band].reshape(-1, 3),
+            lab[-band:].reshape(-1, 3),
+            lab[:, :band].reshape(-1, 3),
+            lab[:, -band:].reshape(-1, 3),
+        ]
+    )
+    background = np.median(strip, axis=0)
+    distance = np.linalg.norm(lab - background, axis=2)
+    # A textured background varies around its colour: never cut below that spread.
+    spread = float(np.percentile(np.linalg.norm(strip - background, axis=1), 95))
+    mask = ((distance > max(BACKGROUND_DISTANCE, spread * 1.5)) * 255).astype(np.uint8)
+    # A thin rim (a sliver of table left by the straightening) would join every photo.
+    rim = max(2, int(round(min(height, width) * BORDER_SHARE / 3)))
+    mask[:rim], mask[-rim:], mask[:, :rim], mask[:, -rim:] = 0, 0, 0, 0
+    k = max(3, int(min(height, width) * 0.006) | 1)
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (k, k))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
+    mask = _fill_holes(mask)
+    k = max(5, int(min(height, width) * EDGE_STRIP_RATIO * 2) | 1)
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (k, k))
+    return cv2.morphologyEx(
+        mask, cv2.MORPH_OPEN, kernel, borderType=cv2.BORDER_CONSTANT, borderValue=0
+    )
+
+
+def _fill_holes(mask):
+    """Dark or background-coloured areas inside a photo are still the photo."""
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    filled = np.zeros_like(mask)
+    cv2.drawContours(filled, contours, -1, 255, -1)
+    return filled
+
+
 def _order_points(points):
     """Order 4 points as top-left, top-right, bottom-right, bottom-left."""
     points = np.asarray(points, dtype=np.float32)
@@ -215,10 +262,15 @@ def reading_order(rects):
     return [rect for row in rows for rect in sorted(row["rects"], key=lambda r: r[0][0])]
 
 
-def split_scan(image, min_area_ratio=0.03, inset=4):
-    """Detect the photos in a BGR scan image and return them deskewed and cropped."""
+def split_scan(image, min_area_ratio=0.03, inset=4, background="lid"):
+    """Detect the photos in a BGR scan image and return them deskewed and cropped.
+    `background="estimate"`: an album page from the phone, whose background colour is
+    estimated from its edges instead of being the white lid."""
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
-    mask = _foreground_mask(image)
+    if background == "estimate" and image.ndim == 3:
+        mask = _estimated_background_mask(image)
+    else:
+        mask = _foreground_mask(image)
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
     min_area = min_area_ratio * gray.shape[0] * gray.shape[1]

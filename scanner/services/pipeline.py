@@ -97,6 +97,19 @@ def _move_to_processed(path, sha):
     return target
 
 
+SINGLE_KINDS = (Upload.Kind.SINGLE, Upload.Kind.MOBILE_SINGLE)
+MOBILE_SOURCE = "mobile"
+
+
+def _mobile_reasons(batch):
+    """A phone scan with much glare left goes to review (docs/spec/mobile-scan.md)."""
+    from scanner.services.mobile_scan import REVIEW_GLARE
+
+    if batch is not None and batch.glare_percent > REVIEW_GLARE:
+        return [{"code": "mobile_glare", "percent": round(batch.glare_percent)}]
+    return []
+
+
 def whole_image(image):
     """A single uploaded photo: no cropping, the whole image is the photo."""
     height, width = image.shape[:2]
@@ -104,14 +117,23 @@ def whole_image(image):
     return cropping.CropResult(crops=[crop])
 
 
-def analyse(image, single=False):
-    """Crop the photos of a scan (or take a single photo whole) and detect faces."""
+def analyse(image, single=False, mobile_page=False):
+    """Crop the photos of a scan (or take a single photo whole) and detect faces.
+    `mobile_page`: an album page from the phone (docs/spec/mobile-scan.md), whose background
+    is estimated; if no photo is found on it, the whole page is kept and sent to review."""
     if single:
         result = whole_image(image)
     else:
         result = cropping.split_scan(
-            image, min_area_ratio=settings.MIN_PHOTO_AREA_RATIO, inset=settings.CROP_INSET_PX
+            image,
+            min_area_ratio=settings.MIN_PHOTO_AREA_RATIO,
+            inset=settings.CROP_INSET_PX,
+            background="estimate" if mobile_page else "lid",
         )
+        if mobile_page and not result.crops:
+            reasons = [r for r in result.review_reasons if r.get("code") != "photo_count"]
+            result = whole_image(image)
+            result.review_reasons = [*reasons, {"code": "mobile_unsplit"}]
     reasons = list(result.review_reasons)
     processed = []
     for crop in result.crops:
@@ -274,9 +296,13 @@ def _process(path, data, sha, upload):
         return None
 
     started = time.monotonic()
-    single = upload is not None and upload.kind == Upload.Kind.SINGLE
+    kind = upload.kind if upload is not None else Upload.Kind.SCAN
+    batch = getattr(upload, "mobile_batch", None) if upload is not None else None
     image = decode_image(data)
-    processed, reasons = analyse(image, single=single)
+    processed, reasons = analyse(
+        image, single=kind in SINGLE_KINDS, mobile_page=kind == Upload.Kind.MOBILE_PAGE
+    )
+    reasons += _mobile_reasons(batch)
     images.save_preview(image, sha)  # context around each photo in the crop editor
     names = _write_files(sha, processed)
     target = _unique_destination(Path(settings.SCANS_PROCESSED_DIR), path.name, sha)
@@ -291,6 +317,8 @@ def _process(path, data, sha, upload):
                 uploaded_by=upload.user if upload else None,
                 width=image.shape[1],
                 height=image.shape[0],
+                source=MOBILE_SOURCE if batch else "",
+                shots=batch.shots_used if batch else None,
             )
             if upload is not None:
                 Upload.objects.filter(pk=upload.pk).update(
@@ -459,9 +487,22 @@ def _manual_item(image, photo):
 def reprocess(scan):
     """Re-run cropping for a known scan, preserving photos (and their votes) that still exist."""
     source = _source_file(scan)
-    single = scan.uploads.filter(kind=Upload.Kind.SINGLE).exists()
+    kinds = set(scan.uploads.values_list("kind", flat=True))
+    batch = None
+    if scan.source == MOBILE_SOURCE:
+        from scanner.services import mobile_batches
+
+        # The shots, while they are kept, are fused again; otherwise the fused image is used.
+        batch = mobile_batches.refuse(scan, source) or mobile_batches.batch_for_scan(scan)
+        if batch is not None:
+            scan.shots = batch.shots_used
     image = decode_image(source.read_bytes())
-    processed, reasons = analyse(image, single=single)
+    processed, reasons = analyse(
+        image,
+        single=bool(kinds & set(SINGLE_KINDS)),
+        mobile_page=Upload.Kind.MOBILE_PAGE in kinds,
+    )
+    reasons += _mobile_reasons(batch)
     images.save_preview(image, scan.sha256)
     scan.width, scan.height = image.shape[1], image.shape[0]
     old_photos = list(scan.photos.all())

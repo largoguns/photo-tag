@@ -26,7 +26,15 @@ from catalog.services import (
 from exporter.services import backup, export, remote_backup
 from notifications.services import digest, whats_new
 from scanner.management.commands.process_scans import watch_inbox
-from scanner.services import deletion, embeddings, recrop, rotation, scanning, scene
+from scanner.services import (
+    deletion,
+    embeddings,
+    mobile_batches,
+    recrop,
+    rotation,
+    scanning,
+    scene,
+)
 from videos.services import auto as video_auto
 from videos.services import music_import
 from videos.services import queue as video_queue
@@ -102,6 +110,23 @@ def build_scheduler():
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,
         id="then_and_now",
+        **common,
+    )
+    # Scanning with the phone (docs/spec/mobile-scan.md): one batch after another, then the
+    # fused image follows the inbox; the shots are kept MOBILE_SCAN_KEEP_SHOTS_DAYS.
+    scheduler.add_job(
+        job(mobile_batches.run_pending),
+        "interval",
+        seconds=settings.ROTATION_POLL_SECONDS,
+        id="mobile_scans",
+        **common,
+    )
+    scheduler.add_job(
+        job(mobile_batches.purge_shots),
+        "cron",
+        hour=4,
+        minute=25,
+        id="mobile_shots_purge",
         **common,
     )
     scheduler.add_job(
@@ -373,6 +398,7 @@ class Command(BaseCommand):
         ai_edit_jobs.recover_interrupted()
         family_sites.recover_interrupted()
         external_versions.recover_interrupted()
+        mobile_batches.recover()
         ai_edit_jobs.refresh_status(force=True)
         scheduler = build_scheduler()
         scheduler.start()
