@@ -1386,6 +1386,60 @@ async function familySiteFlows(page, variant, problems) {
   }
 }
 
+// Downloads and versions made outside (docs/spec/external-versions.md): «Descargar» in the
+// bar, the ⋮ sheet, «Editar con IA», «Subir versiones hechas fuera» and the preview
+// (needs a worker taking the light queue: it fits the uploaded image).
+async function externalFlows(page, variant, problems) {
+  const target = await page.evaluate(async () => {
+    for (let id = 1; id <= 80; id += 1) {
+      const response = await fetch(`/photos/${id}/`);
+      if (response.ok && (await response.text()).includes("data-download-current")) return `/photos/${id}/`;
+    }
+    return null;
+  });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (name, issue) => problems.push({ variant: variant.name, width, url: `external-${name}`, issues: [issue] });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-external-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `external-${name}`, issues });
+    };
+    if (!target) { fail("data", "no photo with «Descargar»"); continue; }
+    await page.goto(`${base}${target}`, { waitUntil: "networkidle" });
+    await check("bar");
+    await page.locator("[data-open-sheet='photo-more-sheet']").first().click();
+    await page.waitForTimeout(300);
+    await check("more");
+    await page.keyboard.press("Escape");
+    await page.goto(`${base}${target}?edit=1`, { waitUntil: "networkidle" });
+    await page.locator("[data-open-sheet='photo-more-sheet']").first().click();
+    await page.locator("#photo-more-sheet button[data-open-sheet='ai-chat-sheet']").click();
+    await page.locator("#ai-chat-sheet [data-ai-chat]").waitFor({ timeout: 10000 }).catch(() => fail("ai-chat", "no panel"));
+    await check("ai-chat");
+    await page.keyboard.press("Escape");
+    await page.locator("[data-open-sheet='photo-more-sheet']").first().click();
+    await page.locator("#photo-more-sheet button[data-open-sheet='external-sheet']").click();
+    await page.locator("#external-sheet [data-external-form]").waitFor({ timeout: 10000 }).catch(() => fail("upload", "no form"));
+    await check("upload");
+    const image = await page.evaluate(async (url) => {
+      const blob = await (await fetch(url)).blob();
+      const buffer = new Uint8Array(await blob.arrayBuffer());
+      return Array.from(buffer);
+    }, `${target}image/1600/`);
+    await page.locator("#external-sheet input[name='restored']").setInputFiles({ name: "restaurada.jpg", mimeType: "image/jpeg", buffer: Buffer.from(image) });
+    await page.locator("#external-sheet [data-external-form] button[type='submit']").click();
+    try {
+      await page.locator("#external-sheet [data-comparator]").first().waitFor({ timeout: 30000 });
+      await page.waitForTimeout(500);
+      await check("preview");
+      await page.locator("#external-sheet button", { hasText: /Descartar|Discard/ }).click();
+    } catch (error) {
+      fail("preview", "no preview within 30 s (is a worker taking the light queue?)");
+    }
+  }
+}
+
 async function restoreFlows(page, variant, problems) {
   const found = await page.evaluate(async () => {
     const first = async (query) => (await (await fetch(`/gallery/?${query}`)).text()).match(/href="(\/photos\/\d+\/)[?"]/)?.[1];
@@ -1507,7 +1561,7 @@ for (const variant of variants) {
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
-    thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
+    thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
   };
   if (onlyFlows.length) {
     for (const name of onlyFlows) await flows[name](page, variant, problems);
