@@ -1,13 +1,14 @@
 #!/bin/sh
-# Healthcheck of «storage» (docs/spec/drive-storage.md): healthy only when Drive is
-# mounted on top of the host folder, that bind is shared (so the mount reaches the host,
-# web and worker) and the marker of the archive can be read.
+# Healthcheck of «storage» (docs/spec/drive-storage.md): healthy only when the host folder
+# is bind-mounted with shared propagation (so Drive reaches the host, web and worker), Drive
+# is mounted in its «archive» subfolder and the marker of the archive can be read.
 #
-# MOUNTINFO and ARCHIVE_MOUNT only exist for the tests.
+# MOUNTINFO and ARCHIVE_HOST only exist for the tests.
 
-mnt=${ARCHIVE_MOUNT:-/mnt/phototag-archive}
+host=${ARCHIVE_HOST:-/mnt/phototag-archive}
+mnt=$host/archive
 mountinfo=${MOUNTINFO:-/proc/self/mountinfo}
 
-[ "$(awk -v m="$mnt" '$5 == m' "$mountinfo" | wc -l)" -ge 2 ] \
-  && awk -v m="$mnt" '$5 == m && $0 !~ / - fuse/' "$mountinfo" | grep -q 'shared:' \
+awk -v m="$host" '$5 == m && $0 !~ / - fuse/' "$mountinfo" | grep -q 'shared:' \
+  && awk -v m="$mnt" '$5 == m { t = $0 } END { exit !(t ~ / - fuse/) }' "$mountinfo" \
   && head -c 1 "$mnt/.phototag-archive" > /dev/null

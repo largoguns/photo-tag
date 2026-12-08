@@ -3,13 +3,14 @@
 # docs/deployment.md.
 name: phototag
 
-# The archive in Drive, mounted by «storage» in HOST_ARCHIVE_MOUNT and seen by web and
-# worker with slave propagation, so a remount of Drive reaches them without restarting.
-# Without the archive (STORAGE_ENABLED=false) it is just an unused empty folder.
+# The archive in Drive, mounted by «storage» in the «archive» subfolder of
+# HOST_ARCHIVE_MOUNT. web and worker bind the host folder itself (never the FUSE mount, which
+# dies with «storage»), with slave propagation, so every remount of Drive reaches them
+# without restarting. Without the archive (STORAGE_ENABLED=false) it is an unused folder.
 x-archive: &archive-mount
   type: bind
   source: ${HOST_ARCHIVE_MOUNT:-/mnt/phototag-archive}
-  target: /data/archive
+  target: /data/drive
   bind:
     propagation: rslave
     create_host_path: true
@@ -49,8 +50,9 @@ x-app: &app
     # Folder of the big models inside the containers (docs/spec/restore-ai.md).
     REMOTE_MODELS_DIR: ${REMOTE_MODELS_DIR:-/data/models}
     # Archive in Google Drive (docs/spec/drive-storage.md): photos and original scans in the
-    # rclone mount of the «storage» service (/data/archive). Off: the NAS folders, as before.
+    # rclone mount of the «storage» service (ARCHIVE_DIR). Off: the NAS folders, as before.
     STORAGE_ENABLED: ${STORAGE_ENABLED:-false}
+    ARCHIVE_DIR: /data/drive/archive
     # Image cache (face avatars, veto-blurred photos): the worker keeps it under this size.
     IMAGE_CACHE_MAX_MB: ${IMAGE_CACHE_MAX_MB:-1024}
     # Network scanner (eSCL), e.g. http://192.168.1.50/eSCL. Empty hides "Scan".
@@ -197,7 +199,8 @@ services:
       # Images that can be made again (avatars, veto-blurred photos), shared with the
       # worker. A Docker volume by default; HOST_CACHE_DIR puts it in a NAS folder.
       - ${HOST_CACHE_DIR:-phototag-cache}:/data/cache
-      # The archive in Drive, read-only (docs/spec/drive-storage.md).
+      # The archive in Drive (docs/spec/drive-storage.md). read_only covers the host folder;
+      # Drive, mounted later in it, arrives as «storage» mounts it.
       - <<: *archive-mount
         read_only: true
       # Thumbnails and scan previews: on the SSD, written by the worker.
@@ -316,12 +319,12 @@ services:
     networks: [egress]
 
   # The archive in Google Drive (docs/spec/drive-storage.md): mounts the encrypted remote
-  # gcrypt:archive in HOST_ARCHIVE_MOUNT, with a cache on the SSD that keeps all of it, and
+  # gcrypt:archive in HOST_ARCHIVE_MOUNT/archive, with a cache on the SSD that keeps all of it, and
   # uploads what is written 10 s later. Only with COMPOSE_PROFILES=storage (and
   # STORAGE_ENABLED=true). FUSE needs the device, SYS_ADMIN and no AppArmor profile; the
-  # host folder must be a shared mount (deployment.md, 9.2): Drive is mounted on top of its
-  # bind and never in its place. Healthy only with both mounts stacked, the bind shared and
-  # the marker of the archive readable. The remote control is only on the internal network.
+  # host folder must be on a shared mount (deployment.md, 9.2). Healthy only with the host
+  # folder shared, Drive mounted in its subfolder and the marker of the archive readable.
+  # The remote control is only on the internal network.
   storage:
     # rclone plus docker/storage-mount.sh and docker/storage-health.sh, rebuilt on every
     # (re)deploy like web.

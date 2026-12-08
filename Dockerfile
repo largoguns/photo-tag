@@ -41,7 +41,7 @@ COPY --chown=phototag:phototag . .
 
 RUN mkdir -p /data/scans/inbox /data/scans/processed /data/photos /data/export /data/backups \
         /data/videos /data/music /data/cache /data/models /data/local/thumbs /data/local/previews \
-        /data/archive /data/local-copy \
+        /data/drive /data/local-copy \
     && chown -R phototag:phototag /data \
     && chmod +x docker/entrypoint.sh \
     && DJANGO_SECRET_KEY=build-only python manage.py collectstatic --noinput \

@@ -1,15 +1,19 @@
 #!/bin/sh
-# Mounts the encrypted archive in Google Drive over the host folder, so the FUSE mount
-# propagates to the host and from there to web and worker (docs/spec/drive-storage.md).
+# Mounts the encrypted archive in Google Drive in a subfolder of the host folder, so the
+# FUSE mount propagates to the host and from there to web and worker
+# (docs/spec/drive-storage.md).
 #
-# The host folder must already be bind-mounted on $mnt (shared propagation). rclone mounts
-# on top of it. Never unmount anything that is not a FUSE: as root, `fusermount -uz`
-# lazily removes the topmost mount whatever its type, and at start that is the host bind,
-# which would leave rclone mounted on the bare container folder, invisible outside.
+# The host folder (HOST_ARCHIVE_MOUNT) is bind-mounted on $host with shared propagation and
+# Drive goes in $host/archive. web and worker bind the same host folder, never the FUSE
+# itself, so every later mount or unmount of Drive reaches them without restarting.
 #
-# MOUNTINFO and ARCHIVE_MOUNT only exist for the tests.
+# Never unmount anything that is not a FUSE: as root, `fusermount -uz` lazily removes the
+# topmost mount whatever its type.
+#
+# MOUNTINFO and ARCHIVE_HOST only exist for the tests.
 
-mnt=${ARCHIVE_MOUNT:-/mnt/phototag-archive}
+host=${ARCHIVE_HOST:-/mnt/phototag-archive}
+mnt=$host/archive
 mountinfo=${MOUNTINFO:-/proc/self/mountinfo}
 
 log() { echo "storage: $*" >&2; }
@@ -19,9 +23,9 @@ top_is_fuse() {
   awk -v m="$mnt" '$5 == m { t = $0 } END { exit !(t ~ / - fuse/) }' "$mountinfo"
 }
 
-# Some mount on $mnt is not a FUSE: the bind of the host folder.
+# The host folder is bind-mounted on $host.
 has_host_bind() {
-  awk -v m="$mnt" '$5 == m && $0 !~ / - fuse/ { f = 1 } END { exit !f }' "$mountinfo"
+  awk -v m="$host" '$5 == m && $0 !~ / - fuse/ { f = 1 } END { exit !f }' "$mountinfo"
 }
 
 unmount() {
@@ -31,7 +35,7 @@ unmount() {
 }
 
 if top_is_fuse; then
-  log "Había un montaje de Drive anterior sobre la carpeta (quizá muerto): se desmonta y se monta de nuevo"
+  log "Había un montaje de Drive anterior en la carpeta (quizá muerto): se desmonta y se monta de nuevo"
   unmount
 fi
 
@@ -40,6 +44,7 @@ if ! has_host_bind; then
   exit 1
 fi
 
+mkdir -p "$mnt"
 rclone mount gcrypt:archive "$mnt" --config /dev/null --cache-dir /cache \
   --vfs-cache-mode full --vfs-cache-max-age 8760h --vfs-write-back 10s \
   --dir-cache-time 8760h --poll-interval 1m --drive-use-trash=true \

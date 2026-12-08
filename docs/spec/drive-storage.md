@@ -97,20 +97,20 @@ backups/…                  volcados de la base de datos
 
 Nuevo servicio en `docker-compose.yml` con una imagen propia sobre la oficial `rclone/rclone` (versión fijada, `docker/storage.Dockerfile`), que monta `gcrypt:archive` en una carpeta del host y la comparte con `web` y `worker`:
 
-- `rclone mount gcrypt:archive /mnt/phototag-archive` con:
+- `rclone mount gcrypt:archive /mnt/phototag-archive/archive` (subcarpeta `archive` de la carpeta del host) con:
   - `--vfs-cache-mode full`, caché en el SSD (`HOST_STORAGE_CACHE_DIR`, montada en `/cache`), `--vfs-cache-max-size $STORAGE_CACHE_MAX_SIZE` (por defecto `25G`) y `--vfs-cache-max-age 8760h`: todo el archivo se queda en el SSD y las lecturas no van a internet;
   - `--vfs-write-back 10s`: lo escrito se sube a Drive a los 10 s; mientras, está seguro en la caché del SSD y se sube al reiniciar si se cortó;
   - `--dir-cache-time 8760h` con `--poll-interval 1m` (Drive avisa de cambios): los listados son instantáneos y se mantienen al día;
   - `--drive-use-trash=true` (lo borrado va a la papelera de Drive), `--tpslimit 8`, `--transfers 4`, `--allow-other`, `--uid`/`--gid` del usuario de la aplicación, `--umask 002`;
   - control remoto (`--rc --rc-addr :5572`, con usuario y contraseña de `STORAGE_RC_USER`/`STORAGE_RC_PASS`) solo en la red interna, para que el `worker` lea el estado (`vfs/stats`, `core/stats`). No se publica.
-- Requisitos de Docker: `devices: [/dev/fuse]`, `cap_add: [SYS_ADMIN]`, `security_opt: [apparmor:unconfined]`, y el montaje del host con propagación `rshared`. `web` y `worker` montan esa carpeta del host con propagación `rslave` en `/data/archive`. La carpeta del host es siempre un montaje compartido propio (bind `shared` en `/etc/fstab`); la guía explica cómo.
+- Requisitos de Docker: `devices: [/dev/fuse]`, `cap_add: [SYS_ADMIN]`, `security_opt: [apparmor:unconfined]`, y el montaje del host con propagación `rshared`. `web` y `worker` montan esa carpeta del host (no la subcarpeta de Drive) con propagación `rslave` en `/data/drive` y leen el archivo en `/data/drive/archive` (`ARCHIVE_DIR`). Así reciben cada montaje y desmontaje de Drive sin reiniciarse: si montaran el FUSE mismo, al reiniciar `storage` se quedarían con el antiguo, muerto. La carpeta del host tiene que estar en un montaje compartido (en OMV, `/` lo es); no se hace un bind de la carpeta sobre sí misma, que duplicaría el montaje. `read_only` en `web` cubre la carpeta del host, no el FUSE que se monta después dentro.
 - `restart: unless-stopped`, salida limpia con `fusermount -u` al parar.
-- **Healthcheck**: en `/mnt/phototag-archive` hay dos montajes apilados (el bind del host, con propagación compartida, y el FUSE de rclone encima) y el fichero marcador `/mnt/phototag-archive/.phototag-archive` (creado en la migración) existe y se lee. Así `storage` no queda *healthy* con Drive montado solo dentro del contenedor.
-- **Montaje**: rclone monta siempre **encima** del bind del host. Al arrancar, al parar y tras salir rclone solo se desmonta si lo más alto de la carpeta es un FUSE (uno muerto de un contenedor anterior se desmonta y se anota en el log); si el bind del host no está, `storage` no monta Drive y sale con error. Los scripts están en `docker/storage-mount.sh` y `docker/storage-health.sh`, dentro de una imagen propia sobre la de rclone (`docker/storage.Dockerfile`). `web` y `worker` dependen de `storage` con `condition: service_healthy`.
+- **Healthcheck**: la carpeta del host está montada en el contenedor con propagación compartida, lo más alto de `/mnt/phototag-archive/archive` es el FUSE de rclone y el fichero marcador `/mnt/phototag-archive/archive/.phototag-archive` (creado en la migración) existe y se lee. Así `storage` no queda *healthy* con Drive montado solo dentro del contenedor.
+- **Montaje**: rclone monta en la subcarpeta `archive`, nunca sobre la carpeta del host. Al arrancar, al parar y tras salir rclone solo se desmonta si lo más alto de la subcarpeta es un FUSE (uno muerto de un contenedor anterior se desmonta y se anota en el log); si el bind del host no está, `storage` no monta Drive y sale con error. Los scripts están en `docker/storage-mount.sh` y `docker/storage-health.sh`, dentro de una imagen propia sobre la de rclone (`docker/storage.Dockerfile`). `web` y `worker` dependen de `storage` con `condition: service_healthy`.
 
 En `web` y `worker`, `/data/photos`, `/data/scans/processed` y `/data/scans/deleted` pasan a ser subcarpetas de `/data/archive` (enlaces en la imagen o rutas configurables `PHOTOS_DIR`, `SCANS_PROCESSED_DIR`, `SCANS_DELETED_DIR`; el agente elige la forma más simple y la documenta).
 
-> **Implementado** con rutas configurables: con `STORAGE_ENABLED=true`, `PHOTOS_DIR`, `SCANS_PROCESSED_DIR` y `SCANS_DELETED_DIR` pasan a ser `/data/archive/photos`, `/data/archive/scans/processed` y `/data/archive/scans/deleted` (`phototag/settings.py`); cada una se puede fijar también con su variable. Con `STORAGE_ENABLED=false` siguen en `/data/photos` y `/data/scans/…` como antes. El servicio `storage` está en el perfil de Compose `storage` (`COMPOSE_PROFILES=storage`); `web` y `worker` dependen de él con `required: false`.
+> **Implementado** con rutas configurables: con `STORAGE_ENABLED=true`, `PHOTOS_DIR`, `SCANS_PROCESSED_DIR` y `SCANS_DELETED_DIR` pasan a ser `ARCHIVE_DIR/photos`, `ARCHIVE_DIR/scans/processed` y `ARCHIVE_DIR/scans/deleted` (`ARCHIVE_DIR=/data/drive/archive` en `docker-compose.yml`) (`phototag/settings.py`); cada una se puede fijar también con su variable. Con `STORAGE_ENABLED=false` siguen en `/data/photos` y `/data/scans/…` como antes. El servicio `storage` está en el perfil de Compose `storage` (`COMPOSE_PROFILES=storage`); `web` y `worker` dependen de él con `required: false`.
 
 ### Salvaguardas
 
@@ -127,7 +127,7 @@ En `web` y `worker`, `/data/photos`, `/data/scans/processed` y `/data/scans/dele
 
 Comando **`python manage.py local_copy`** y tarea del `worker` cada noche a las `LOCAL_COPY_HOUR` (por defecto 04:00, después de la copia de la base de datos de las 03:00):
 
-- `rsync -a --delete --backup --backup-dir=.trash/<fecha>` de `/data/archive` (fotos y escaneos), `/data/backups` y `/data/videos` a `/data/local-copy` (`HOST_LOCAL_COPY_DIR`, una carpeta de los discos USB), **en claro**.
+- `rsync -a --delete --backup --backup-dir=.trash/<fecha>` de `ARCHIVE_DIR` (fotos y escaneos), `/data/backups` y `/data/videos` a `/data/local-copy` (`HOST_LOCAL_COPY_DIR`, una carpeta de los discos USB), **en claro**.
 - Lee de la caché del SSD (no descarga de Drive) y solo escribe lo que cambió: apenas toca los discos.
 - Salvaguarda: si el marcador del archivo no está, o una carpeta de origen está vacía y su copia no, **no se copia nada** y se avisa (para no vaciar la copia por un montaje caído). Además, `--max-delete=$LOCAL_COPY_MAX_DELETE` (200).
 - `.trash` se limpia: se borran las carpetas de más de `LOCAL_COPY_TRASH_DAYS` (30) días.
@@ -180,7 +180,7 @@ Avisos (a los superadmin, una vez por situación hasta que se resuelva): archivo
 | Variable | Servicios | Defecto | Descripción |
 |---|---|---|---|
 | `STORAGE_ENABLED` | todos | `false` | Usar el archivo en Drive. Desactivado: carpetas locales como hasta ahora |
-| `HOST_ARCHIVE_MOUNT` | `storage`, `web`, `worker` | (obligatoria si está activo) | Carpeta del host donde se monta Drive (p. ej. `/mnt/phototag-archive`) |
+| `HOST_ARCHIVE_MOUNT` | `storage`, `web`, `worker` | (obligatoria si está activo) | Carpeta del host en cuya subcarpeta `archive` se monta Drive (p. ej. `/mnt/phototag-archive`) |
 | `HOST_STORAGE_CACHE_DIR` | `storage` | (obligatoria si está activo) | Carpeta del SSD para la caché del montaje |
 | `STORAGE_CACHE_MAX_SIZE` | `storage` | `25G` | Tamaño máximo de la caché |
 | `STORAGE_RC_USER` / `STORAGE_RC_PASS` | `storage`, `worker` | — | Acceso al control remoto de rclone (red interna). **Secreta** |

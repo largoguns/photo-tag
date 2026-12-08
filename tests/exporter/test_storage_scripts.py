@@ -1,8 +1,8 @@
 """Mount and health scripts of the «storage» service (docs/spec/drive-storage.md).
 
-They run with a simulated /proc/self/mountinfo (MOUNTINFO), the archive in a temporary
-folder (ARCHIVE_MOUNT) and stand-ins for fusermount and rclone on PATH that only log how
-they were called.
+They run with a simulated /proc/self/mountinfo (MOUNTINFO), the host folder in a temporary
+folder (ARCHIVE_HOST, Drive in its «archive» subfolder) and stand-ins for fusermount and
+rclone on PATH that only log how they were called.
 """
 
 import os
@@ -21,9 +21,9 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def bind_line(mnt, propagation="shared:593"):
+def bind_line(host, propagation="shared:1"):
     return (
-        f"1372 1335 8:2 /srv/archive {mnt} rw,relatime {propagation}"
+        f"1372 1335 8:2 /mnt/phototag-archive {host} rw,relatime {propagation}"
         " - ext4 /dev/sda2 rw,errors=remount-ro\n"
     )
 
@@ -37,9 +37,10 @@ def fuse_line(mnt):
 
 @pytest.fixture
 def env(tmp_path):
-    """Archive folder, mountinfo and fake binaries; returns a helper to run a script."""
-    mnt = tmp_path / "archive"
-    mnt.mkdir()
+    """Host folder, mountinfo and fake binaries; returns a helper to run a script."""
+    host = tmp_path / "host"
+    mnt = host / "archive"
+    mnt.mkdir(parents=True)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     calls = tmp_path / "calls.log"
@@ -53,6 +54,7 @@ def env(tmp_path):
 
     class Env:
         def __init__(self):
+            self.host = host
             self.mnt = mnt
             self.mountinfo = mountinfo
             self.calls = calls
@@ -67,7 +69,7 @@ def env(tmp_path):
                     **os.environ,
                     "PATH": f"{bin_dir}:{os.environ['PATH']}",
                     "MOUNTINFO": str(mountinfo),
-                    "ARCHIVE_MOUNT": str(mnt),
+                    "ARCHIVE_HOST": str(host),
                 },
                 capture_output=True,
                 text=True,
@@ -80,21 +82,21 @@ def env(tmp_path):
     return Env()
 
 
-def test_with_only_the_host_bind_nothing_is_unmounted(env):
-    env.mounts(bind_line(env.mnt))
+def test_with_only_the_host_bind_drive_is_mounted_in_its_subfolder(env):
+    env.mounts(bind_line(env.host))
 
     result = env.run(MOUNT)
 
     assert result.returncode == 0, result.stderr
     assert not [c for c in env.logged() if c.startswith("fusermount")]
-    mounts = [c for c in env.logged() if c.startswith("rclone mount gcrypt:archive")]
+    mounts = [c for c in env.logged() if c.startswith(f"rclone mount gcrypt:archive {env.mnt} ")]
     # The host bind makes the folder a mount point: rclone refuses it without this flag.
     assert mounts and "--allow-non-empty" in mounts[0]
     assert "anterior" not in result.stderr
 
 
-def test_a_fuse_on_top_of_the_bind_is_unmounted_and_logged(env):
-    env.mounts(bind_line(env.mnt), fuse_line(env.mnt))
+def test_a_fuse_left_in_the_subfolder_is_unmounted_and_logged(env):
+    env.mounts(bind_line(env.host), fuse_line(env.mnt))
 
     result = env.run(MOUNT)
 
@@ -105,7 +107,7 @@ def test_a_fuse_on_top_of_the_bind_is_unmounted_and_logged(env):
 
 
 def test_a_fuse_on_another_folder_does_not_count(env):
-    env.mounts(bind_line(env.mnt), fuse_line(f"{env.mnt}-other"))
+    env.mounts(bind_line(env.host), fuse_line(env.host))
 
     env.run(MOUNT)
 
@@ -121,7 +123,7 @@ def test_without_the_host_bind_drive_is_not_mounted(env):
     assert not [c for c in env.logged() if c.startswith("fusermount")]
 
 
-def test_with_only_a_fuse_it_is_unmounted_but_drive_is_not_mounted(env):
+def test_with_only_a_dead_fuse_it_is_unmounted_but_drive_is_not_mounted(env):
     env.mounts(fuse_line(env.mnt))
 
     result = env.run(MOUNT)
@@ -143,25 +145,33 @@ def test_health_fails_without_the_bind(env, marker):
 
 
 def test_health_fails_with_a_private_bind(env, marker):
-    env.mounts(bind_line(env.mnt, propagation=""), fuse_line(env.mnt))
+    env.mounts(bind_line(env.host, propagation="master:1"), fuse_line(env.mnt))
 
     assert env.run(HEALTH).returncode != 0
 
 
 def test_health_fails_without_the_fuse(env, marker):
-    env.mounts(bind_line(env.mnt))
+    env.mounts(bind_line(env.host))
 
     assert env.run(HEALTH).returncode != 0
 
 
 def test_health_fails_without_the_marker(env):
-    env.mounts(bind_line(env.mnt), fuse_line(env.mnt))
+    env.mounts(bind_line(env.host), fuse_line(env.mnt))
+
+    assert env.run(HEALTH).returncode != 0
+
+
+def test_health_fails_with_the_fuse_on_the_host_folder_itself(env, marker):
+    # The old layout: Drive over the bind, which web and worker would bind dead.
+    (env.host / ".phototag-archive").write_text("phototag\n")
+    env.mounts(bind_line(env.host), fuse_line(env.host))
 
     assert env.run(HEALTH).returncode != 0
 
 
 def test_health_passes_with_a_shared_bind_the_fuse_and_the_marker(env, marker):
-    env.mounts(bind_line(env.mnt), fuse_line(env.mnt))
+    env.mounts(bind_line(env.host), fuse_line(env.mnt))
 
     result = env.run(HEALTH)
 

@@ -573,15 +573,12 @@ Se hace por fases; cada una deja PhotoTag funcionando.
    - `gcrypt`: `n` → nombre `gcrypt` → tipo `crypt` → `remote`: `gdrive:PhotoTag` → `filename_encryption`: `standard` → `directory_name_encryption`: `true` → contraseña: `g` (generar), 1024 bits, y `y` para usarla → segunda contraseña (*salt*): `g` y `y` también. **Copia las dos contraseñas en tu gestor de contraseñas ahora**, tal como las muestra (son las de verdad). Configuración avanzada: `n`, confirma con `y` y sal con `q`.
 4. **Copia los valores**: `.\rclone.exe config show` muestra el token de `gdrive` y las dos contraseñas de `gcrypt` ya ofuscadas (`password = …`, `password2 = …`): esas ofuscadas son las que van a Portainer.
 5. **Pruébalo en el PC**: `.\rclone.exe mkdir gcrypt:backups` y `.\rclone.exe lsd gdrive:PhotoTag`: en Drive debe aparecer una carpeta con un nombre cifrado (no `backups`).
-6. **Carpeta compartida para el montaje** (por SSH en el NAS). El montaje de Drive tiene que «propagarse» al NAS y desde ahí a `web` y `worker`, así que la carpeta tiene que ser **un montaje compartido propio**. Este paso es **obligatorio** aunque `findmnt` ya diga `shared` (heredado de `/`, no basta):
+6. **Carpeta del montaje** (por SSH en el NAS). Drive se monta en su subcarpeta `archive` y tiene que «propagarse» al NAS y desde ahí a `web` y `worker`, así que la carpeta tiene que estar en un montaje compartido:
    ```bash
    sudo mkdir -p /mnt/phototag-archive
-   echo '/mnt/phototag-archive /mnt/phototag-archive none bind,shared 0 0' | sudo tee -a /etc/fstab
-   sudo systemctl daemon-reload
-   mountpoint -q /mnt/phototag-archive || sudo mount /mnt/phototag-archive
-   findmnt -o TARGET,SOURCE,FSTYPE,PROPAGATION /mnt/phototag-archive
+   findmnt -o TARGET,PROPAGATION --target /mnt/phototag-archive
    ```
-   `findmnt` debe mostrar la carpeta con `PROPAGATION` `shared`. OMV respeta las líneas de `/etc/fstab` que están fuera de su bloque `# >>> [openmediavault]` … `# <<< [openmediavault]`: añádela al final, no dentro. Si ya la tenías de un intento anterior, no la repitas.
+   La columna `PROPAGATION` debe decir `shared` (en OMV lo es por defecto, porque `/` lo es). **No** añadas un bind de la carpeta sobre sí misma en `/etc/fstab`: no hace falta y hace que Drive aparezca dos veces en `findmnt`. Si la tienes de un intento anterior, quítala (ver «Problemas frecuentes»).
    Y la carpeta de la caché en el SSD: `sudo mkdir -p /var/lib/phototag/storage-cache`.
 7. **Variables en Portainer** (todavía sin activar el archivo):
    ```
@@ -633,7 +630,7 @@ Mientras dura, se puede seguir usando PhotoTag; lo que se suba después se lleva
    HOST_LOCAL_COPY_DIR=/srv/mergerfs/storage/data/phototag-copy
    ```
    `COMPOSE_PROFILES=storage` es lo que arranca el servicio `storage`. Vuelve a desplegar.
-3. Comprueba que aparece el contenedor `phototag-storage-1` y que llega a **healthy** (tarda hasta un minuto). `web` y `worker` esperan a que lo esté. En el NAS, por SSH, `findmnt /mnt/phototag-archive` debe mostrar **dos líneas**: la carpeta (`ext4` u otro, el bind) y `fuse.rclone` encima; y `docker exec phototag-worker-1 ls -a /data/archive` debe listar `.phototag-archive`, `photos` y `scans`.
+3. Comprueba que aparece el contenedor `phototag-storage-1` y que llega a **healthy** (tarda hasta un minuto). `web` y `worker` esperan a que lo esté. En el NAS, por SSH, `findmnt /mnt/phototag-archive/archive` debe mostrar **una línea** `fuse.rclone`, y `docker exec phototag-worker-1 ls -a /data/drive/archive` debe listar `.phototag-archive`, `photos` y `scans`. Tras `docker restart phototag-storage-1` y un minuto, lo mismo (sin reiniciar `web` ni `worker`).
 4. En la consola del `worker`:
    ```bash
    python manage.py check_files
@@ -677,10 +674,11 @@ Mientras dura, se puede seguir usando PhotoTag; lo que se suba después se lleva
 | «Funnel not available» o «not allowed» | Falta el atributo `funnel` o los certificados HTTPS | Completa el paso 3.1 y repite el 5.1. |
 | No aparece el contenedor `phototag-storage-1` | Falta `COMPOSE_PROFILES=storage` | Añádela en las variables del stack (sección 9.2, fase 5) y vuelve a desplegar. |
 | `storage` no arranca: «not a shared or slave mount» | La carpeta del montaje no es compartida | Fase 2, paso 6 de la sección 9.2 (`findmnt … PROPAGATION` debe decir `shared`). |
-| `storage` está *healthy* pero el `worker` no ve el archivo (`check_files` da casi todo como problema, `local_copy` dice que no está montado) | Drive está montado solo dentro de `storage` y no llega al NAS | Por SSH, `findmnt /mnt/phototag-archive`: debe haber una línea `fuse.rclone`. Si no, la carpeta no es un montaje compartido propio: fase 2, paso 6 de la sección 9.2, y reinicia `storage`. Con la versión actual `storage` ya no llega a *healthy* en ese caso. |
+| `storage` está *healthy* pero el `worker` no ve el archivo (`check_files` da casi todo como problema, `local_copy` dice que no está montado) | Drive está montado solo dentro de `storage` y no llega al NAS | Por SSH, `findmnt /mnt/phototag-archive/archive`: debe haber una línea `fuse.rclone`. Si no, la carpeta no está en un montaje compartido (fase 2, paso 6); corrígelo y reinicia `storage`. |
 | `storage` se reinicia una y otra vez con «La carpeta del host no está montada en el contenedor» | El contenedor no recibe la carpeta del NAS | Comprueba `HOST_ARCHIVE_MOUNT` y que la carpeta existe en el NAS (fase 2, paso 6). |
-| «Transport endpoint is not connected» en `/mnt/phototag-archive` | `storage` se cortó sin desmontar Drive | Reinicia `storage`: al arrancar desmonta el montaje muerto (lo dice en su log) y monta de nuevo. Si no arranca, por SSH `sudo fusermount -uz /mnt/phototag-archive` **una sola vez** y `findmnt` debe seguir mostrando el bind. |
-| `storage` se queda en *unhealthy* y `web` no arranca | Falta el marcador `.phototag-archive` (no se migró), las contraseñas del cifrado no son las de la migración, o la carpeta del montaje no es compartida | Mira el log de `storage` y `findmnt /mnt/phototag-archive` en el NAS (la carpeta debe ser `shared`, fase 2, paso 6); si es el marcador, haz la fase 4 con `STORAGE_ENABLED=false`. Con contraseñas distintas Drive se ve vacío: pon las originales. |
+| «Transport endpoint is not connected» en `/mnt/phototag-archive/archive` o en `/data/drive/archive` | `storage` se cortó sin desmontar Drive | Arranca `storage` (o espera a que se reinicie solo): desmonta el montaje muerto (lo dice en su log) y monta de nuevo; `web` y `worker` lo ven sin reiniciarlos. |
+| Drive aparece dos veces en `findmnt`, o hay una línea `/mnt/phototag-archive /mnt/phototag-archive none bind,shared 0 0` en `/etc/fstab` | Un bind de la carpeta sobre sí misma de una versión anterior de esta guía | Para `storage`, borra esa línea de `/etc/fstab`, `sudo systemctl daemon-reload`, `while mountpoint -q /mnt/phototag-archive; do sudo umount -l /mnt/phototag-archive; done` (`findmnt /mnt/phototag-archive` ya no muestra nada) y arranca `storage`. |
+| `storage` se queda en *unhealthy* y `web` no arranca | Falta el marcador `.phototag-archive` (no se migró), las contraseñas del cifrado no son las de la migración, o la carpeta del montaje no está en un montaje compartido | Mira el log de `storage` y `findmnt -o TARGET,PROPAGATION --target /mnt/phototag-archive` en el NAS (debe ser `shared`, fase 2, paso 6); si es el marcador, haz la fase 4 con `STORAGE_ENABLED=false`. Con contraseñas distintas Drive se ve vacío: pon las originales. |
 | «El archivo no está disponible ahora mismo» en la vista de foto | El montaje de Drive se ha caído | Reinicia `phototag-storage-1`. Mientras, PhotoTag no escribe nada nuevo y los escaneos esperan en la bandeja. |
 | Error 502 al abrir la web | Funnel no llega a `web` | Comprueba que `web` está *healthy* y que el destino de Funnel es exactamente `http://web:8000`. |
 | `phototag` aparece *Expired* en Tailscale | Caducó la clave del nodo | **Machines → phototag → Reauthenticate** (o una clave nueva en `TS_AUTHKEY` y redesplegar) y desactiva *key expiry* (paso 5.1.3). |
