@@ -3,6 +3,33 @@
 # docs/deployment.md.
 name: phototag
 
+# The archive in Drive, mounted by «storage» in HOST_ARCHIVE_MOUNT and seen by web and
+# worker with slave propagation, so a remount of Drive reaches them without restarting.
+# Without the archive (STORAGE_ENABLED=false) it is just an unused empty folder.
+x-archive: &archive-mount
+  type: bind
+  source: ${HOST_ARCHIVE_MOUNT:-/mnt/phototag-archive}
+  target: /data/archive
+  bind:
+    propagation: rslave
+    create_host_path: true
+
+# rclone remotes: the Google account (gdrive) and the encrypted archive over it (gcrypt).
+# Secrets: only in Portainer (docs/deployment.md, 9 and 9.2).
+x-rclone-env: &rclone-env
+  RCLONE_CONFIG_GDRIVE_TYPE: ${RCLONE_CONFIG_GDRIVE_TYPE:-}
+  RCLONE_CONFIG_GDRIVE_SCOPE: ${RCLONE_CONFIG_GDRIVE_SCOPE:-}
+  RCLONE_CONFIG_GDRIVE_TOKEN: ${RCLONE_CONFIG_GDRIVE_TOKEN:-}
+  # Own Google OAuth client: rclone's shared one is being retired. Secret too.
+  RCLONE_CONFIG_GDRIVE_CLIENT_ID: ${RCLONE_CONFIG_GDRIVE_CLIENT_ID:-}
+  RCLONE_CONFIG_GDRIVE_CLIENT_SECRET: ${RCLONE_CONFIG_GDRIVE_CLIENT_SECRET:-}
+  RCLONE_CONFIG_GCRYPT_TYPE: ${RCLONE_CONFIG_GCRYPT_TYPE:-}
+  RCLONE_CONFIG_GCRYPT_REMOTE: ${RCLONE_CONFIG_GCRYPT_REMOTE:-}
+  RCLONE_CONFIG_GCRYPT_FILENAME_ENCRYPTION: ${RCLONE_CONFIG_GCRYPT_FILENAME_ENCRYPTION:-}
+  RCLONE_CONFIG_GCRYPT_DIRECTORY_NAME_ENCRYPTION: ${RCLONE_CONFIG_GCRYPT_DIRECTORY_NAME_ENCRYPTION:-}
+  RCLONE_CONFIG_GCRYPT_PASSWORD: ${RCLONE_CONFIG_GCRYPT_PASSWORD:-}
+  RCLONE_CONFIG_GCRYPT_PASSWORD2: ${RCLONE_CONFIG_GCRYPT_PASSWORD2:-}
+
 x-app: &app
   image: phototag:latest
   restart: unless-stopped
@@ -21,6 +48,9 @@ x-app: &app
     QUIZ_ANECDOTES_MIN: ${QUIZ_ANECDOTES_MIN:-10}
     # Folder of the big models inside the containers (docs/spec/restore-ai.md).
     REMOTE_MODELS_DIR: ${REMOTE_MODELS_DIR:-/data/models}
+    # Archive in Google Drive (docs/spec/drive-storage.md): photos and original scans in the
+    # rclone mount of the «storage» service (/data/archive). Off: the NAS folders, as before.
+    STORAGE_ENABLED: ${STORAGE_ENABLED:-false}
     # Image cache (face avatars, veto-blurred photos): the worker keeps it under this size.
     IMAGE_CACHE_MAX_MB: ${IMAGE_CACHE_MAX_MB:-1024}
     # Network scanner (eSCL), e.g. http://192.168.1.50/eSCL. Empty hides "Scan".
@@ -117,6 +147,12 @@ services:
       target: runtime
     pull_policy: build
     command: ["web"]
+    depends_on:
+      db:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+        required: false  # only with COMPOSE_PROFILES=storage
     environment:
       <<: *app-env
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?DJANGO_ALLOWED_HOSTS is required}
@@ -161,6 +197,11 @@ services:
       # Images that can be made again (avatars, veto-blurred photos), shared with the
       # worker. A Docker volume by default; HOST_CACHE_DIR puts it in a NAS folder.
       - ${HOST_CACHE_DIR:-phototag-cache}:/data/cache
+      # The archive in Drive, read-only (docs/spec/drive-storage.md).
+      - <<: *archive-mount
+        read_only: true
+      # Thumbnails and scan previews: on the SSD, written by the worker.
+      - ${HOST_LOCAL_DIR:-phototag-local}:/data/local:ro
     networks: [internal, edge]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz', timeout=5)"]
@@ -180,7 +221,7 @@ services:
     # (docs/spec/colorize-engines.md). 4 GB leaves room for the heavy colorize engines.
     mem_limit: ${WORKER_MEM_LIMIT:-4g}
     environment:
-      <<: *app-env
+      <<: [*app-env, *rclone-env]
       POLL_INTERVAL_SECONDS: ${POLL_INTERVAL_SECONDS:-60}
       MIN_PHOTO_AREA_RATIO: ${MIN_PHOTO_AREA_RATIO:-0.03}
       FACE_SCORE_THRESHOLD: ${FACE_SCORE_THRESHOLD:-0.7}
@@ -214,12 +255,18 @@ services:
       BACKUP_REMOTE: ${BACKUP_REMOTE:-}
       BACKUP_REMOTE_KEEP: ${BACKUP_REMOTE_KEEP:-2}
       BACKUP_REMOTE_TIMEOUT_SECONDS: ${BACKUP_REMOTE_TIMEOUT_SECONDS:-600}
-      RCLONE_CONFIG_GDRIVE_TYPE: ${RCLONE_CONFIG_GDRIVE_TYPE:-}
-      RCLONE_CONFIG_GDRIVE_SCOPE: ${RCLONE_CONFIG_GDRIVE_SCOPE:-}
-      RCLONE_CONFIG_GDRIVE_TOKEN: ${RCLONE_CONFIG_GDRIVE_TOKEN:-}
-      # Own Google OAuth client: rclone's shared one is being retired. Secret too.
-      RCLONE_CONFIG_GDRIVE_CLIENT_ID: ${RCLONE_CONFIG_GDRIVE_CLIENT_ID:-}
-      RCLONE_CONFIG_GDRIVE_CLIENT_SECRET: ${RCLONE_CONFIG_GDRIVE_CLIENT_SECRET:-}
+      # Archive in Drive (docs/spec/drive-storage.md): state of the mount through rclone's
+      # remote control (internal network), nightly copy to the USB disks (HOST_LOCAL_COPY_DIR,
+      # empty = no copy), weekly check and SSD space warning.
+      STORAGE_RC_USER: ${STORAGE_RC_USER:-}
+      STORAGE_RC_PASS: ${STORAGE_RC_PASS:-}
+      STORAGE_CACHE_MAX_SIZE: ${STORAGE_CACHE_MAX_SIZE:-25G}
+      HOST_LOCAL_COPY_DIR: ${HOST_LOCAL_COPY_DIR:-}
+      LOCAL_COPY_HOUR: ${LOCAL_COPY_HOUR:-4}
+      LOCAL_COPY_TRASH_DAYS: ${LOCAL_COPY_TRASH_DAYS:-30}
+      LOCAL_COPY_MAX_DELETE: ${LOCAL_COPY_MAX_DELETE:-200}
+      STORAGE_CHECK_WEEKDAY: ${STORAGE_CHECK_WEEKDAY:-6}
+      DISK_WARN_PERCENT: ${DISK_WARN_PERCENT:-85}
       MUSIC_IMPORT_DELAY_SECONDS: ${MUSIC_IMPORT_DELAY_SECONDS:-2}
       NAVIDROME_SCAN_WAIT_HOURS: ${NAVIDROME_SCAN_WAIT_HOURS:-24}
     volumes:
@@ -233,6 +280,12 @@ services:
       - ${HOST_MUSIC_DIR:-phototag-music}:/data/music
       - ${HOST_CACHE_DIR:-phototag-cache}:/data/cache
       - ${HOST_MODELS_DIR:?HOST_MODELS_DIR is required}:/data/models:ro
+      # The archive in Drive (docs/spec/drive-storage.md), thumbnails and previews on the
+      # SSD, and the folder of the USB disks for the nightly copy (unused without
+      # HOST_LOCAL_COPY_DIR).
+      - *archive-mount
+      - ${HOST_LOCAL_DIR:-phototag-local}:/data/local
+      - ${HOST_LOCAL_COPY_DIR:-phototag-local-copy-off}:/data/local-copy
     depends_on:
       db:
         condition: service_healthy
@@ -240,7 +293,11 @@ services:
         condition: service_healthy  # web applies the migrations
       models:
         condition: service_completed_successfully  # the models are checked first
-    # egress: outbound only, to deliver push notifications and upload the backups.
+      storage:
+        condition: service_healthy
+        required: false  # only with COMPOSE_PROFILES=storage
+    # egress: outbound only, to deliver push notifications, upload the backups and check
+    # the archive in Drive. internal: also reaches the remote control of «storage».
     networks: [internal, egress]
 
   # One-off, on every deployment: downloads the big models that are missing or changed
@@ -257,6 +314,58 @@ services:
       web:
         condition: service_started  # web builds the image
     networks: [egress]
+
+  # The archive in Google Drive (docs/spec/drive-storage.md): mounts the encrypted remote
+  # gcrypt:archive in HOST_ARCHIVE_MOUNT, with a cache on the SSD that keeps all of it, and
+  # uploads what is written 10 s later. Only with COMPOSE_PROFILES=storage (and
+  # STORAGE_ENABLED=true). FUSE needs the device, SYS_ADMIN and no AppArmor profile; the
+  # host folder must be a shared mount (deployment.md, 9.2). Healthy while the marker of
+  # the archive can be read. The remote control is only on the internal network.
+  storage:
+    image: rclone/rclone:1.69.1
+    profiles: [storage]
+    restart: unless-stopped
+    environment:
+      <<: *rclone-env
+      TZ: ${TZ:-Europe/Madrid}
+      RCLONE_RC_USER: ${STORAGE_RC_USER:-}
+      RCLONE_RC_PASS: ${STORAGE_RC_PASS:-}
+      RCLONE_VFS_CACHE_MAX_SIZE: ${STORAGE_CACHE_MAX_SIZE:-25G}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        mnt=/mnt/phototag-archive
+        unmount() { fusermount3 -uz "$$mnt" 2>/dev/null || fusermount -uz "$$mnt" 2>/dev/null || true; }
+        unmount
+        rclone mount gcrypt:archive "$$mnt" --config /dev/null --cache-dir /cache \
+          --vfs-cache-mode full --vfs-cache-max-age 8760h --vfs-write-back 10s \
+          --dir-cache-time 8760h --poll-interval 1m --drive-use-trash=true \
+          --tpslimit 8 --transfers 4 --allow-other --umask 002 \
+          --uid ${PUID:-1000} --gid ${PGID:-100} --rc --rc-addr :5572 &
+        pid=$$!
+        trap 'kill -TERM $$pid 2>/dev/null; wait $$pid; unmount; exit 0' TERM INT
+        wait $$pid
+        unmount
+    devices: [/dev/fuse]
+    cap_add: [SYS_ADMIN]
+    security_opt: [apparmor:unconfined]
+    volumes:
+      - type: bind
+        source: ${HOST_ARCHIVE_MOUNT:-/mnt/phototag-archive}
+        target: /mnt/phototag-archive
+        bind:
+          propagation: rshared
+          create_host_path: true
+      - ${HOST_STORAGE_CACHE_DIR:-phototag-storage-cache}:/cache
+    healthcheck:
+      test: ["CMD-SHELL", "head -c 1 /mnt/phototag-archive/.phototag-archive > /dev/null"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    stop_grace_period: 30s
+    # egress: Google Drive. internal: the worker reads its state. No published ports.
+    networks: [internal, egress]
 
   db:
     image: postgres:16-alpine
@@ -309,3 +418,6 @@ volumes:
   tailscale-state:
   phototag-music:
   phototag-cache:
+  phototag-local:
+  phototag-storage-cache:
+  phototag-local-copy-off:

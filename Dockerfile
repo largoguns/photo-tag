@@ -26,7 +26,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         libimage-exiftool-perl postgresql-client tzdata libgl1 libglib2.0-0 \
         sane-utils sane-airscan \
-        ffmpeg fonts-roboto rclone \
+        ffmpeg fonts-roboto rclone rsync \
     && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd --system --gid 1000 phototag \
@@ -39,8 +39,9 @@ WORKDIR /app
 # (docs/spec/restore-ai.md), so they survive rebuilds and the image stays small.
 COPY --chown=phototag:phototag . .
 
-RUN mkdir -p /data/scans/inbox /data/scans/processed /data/photos/thumbs /data/export /data/backups \
-        /data/videos /data/music /data/cache /data/models \
+RUN mkdir -p /data/scans/inbox /data/scans/processed /data/photos /data/export /data/backups \
+        /data/videos /data/music /data/cache /data/models /data/local/thumbs /data/local/previews \
+        /data/archive /data/local-copy \
     && chown -R phototag:phototag /data \
     && chmod +x docker/entrypoint.sh \
     && DJANGO_SECRET_KEY=build-only python manage.py collectstatic --noinput \
