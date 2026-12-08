@@ -6,6 +6,8 @@ short cache, and queue the thumbnail so the worker makes it again.
 """
 
 import logging
+import shutil
+from pathlib import Path
 
 from django.conf import settings
 from django.db import IntegrityError
@@ -124,3 +126,95 @@ def check(fix=False):
 
 def pending_count():
     return MissingThumbnail.objects.count()
+
+
+# --- Thumbnails and previews on the local SSD (docs/spec/drive-storage.md) ---------------
+
+
+def legacy_dirs():
+    """Where thumbnails and scan previews lived before: inside the photos folder."""
+    return Path(settings.PHOTOS_DIR) / "thumbs", Path(settings.PHOTOS_DIR) / "previews"
+
+
+def _copy_missing(source_dir, target_dir):
+    """Copy the files of an old folder that are not in the new one. Returns how many."""
+    source_dir, target_dir = Path(source_dir), Path(target_dir)
+    if not source_dir.is_dir() or source_dir.resolve() == target_dir.resolve():
+        return 0
+    target_dir.mkdir(parents=True, exist_ok=True)
+    copied = 0
+    for source in source_dir.rglob("*"):
+        if not source.is_file() or source.suffix in (".tmp", ".partial"):
+            continue
+        target = target_dir / source.relative_to(source_dir)
+        if target.exists():
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        partial = target.with_name(f".{target.name}.partial")
+        shutil.copyfile(source, partial)
+        partial.replace(target)
+        copied += 1
+    return copied
+
+
+def copy_legacy():
+    """Thumbnails and previews of the old place copied to THUMBS_DIR and PREVIEWS_DIR."""
+    old_thumbs, old_previews = legacy_dirs()
+    return (
+        _copy_missing(old_thumbs, settings.THUMBS_DIR),
+        _copy_missing(old_previews, settings.PREVIEWS_DIR),
+    )
+
+
+def regenerate(missing_only=False, out=None):
+    """`regenerate_thumbs`: thumbnails of every photo and variant, and the scan previews,
+    made again from the originals (with `missing_only`, only those that are missing; the
+    ones still in the old place are copied, which is faster). Returns a dict of counts."""
+    from catalog.models import Scan
+    from scanner.services import pipeline
+
+    say = out or (lambda text: None)
+    counts = {"copied": 0, "thumbs": 0, "previews": 0, "no_original": 0, "failed": 0}
+    if missing_only:
+        thumbs, previews = copy_legacy()
+        counts["copied"] = thumbs + previews
+    items = [
+        (p.file_name, images.photo_path(p.file_name), images.thumb_path)
+        for p in Photo.objects.only("pk", "file_name").order_by("pk")
+    ]
+    items += [
+        (v.image_key, variant_storage.path(v.image_key), variant_storage.thumb_path)
+        for v in PhotoVariant.objects.only("pk", "image_key").order_by("pk")
+    ]
+    for index, (key, source, thumb) in enumerate(items, 1):
+        if missing_only and not _missing(key, thumb):
+            continue
+        try:
+            if not source.exists():
+                counts["no_original"] += 1
+                continue
+            images.make_thumbnails(key, source=source)
+            counts["thumbs"] += 1
+        except Exception:
+            logger.exception("event=thumbnail_regenerate_failed key=%s", key)
+            counts["failed"] += 1
+        if index % 200 == 0:
+            say(f"{index}/{len(items)} images")
+    for scan in Scan.objects.only("pk", "sha256", "file_name").order_by("pk"):
+        if missing_only and images.preview_path(scan.sha256).exists():
+            continue
+        try:
+            source = pipeline._source_file(scan)
+        except pipeline.ScanError:
+            counts["no_original"] += 1
+            continue
+        try:
+            images.save_preview(pipeline.decode_image(source.read_bytes()), scan.sha256)
+            counts["previews"] += 1
+        except Exception:
+            logger.exception("event=preview_regenerate_failed scan=%s", scan.pk)
+            counts["failed"] += 1
+    logger.info(
+        "event=thumbnails_regenerated_all %s", " ".join(f"{k}={v}" for k, v in counts.items())
+    )
+    return counts

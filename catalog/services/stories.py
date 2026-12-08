@@ -19,7 +19,7 @@ from django.utils.translation import gettext as _
 
 from accounts.services import audit
 from catalog.models import Face, FileCleanup, Person, PhotoStory
-from catalog.services import story_storage, vetoes
+from catalog.services import archive, story_storage, vetoes
 
 logger = logging.getLogger("catalog")
 
@@ -319,6 +319,7 @@ def convert(source, target):
 
 
 def _process(story):
+    archive.ensure_writable()  # the audio goes to the archive (docs/spec/drive-storage.md)
     source = story_storage.incoming_path(story.incoming_name)
     key = story_storage.new_key()
     target = story_storage.path(key)

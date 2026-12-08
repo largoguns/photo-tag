@@ -14,7 +14,7 @@ from django.db import transaction
 
 from accounts.services import audit
 from catalog.models import FileCleanup, Person, Photo, Proposal, Scan
-from catalog.services import voting
+from catalog.services import archive, voting
 from scanner.services import images, pipeline
 
 logger = logging.getLogger("scanner")
@@ -114,6 +114,7 @@ def _run(task):
     elif task.kind == FileCleanup.Kind.PREVIEW:
         images.preview_path(task.name).unlink(missing_ok=True)
     elif task.kind == FileCleanup.Kind.ORIGINAL:
+        archive.ensure_writable()
         source = Path(settings.SCANS_PROCESSED_DIR) / task.name
         if source.exists():
             target_dir = Path(settings.SCANS_DELETED_DIR)

@@ -15,6 +15,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from catalog.models import Face, FileCleanup, Photo, Scan, Upload
+from catalog.services import archive
 from catalog.services.voting import refresh_photo_status
 from scanner.services import (
     color,
@@ -249,6 +250,7 @@ def _embed_photos(pairs):
 
 def process_file(path):
     """Process one scan from the inbox. Returns the new Scan, or None if already known."""
+    archive.ensure_writable()  # without the archive the scan waits in the inbox
     path = Path(path)
     data = path.read_bytes()
     sha = sha256_of(data)
@@ -351,12 +353,17 @@ def _process(path, data, sha, upload):
 def process_inbox(skip=None):
     """Process every settled scan in the inbox. `skip` collects files that failed."""
     results = []
+    if not archive.available():  # paused: the scans wait in the inbox until it is back
+        return results
     for path in inbox_files():
         key = (path.name, path.stat().st_mtime, path.stat().st_size)
         if skip is not None and key in skip:
             continue
         try:
             results.append(process_file(path))
+        except archive.ArchiveUnavailable:
+            logger.warning("event=scans_paused reason=archive_unavailable")
+            break
         except Exception as exc:
             logger.exception("event=scan_failed file=%s error=%s", path.name, exc)
             if skip is not None:

@@ -6,6 +6,8 @@ import cv2
 from django.conf import settings
 from PIL import Image
 
+from catalog.services import archive
+
 JPEG_QUALITY = 95
 
 
@@ -23,6 +25,7 @@ def thumb_path(file_name, size):
 
 def save_photo(image, file_name):
     """Write a BGR image as JPEG (quality 95) atomically and return its path."""
+    archive.ensure_writable()  # never under an archive mount that is not there
     path = photo_path(file_name)
     path.parent.mkdir(parents=True, exist_ok=True)
     ok, buffer = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
@@ -34,10 +37,14 @@ def save_photo(image, file_name):
     return path
 
 
-def make_thumbnails(file_name, sizes=None):
-    """Create width-bounded thumbnails (400 and 1600 px by default) for srcset."""
+def make_thumbnails(file_name, sizes=None, source=None):
+    """Create width-bounded thumbnails (400 and 1600 px by default) for srcset.
+
+    They go to THUMBS_DIR, on the local SSD; `source` is the image when it is not in the
+    photos folder (the temporary previews of the restore sheet).
+    """
     sizes = sizes or settings.THUMBNAIL_SIZES
-    source = photo_path(file_name)
+    source = source or photo_path(file_name)
     Path(settings.THUMBS_DIR).mkdir(parents=True, exist_ok=True)
     with Image.open(source) as img:
         img = img.convert("RGB")
@@ -63,8 +70,8 @@ PREVIEW_SIDE = 2000
 
 
 def preview_path(sha256):
-    """Reduced copy of a whole scan, shown around a photo in the crop editor."""
-    return Path(settings.PHOTOS_DIR) / "previews" / f"{sha256}.jpg"
+    """Reduced copy of a whole scan, shown around a photo in the crop editor (local SSD)."""
+    return Path(settings.PREVIEWS_DIR) / f"{sha256}.jpg"
 
 
 def save_preview(image, sha256):

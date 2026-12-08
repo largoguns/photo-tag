@@ -185,10 +185,23 @@ STORAGES = {
 # Data directories
 DATA_DIR = Path(env("DATA_DIR", "/data"))
 SCANS_INBOX_DIR = DATA_DIR / "scans" / "inbox"
-SCANS_PROCESSED_DIR = DATA_DIR / "scans" / "processed"
-SCANS_DELETED_DIR = DATA_DIR / "scans" / "deleted"  # originals of deleted scans (kept)
-PHOTOS_DIR = DATA_DIR / "photos"
-THUMBS_DIR = PHOTOS_DIR / "thumbs"
+# The archive in Google Drive (docs/spec/drive-storage.md): the «storage» service mounts it
+# with rclone in HOST_ARCHIVE_MOUNT, seen here as ARCHIVE_DIR. With STORAGE_ENABLED the
+# photos and the original scans live there; off, in the NAS folders as before. The marker
+# file at its root says the mount is there: without it nothing is written in the archive.
+STORAGE_ENABLED = env_bool("STORAGE_ENABLED", False)
+ARCHIVE_DIR = Path(env("ARCHIVE_DIR", str(DATA_DIR / "archive")))
+ARCHIVE_MARKER = ".phototag-archive"
+_ARCHIVE_ROOT = ARCHIVE_DIR if STORAGE_ENABLED else DATA_DIR
+SCANS_PROCESSED_DIR = Path(env("SCANS_PROCESSED_DIR", str(_ARCHIVE_ROOT / "scans" / "processed")))
+# Originals of deleted scans (kept).
+SCANS_DELETED_DIR = Path(env("SCANS_DELETED_DIR", str(_ARCHIVE_ROOT / "scans" / "deleted")))
+PHOTOS_DIR = Path(env("PHOTOS_DIR", str(_ARCHIVE_ROOT / "photos")))
+# Thumbnails and scan previews are asked for all the time and can be made again: always on
+# the local SSD (HOST_LOCAL_DIR), never in the archive.
+LOCAL_DIR = DATA_DIR / "local"
+THUMBS_DIR = Path(env("THUMBS_DIR", str(LOCAL_DIR / "thumbs")))
+PREVIEWS_DIR = Path(env("PREVIEWS_DIR", str(LOCAL_DIR / "previews")))
 EXPORT_DIR = DATA_DIR / "export"
 BACKUPS_DIR = DATA_DIR / "backups"
 VIDEOS_DIR = DATA_DIR / "videos"  # memory videos and their thumbnails (docs/spec/videos.md)
@@ -444,6 +457,25 @@ BACKUP_REMOTE_ENABLED = env_bool("BACKUP_REMOTE_ENABLED", False)
 BACKUP_REMOTE = env("BACKUP_REMOTE", "").strip()
 BACKUP_REMOTE_KEEP = max(1, int(env("BACKUP_REMOTE_KEEP", "2")))
 BACKUP_REMOTE_TIMEOUT_SECONDS = int(env("BACKUP_REMOTE_TIMEOUT_SECONDS", "600"))
+
+# Archive in Google Drive (docs/spec/drive-storage.md). The worker reads the state of the
+# mount from rclone's remote control (internal network only) and runs the checks with the
+# rclone remotes of the RCLONE_CONFIG_* variables: STORAGE_REMOTE is the encrypted archive,
+# STORAGE_ACCOUNT_REMOTE the Google account (for its space).
+STORAGE_REMOTE = env("STORAGE_REMOTE", "gcrypt:archive").strip()
+STORAGE_ACCOUNT_REMOTE = env("STORAGE_ACCOUNT_REMOTE", "gdrive:").strip()
+STORAGE_RC_URL = env("STORAGE_RC_URL", "http://storage:5572").rstrip("/")
+STORAGE_RC_USER = env("STORAGE_RC_USER", "")
+STORAGE_RC_PASS = env("STORAGE_RC_PASS", "")
+STORAGE_CACHE_MAX_SIZE = env("STORAGE_CACHE_MAX_SIZE", "25G")
+STORAGE_CHECK_WEEKDAY = int(env("STORAGE_CHECK_WEEKDAY", "6"))  # 0 = Monday
+DISK_WARN_PERCENT = int(env("DISK_WARN_PERCENT", "85"))
+# Nightly copy to the USB disks, in clear. Without HOST_LOCAL_COPY_DIR it does nothing.
+LOCAL_COPY_DIR = Path(env("LOCAL_COPY_DIR", str(DATA_DIR / "local-copy")))
+LOCAL_COPY_ENABLED = bool(env("HOST_LOCAL_COPY_DIR", "").strip())
+LOCAL_COPY_HOUR = int(env("LOCAL_COPY_HOUR", "4"))
+LOCAL_COPY_TRASH_DAYS = int(env("LOCAL_COPY_TRASH_DAYS", "30"))
+LOCAL_COPY_MAX_DELETE = int(env("LOCAL_COPY_MAX_DELETE", "200"))
 
 # Logging: one structured key=value line per event on stdout.
 LOGGING = {

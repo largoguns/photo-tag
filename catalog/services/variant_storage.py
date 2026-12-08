@@ -7,10 +7,12 @@ that knows about paths, so moving to an object storage only has to change it.
 """
 
 import hashlib
+from pathlib import Path
 
 from django.conf import settings
 from django.db.models import Sum
 
+from catalog.services import archive
 from scanner.services import images
 
 PREFIX = "colorized"
@@ -22,9 +24,16 @@ def key_for(data, prefix=PREFIX):
     return f"{prefix}/{hashlib.sha256(data).hexdigest()}.jpg"
 
 
+# Previews of the restore sheet are temporary: on the local SSD with the scan previews
+# (PREVIEWS_DIR), never in the archive (docs/spec/drive-storage.md).
+LOCAL_PREFIX = "previews"
+
+
 def path(key):
     if not key.startswith(tuple(f"{p}/" for p in PREFIXES)) or ".." in key:
         raise ValueError(f"Invalid variant key: {key!r}")
+    if key.startswith(f"{LOCAL_PREFIX}/"):
+        return Path(settings.PREVIEWS_DIR) / key.split("/", 1)[1]
     return images.photo_path(key)
 
 
@@ -36,6 +45,8 @@ def thumb_path(key, size):
 def store(data, prefix=PREFIX):
     """Write the JPEG bytes atomically, make its thumbnails; return (key, total bytes)."""
     key = key_for(data, prefix)
+    if prefix != LOCAL_PREFIX:
+        archive.ensure_writable()
     target = path(key)
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_name(f".{target.name}.partial")
@@ -44,7 +55,7 @@ def store(data, prefix=PREFIX):
         partial.replace(target)
     finally:
         partial.unlink(missing_ok=True)
-    images.make_thumbnails(key)
+    images.make_thumbnails(key, source=target)
     size = target.stat().st_size + sum(
         thumb_path(key, s).stat().st_size for s in settings.THUMBNAIL_SIZES
     )

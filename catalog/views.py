@@ -42,6 +42,7 @@ from catalog.models import (
 )
 from catalog.services import (
     anecdotes,
+    archive,
     avatars,
     batch_tagging,
     event_people,
@@ -554,6 +555,10 @@ def _render_photo(request, photo, status=200):
         ]
         detected = color.automatic_mode(photo)
         context["color_detected"] = Photo.ColorMode(detected).label if detected else ""
+    if not request.htmx_partial and not archive.available():
+        # The archive in Drive is not mounted (docs/spec/drive-storage.md): images and
+        # changes may fail until it is back.
+        messages.warning(request, _("El archivo no está disponible ahora mismo."))
     # A complete photo opens in the immersive view (docs/spec/screens.md, «Modo vista»).
     if context["view_mode"]:
         template = "catalog/photo_view.html"
