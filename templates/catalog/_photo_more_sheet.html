@@ -1,0 +1,41 @@
+{% load catalog_tags i18n %}
+{# docs/spec/external-versions.md: «Descargar» any version the photo has (everyone), and for #}
+{# administrators «Editar con IA» and «Subir versiones hechas fuera». Opened from ⋮ or by #}
+{# holding «Descargar». The AI chat and upload sheets load their content when opened. #}
+<dialog class="sheet photo-more-sheet" id="photo-more-sheet" aria-labelledby="photo-more-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="photo-more-title">{% translate "Descargar" %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <div class="sheet-body stack">
+    <ul class="list compact photo-downloads">
+      {% for row in downloads %}<li><a class="list-item" href="{{ row.url }}" download>{% icon "download" %}<span>{{ row.label }}</span></a></li>{% endfor %}
+    </ul>
+    {% if user.is_catalog_admin %}
+    <hr>
+    <ul class="list compact photo-downloads">
+      <li><button type="button" class="list-item" data-open-sheet="ai-chat-sheet" aria-haspopup="dialog" hx-get="{% url 'ai_chat_panel' photo.pk %}" hx-target="#ai-chat-sheet-body" hx-swap="innerHTML">{% icon "wand_stars" %}<span>{% translate "Editar con IA" %}</span></button></li>
+      <li><button type="button" class="list-item" data-open-sheet="external-sheet" aria-haspopup="dialog" hx-get="{% url 'external_upload' photo.pk %}" hx-target="#external-sheet-body" hx-swap="innerHTML">{% icon "upload" %}<span>{% translate "Subir versiones hechas fuera" %}</span></button></li>
+    </ul>
+    {% endif %}
+  </div>
+</dialog>
+{% if user.is_catalog_admin %}
+<dialog class="sheet ai-chat-sheet" id="ai-chat-sheet" aria-labelledby="ai-chat-sheet-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="ai-chat-sheet-title">{% translate "Editar con IA" %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <div class="sheet-body" id="ai-chat-sheet-body"><p class="muted">{% translate "Cargando…" %}</p></div>
+</dialog>
+<dialog class="sheet external-sheet" id="external-sheet" aria-labelledby="external-sheet-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="external-sheet-title">{% translate "Subir versiones hechas fuera" %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <div class="sheet-body" id="external-sheet-body"><p class="muted">{% translate "Cargando…" %}</p></div>
+</dialog>
+{% endif %}

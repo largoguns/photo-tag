@@ -523,6 +523,10 @@ def _render_photo(request, photo, status=200):
     context["colorize"] = colorize
     context["restore"] = restore
     context["versions"] = presenters.versions(photo, colorize, restore)
+    # «Descargar» any version (docs/spec/external-versions.md).
+    from catalog.services import external_versions
+
+    context["downloads"] = external_versions.downloads(photo)
     context["color_view"] = colorize["color_view"]
     context["restored_view"] = restore["restored_view"]
     context["variant_view"] = context["versions"]["shown"] != "original"

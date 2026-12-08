@@ -2,8 +2,6 @@
 view, download and delete it. The rules live in catalog/services/colorize_jobs.py (the same
 jobs as colorizing) and scanner/services/restore.py."""
 
-from io import BytesIO
-
 from django.contrib import messages
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -11,11 +9,10 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from accounts.services import audit
 from catalog import presenters
 from catalog.colorize_views import variant_image
 from catalog.models import ColorizeJob, Photo
-from catalog.services import colorize_jobs, sharing, variant_storage, vetoes
+from catalog.services import colorize_jobs, variant_storage, vetoes
 from catalog.views import IMAGE_SIZES
 
 OPTION_KEYS = ("dust", "scratches", "color", "contrast", "grain", "sharpen")
@@ -239,22 +236,12 @@ def restored_image(request, pk, size):
 
 
 def restored_download(request, pk):
+    """The restored version, as a clean JPEG with a neutral name (external-versions.md)."""
+    from catalog.external_views import download_response
+
     photo = get_object_or_404(Photo, pk=pk)
     variant = _variant_or_404(photo)
-    path = variant_storage.path(variant.image_key)
-    if not path.exists():
-        raise Http404
-    audit.log(request.user, "photo.download", None, count=1, ids=[photo.pk], restored=True)
-    boxes = vetoes.faces_to_blur(request.user, photo)
-    source = (
-        BytesIO(vetoes.blurred_jpeg(path, boxes, photo.width, quality=92))
-        if boxes
-        else path.open("rb")
-    )
-    name = sharing.download_name(photo).removesuffix(".jpg") + "-restaurada.jpg"
-    response = FileResponse(source, content_type="image/jpeg", as_attachment=True, filename=name)
-    response["Cache-Control"] = "private, no-store"
-    return response
+    return download_response(request, photo, variant_storage.path(variant.image_key), "restored")
 
 
 @require_POST

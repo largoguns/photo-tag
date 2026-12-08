@@ -78,6 +78,7 @@ def colorize_admin(request):
             "used_bytes": variant_storage.used_bytes(),
             "restore": restore_summary(),
             "restore_ai": restore_ai_jobs.summary(),
+            "external": external_counts(),
             "ai_to_restore": ai_to_restore()
             .exclude(
                 pk__in=ColorizeJob.objects.filter(
@@ -97,6 +98,21 @@ def colorize_admin(request):
             "engines": colorize.available_engines(),
         },
     )
+
+
+def external_counts():
+    """Versions made outside PhotoTag by tool (docs/spec/external-versions.md)."""
+    from collections import Counter
+
+    from catalog.services import external_versions
+
+    counts = Counter(
+        (options or {}).get("tool", "other")
+        for options in PhotoVariant.objects.filter(engine="external").values_list(
+            "options", flat=True
+        )
+    )
+    return [(external_versions.tool_label(tool), count) for tool, count in counts.most_common()]
 
 
 def batch_form_context(photos, label, hidden, user=None):

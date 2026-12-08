@@ -7,6 +7,7 @@ from catalog import (
     colorize_admin_views,
     colorize_views,
     event_views,
+    external_views,
     family_site_views,
     map_views,
     now_views,
@@ -163,6 +164,35 @@ urlpatterns = [
         "admin/colorize/batch/<int:pk>/cancel/",
         colorize_admin_views.colorize_batch_cancel,
         name="admin_colorize_batch_cancel",
+    ),
+    # Downloads and versions made outside (docs/spec/external-versions.md).
+    path("photos/<int:pk>/download/", external_views.photo_download, name="photo_download"),
+    path("photos/<int:pk>/ai-chat/", external_views.ai_chat_panel, name="ai_chat_panel"),
+    path("photos/<int:pk>/external/", external_views.upload_form, name="external_upload"),
+    path(
+        "external-uploads/<int:upload_pk>/",
+        external_views.upload_status,
+        name="external_upload_status",
+    ),
+    path(
+        "external-uploads/<int:upload_pk>/<str:slot>/<str:side>/",
+        external_views.upload_image,
+        name="external_upload_image",
+    ),
+    path(
+        "external-uploads/<int:upload_pk>/save/",
+        external_views.upload_save,
+        name="external_upload_save",
+    ),
+    path(
+        "external-uploads/<int:upload_pk>/discard/",
+        external_views.upload_discard,
+        name="external_upload_discard",
+    ),
+    path(
+        "external-uploads/<int:upload_pk>/both/",
+        external_views.upload_both,
+        name="external_upload_both",
     ),
     # Websites for the family (docs/spec/family-sites.md).
     path("admin/family-sites/", family_site_views.site_list, name="family_sites"),

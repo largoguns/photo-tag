@@ -114,5 +114,17 @@
       "url": "/",
       "label": {"es": "Ir al Inicio", "en": "Go to the home page"}
     }
+  },
+  {
+    "seq": 9,
+    "id": "download-photo",
+    "date": "2026-12-08",
+    "icon": "download",
+    "title": {"es": "Descargar una foto", "en": "Download a photo"},
+    "body": {
+      "es": "Al ver una foto, el botón «Descargar» de abajo guarda la versión que tienes en pantalla: la original, la restaurada o la de color. Mantenlo pulsado, o toca ⋮ a su lado, para elegir otra.",
+      "en": "When you look at a photo, the «Download» button at the bottom saves the version on screen: the original, the restored one or the colour one. Hold it, or tap ⋮ next to it, to choose another."
+    },
+    "link": {"url": "/gallery/", "label": {"es": "Ir a la galería", "en": "Go to the gallery"}}
   }
 ]

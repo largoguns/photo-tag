@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 00:23+0100\n"
+"POT-Creation-Date: 2026-12-08 12:17+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -204,6 +204,18 @@ msgstr "Restoration cancelled"
 
 msgid "Restauración con IA adelantada"
 msgstr "AI restoration moved ahead"
+
+msgid "Foto sacada para editarla fuera"
+msgstr "Photo taken out to edit outside"
+
+msgid "Versiones hechas fuera subidas"
+msgstr "Versions made outside uploaded"
+
+msgid "Versión hecha fuera guardada"
+msgstr "Version made outside saved"
+
+msgid "Versiones hechas fuera descartadas"
+msgstr "Versions made outside discarded"
 
 msgid "Web para la familia creada"
 msgstr "Website for the family created"
@@ -796,6 +808,18 @@ msgstr[1] ""
 "%(count)d photos were not changed: they already had another event of that "
 "type."
 
+msgid "Restaurada"
+msgstr "Restored"
+
+msgid "Coloreada"
+msgstr "Colorized"
+
+msgid "Original"
+msgstr "Original"
+
+msgid "Confirma que encaja antes de guardar."
+msgstr "Confirm that it fits before saving."
+
 msgid "Resumen"
 msgstr "Summary"
 
@@ -1187,12 +1211,6 @@ msgstr "Already uploaded"
 msgid "Error al procesar"
 msgstr "Processing failed"
 
-msgid "Coloreada"
-msgstr "Colorized"
-
-msgid "Restaurada"
-msgstr "Restored"
-
 msgid "motor"
 msgstr "engine"
 
@@ -1392,6 +1410,21 @@ msgstr "cut-off date"
 msgid "excluir también las fotos sin fecha"
 msgstr "also leave out undated photos"
 
+msgid "Procesándose"
+msgstr "Processing"
+
+msgid "Lista para revisar"
+msgstr "Ready to review"
+
+msgid "Guardada"
+msgstr "Saved"
+
+msgid "Descartada"
+msgstr "Discarded"
+
+msgid "Otra"
+msgstr "Another"
+
 msgid "Foto de hoy guardada. Se alinea en unos segundos."
 msgstr "Today's photo saved. It is aligned in a few seconds."
 
@@ -1516,6 +1549,9 @@ msgstr "none"
 msgid "Restaurada con IA de Google"
 msgstr "Restored with Google AI"
 
+msgid "Editada fuera con IA"
+msgstr "Edited outside with AI"
+
 msgid "baja"
 msgstr "low"
 
@@ -1562,9 +1598,6 @@ msgstr "Hint"
 
 msgid "Coste"
 msgstr "Cost"
-
-msgid "Original"
-msgstr "Original"
 
 msgid "Restauración pedida. Estará lista en unos segundos."
 msgstr "Restoration requested. It will be ready in a few seconds."
@@ -1796,6 +1829,59 @@ msgstr "Enter the name of the event."
 msgid "Este evento ya no tiene fotos."
 msgstr "This event has no photos any more."
 
+#, python-format
+msgid "Color (%(style)s)"
+msgstr "Colour (%(style)s)"
+
+#, python-format
+msgid "«%(name)s» pesa demasiado: como mucho %(mb)s MB."
+msgstr "“%(name)s” is too big: %(mb)s MB at most."
+
+#, python-format
+msgid "«%(name)s» no es una imagen JPEG, PNG ni WebP."
+msgstr "“%(name)s” is not a JPEG, PNG nor WebP image."
+
+#, python-format
+msgid "«%(name)s» tiene demasiados píxeles: como mucho %(mp)s megapíxeles."
+msgstr "“%(name)s” has too many pixels: %(mp)s megapixels at most."
+
+msgid "Elige al menos una imagen."
+msgstr "Choose at least one image."
+
+msgid "Esta foto no tiene versión en blanco y negro que colorear."
+msgstr "This photo has no black and white version to colorize."
+
+msgid "Encaja perfectamente"
+msgstr "Fits perfectly"
+
+msgid "Encaja bien"
+msgstr "Fits well"
+
+msgid "Encaja con dudas"
+msgstr "Fits with doubts"
+
+msgid "Esa imagen no se puede leer o es demasiado grande."
+msgstr "That image cannot be read or is too big."
+
+msgid "No se pudo procesar la imagen."
+msgstr "The image could not be processed."
+
+msgid "Esta subida ya no se puede guardar."
+msgstr "This upload can no longer be saved."
+
+msgid "otra herramienta"
+msgstr "another tool"
+
+#, python-format
+msgid "Editada fuera con IA (%(tool)s): puede no ser exacta."
+msgstr "Edited outside with AI (%(tool)s): it may not be exact."
+
+msgid "Hecha con"
+msgstr "Made with"
+
+msgid "Alineación"
+msgstr "Alignment"
+
 msgid "Hecha con IA de Google: puede no ser exacta."
 msgstr "Made with Google AI: it may not be exact."
 
@@ -1859,6 +1945,15 @@ msgstr "Restored · Google AI"
 
 msgid "Coloreadas · IA de Google"
 msgstr "Colorized · Google AI"
+
+msgid "Restauradas · Hechas fuera"
+msgstr "Restored · Made outside"
+
+msgid "Coloreadas · Hechas fuera"
+msgstr "Colorized · Made outside"
+
+msgid "Para editar fuera"
+msgstr "To edit outside"
 
 msgid "En cola para esta noche"
 msgstr "Queued for tonight"
@@ -3378,6 +3473,9 @@ msgstr "Old photos"
 msgid "Equilibrado"
 msgstr "Balanced"
 
+msgid "Hecha fuera"
+msgstr "Made outside"
+
 msgid "Foto nueva"
 msgstr "New photo"
 
@@ -3895,6 +3993,75 @@ msgstr "Confirm?"
 msgid "Confirmar"
 msgstr "Confirm"
 
+msgid "Foto copiada. Pégala en el chat y después pega las instrucciones."
+msgstr "Photo copied. Paste it in the chat and then paste the instructions."
+
+msgid "Instrucciones del paso 1 copiadas"
+msgstr "Step 1 instructions copied"
+
+msgid "Instrucciones del paso 2 copiadas"
+msgstr "Step 2 instructions copied"
+
+msgid "No se pudo copiar: descárgala y adjúntala a mano."
+msgstr "It could not be copied: download it and attach it by hand."
+
+msgid "Chat de IA"
+msgstr "AI chat"
+
+msgid "Hecho"
+msgstr "Done"
+
+msgid "La foto original"
+msgstr "The original photo"
+
+msgid ""
+"Esta foto ya tiene versión restaurada: puedes empezar directamente en el "
+"paso 2 con ella."
+msgstr ""
+"This photo already has a restored version: you can start straight at step 2 "
+"with it."
+
+msgid "Copiar foto y abrir el chat"
+msgstr "Copy photo and open the chat"
+
+msgid "Copiar foto"
+msgstr "Copy photo"
+
+msgid "Instrucciones"
+msgstr "Instructions"
+
+msgid "Copiar instrucciones"
+msgstr "Copy instructions"
+
+msgid "Descargar"
+msgstr "Download"
+
+msgid "Colorear la restaurada"
+msgstr "Colorize the restored one"
+
+msgid ""
+"En el mismo chat, justo después del paso 1, para que la IA parta de su "
+"propia restauración."
+msgstr "In the same chat, right after step 1, so the AI starts from its own restoration."
+
+msgid "Descargar la restaurada que ya tiene"
+msgstr "Download the restored one it already has"
+
+msgid "Pista de color (opcional)"
+msgstr "Colour hint (optional)"
+
+msgid "el vestido de la novia era marfil"
+msgstr "the bride's dress was ivory"
+
+msgid "Cuando tengas las dos imágenes, descárgalas del chat y súbelas aquí."
+msgstr "When you have both images, download them from the chat and upload them here."
+
+msgid "Cuando tengas la imagen restaurada, descárgala del chat y súbela aquí."
+msgstr "When you have the restored image, download it from the chat and upload it here."
+
+msgid "Subir versiones"
+msgstr "Upload versions"
+
 #, python-format, python-brace-format
 msgid "Esto cuesta unos {price} de tu saldo de IA (quedan %(left)s este mes)."
 msgstr "This costs about {price} of your AI credit (%(left)s left this month)."
@@ -3925,9 +4092,6 @@ msgstr ""
 msgid "Calidad"
 msgstr "Quality"
 
-msgid "Pista de color (opcional)"
-msgstr "Colour hint (optional)"
-
 msgid "Usar también los detalles de la IA"
 msgstr "Also use the AI's details"
 
@@ -3936,9 +4100,6 @@ msgstr "Mark for tonight"
 
 msgid "Restaurar y colorear a la vez"
 msgstr "Restore and colorize at once"
-
-msgid "el vestido de la novia era marfil"
-msgstr "the bride's dress was ivory"
 
 msgid "La IA de Google está en pausa: lo que marques se hará cuando vuelva."
 msgstr "Google AI is paused: what you mark will be done when it is back."
@@ -4207,8 +4368,8 @@ msgstr "colour only"
 msgid "Estilo e intensidad"
 msgstr "Style and intensity"
 
-msgid "Descargar"
-msgstr "Download"
+msgid "Sustituir"
+msgstr "Replace"
 
 msgid ""
 "¿Borrar la versión en color? La foto original no cambia y se puede volver a "
@@ -4252,6 +4413,12 @@ msgstr "Fade"
 
 msgid "Lado a lado"
 msgstr "Side by side"
+
+msgid "Descargar la versión que ves (mantén pulsado para elegir)"
+msgstr "Download the version you see (hold to choose)"
+
+msgid "Más versiones y acciones"
+msgstr "More versions and actions"
 
 msgid "— Elige —"
 msgstr "— Choose —"
@@ -4306,6 +4473,48 @@ msgstr "First person"
 
 msgid "Segunda persona"
 msgstr "Second person"
+
+msgid "Encajando las imágenes con el original…"
+msgstr "Fitting the images onto the original…"
+
+msgid ""
+"La imagen restaurada tiene color nuevo: parece que la IA restauró y coloreó "
+"a la vez."
+msgstr ""
+"The restored image has new colour: the AI seems to have restored and "
+"colorized at once."
+
+msgid "Usarla para las dos"
+msgstr "Use it for both"
+
+msgid "La IA ha cambiado el encuadre o la foto: revisa que encaja."
+msgstr "The AI changed the framing or the photo: check that it fits."
+
+msgid "Sustituirá la versión restaurada actual."
+msgstr "It will replace the current restored version."
+
+msgid "La IA ha cambiado el encuadre o la foto. ¿Guardarla de todos modos?"
+msgstr "The AI changed the framing or the photo. Save it anyway?"
+
+msgid "Descartar"
+msgstr "Discard"
+
+msgid "Intercambiar"
+msgstr "Swap"
+
+#, python-format
+msgid ""
+"JPEG, PNG o WebP, hasta %(mb)s MB. Puedes arrastrar las dos imágenes a la "
+"vez: la que tenga color va a «Coloreada»."
+msgstr ""
+"JPEG, PNG or WebP, up to %(mb)s MB. You can drag both images at once: the "
+"one with colour goes to “Colorized”."
+
+msgid "Solo el color (sobre la restaurada)"
+msgstr "Colour only (on the restored one)"
+
+msgid "Subir"
+msgstr "Upload"
 
 #, python-format
 msgid "¿%(value)s?"
@@ -4481,6 +4690,15 @@ msgstr "Who is in it"
 msgid "De quién es"
 msgstr "Whose it is"
 
+msgid "Editar con IA"
+msgstr "Edit with AI"
+
+msgid "Subir versiones hechas fuera"
+msgstr "Upload versions made outside"
+
+msgid "Cargando…"
+msgstr "Loading…"
+
 msgid "Controles ocultos"
 msgstr "Controls hidden"
 
@@ -4542,6 +4760,9 @@ msgstr "Share"
 
 msgid "Editar la catalogación de la foto"
 msgstr "Edit the photo's cataloguing"
+
+msgid "IA"
+msgstr "AI"
 
 msgid ""
 "¿Borrar esta foto? Se eliminan sus caras, propuestas y votos. No se puede "
@@ -5219,9 +5440,6 @@ msgstr "Add someone"
 msgid "¿Descartar la grabación sin guardarla?"
 msgstr "Discard the recording without saving it?"
 
-msgid "Descartar"
-msgstr "Discard"
-
 msgid "No se ha podido guardar la historia. Inténtalo de nuevo."
 msgstr "The story could not be saved. Please try again."
 
@@ -5321,8 +5539,10 @@ msgstr "It could not be generated: %(error)s"
 msgid "Generada el %(when)s: %(counter)s foto, %(persons)s personas, %(size)s."
 msgid_plural ""
 "Generada el %(when)s: %(counter)s fotos, %(persons)s personas, %(size)s."
-msgstr[0] "Generated on %(when)s: %(counter)s photo, %(persons)s people, %(size)s."
-msgstr[1] "Generated on %(when)s: %(counter)s photos, %(persons)s people, %(size)s."
+msgstr[0] ""
+"Generated on %(when)s: %(counter)s photo, %(persons)s people, %(size)s."
+msgstr[1] ""
+"Generated on %(when)s: %(counter)s photos, %(persons)s people, %(size)s."
 
 msgid "Descargar ZIP"
 msgstr "Download ZIP"
@@ -5619,6 +5839,10 @@ msgstr "Restored photos"
 msgid "Restaurándose"
 msgstr "Being restored"
 
+#, python-format
+msgid "Hechas fuera · %(tool)s"
+msgstr "Made outside · %(tool)s"
+
 msgid ""
 "«Para restaurar» son las fotos desvaídas, con una dominante de color o con "
 "muchas motas, según el análisis del escaneo."
@@ -5790,8 +6014,10 @@ msgstr "Review"
 msgid "Se incluirá %(counter)s foto y %(people)s personas del círculo."
 msgid_plural ""
 "Se incluirán %(counter)s fotos y %(people)s personas del círculo."
-msgstr[0] "%(counter)s photo and %(people)s people of the circle will be included."
-msgstr[1] "%(counter)s photos and %(people)s people of the circle will be included."
+msgstr[0] ""
+"%(counter)s photo and %(people)s people of the circle will be included."
+msgstr[1] ""
+"%(counter)s photos and %(people)s people of the circle will be included."
 
 #, python-format
 msgid "%(counter)s foto en total"
@@ -5833,16 +6059,23 @@ msgid ""
 "Solo salen el nombre a mostrar de cada persona, las fechas, los tipos de "
 "evento y los lugares aceptados. Nunca apodos, honoríficos, notas, anécdotas, "
 "historias ni descripciones de eventos."
-msgstr "Only each person's display name and the accepted dates, event types and places go out. Never nicknames, honorifics, notes, anecdotes, stories nor descriptions of events."
+msgstr ""
+"Only each person's display name and the accepted dates, event types and "
+"places go out. Never nicknames, honorifics, notes, anecdotes, stories nor "
+"descriptions of events."
 
 msgid ""
 "Si falta o sobra alguien, suele ser una relación sin aceptar en el árbol."
-msgstr "If someone is missing or should not be there, it is usually a relationship not accepted in the tree."
+msgstr ""
+"If someone is missing or should not be there, it is usually a relationship "
+"not accepted in the tree."
 
 msgid ""
 "Fotos incluidas en las que sale alguien que no es del círculo, con más gente "
 "de fuera primero. Es la lista que hay que mirar con calma."
-msgstr "Included photos where someone outside the circle appears, those with more outsiders first. This is the list to go through carefully."
+msgstr ""
+"Included photos where someone outside the circle appears, those with more "
+"outsiders first. This is the list to go through carefully."
 
 msgid "Quitar de esta web"
 msgstr "Take out of this website"
@@ -5868,7 +6101,9 @@ msgstr "No photos."
 msgid ""
 "Así saldrá cada nombre. Si alguno no está bien, corrígelo en la ficha de la "
 "persona."
-msgstr "This is how each name will appear. If one is wrong, fix it on the person's page."
+msgstr ""
+"This is how each name will appear. If one is wrong, fix it on the person's "
+"page."
 
 msgid "Quitar sus fotos"
 msgstr "Take out their photos"
@@ -5900,7 +6135,9 @@ msgstr "Seed people"
 msgid ""
 "Su círculo: ellas, sus ascendientes, sus hermanos, los descendientes de "
 "todos ellos y sus parejas. Sus tíos y primos no."
-msgstr "Their circle: them, their ancestors, their siblings, the descendants of all of them and their partners. Not their uncles, aunts and cousins."
+msgstr ""
+"Their circle: them, their ancestors, their siblings, the descendants of all "
+"of them and their partners. Not their uncles, aunts and cousins."
 
 msgid "Añadir una semilla"
 msgstr "Add a seed"
@@ -5920,7 +6157,9 @@ msgstr "Also leave out undated photos"
 msgid ""
 "¿Borrar esta web? Su carpeta y su ZIP se quedan en la exportación hasta que "
 "los borres."
-msgstr "Delete this website? Its folder and ZIP stay in the export until you delete them."
+msgstr ""
+"Delete this website? Its folder and ZIP stay in the export until you delete "
+"them."
 
 msgid "Borrar la web"
 msgstr "Delete the website"
@@ -5932,7 +6171,10 @@ msgid ""
 "Una web con las fotos y el árbol de otra rama de la familia, para "
 "compartirla sin abrir PhotoTag. Antes de generarla revisas qué fotos y qué "
 "nombres van a salir."
-msgstr "A website with the photos and the tree of another branch of the family, to share without opening PhotoTag. Before generating it you review which photos and names will go out."
+msgstr ""
+"A website with the photos and the tree of another branch of the family, to "
+"share without opening PhotoTag. Before generating it you review which photos "
+"and names will go out."
 
 #, python-format
 msgid "%(counter)s foto · %(persons)s personas · generada el %(when)s"
@@ -6512,9 +6754,6 @@ msgstr "Publish"
 msgid "Contar una anécdota"
 msgstr "Tell an anecdote"
 
-msgid "Cargando…"
-msgstr "Loading…"
-
 msgid ""
 "Las que no has jugado salen con los nombres ocultos, para no estropear el "
 "juego."
@@ -6740,9 +6979,6 @@ msgstr "Cancel selection"
 msgid "Etiquetar"
 msgstr "Tag"
 
-msgid "Subir"
-msgstr "Upload"
-
 #, python-format
 msgid "%(greeting)s, %(name)s"
 msgstr "%(greeting)s, %(name)s"
@@ -6807,9 +7043,6 @@ msgstr "Your next step"
 
 msgid "Te han hecho una pregunta"
 msgstr "You have a question"
-
-msgid "Otra"
-msgstr "Another"
 
 msgid "¿Sabes quién es?"
 msgstr "Do you know who this is?"
@@ -7346,7 +7579,9 @@ msgstr "Decades"
 msgid ""
 "Generada el %(date)s. Una web privada de la familia: no la compartas fuera "
 "de ella."
-msgstr "Generated on %(date)s. A private website of the family: do not share it outside it."
+msgstr ""
+"Generated on %(date)s. A private website of the family: do not share it "
+"outside it."
 
 msgid "Ninguna foto tiene eventos todavía."
 msgstr "No photo has events yet."
@@ -8410,9 +8645,6 @@ msgstr "Preview"
 
 msgid "Descargando"
 msgstr "Downloading"
-
-msgid "Descartada"
-msgstr "Discarded"
 
 msgid "Carpeta de etiqueta"
 msgstr "Tag folder"

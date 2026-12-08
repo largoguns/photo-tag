@@ -1,0 +1,63 @@
+{% load catalog_tags i18n %}
+{# «Subir versiones hechas fuera» (docs/spec/external-versions.md): two slots, the worker fits them onto #}
+{# the original, and the previews are saved only with «Guardar». Polled while it works. #}
+<div id="external-upload" class="stack external-upload" hx-target="this" hx-swap="outerHTML">
+  {% if error %}<p class="message message-error" role="alert">{{ error }}</p>{% endif %}
+  {% if upload and upload.status == "queued" or upload and upload.status == "running" %}
+  <div class="colorize-progress" role="status" hx-get="{% url 'external_upload_status' upload.pk %}" hx-trigger="every 2s">
+    <div class="colorize-progress-text"><span>{% translate "Encajando las imágenes con el original…" %}</span></div>
+    <div class="scan-progress" aria-hidden="true"></div>
+  </div>
+  {% elif upload and upload.status == "ready" %}
+  {% if upload.notice == "colour_in_restored" %}
+  <div class="message message-warning" role="note">
+    <p>{% translate "La imagen restaurada tiene color nuevo: parece que la IA restauró y coloreó a la vez." %}</p>
+    <form method="post" hx-post="{% url 'external_upload_both' upload.pk %}">{% csrf_token %}<button type="submit" class="button">{% icon "layers" %}{% translate "Usarla para las dos" %}</button></form>
+  </div>
+  {% endif %}
+  {% for preview in previews %}
+  <section class="external-preview stack">
+    <h3>{{ preview.label }}</h3>
+    {% include "catalog/_comparator.html" with width=photo.width height=photo.height comparator_id=preview.slot before_src=preview.before after_src=preview.after before_label=original_label after_label=preview.label %}
+    <p class="external-quality external-quality-{{ preview.quality }}">{% icon "compare" %}<span>{{ preview.quality_label }}{% if preview.quality == "doubts" %} · {% translate "La IA ha cambiado el encuadre o la foto: revisa que encaja." %}{% endif %}</span></p>
+  </section>
+  {% endfor %}
+  {% if has_restored and upload.results.restored %}<p class="muted">{% translate "Sustituirá la versión restaurada actual." %}</p>{% endif %}
+  <form method="post" class="stack" action="{% url 'external_upload_save' upload.pk %}" hx-post="{% url 'external_upload_save' upload.pk %}"
+        {% if doubts %}hx-confirm="{% translate 'La IA ha cambiado el encuadre o la foto. ¿Guardarla de todos modos?' %}" data-confirm-ok="{% translate 'Guardar' %}"{% endif %}>
+    {% csrf_token %}{% if doubts %}<input type="hidden" name="confirmed" value="1">{% endif %}
+    <div class="actions">
+      <button type="submit" class="button primary">{% icon "check" %}{% translate "Guardar" %}</button>
+    </div>
+  </form>
+  <form method="post" hx-post="{% url 'external_upload_discard' upload.pk %}">{% csrf_token %}<button type="submit" class="button text">{% translate "Descartar" %}</button></form>
+  {% else %}
+  {% if upload and upload.status == "failed" %}<p class="message message-error" role="alert">{{ upload.error }}</p>{% endif %}
+  <form method="post" class="stack" enctype="multipart/form-data" data-external-form
+        action="{% url 'external_upload' photo.pk %}" hx-post="{% url 'external_upload' photo.pk %}" hx-encoding="multipart/form-data"
+        data-swap-text="{% translate 'Intercambiar' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="" data-external-panel><input type="hidden" name="hint" value="" data-external-hint>
+    <p class="muted">{% blocktranslate with mb=max_mb %}JPEG, PNG o WebP, hasta {{ mb }} MB. Puedes arrastrar las dos imágenes a la vez: la que tenga color va a «Coloreada».{% endblocktranslate %}</p>
+    <div class="external-slots" data-external-drop>
+      <label class="external-slot" data-slot="restored">
+        <span class="external-slot-title">{% icon "healing" %}{% translate "Restaurada" %}</span>
+        <input type="file" name="restored" accept="image/jpeg,image/png,image/webp" data-external-file>
+        <span class="muted external-slot-name" data-external-name></span>
+      </label>
+      {% if can_colorize %}
+      <button type="button" class="button text icon-only external-swap" data-external-swap aria-label="{% translate 'Intercambiar' %}" title="{% translate 'Intercambiar' %}">⇅</button>
+      <label class="external-slot" data-slot="colorized">
+        <span class="external-slot-title">{% icon "palette" %}{% translate "Coloreada" %}</span>
+        <input type="file" name="colorized" accept="image/jpeg,image/png,image/webp" data-external-file>
+        <span class="muted external-slot-name" data-external-name></span>
+      </label>
+      {% endif %}
+    </div>
+    <label class="field"><span>{% translate "Hecha con" %}</span>
+      <select name="tool" data-external-tool>{% for value, label in tools %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+    {% if can_colorize %}<label class="checkbox"><input type="checkbox" name="color_only" value="1" checked><span>{% translate "Solo el color (sobre la restaurada)" %}</span></label>{% endif %}
+    <div class="actions"><button type="submit" class="button primary">{% icon "upload" %}{% translate "Subir" %}</button></div>
+  </form>
+  {% endif %}
+</div>

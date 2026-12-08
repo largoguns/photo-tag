@@ -148,6 +148,8 @@
         <button type="button" class="button text icon-only" data-share-photos="{{ photo.pk }}"
                 data-download-url="{% url 'download_photos' %}?ids={{ photo.pk }}" data-log-url="{% url 'log_share' %}" data-ready-text="{% translate 'Compartir ahora' %}"
                 aria-label="{% translate 'Compartir o descargar la foto' %}" title="{% translate 'Compartir o descargar la foto' %}">{% icon "share" %}</button>
+        {% include "catalog/_download_button.html" with class="button text icon-only" more_class="button text icon-only" icon_only=True %}
+        {% if user.is_catalog_admin %}<button type="button" class="button text icon-only wide-only" data-open-sheet="ai-chat-sheet" aria-haspopup="dialog" hx-get="{% url 'ai_chat_panel' photo.pk %}" hx-target="#ai-chat-sheet-body" hx-swap="innerHTML" aria-label="{% translate 'Editar con IA' %}" title="{% translate 'Editar con IA' %}">{% icon "wand_stars" %}</button>{% endif %}
         <form method="post" action="{% url 'rotate_photo' photo.pk %}" hx-post="{% url 'rotate_photo' photo.pk %}" class="rotate-actions">
           {% csrf_token %}
           <button type="submit" name="direction" value="left" class="button text icon-only" aria-label="{% translate 'Girar 90° a la izquierda' %}" title="{% translate 'Girar 90° a la izquierda' %}">{% icon "rotate_left" %}</button>
@@ -165,6 +167,7 @@
         {% endif %}
       </span>
       {% if user.is_catalog_admin %}{% include "catalog/_color_mode_sheet.html" %}{% endif %}
+      {% include "catalog/_photo_more_sheet.html" %}
     </div>
 
     {% for face in faces %}

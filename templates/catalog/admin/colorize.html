@@ -52,6 +52,8 @@
       <div><dt>{% translate "Para restaurar" %}</dt><dd><a href="{% url 'gallery' %}?color=to_restore">{{ restore.to_restore }}</a></dd></div>
       <div><dt>{% translate "En cola" %}</dt><dd>{{ restore.queued }}</dd></div>
       <div><dt>{% translate "Restaurándose" %}</dt><dd>{{ restore.running }}</dd></div>
+      {# Made outside PhotoTag, by tool (docs/spec/external-versions.md). #}
+      {% for tool, count in external %}<div><dt>{% blocktranslate with tool=tool %}Hechas fuera · {{ tool }}{% endblocktranslate %}</dt><dd><a href="{% url 'gallery' %}?color=restored_external">{{ count }}</a></dd></div>{% endfor %}
     </dl>
     <p class="muted">{% translate "«Para restaurar» son las fotos desvaídas, con una dominante de color o con muchas motas, según el análisis del escaneo." %}</p>
     {% if restore.to_restore %}

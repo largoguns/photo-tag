@@ -1,0 +1,44 @@
+{% load catalog_tags i18n %}
+{# «Editar con IA» (docs/spec/external-versions.md): an AI chat (Gemini, ChatGPT…) cannot be opened with an #}
+{# image nor a text from a link, so the photo and the instructions go to the clipboard (app.js #}
+{# [data-ai-chat]); each copy marks its step with ✓. «Copiar foto y abrir el chat» only shows if the #}
+{# browser can copy images; the chat chosen is remembered and is also «Hecha con» when uploading. #}
+<div class="stack ai-chat-panel" data-ai-chat
+     data-copied-photo="{% translate 'Foto copiada. Pégala en el chat y después pega las instrucciones.' %}"
+     data-copied-step1="{% translate 'Instrucciones del paso 1 copiadas' %}"
+     data-copied-step2="{% translate 'Instrucciones del paso 2 copiadas' %}"
+     data-copy-failed="{% translate 'No se pudo copiar: descárgala y adjúntala a mano.' %}">
+  <label class="field ai-chat-tool"><span>{% translate "Chat de IA" %}</span>
+    <select data-ai-chat-tool>{% for value, label, url in chats %}<option value="{{ value }}" data-url="{{ url }}">{{ label }}</option>{% endfor %}</select></label>
+  <p class="ai-chat-status" data-ai-chat-status role="status" aria-live="polite" hidden></p>
+  <section class="ai-chat-step stack" data-ai-chat-step="1">
+    <h3><span class="ai-chat-step-number" aria-hidden="true">1</span>{% translate "Restaurar" %}<span class="ai-chat-done" hidden>{% icon "check_circle" _("Hecho") %}</span></h3>
+    <img class="ai-chat-thumb" src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}" alt="{% translate 'La foto original' %}" style="aspect-ratio: {{ photo.width }} / {{ photo.height }};">
+    {% if restored %}<p class="muted">{% translate "Esta foto ya tiene versión restaurada: puedes empezar directamente en el paso 2 con ella." %}</p>{% endif %}
+    <button type="button" class="button primary big ai-chat-copy-photo" data-ai-chat-copy-photo data-src="{{ image_url }}" hidden>{% icon "content_copy" %}<span data-ai-chat-open-label>{% translate "Copiar foto y abrir el chat" %}</span><span data-ai-chat-copy-label hidden>{% translate "Copiar foto" %}</span></button>
+    <label class="field"><span>{% translate "Instrucciones" %}</span>
+      <textarea rows="7" data-ai-chat-prompt="1">{{ restore_prompt }}</textarea></label>
+    <div class="actions ai-chat-actions">
+      <button type="button" class="button tonal" data-ai-chat-copy="1">{% icon "content_copy" %}{% translate "Copiar instrucciones" %}</button>
+      <a class="button" href="{% url 'photo_download' photo.pk %}" download>{% icon "download" %}{% translate "Descargar" %}</a>
+    </div>
+  </section>
+  {% if monochrome %}
+  <section class="ai-chat-step stack" data-ai-chat-step="2">
+    <h3><span class="ai-chat-step-number" aria-hidden="true">2</span>{% translate "Colorear la restaurada" %}<span class="ai-chat-done" hidden>{% icon "check_circle" _("Hecho") %}</span></h3>
+    <p class="muted">{% translate "En el mismo chat, justo después del paso 1, para que la IA parta de su propia restauración." %}</p>
+    {% if restored %}<a class="button text" href="{% url 'restored_download' photo.pk %}" download>{% icon "download" %}{% translate "Descargar la restaurada que ya tiene" %}</a>{% endif %}
+    <label class="field"><span>{% translate "Pista de color (opcional)" %}</span>
+      <input type="text" maxlength="{{ max_hint }}" data-ai-chat-hint autocomplete="off" placeholder="{% translate 'el vestido de la novia era marfil' %}"></label>
+    <label class="field"><span>{% translate "Instrucciones" %}</span>
+      <textarea rows="5" data-ai-chat-prompt="2" data-base="{{ colorize_prompt }}">{{ colorize_prompt }}</textarea></label>
+    <div class="actions ai-chat-actions">
+      <button type="button" class="button tonal" data-ai-chat-copy="2">{% icon "content_copy" %}{% translate "Copiar instrucciones" %}</button>
+    </div>
+  </section>
+  {% endif %}
+  <section class="ai-chat-step stack">
+    <p>{% if monochrome %}{% translate "Cuando tengas las dos imágenes, descárgalas del chat y súbelas aquí." %}{% else %}{% translate "Cuando tengas la imagen restaurada, descárgala del chat y súbela aquí." %}{% endif %}</p>
+    <button type="button" class="button primary" data-open-sheet="external-sheet" aria-haspopup="dialog" data-ai-chat-upload hx-get="{% url 'external_upload' photo.pk %}" hx-target="#external-sheet-body" hx-swap="innerHTML">{% icon "upload" %}{% translate "Subir versiones" %}</button>
+  </section>
+</div>

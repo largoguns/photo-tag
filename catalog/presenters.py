@@ -443,6 +443,7 @@ def colorize_context(photo, user, color_view=False, in_view=False, engine=None):
         "paid_admin": bool(user and user.is_authenticated and user.is_catalog_admin),
         "is_paid": variant is not None and variant.engine == ai_edit_jobs.ENGINE,
         "paid_facts": paid_facts(variant) if variant is not None else [],
+        **external_context(variant),
         "can_generate": bool(engines) and job is None and paid_job is None,
         "can_cancel": job is not None and colorize_jobs.can_cancel(user, job),
         "can_delete": variant is not None and colorize_jobs.can_delete_variant(user, variant),
@@ -546,6 +547,8 @@ def restore_options(options):
         return restore_ai_steps(options)
     if (options or {}).get("mode") == "gemini":  # docs/spec/ai-editing-gemini.md
         return _("Restaurada con IA de Google")
+    if (options or {}).get("mode") == "external":  # docs/spec/external-versions.md
+        return _("Editada fuera con IA")
     options = restore.options_from(options or {})
     strengths = {"low": _("baja"), "medium": _("media"), "high": _("alta")}
     steps = []
@@ -623,6 +626,7 @@ def restore_context(photo, user, restored_view=False, in_view=False):
         "paid_job": paid_job,
         "is_paid": variant is not None and variant.engine == ai_edit_jobs.ENGINE,
         "paid_facts": paid_facts(variant) if variant is not None else [],
+        **external_context(variant),
         "can_delete": variant is not None and colorize_jobs.can_delete_variant(user, variant),
         "restored_view": restored_view and variant is not None,
         "in_view": in_view,
@@ -693,6 +697,19 @@ def ai_edit_sheet_for_batch(kind):
         }
         for quality, label in ai_edit_jobs.qualities(row)
     ]
+
+
+def external_context(variant):
+    """A version made outside PhotoTag (docs/spec/external-versions.md): its notice and
+    facts for the panel."""
+    from catalog.services import external_versions
+
+    external = variant is not None and variant.engine == external_versions.ENGINE
+    return {
+        "is_external": external,
+        "external_notice": external_versions.notice(variant) if external else "",
+        "external_facts": external_versions.facts(variant) if external else [],
+    }
 
 
 def ai_budget_left():

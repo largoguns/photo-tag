@@ -4,7 +4,9 @@
 <aside class="photo-facts colorized-panel restored-panel" aria-label="{% translate 'Versión restaurada' %}">
   <p class="muted">{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %} {% include "catalog/_color_mode_badge.html" %}</p>
   <h2 class="facts-title">{% translate "Versión restaurada" %}</h2>
-  {% if restore.is_paid %}
+  {% if restore.is_external %}
+  <p class="color-notice muted external-notice" role="note">{% icon "wand_stars" %}<span>{{ restore.external_notice }}</span></p>
+  {% elif restore.is_paid %}
   {# docs/spec/ai-editing-gemini.md: every version made with Google's AI says so. #}
   <p class="color-notice muted ai-edit-notice" role="note">{% icon "sell" %}<span>{% translate "Hecha con IA de Google: puede no ser exacta." %}</span></p>
   {% elif restore.is_ai %}
@@ -15,7 +17,8 @@
   <p class="color-notice muted" role="note">{% icon "healing" %}<span>{% translate "Versión restaurada: limpia de polvo y con los colores corregidos. La original no cambia." %}</span></p>
   {% endif %}
   <dl class="facts-list">
-    <div><dt>{% icon "wand_stars" %}{% translate "Modo" %}</dt><dd>{% if restore.is_paid %}{% translate "IA de Google" %}{% elif restore.is_ai %}{% translate "IA en el NAS" %}{% else %}{% translate "Clásica" %}{% endif %}</dd></div>
+    <div><dt>{% icon "wand_stars" %}{% translate "Modo" %}</dt><dd>{% if restore.is_external %}{% translate "Hecha fuera" %}{% elif restore.is_paid %}{% translate "IA de Google" %}{% elif restore.is_ai %}{% translate "IA en el NAS" %}{% else %}{% translate "Clásica" %}{% endif %}</dd></div>
+    {% for icon_name, label, value in restore.external_facts %}<div><dt>{% icon icon_name %}{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
     {% for icon_name, label, value in restore.paid_facts %}<div><dt>{% icon icon_name %}{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
     <div><dt>{% icon "tune" %}{% translate "Pasos aplicados" %}</dt><dd>{{ restore.steps }}</dd></div>
     {% if restore.fidelity is not None %}<div><dt>{% icon "face" %}{% translate "Fidelidad de las caras" %}</dt><dd>{{ restore.fidelity|floatformat:2 }}</dd></div>{% endif %}
@@ -24,6 +27,7 @@
   <div class="colorized-actions">
     <a class="button" href="{% url 'restored_download' photo.pk %}">{% icon "download" %}{% translate "Descargar" %}</a>
     {% if restore.can_generate %}<button type="button" class="button" data-open-sheet="restore-sheet" aria-haspopup="dialog">{% icon "restart_alt" %}{% if restore.is_paid and restore.paid %}{% blocktranslate with price=restore.paid.night_text %}Volver a generar · {{ price }}{% endblocktranslate %}{% else %}{% translate "Volver a generar" %}{% endif %}</button>{% endif %}
+    {% if restore.is_external and user.is_catalog_admin %}<button type="button" class="button" data-open-sheet="external-sheet" aria-haspopup="dialog" hx-get="{% url 'external_upload' photo.pk %}" hx-target="#external-sheet-body" hx-swap="innerHTML">{% icon "upload" %}{% translate "Sustituir" %}</button>{% endif %}
     {% if restore.can_delete %}
     <form method="post" action="{% url 'restored_delete' photo.pk %}"
           data-confirm="{% translate '¿Borrar la versión restaurada? La foto original no cambia y se puede volver a generar.' %}"

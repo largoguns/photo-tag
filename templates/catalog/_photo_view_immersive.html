@@ -44,8 +44,8 @@
       {% if ready_stories %}<button type="button" class="immersive-icon immersive-stories" data-immersive-info data-info-target="stories" aria-controls="immersive-info" aria-expanded="false" aria-label="{% blocktranslate count counter=ready_stories %}{{ counter }} historia contada{% plural %}{{ counter }} historias contadas{% endblocktranslate %}">{% icon "mic" %}<span>{{ ready_stories }}</span></button>{% endif %}
       <button type="button" class="immersive-icon" data-immersive-info aria-controls="immersive-info" aria-expanded="false" aria-label="{% translate 'Información' %}" title="{% translate 'Información (i)' %}">{% icon "info" %}</button>
     </div>
-    {% if restored_stage %}<p class="immersive-notice" data-notice="restored" role="note">{% if restore.is_paid %}{% icon "sell" %}<span>{% translate "Hecha con IA de Google: puede no ser exacta." %}</span>{% elif restore.is_ai %}{% icon "wand_stars" %}<span>{% translate "Restaurada con IA" %}{% if restore.faces_rebuilt %} · {% translate "Caras reconstruidas: pueden no ser exactas." %}{% endif %}</span>{% else %}{% icon "healing" %}<span>{% translate "Versión restaurada" %}</span>{% endif %}</p>{% endif %}
-    {% if color_stage %}<p class="immersive-notice" data-notice="color" role="note">{% if colorize.is_paid %}{% icon "sell" %}<span>{% translate "Hecha con IA de Google: puede no ser exacta." %}</span>{% else %}{% icon "palette" %}<span>{% translate "Coloreada automáticamente: los colores son una aproximación y pueden no ser los reales." %}</span>{% endif %}</p>{% endif %}
+    {% if restored_stage %}<p class="immersive-notice" data-notice="restored" role="note">{% if restore.is_external %}{% icon "wand_stars" %}<span>{{ restore.external_notice }}</span>{% elif restore.is_paid %}{% icon "sell" %}<span>{% translate "Hecha con IA de Google: puede no ser exacta." %}</span>{% elif restore.is_ai %}{% icon "wand_stars" %}<span>{% translate "Restaurada con IA" %}{% if restore.faces_rebuilt %} · {% translate "Caras reconstruidas: pueden no ser exactas." %}{% endif %}</span>{% else %}{% icon "healing" %}<span>{% translate "Versión restaurada" %}</span>{% endif %}</p>{% endif %}
+    {% if color_stage %}<p class="immersive-notice" data-notice="color" role="note">{% if colorize.is_external %}{% icon "wand_stars" %}<span>{{ colorize.external_notice }}</span>{% elif colorize.is_paid %}{% icon "sell" %}<span>{% translate "Hecha con IA de Google: puede no ser exacta." %}</span>{% else %}{% icon "palette" %}<span>{% translate "Coloreada automáticamente: los colores son una aproximación y pueden no ser los reales." %}</span>{% endif %}</p>{% endif %}
   </header>
 
   {% if prev_photo %}<a class="immersive-arrow prev" href="{{ prev_url }}" data-immersive-go="prev" data-immersive-controls aria-label="{% translate 'Foto anterior' %}" title="{% translate 'Foto anterior' %}">{% icon "chevron_left" %}</a>{% endif %}
@@ -55,7 +55,9 @@
     <button type="button" class="immersive-action" data-share-photos="{{ photo.pk }}"
             data-download-url="{% url 'download_photos' %}?ids={{ photo.pk }}" data-log-url="{% url 'log_share' %}" data-ready-text="{% translate 'Compartir ahora' %}"
             title="{% translate 'Compartir o descargar la foto' %}">{% icon "share" %}<span class="label">{% translate "Compartir" %}</span></button>
+    {% include "catalog/_download_button.html" %}
     <a class="immersive-action" href="{% url 'photo_detail' photo.pk %}?edit=1&amp;{{ nav }}" title="{% translate 'Editar la catalogación de la foto' %}">{% icon "edit" %}<span>{% translate "Editar" %}</span></a>
+    {% if user.is_catalog_admin %}<button type="button" class="immersive-action wide-only" data-open-sheet="ai-chat-sheet" aria-haspopup="dialog" hx-get="{% url 'ai_chat_panel' photo.pk %}" hx-target="#ai-chat-sheet-body" hx-swap="innerHTML" title="{% translate 'Editar con IA' %}">{% icon "wand_stars" %}<span>{% translate "IA" %}</span></button>{% endif %}
     {% if user.is_catalog_admin %}
     <form method="post" action="{% url 'admin_photo_delete' photo.pk %}"
           data-confirm="{% translate '¿Borrar esta foto? Se eliminan sus caras, propuestas y votos. No se puede deshacer.' %}"
@@ -65,6 +67,8 @@
     </form>
     {% endif %}
   </nav>
+
+  {% include "catalog/_photo_more_sheet.html" %}
 
   {# Information: a bottom sheet on a phone (swipe up), a side panel on a wide screen. #}
   <div class="immersive-info" id="immersive-info" role="region" aria-labelledby="immersive-info-title" tabindex="-1" inert aria-hidden="true">

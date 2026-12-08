@@ -5,7 +5,9 @@
   <p class="muted">{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %} {% include "catalog/_color_mode_badge.html" %}</p>
   <h2 class="facts-title">{% translate "Versión en color" %}</h2>
   {# In the panel, not over the photo: switching versions does not move the page. #}
-  {% if colorize.is_paid %}
+  {% if colorize.is_external %}
+  <p class="color-notice muted external-notice" role="note">{% icon "wand_stars" %}<span>{{ colorize.external_notice }}</span></p>
+  {% elif colorize.is_paid %}
   <p class="color-notice muted ai-edit-notice" role="note">{% icon "sell" %}<span>{% translate "Hecha con IA de Google: puede no ser exacta." %}</span></p>
   {% else %}
   <p class="color-notice muted" role="note">{% icon "palette" %}<span>{% translate "Coloreada automáticamente: los colores son una aproximación y pueden no ser los reales." %}</span></p>
@@ -19,7 +21,10 @@
   {% include "catalog/_colorize_style_chips.html" %}
   <dl class="facts-list">
     {% if colorize.from_restored %}<div><dt>{% icon "healing" %}{% translate "Partió de" %}</dt><dd>{% translate "La versión restaurada" %}</dd></div>{% endif %}
-    {% if colorize.is_paid %}
+    {% if colorize.is_external %}
+    <div><dt>{% icon "tune" %}{% translate "Estilo" %}</dt><dd>{{ colorize.engine_label }}</dd></div>
+    {% for icon_name, label, value in colorize.external_facts %}<div><dt>{% icon icon_name %}{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+    {% elif colorize.is_paid %}
     <div><dt>{% icon "tune" %}{% translate "Estilo" %}</dt><dd>{{ colorize.engine_label }}{% if variant.options.full_detail %} · {% translate "con los detalles de la IA" %}{% else %} · {% translate "solo color" %}{% endif %}</dd></div>
     {% for icon_name, label, value in colorize.paid_facts %}<div><dt>{% icon icon_name %}{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
     {% else %}
@@ -31,6 +36,7 @@
     <a class="button" href="{% url 'color_download' photo.pk %}?engine={{ variant.engine }}">{% icon "download" %}{% translate "Descargar" %}</a>
     {% if colorize.can_generate %}<button type="button" class="button" data-open-sheet="colorize-sheet" aria-haspopup="dialog">{% icon "restart_alt" %}{% translate "Volver a generar" %}</button>{% endif %}
     {% if colorize.can_generate and colorize.missing_styles %}<button type="button" class="button" data-open-sheet="colorize-sheet-other" aria-haspopup="dialog">{% icon "palette" %}{% translate "Probar otro estilo" %}</button>{% endif %}
+    {% if colorize.is_external and user.is_catalog_admin %}<button type="button" class="button" data-open-sheet="external-sheet" aria-haspopup="dialog" hx-get="{% url 'external_upload' photo.pk %}" hx-target="#external-sheet-body" hx-swap="innerHTML">{% icon "upload" %}{% translate "Sustituir" %}</button>{% endif %}
     {% if colorize.can_delete %}
     <form method="post" action="{% url 'color_delete' photo.pk %}"
           data-confirm="{% translate '¿Borrar la versión en color? La foto original no cambia y se puede volver a generar.' %}"

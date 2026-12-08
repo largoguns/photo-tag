@@ -3,20 +3,17 @@
 docs/spec/colorize.md, 4.1. The rules live in catalog/services/colorize_jobs.py.
 """
 
-from io import BytesIO
-
 from django.contrib import messages
-from django.http import FileResponse, Http404, HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from accounts.services import audit
 from catalog import presenters
 from catalog.http import photo_image_response
 from catalog.models import ColorizeJob, Photo
-from catalog.services import colorize_jobs, sharing, thumbnails, variant_storage, vetoes
+from catalog.services import colorize_jobs, thumbnails, variant_storage
 from catalog.views import IMAGE_SIZES
 from scanner.services import colorize
 
@@ -210,22 +207,12 @@ def variant_image(request, photo, variant, size):
 
 
 def color_download(request, pk):
+    """The colour version (?engine=), as a clean JPEG with a neutral name."""
+    from catalog.external_views import download_response
+
     photo = get_object_or_404(Photo, pk=pk)
     variant = _variant_or_404(photo, request.GET.get("engine"))
-    path = variant_storage.path(variant.image_key)
-    if not path.exists():
-        raise Http404
-    audit.log(request.user, "photo.download", None, count=1, ids=[photo.pk], color=True)
-    boxes = vetoes.faces_to_blur(request.user, photo)
-    source = (
-        BytesIO(vetoes.blurred_jpeg(path, boxes, photo.width, quality=92))
-        if boxes
-        else path.open("rb")
-    )
-    name = sharing.download_name(photo).removesuffix(".jpg") + "-color.jpg"
-    response = FileResponse(source, content_type="image/jpeg", as_attachment=True, filename=name)
-    response["Cache-Control"] = "private, no-store"
-    return response
+    return download_response(request, photo, variant_storage.path(variant.image_key), "color")
 
 
 @require_POST

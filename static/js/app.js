@@ -3896,6 +3896,232 @@
     if (event.target.matches && event.target.matches("[data-ai-quality], [data-ai-also]")) syncAiEdit(event.target.closest("form"));
   });
 
+  // --- Downloads and versions made outside (docs/spec/external-versions.md) -------------
+  // «Descargar» takes the version being looked at at the time of the tap; holding it opens
+  // the menu of every version (like ⋮).
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest && event.target.closest("[data-download-current]");
+    if (!link) return;
+    if (link.dataset.held === "true") { event.preventDefault(); delete link.dataset.held; return; }
+    const scope = link.closest("#photo-immersive, #photo-workspace") || document;
+    const frame = scope.querySelector("[data-color-frame]");
+    const version = frame ? (frame.dataset.wanted || shownVersion(frame)) : "original";
+    let url = link.dataset.original;
+    if (version === "restored" && link.dataset.restored) url = link.dataset.restored;
+    if (version === "color" && link.dataset.color) {
+      const img = frame && versionImage(frame, "color");
+      url = link.dataset.color + (img && img.dataset.engine ? `?engine=${encodeURIComponent(img.dataset.engine)}` : "");
+    }
+    link.href = url;
+  });
+  document.addEventListener("pointerdown", (event) => {
+    const link = event.target.closest && event.target.closest("[data-download-current]");
+    if (!link) return;
+    clearTimeout(link.holdTimer);
+    link.holdTimer = setTimeout(() => {
+      link.dataset.held = "true";
+      const sheet = document.getElementById(link.dataset.moreSheet);
+      if (sheet && typeof sheet.showModal === "function" && !sheet.open) sheet.showModal();
+    }, 550);
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((name) => document.addEventListener(name, (event) => {
+    const link = event.target.closest && event.target.closest("[data-download-current]");
+    if (link) clearTimeout(link.holdTimer);
+  }));
+  // A sheet opened from another (the ⋮ menu): the first one closes behind it.
+  document.addEventListener("click", (event) => {
+    const opener = event.target.closest && event.target.closest("[data-open-sheet]");
+    const parent = opener && opener.closest("dialog");
+    if (parent && parent.id !== opener.dataset.openSheet && parent.open) parent.close();
+  });
+
+  // «Editar con IA»: the photo (as PNG) and the instructions go to the clipboard for the AI
+  // chat chosen (Gemini, ChatGPT or another one: then it only copies); each copy says so and
+  // marks its step. Copying images is offered only where it works. The chat is remembered
+  // and is also «Hecha con» when uploading.
+  function canCopyImages() {
+    try {
+      return !!(navigator.clipboard && navigator.clipboard.write && window.ClipboardItem
+        && (typeof ClipboardItem.supports !== "function" || ClipboardItem.supports("image/png")));
+    } catch (error) { return false; }
+  }
+  function aiChatSay(panel, text) {
+    const status = panel.querySelector("[data-ai-chat-status]");
+    if (!status) return;
+    status.textContent = text;
+    status.hidden = false;
+  }
+  function aiChatDone(panel, step) {
+    const section = panel.querySelector(`[data-ai-chat-step="${step}"]`);
+    if (section) { section.classList.add("done"); const mark = section.querySelector(".ai-chat-done"); if (mark) mark.hidden = false; }
+  }
+  async function pngOf(url) {
+    const blob = await (await fetch(url, { credentials: "same-origin" })).blob();
+    const bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width; canvas.height = bitmap.height;
+    canvas.getContext("2d").drawImage(bitmap, 0, 0);
+    return new Promise((resolve, reject) => canvas.toBlob((png) => (png ? resolve(png) : reject(new Error("png"))), "image/png"));
+  }
+  async function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+    const area = document.createElement("textarea");
+    area.value = text; document.body.appendChild(area); area.select();
+    document.execCommand("copy"); area.remove();
+    return undefined;
+  }
+  function chosenChat(panel) {
+    const select = panel.querySelector("[data-ai-chat-tool]");
+    const option = select && select.selectedOptions[0];
+    return { tool: select ? select.value : "", url: option ? option.dataset.url : "" };
+  }
+  function syncChatButton(panel) {
+    const button = panel.querySelector("[data-ai-chat-copy-photo]");
+    if (!button) return;
+    const opens = !!chosenChat(panel).url;
+    button.querySelector("[data-ai-chat-open-label]").hidden = !opens;
+    button.querySelector("[data-ai-chat-copy-label]").hidden = opens;
+  }
+  function setupAiChat(root) {
+    (root || document).querySelectorAll("[data-ai-chat]").forEach((panel) => {
+      const button = panel.querySelector("[data-ai-chat-copy-photo]");
+      if (button) button.hidden = !canCopyImages();
+      const select = panel.querySelector("[data-ai-chat-tool]");
+      try { const saved = localStorage.getItem("phototag-external-tool"); if (select && saved) select.value = saved; } catch (error) { /* private mode */ }
+      syncChatButton(panel);
+    });
+  }
+  document.addEventListener("change", (event) => {
+    if (!event.target.matches || !event.target.matches("[data-ai-chat-tool]")) return;
+    try { localStorage.setItem("phototag-external-tool", event.target.value); } catch (error) { /* private mode */ }
+    syncChatButton(event.target.closest("[data-ai-chat]"));
+  });
+  ready(() => setupAiChat(document));
+  document.addEventListener("htmx:afterSettle", (event) => setupAiChat(event.target));
+  document.addEventListener("click", (event) => {
+    const panel = event.target.closest && event.target.closest("[data-ai-chat]");
+    if (!panel) return;
+    const photoButton = event.target.closest("[data-ai-chat-copy-photo]");
+    if (photoButton) {
+      const url = chosenChat(panel).url;
+      const chat = url ? window.open(url, "_blank", "noopener") : null;
+      const item = new ClipboardItem({ "image/png": pngOf(photoButton.dataset.src) });
+      navigator.clipboard.write([item]).then(() => {
+        aiChatSay(panel, panel.dataset.copiedPhoto);
+        if (chat && chat.focus) chat.focus();
+      }).catch(() => aiChatSay(panel, panel.dataset.copyFailed));
+      return;
+    }
+    const copy = event.target.closest("[data-ai-chat-copy]");
+    if (copy) {
+      const step = copy.dataset.aiChatCopy;
+      const text = panel.querySelector(`[data-ai-chat-prompt="${step}"]`).value;
+      copyText(text).then(() => {
+        aiChatSay(panel, panel.dataset[`copiedStep${step}`]);
+        aiChatDone(panel, step);
+      }).catch(() => aiChatSay(panel, panel.dataset.copyFailed));
+      return;
+    }
+    if (event.target.closest("[data-ai-chat-upload]")) {
+      const hint = panel.querySelector("[data-ai-chat-hint]");
+      window.phototagAiChatPanel = { hint: hint ? hint.value : "" };
+    }
+  });
+  document.addEventListener("input", (event) => {
+    if (!event.target.matches || !event.target.matches("[data-ai-chat-hint]")) return;
+    const panel = event.target.closest("[data-ai-chat]");
+    const prompt = panel.querySelector('[data-ai-chat-prompt="2"]');
+    const hint = event.target.value.replace(/\s+/g, " ").trim().slice(0, 200);
+    prompt.value = prompt.dataset.base + (hint ? ` Datos de color: ${hint}` : "");
+  });
+
+  // «Subir versiones hechas fuera»: two slots; dropping two images puts the one with colour
+  // in «Coloreada»; ⇅ swaps them; the tool chosen last time is remembered.
+  function slotInput(form, slot) { return form.querySelector(`[data-slot="${slot}"] [data-external-file]`); }
+  function showName(input) {
+    const name = input.closest("[data-slot]").querySelector("[data-external-name]");
+    if (name) name.textContent = input.files && input.files[0] ? input.files[0].name : "";
+  }
+  function putFile(input, file) {
+    if (!input) return;
+    const transfer = new DataTransfer();
+    if (file) transfer.items.add(file);
+    input.files = transfer.files;
+    showName(input);
+  }
+  async function colourfulness(file) {
+    try {
+      const bitmap = await createImageBitmap(file);
+      const canvas = document.createElement("canvas");
+      canvas.width = 64; canvas.height = 64;
+      const context = canvas.getContext("2d");
+      context.drawImage(bitmap, 0, 0, 64, 64);
+      const data = context.getImageData(0, 0, 64, 64).data;
+      let total = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const max = Math.max(data[i], data[i + 1], data[i + 2]), min = Math.min(data[i], data[i + 1], data[i + 2]);
+        total += max - min;
+      }
+      return total / (data.length / 4);
+    } catch (error) { return 0; }
+  }
+  function setupExternal(root) {
+    (root || document).querySelectorAll("[data-external-form]").forEach((form) => {
+      const tool = form.querySelector("[data-external-tool]");
+      try { const saved = localStorage.getItem("phototag-external-tool"); if (tool && saved) tool.value = saved; } catch (error) { /* private mode */ }
+      const panel = window.phototagAiChatPanel;
+      if (panel) {
+        form.querySelector("[data-external-panel]").value = "1";
+        form.querySelector("[data-external-hint]").value = panel.hint || "";
+      }
+    });
+  }
+  ready(() => setupExternal(document));
+  document.addEventListener("htmx:afterSettle", (event) => setupExternal(event.target));
+  document.addEventListener("change", (event) => {
+    if (event.target.matches && event.target.matches("[data-external-file]")) showName(event.target);
+    if (event.target.matches && event.target.matches("[data-external-tool]")) {
+      try { localStorage.setItem("phototag-external-tool", event.target.value); } catch (error) { /* private mode */ }
+    }
+  });
+  document.addEventListener("click", (event) => {
+    const swap = event.target.closest && event.target.closest("[data-external-swap]");
+    if (!swap) return;
+    const form = swap.closest("[data-external-form]");
+    const restored = slotInput(form, "restored"), colorized = slotInput(form, "colorized");
+    const a = restored.files[0], b = colorized && colorized.files[0];
+    putFile(restored, b); putFile(colorized, a);
+  });
+  document.addEventListener("dragover", (event) => {
+    const zone = event.target.closest && event.target.closest("[data-external-drop]");
+    if (!zone) return;
+    event.preventDefault();
+    zone.classList.add("dragging");
+  });
+  document.addEventListener("dragleave", (event) => {
+    const zone = event.target.closest && event.target.closest("[data-external-drop]");
+    if (zone) zone.classList.remove("dragging");
+  });
+  document.addEventListener("drop", async (event) => {
+    const zone = event.target.closest && event.target.closest("[data-external-drop]");
+    if (!zone) return;
+    event.preventDefault();
+    zone.classList.remove("dragging");
+    const form = zone.closest("[data-external-form]");
+    const files = Array.from(event.dataTransfer.files || []).filter((file) => file.type.startsWith("image/")).slice(0, 2);
+    if (!files.length) return;
+    const colorized = slotInput(form, "colorized");
+    if (files.length === 1 || !colorized) {
+      const slot = event.target.closest("[data-slot]");
+      putFile(slot && slot.dataset.slot === "colorized" && colorized ? colorized : slotInput(form, "restored"), files[0]);
+      return;
+    }
+    const [first, second] = await Promise.all(files.map(colourfulness));
+    const colourIndex = first >= second ? 0 : 1;
+    putFile(colorized, files[colourIndex]);
+    putFile(slotInput(form, "restored"), files[1 - colourIndex]);
+  });
+
   // --- Colour styles and the hints of «Guiado» (docs/spec/colorize-engines.md) ----------
   // The hints box shows with a style that takes hints; on a phone the sheet then goes full
   // screen. A tap on the photo adds a point of the chosen colour; a tap on a point selects
