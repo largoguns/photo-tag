@@ -94,6 +94,9 @@ def _mobile_texts():
             "bl": _("Inclina el móvil hacia el punto ↙"),
         },
         "tilt_button": _("Después, pulsa el botón."),
+        "tilt_ring": _(
+            "Inclina el móvil, sin mover la foto, hasta llevar el círculo al punto marcado"
+        ),
         "done": _("¡Listo! Revisa la toma central"),
         "counter_scanned": _("%(count)s escaneadas"),
         "counter_uploading": _("%(count)s subiendo"),
@@ -110,6 +113,8 @@ def _mobile_texts():
         "picked": _("%(count)s de 3 a 5 fotos"),
         "queued": _("En cola para subir"),
         "rejected": _("Una tanda no se ha podido subir: %(reason)s"),
+        "retrying": _("No se ha podido subir una tanda (%(reason)s): se volverá a intentar sola."),
+        "offline": _("sin conexión"),
         "summary": _("Has escaneado %(count)s fotos en esta sesión."),
     }
 

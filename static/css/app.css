@@ -2047,6 +2047,11 @@ body.now-page .banner { display: none !important; }
 .ms-dot.active { background: #fff; transform: scale(1.5); animation: ms-pulse 1.2s ease-in-out infinite; }
 .ms-dot.done { background: var(--md-primary, #4caf50); border-color: #fff; }
 .ms-dot.done::after { content: "✓"; color: #fff; font-size: 13px; }
+.ms-cursor {
+  position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
+  border: 3px solid #fff; box-shadow: 0 0 0 2px rgb(0 0 0 / .4); transition: left .1s linear, top .1s linear;
+}
+.ms-cursor.ready { border-color: #4caf50; background: rgb(76 175 80 / .3); }
 @keyframes ms-pulse { 50% { transform: scale(1.9); } }
 .ms-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 .ms-flash.on { animation: ms-flash .25s ease-out; }
@@ -2089,7 +2094,7 @@ body.now-page .banner { display: none !important; }
   .ms-panel .ms-bottom { padding-bottom: 1rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ms-dot, .ms-dot.active, .ms-flash.on, [data-ms-use].counting { animation: none; transition: none; }
+  .ms-dot, .ms-dot.active, .ms-cursor, .ms-flash.on, [data-ms-use].counting { animation: none; transition: none; }
 }
 
 /* Align by hand: the two photos with 4 numbered points each. */

@@ -4401,7 +4401,8 @@
   // can be framed at once and nothing is lost if the page is reloaded.
   const MS_CORNERS = ["tl", "tr", "br", "bl"];
   const MS_DIRECTIONS = { tl: [-1, 1], tr: [1, 1], br: [1, -1], bl: [-1, -1] };
-  const MS_TILT_MIN = 7; // degrees
+  const MS_TILT_AXIS = 8; // degrees each way that put the ring on a corner's dot
+  const MS_TILT_RADIUS = 6; // how far from the dot (degrees) still counts
   const MS_TILT_MAX = 25;
   const MS_STILL_DIFF = 3.5; // mean grey difference of the 64 px frames
   const MS_STILL_CENTRE_MS = 1200;
@@ -4497,6 +4498,7 @@
           });
         } catch (error) { response = null; }
         if (response && (response.ok || response.status === 400)) {
+          if (msQueue.attempts >= 2) msNote(root, "");
           msQueue.attempts = 0;
           if (!response.ok) {
             root.msFailed += 1;
@@ -4508,9 +4510,14 @@
           await msUpdateCounter(root);
           continue;
         }
-        // Offline, a lost session or a server error: try again a bit later.
+        // Offline, a lost session or a server error: try again a bit later, and say so
+        // from the second failure on (otherwise «subiendo» would just stay there).
         const wait = MS_RETRY_MS[Math.min(msQueue.attempts, MS_RETRY_MS.length - 1)];
         msQueue.attempts += 1;
+        if (msQueue.attempts >= 2) {
+          const status = response ? `HTTP ${response.status}` : msText(root, "offline");
+          msNote(root, msText(root, "retrying", { reason: status }));
+        }
         window.setTimeout(() => msPump(root), wait);
         break;
       }
@@ -4541,6 +4548,7 @@
     const frame = root.querySelector("[data-ms-frame]");
     frame.dataset.kind = msKind(root) === "mobile_page" ? "page" : "single";
     frame.dataset.step = root.msStep < 0 ? "" : (root.msStep === 0 ? "c" : MS_CORNERS[root.msStep - 1]);
+    root.querySelector("[data-ms-cursor]").hidden = true; // shown again by the tilt
     root.querySelectorAll("[data-ms-dot]").forEach((dot) => {
       const name = dot.dataset.msDot;
       dot.classList.toggle("done", root.msDone.has(name));
@@ -4551,7 +4559,7 @@
   function msStepText(root) {
     if (root.msStep === 0) return msText(root, msKind(root) === "mobile_page" ? "frame_page" : "frame");
     const corner = MS_CORNERS[root.msStep - 1];
-    return root.msGyro ? msText(root, `tilt.${corner}`) : `${msText(root, `tilt.${corner}`)}. ${msText(root, "tilt_button")}`;
+    return root.msGyro ? msText(root, "tilt_ring") : `${msText(root, `tilt.${corner}`)}. ${msText(root, "tilt_button")}`;
   }
 
   // Tilt (degrees) from the centre shot towards a corner, in screen coordinates (y up).
@@ -4567,12 +4575,23 @@
     return { x, y, size: Math.hypot(x, y) };
   }
 
+  // The ring that follows the tilt: at the centre for the centre shot's orientation, on a
+  // corner's dot when the phone leans MS_TILT_AXIS degrees each way towards it. Seeing it
+  // move tells which way to lean; it is ready near the dot.
   function msTiltReady(root) {
-    if (!root.msGyro) return false;
-    const tilt = msTilt(root);
-    if (!tilt || tilt.size < MS_TILT_MIN || tilt.size > MS_TILT_MAX) return false;
+    const cursor = root.querySelector("[data-ms-cursor]");
+    const tilt = root.msGyro && root.msStep > 0 ? msTilt(root) : null;
+    cursor.hidden = !tilt;
+    if (!tilt) return false;
     const [dx, dy] = MS_DIRECTIONS[MS_CORNERS[root.msStep - 1]];
-    return (tilt.x * dx + tilt.y * dy) / (tilt.size * Math.SQRT2) > 0.5;
+    const clamp = (value) => Math.max(-1.3, Math.min(1.3, value));
+    // 50 % is the centre of the frame; the dots are at 12 % and 88 %.
+    cursor.style.left = `${50 + 38 * clamp(tilt.x / MS_TILT_AXIS)}%`;
+    cursor.style.top = `${50 - 38 * clamp(tilt.y / MS_TILT_AXIS)}%`;
+    const ready = tilt.size <= MS_TILT_MAX
+      && Math.hypot(tilt.x - dx * MS_TILT_AXIS, tilt.y - dy * MS_TILT_AXIS) <= MS_TILT_RADIUS;
+    cursor.classList.toggle("ready", ready);
+    return ready;
   }
 
   // Stillness: consecutive frames of the video reduced to 64 px hardly change.
