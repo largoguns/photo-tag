@@ -1440,6 +1440,53 @@ async function externalFlows(page, variant, problems) {
   }
 }
 
+// Levels with stars and celebrations (gamification.md, celebrations.md). Run as a
+// collaborator (UI_USER=maria) after giving her points and pending celebrations, e.g. with
+// `manage.py shell` (see scripts/agents/README.md): the window with every screen in turn,
+// with and without «Reducir movimiento», and the ring with stars in the menu, profile and
+// ranking.
+async function celebrationFlows(page, variant, problems) {
+  // Nothing is marked seen while checking: every pass shows the same celebrations.
+  await page.route("**/celebrations/*/seen/", (route) => route.fulfill({ status: 204 }));
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (name, issue) => problems.push({ variant: variant.name, width, url: `celebration-${name}`, issues: [issue] });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-celebration-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `celebration-${name}`, issues });
+    };
+    for (const motion of ["no-preference", "reduce"]) {
+      await page.emulateMedia({ reducedMotion: motion });
+      await page.goto(`${base}/`, { waitUntil: "networkidle" });
+      const dialog = page.locator("dialog[data-celebration][open]");
+      if (!(await dialog.count())) { fail("window", "no celebration window (seed some first)"); break; }
+      let step = 0;
+      while (await dialog.count()) {
+        await page.waitForTimeout(motion === "reduce" ? 200 : 1300);
+        await check(`${motion}-${step}`);
+        if (motion === "reduce") break; // seen once is enough without motion
+        await dialog.locator("section:not([hidden]) [data-celebration-next]").click();
+        step += 1;
+        if (step > 6) break;
+      }
+      if (motion === "reduce") await page.keyboard.press("Escape");
+    }
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    for (const [name, url] of [["profile", "/accounts/profile/"], ["ranking", "/ranking/"]]) {
+      await page.goto(`${base}${url}`, { waitUntil: "networkidle" });
+      for (const open of ["dialog[data-celebration][open]", "dialog[data-whats-new][open]"]) {
+        if (await page.locator(open).count()) {
+          await page.keyboard.press("Escape");
+          await page.waitForTimeout(300);
+        }
+      }
+      if (!(await page.locator(".level-ring.stars-1, .level-ring.stars-2").count())) fail(name, "no ring with stars");
+      await check(name);
+    }
+  }
+}
+
 async function restoreFlows(page, variant, problems) {
   const found = await page.evaluate(async () => {
     const first = async (query) => (await (await fetch(`/gallery/?${query}`)).text()).match(/href="(\/photos\/\d+\/)[?"]/)?.[1];
@@ -1561,7 +1608,7 @@ for (const variant of variants) {
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
-    thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
+    thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
   };
   if (onlyFlows.length) {
     for (const name of onlyFlows) await flows[name](page, variant, problems);
