@@ -5,6 +5,6 @@
     <h3 class="news-title">{{ entry.title }}</h3>
     <p class="news-body">{{ entry.body }}</p>
     {% if entry.image %}<img class="news-image" src="{% static entry.image.src %}" alt="{{ entry.image.alt }}" loading="lazy">{% endif %}
-    {% if entry.link %}<a class="button tonal news-link" href="{{ entry.link.url }}" data-whats-new-try>{% translate "Probarlo" %}<span class="visually-hidden">: {{ entry.link.label }}</span></a>{% endif %}
+    {% if entry.link %}<a class="button tonal news-link" href="{{ entry.link.url }}" data-whats-new-try>{% translate "Probar" %}<span class="visually-hidden">: {{ entry.link.label }}</span></a>{% endif %}
   </div>
 </article>

@@ -62,11 +62,11 @@ Un test (`tests/test_whats_new.py`, con `phototag.whats_new.validate`) comprueba
 
 ## La ventana de novedades
 
-- Al cargar una **página completa** (nunca en peticiones HTMX), si el usuario es **colaborador** y hay entradas con `seq` mayor que su `whats_new_seen`, se muestra la ventana **«Novedades»**:
+- Al cargar una **página completa** (nunca en peticiones HTMX), si el usuario es **colaborador** y hay entradas con `seq` mayor que su `whats_new_seen`, se muestra la ventana **«Novedades»**. Si en esa página hay una [celebración](celebrations.md) pendiente, va antes: las novedades esperan a que se cierre (nunca dos ventanas a la vez).
   - Móvil: hoja inferior a pantalla casi completa; escritorio: ventana centrada de unos 520 px.
-  - Cabecera «Novedades en PhotoTag» y, por cada entrada nueva (de la más reciente a la más antigua, como mucho 5; con más, «y N más» que lleva a la página de novedades): icono, título, texto, imagen si la tiene y botón «Probarlo» si tiene `link`.
+  - Cabecera «Novedades en PhotoTag» y, por cada entrada nueva (de la más reciente a la más antigua, como mucho 5; con más, «y N más» que lleva a la página de novedades): icono, título, texto, imagen si la tiene y botón «Probar» si tiene `link`.
   - Botón principal **«Entendido»**.
-- Cerrar la ventana de cualquier forma (Entendido, ✕, tocar fuera, Esc o pulsar «Probarlo») **marca como vistas** todas las entradas mostradas: `whats_new_seen` pasa al `seq` más alto. Se hace con una petición `POST` a `/whats-new/seen/` al cerrarla (`sendBeacon`, para que llegue aunque se cambie de página).
+- Cerrar la ventana de cualquier forma (Entendido, ✕, tocar fuera, Esc o pulsar «Probar») **marca como vistas** todas las entradas mostradas: `whats_new_seen` pasa al `seq` más alto. Se hace con una petición `POST` a `/whats-new/seen/` al cerrarla (`sendBeacon`, para que llegue aunque se cambie de página).
 - No se muestra en: inicio de sesión, cambio obligatorio de contraseña, la pantalla de escaneo, el [modo vista inmersivo](screens.md), «Antes y ahora» al hacer la foto ni la grabación de [historias](voice-stories.md). Espera a la siguiente página normal.
 - Accesible: diálogo modal (`<dialog>`) con el foco en el título, cierre con Esc, y respeta `prefers-reduced-motion`.
 
