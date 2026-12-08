@@ -852,7 +852,7 @@ def seed_music():
 
 
 def seed_backups(demo):
-    """«Copias de seguridad» card (remote-backup.md): a good night, then a failed upload,
+    """«Archivo y copias» card (remote-backup.md): a good night, then a failed upload,
     and a connection test that found a revoked token."""
     from exporter.models import BackupRequest, BackupRun
 
@@ -881,6 +881,55 @@ def seed_backups(demo):
         message="El token de Google ha caducado o se ha revocado: repite la autorización "
         "(guía de despliegue, sección 9).",
     )
+    seed_archive(now)
+
+
+def seed_archive(now):
+    """«Archivo y copias» card (drive-storage.md): the mount with uploads waiting, an account
+    at 87 %, last night's copy to the disks, the weekly check and an active alert. Shown in
+    full when the demo runs with STORAGE_ENABLED=1."""
+    from exporter.models import LocalCopyRun, StorageCheckRun, StorageStatus
+    from exporter.services import storage_alerts
+
+    StorageStatus.objects.update_or_create(
+        pk=1,
+        defaults={
+            "checked_at": now - datetime.timedelta(minutes=3),
+            "mounted": True,
+            "rc_ok": True,
+            "uploads_pending": 3,
+            "pending_since": now - datetime.timedelta(minutes=2),
+            "cache_used": 9_800_000_000,
+            "cache_max": 25 * 1024**3,
+            "ssd_used": 61_000_000_000,
+            "ssd_total": 240_000_000_000,
+            "account_checked_at": now - datetime.timedelta(minutes=20),
+            "account_used": 13_100_000_000,
+            "account_total": 15 * 1024**3,
+            "local_copy_enabled": True,
+        },
+    )
+    started = timezone.localtime(now).replace(hour=4, minute=0, second=0)
+    LocalCopyRun.objects.create(
+        started_at=started,
+        finished_at=started + datetime.timedelta(minutes=2),
+        status=LocalCopyRun.Status.OK,
+        files=37,
+        bytes=184_000_000,
+    )
+    StorageCheckRun.objects.create(
+        kind=StorageCheckRun.Kind.CRYPTCHECK,
+        started_at=now - datetime.timedelta(days=2),
+        ok=True,
+        checked=4182,
+    )
+    StorageCheckRun.objects.create(
+        kind=StorageCheckRun.Kind.RESTORE,
+        started_at=now - datetime.timedelta(days=9),
+        ok=True,
+        checked=21,
+    )
+    storage_alerts.raise_alert(storage_alerts.ACCOUNT_80)
 
 
 def seed_color_modes():

@@ -25,6 +25,17 @@ def empty_cache():
 
 
 @pytest.fixture(autouse=True)
+def archive_answer_forgotten():
+    """The archive's «is it mounted?» is cached for 30 s (drive-storage.md): never between
+    tests."""
+    from catalog.services import archive
+
+    archive.reset()
+    yield
+    archive.reset()
+
+
+@pytest.fixture(autouse=True)
 def image_cache_dir(settings, tmp_path):
     """Every test has its own image cache (catalog/services/image_cache.py): ids and
     versions repeat between tests, so a shared folder would serve another test's image."""
@@ -37,8 +48,14 @@ def data_dirs(settings, tmp_path):
     settings.DATA_DIR = tmp_path
     settings.SCANS_INBOX_DIR = tmp_path / "scans" / "inbox"
     settings.SCANS_PROCESSED_DIR = tmp_path / "scans" / "processed"
+    settings.SCANS_DELETED_DIR = tmp_path / "scans" / "deleted"
     settings.PHOTOS_DIR = tmp_path / "photos"
-    settings.THUMBS_DIR = tmp_path / "photos" / "thumbs"
+    # Thumbnails and previews on the local SSD, apart from the archive (drive-storage.md).
+    settings.LOCAL_DIR = tmp_path / "local"
+    settings.THUMBS_DIR = tmp_path / "local" / "thumbs"
+    settings.PREVIEWS_DIR = tmp_path / "local" / "previews"
+    settings.ARCHIVE_DIR = tmp_path / "archive"
+    settings.LOCAL_COPY_DIR = tmp_path / "local-copy"
     settings.EXPORT_DIR = tmp_path / "export"
     settings.BACKUPS_DIR = tmp_path / "backups"
     settings.INCOMING_DIR = tmp_path / "scans" / "incoming"

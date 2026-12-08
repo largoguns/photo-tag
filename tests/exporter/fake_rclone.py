@@ -9,8 +9,13 @@ JSON list per line, to FAKE_RCLONE_LOG. FAKE_RCLONE_MODE simulates failures:
 - revoked: the Google token was revoked
 - offline: no connection
 - fail-delete: deleting old copies fails
+
+The archive in Drive (drive-storage.md) adds copy, cryptcheck, about and recursive lsf:
+gcrypt is "encrypted" with the identity, so cryptcheck compares the contents. FAKE_RCLONE_ABOUT
+is the JSON answer of `about`.
 """
 
+import fnmatch
 import json
 import os
 import sys
@@ -34,6 +39,48 @@ if args[:2] != ["--config", "/dev/null"]:
     die("expected --config /dev/null first")
 command, rest = args[2], args[3:]
 
+VALUED = {"--combined", "--exclude", "--stats"}
+flags, positional, excludes, combined = set(), [], [], None
+index = 0
+while index < len(rest):
+    arg = rest[index]
+    if arg in VALUED:
+        value = rest[index + 1]
+        if arg == "--exclude":
+            excludes.append(value)
+        elif arg == "--combined":
+            combined = value
+        index += 2
+        continue
+    if arg.startswith("-"):
+        flags.add(arg)
+    else:
+        positional.append(arg)
+    index += 1
+
+
+def excluded(relative):
+    for pattern in excludes:
+        if pattern.startswith("/"):
+            if fnmatch.fnmatch(relative, pattern[1:]) or fnmatch.fnmatch(
+                relative, pattern[1:].rstrip("*").rstrip("/") + "/*"
+            ):
+                return True
+        elif fnmatch.fnmatch(Path(relative).name, pattern):
+            return True
+    return False
+
+
+def tree(folder):
+    folder = Path(folder)
+    if not folder.is_dir():
+        return {}
+    return {
+        p.relative_to(folder).as_posix(): p
+        for p in sorted(folder.rglob("*"))
+        if p.is_file() and not excluded(p.relative_to(folder).as_posix())
+    }
+
 
 def local(remote):
     name, _, path = remote.partition(":")
@@ -51,8 +98,14 @@ if mode == "revoked":
 if mode == "offline":
     die('Get "https://www.googleapis.com/drive/v3/files": dial tcp: lookup x: no such host')
 
+
+def place(arg):
+    """A remote (name:path) or a local path."""
+    return local(arg) if ":" in arg and not arg.startswith("/") else Path(arg)
+
+
 if command == "copyto":
-    source, target = Path(rest[0]), local(rest[1])
+    source, target = place(positional[0]), place(positional[1])
     if mode == "fail":
         die(f"Failed to copy: googleapi: Error 500: backendError, using token {token}")
     if mode == "fail-once":
@@ -66,10 +119,51 @@ if command == "copyto":
     if mode == "short" and target.name.endswith(".dump"):
         data = data[:-1]
     target.write_bytes(data)
-elif command in ("lsjson", "lsf"):
-    folder = local(rest[-1])
+elif command == "lsf" and "-R" in flags:
+    folder = local(positional[-1])
     if not folder.is_dir():
-        die(f"error listing: directory not found: {rest[-1]}")
+        die(f"error listing: directory not found: {positional[-1]}")
+    print("\n".join(tree(folder)))
+elif command == "copy":
+    source, target = place(positional[0]), place(positional[1])
+    if not source.is_dir():
+        die(f"error reading source directory: directory not found: {positional[0]}")
+    for relative, path in tree(source).items():
+        destination = target / relative
+        if "--ignore-existing" in flags and destination.exists():
+            continue
+        if "--dry-run" in flags:
+            sys.stderr.write(f"NOTICE: {relative}: Skipped copy as --dry-run is set\n")
+            continue
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(path.read_bytes())
+elif command == "cryptcheck":
+    source, target = tree(place(positional[0])), tree(place(positional[1]))
+    lines = []
+    for relative, path in source.items():
+        if relative not in target:
+            lines.append(f"- {relative}")
+        elif target[relative].read_bytes() != path.read_bytes():
+            lines.append(f"* {relative}")
+        else:
+            lines.append(f"= {relative}")
+    if "--one-way" not in flags:
+        lines += [f"+ {relative}" for relative in target if relative not in source]
+    if combined:
+        Path(combined).write_text("\n".join(lines) + "\n")
+    differences = sum(1 for line in lines if not line.startswith("="))
+    if differences:
+        die(f"ERROR : {differences} differences found")
+elif command == "about":
+    local(positional[0])
+    print(os.environ.get("FAKE_RCLONE_ABOUT", '{"total": 16106127360, "free": 12884901888}'))
+elif command in ("lsjson", "lsf"):
+    folder = local(positional[-1])
+    if not folder.is_dir():
+        if command == "lsf" and local(positional[-1]).is_file():
+            print(local(positional[-1]).name)
+            sys.exit(0)
+        die(f"error listing: directory not found: {positional[-1]}")
     files = sorted(p for p in folder.iterdir() if p.is_file())
     if command == "lsjson":
         entries = [{"Path": p.name, "Name": p.name, "Size": p.stat().st_size} for p in files]
@@ -79,8 +173,8 @@ elif command in ("lsjson", "lsf"):
 elif command == "deletefile":
     if mode == "fail-delete":
         die("Failed to delete: googleapi: Error 403: insufficientPermissions")
-    local(rest[0]).unlink()
+    local(positional[0]).unlink()
 elif command == "cat":
-    sys.stdout.write(local(rest[0]).read_text())
+    sys.stdout.write(local(positional[0]).read_text())
 else:
     die(f"unknown command {command}")

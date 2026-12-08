@@ -1504,6 +1504,27 @@ async function galleryPrefsFlows(page, variant, problems) {
   }
 }
 
+// «Archivo y copias» in Administration (docs/spec/drive-storage.md): the whole card on the
+// phone (parts one under the other, full-width buttons) and the computer (three columns).
+async function archiveCardFlows(page, variant, problems) {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    await page.goto(`${base}/admin/`, { waitUntil: "networkidle" });
+    const card = page.locator("#backup-card");
+    await card.scrollIntoViewIfNeeded();
+    await card.screenshot({ path: path.join(outDir, `${variant.name}-${width}-archive-card.png`) });
+    const issues = await findIssues(page);
+    const buttons = card.locator(".backup-actions button");
+    for (let index = 0; index < await buttons.count(); index += 1) {
+      const box = await buttons.nth(index).boundingBox();
+      if (!box || box.height < 44) issues.push(`archive button ${index} ${box ? Math.round(box.height) : "missing"}`);
+    }
+    const columns = await card.locator(".archive-sections").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+    if (width >= 900 && columns !== 3) issues.push(`archive sections in ${columns} columns`);
+    if (issues.length) problems.push({ variant: variant.name, width, url: "archive-card", issues });
+  }
+}
+
 // Scanning with the phone (docs/spec/mobile-scan.md): the card in «Subir» (phone and
 // computer), the capture screen with Chromium's fake camera (tips, frame, the five shots by
 // hand, review, «Usar» queues and uploads the batch), the phone's own camera sheet, the
@@ -1696,7 +1717,7 @@ for (const variant of variants) {
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
-    thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
+    thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
   };
   if (onlyFlows.length) {
     for (const name of onlyFlows) await flows[name](page, variant, problems);

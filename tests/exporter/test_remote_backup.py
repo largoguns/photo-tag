@@ -348,7 +348,7 @@ def home(client):
     return client.get(reverse("admin_home")).content.decode()
 
 
-def test_card_shows_the_last_copies(client, admin_user):
+def test_card_shows_the_last_copies(client, superadmin):
     now = timezone.now()
     BackupRun.objects.create(
         created_at=now - datetime.timedelta(hours=3),
@@ -358,15 +358,22 @@ def test_card_shows_the_last_copies(client, admin_user):
         remote_count=2,
         remote_status=BackupRun.Result.OK,
     )
-    client.force_login(admin_user)
+    client.force_login(superadmin)
     content = home(client)
-    assert "Copias de seguridad" in content
+    assert "Archivo y copias" in content and "Copia de la base de datos" in content
     assert "2 copias en gdrive:PhotoTag/backups" in content
-    assert "ha fallado" not in content and "Hacer copia ahora" not in content
-    assert "Probar conexión" in content
+    assert "ha fallado" not in content and "Hacer copia ahora" in content
+    assert "Comprobar conexión" in content
 
 
-def test_card_warns_about_a_failure_or_an_old_copy(client, admin_user):
+def test_only_the_superadmin_sees_the_card(client, admin_user):
+    client.force_login(admin_user)
+    assert "Archivo y copias" not in home(client)
+    assert client.get(reverse("backup_card")).status_code == 403
+    assert client.post(reverse("backup_check")).status_code == 403
+
+
+def test_card_warns_about_a_failure_or_an_old_copy(client, superadmin):
     now = timezone.now()
     BackupRun.objects.create(
         created_at=now - datetime.timedelta(hours=50),
@@ -375,7 +382,7 @@ def test_card_warns_about_a_failure_or_an_old_copy(client, admin_user):
         remote_count=2,
         remote_status=BackupRun.Result.OK,
     )
-    client.force_login(admin_user)
+    client.force_login(superadmin)
     assert "La última copia externa es de hace 2" in home(client)
     BackupRun.objects.create(
         file_name="b", remote=REMOTE, remote_status=BackupRun.Result.FAILED, error="dial tcp"
@@ -384,9 +391,9 @@ def test_card_warns_about_a_failure_or_an_old_copy(client, admin_user):
     assert "La última copia externa ha fallado" in content and "Sin conexión" in content
 
 
-def test_card_without_a_remote(client, admin_user):
+def test_card_without_a_remote(client, superadmin):
     BackupRun.objects.create(file_name="a", remote_status=BackupRun.Result.SKIPPED)
-    client.force_login(admin_user)
+    client.force_login(superadmin)
     assert "Copia externa desactivada" in home(client)
 
 
@@ -403,10 +410,9 @@ def test_only_the_superadmin_can_ask_for_a_backup(client, admin_user, superadmin
     assert 'hx-trigger="every 3s"' in home(client)
 
 
-def test_the_worker_runs_the_requests(client, admin_user, superadmin, dump, rclone, waits):
-    client.force_login(admin_user)
-    client.post(reverse("backup_check"))
+def test_the_worker_runs_the_requests(client, superadmin, dump, rclone, waits):
     client.force_login(superadmin)
+    client.post(reverse("backup_check"))
     client.post(reverse("backup_now"))
 
     check = remote_backup.run_pending_requests()
@@ -421,9 +427,9 @@ def test_the_worker_runs_the_requests(client, admin_user, superadmin, dump, rclo
     assert "Conexión correcta" in content and 'hx-trigger="every 3s"' not in content
 
 
-def test_a_failed_check_is_shown(client, admin_user, rclone):
+def test_a_failed_check_is_shown(client, superadmin, rclone):
     rclone.mode("revoked")
-    client.force_login(admin_user)
+    client.force_login(superadmin)
     client.post(reverse("backup_check"))
     assert remote_backup.run_pending_requests().status == BackupRequest.Status.FAILED
     assert "token de Google ha caducado" in home(client)
