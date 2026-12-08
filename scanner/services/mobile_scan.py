@@ -35,6 +35,15 @@ MEMORY_SHARE = 0.8  # of what is left of MOBILE_SCAN_MAX_MEMORY_MB after the sho
 REFINE_REACH = 0.012  # how far (share of the side) a side of the print may move
 REFINE_MIN_GRADIENT = 40.0
 CLIPPED = 0.96  # V of glare that is in every shot (nearly burnt)
+# Finding the print when the editor's detection does not (find_print).
+FIND_SIDE = 640
+TABLE_BAND = 0.04  # border strip whose median is the table's colour
+TABLE_DISTANCE = 16.0  # Lab distance from it that is already the print
+GRABCUT_MARGIN = 0.06  # the guide frame, roughly, inside the picture
+FIND_MIN_AREA = 0.12
+FIND_MAX_AREA = 0.97
+FIND_RECT_FILL = 0.9
+FIND_MIN_SUPPORT = 20.0  # contrast across the sides below which nothing was found
 
 # Error and warning codes (translated where they are shown).
 NO_EDGES = "no_edges"
@@ -143,7 +152,7 @@ def _lightness(image, side=600):
 
 def _quad(reference, kind):
     """Corners (TL, TR, BR, BL) of the print in the reference shot (full resolution)."""
-    found = perspective.detect_quad(reference)
+    found = find_print(reference)
     if found is not None:
         small, scale = _small(reference)
         return _refine_quad(small, np.float32(found) * scale) / scale
@@ -151,6 +160,138 @@ def _quad(reference, kind):
         height, width = reference.shape[:2]
         return np.float32([[0, 0], [width - 1, 0], [width - 1, height - 1], [0, height - 1]])
     raise MobileScanError(NO_EDGES)
+
+
+def find_print(image):
+    """Corners of the print in a shot, or None. Candidates from the editor's detection
+    (edges, Otsu), from the table's colour estimated on the picture's border and from GrabCut
+    started at the guide frame; the one whose sides lie on the strongest edges wins (any of
+    them alone fails or picks something else on some real tables)."""
+    small, scale = _small(image, FIND_SIDE)
+    candidates = []
+    found = perspective.detect_quad(image)
+    if found is not None:
+        candidates.append(np.float32(found) * scale)
+    for make in (_table_mask, _grabcut_mask):
+        quad = _quad_from_mask(make(small))
+        if quad is not None:
+            candidates.append(quad)
+    if not candidates:
+        return None
+    grey = cv2.GaussianBlur(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY).astype(np.float32), (0, 0), 1)
+    gradients = cv2.Sobel(grey, cv2.CV_32F, 1, 0), cv2.Sobel(grey, cv2.CV_32F, 0, 1)
+    scored = [(_edge_support(gradients, quad), index) for index, quad in enumerate(candidates)]
+    score, best = max(scored)
+    if score < FIND_MIN_SUPPORT:
+        return None
+    return candidates[best] / scale
+
+
+def _edge_support(gradients, quad):
+    """Mean contrast across the sides of `quad` (its weakest side counts double: a print
+    has four edges, a shadow or a wrong blob rarely does)."""
+    gx, gy = gradients
+    height, width = gx.shape
+    sides = []
+    for index in range(4):
+        start, end = quad[index], quad[(index + 1) % 4]
+        along = end - start
+        length = float(np.linalg.norm(along))
+        if length < 10:
+            return 0.0
+        normal = np.float32([-along[1], along[0]]) / length
+        values = []
+        for t in np.linspace(0.05, 0.95, 60):
+            x, y = start + along * t
+            xi, yi = int(round(x)), int(round(y))
+            if 0 <= xi < width and 0 <= yi < height:
+                best = 0.0
+                for step in (-2, -1, 0, 1, 2):  # the side may be a pixel or two off
+                    xs = min(width - 1, max(0, int(round(x + normal[0] * step))))
+                    ys = min(height - 1, max(0, int(round(y + normal[1] * step))))
+                    best = max(best, abs(gx[ys, xs] * normal[0] + gy[ys, xs] * normal[1]))
+                values.append(best)
+        sides.append(float(np.median(values)) if values else 0.0)
+    return (sum(sides) + min(sides)) / 5
+
+
+def _table_mask(image):
+    """What differs from the table's colour (the median of a strip along the border)."""
+    height, width = image.shape[:2]
+    lab = cv2.cvtColor(cv2.GaussianBlur(image, (0, 0), 2), cv2.COLOR_BGR2LAB).astype(np.float32)
+    band = max(2, int(min(height, width) * TABLE_BAND))
+    strip = np.concatenate(
+        [
+            lab[:band].reshape(-1, 3),
+            lab[-band:].reshape(-1, 3),
+            lab[:, :band].reshape(-1, 3),
+            lab[:, -band:].reshape(-1, 3),
+        ]
+    )
+    table = np.median(strip, axis=0)
+    spread = float(np.percentile(np.linalg.norm(strip - table, axis=1), 90))
+    distance = np.linalg.norm(lab - table, axis=2)
+    mask = (distance > max(TABLE_DISTANCE, spread * 1.5)).astype(np.uint8) * 255
+    return _clean(mask)
+
+
+def _grabcut_mask(image):
+    """GrabCut from the guide frame: the print is inside it, the table around."""
+    height, width = image.shape[:2]
+    rect = (
+        int(width * GRABCUT_MARGIN),
+        int(height * GRABCUT_MARGIN),
+        int(width * (1 - 2 * GRABCUT_MARGIN)),
+        int(height * (1 - 2 * GRABCUT_MARGIN)),
+    )
+    mask = np.zeros((height, width), np.uint8)
+    models = np.zeros((1, 65), np.float64), np.zeros((1, 65), np.float64)
+    try:
+        cv2.grabCut(image, mask, rect, *models, 4, cv2.GC_INIT_WITH_RECT)
+    except cv2.error:
+        return np.zeros((height, width), np.uint8)
+    found = ((mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD)).astype(np.uint8) * 255
+    return _clean(found)
+
+
+def _clean(mask):
+    side = max(3, int(min(mask.shape) * 0.015) | 1)
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (side, side))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel, iterations=2)
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    filled = np.zeros_like(mask)
+    if contours:
+        cv2.drawContours(filled, [max(contours, key=cv2.contourArea)], -1, 255, cv2.FILLED)
+    return filled
+
+
+def _quad_from_mask(mask):
+    """The 4 corners of the largest blob if it is a print-like quadrilateral."""
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not contours:
+        return None
+    contour = max(contours, key=cv2.contourArea)
+    area = cv2.contourArea(contour)
+    total = mask.shape[0] * mask.shape[1]
+    if not FIND_MIN_AREA * total <= area <= FIND_MAX_AREA * total:
+        return None
+    hull = cv2.convexHull(contour)
+    for epsilon in (0.01, 0.02, 0.03, 0.05):
+        approx = cv2.approxPolyDP(hull, epsilon * cv2.arcLength(hull, True), True)
+        if len(approx) == 4 and cv2.isContourConvex(approx):
+            return _order(approx.reshape(4, 2).astype(np.float32))
+    # Rounded corners or a ragged edge: the smallest rotated rectangle, if it fits well.
+    box = cv2.boxPoints(cv2.minAreaRect(hull)).astype(np.float32)
+    if cv2.contourArea(hull) >= FIND_RECT_FILL * cv2.contourArea(box):
+        return _order(box)
+    return None
+
+
+def _order(points):
+    from scanner.services.cropping import _order_points
+
+    return np.float32(_order_points(points))
 
 
 def _refine_quad(image, quad):

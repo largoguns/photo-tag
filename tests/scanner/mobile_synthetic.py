@@ -83,3 +83,45 @@ def album_page(count, background="black", seed=5):
     for index, (top, left, h, w) in enumerate(slots):
         page[top : top + h, left : left + w] = textured_photo(seed=seed + index, size=(h, w))
     return page, slots
+
+
+def table(kind, seed=1):
+    """A table as the phone sees it: wood grain, light laminate or dark cloth, with the
+    uneven light of a room (brighter towards a window)."""
+    height, width = FRAME
+    rng = np.random.default_rng(seed)
+    y, x = np.mgrid[0:height, 0:width].astype(np.float32)
+    light = 0.8 + 0.35 * (x / width)  # a window on the right
+    if kind == "wood":
+        grain = 18 * np.sin(y / 9 + 4 * np.sin(x / 300)) + rng.normal(0, 5, (height, width))
+        base = np.stack([60 + grain * 0.6, 95 + grain, 140 + grain], axis=2)
+    elif kind == "light":
+        base = np.stack([np.full((height, width), v, np.float32) for v in (200, 205, 210)], axis=2)
+        base += rng.normal(0, 3, (height, width, 1))
+    else:  # dark cloth
+        base = np.stack([np.full((height, width), v, np.float32) for v in (40, 38, 45)], axis=2)
+        base += rng.normal(0, 6, (height, width, 1))
+    return np.clip(base * light[..., None], 0, 255).astype(np.uint8)
+
+
+def bordered_print(seed=3, border=30):
+    """A print with the white border of old copies."""
+    image = print_image(seed)
+    image[:border], image[-border:], image[:, :border], image[:, -border:] = 235, 235, 235, 235
+    return image
+
+
+def on_table(print_img, corners, surface, glare=None):
+    """`shot` over a table picture instead of a flat colour."""
+    frame = shot(print_img, corners, glare, table_noise=False)
+    height, width = print_img.shape[:2]
+    source = np.float32([[0, 0], [width - 1, 0], [width - 1, height - 1], [0, height - 1]])
+    matrix = cv2.getPerspectiveTransform(source, np.float32(corners))
+    covered = cv2.warpPerspective(np.full((height, width), 255, np.uint8), matrix, FRAME[::-1])
+    out = surface.copy()
+    out[covered > 0] = frame[covered > 0]
+    return out
+
+
+# The print filling most of the frame, as the guide asks.
+BIG = [[150, 120], [1850, 140], [1830, 1390], [170, 1370]]

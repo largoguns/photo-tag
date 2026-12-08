@@ -287,3 +287,22 @@ def test_my_uploads_show_the_batches(client, alice, data_dirs, shot_bytes):
     content = client.get(reverse("upload")).content.decode()
     assert "Página de álbum con el móvil" in content and "3 tomas" in content
     assert "Recibida" in content
+
+
+def test_failed_batches_can_be_retried(client, alice, data_dirs, monkeypatch, shot_bytes):
+    from django.core.management import call_command
+
+    client.force_login(alice)
+    post(client, shot_bytes[:3])
+    original = mobile_scan.fuse_files
+
+    def no_edges(*args, **kwargs):
+        raise mobile_scan.MobileScanError(mobile_scan.NO_EDGES)
+
+    monkeypatch.setattr(mobile_scan, "fuse_files", no_edges)
+    assert mobile_batches.run_next().status == MobileScanBatch.Status.FAILED
+
+    monkeypatch.setattr(mobile_scan, "fuse_files", original)
+    call_command("retry_mobile_scans")
+    assert Upload.objects.get().status == Upload.Status.PENDING
+    assert mobile_batches.run_next().status == MobileScanBatch.Status.FUSED

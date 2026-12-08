@@ -178,3 +178,24 @@ def test_a_tight_memory_limit_makes_the_image_smaller(settings):
     settings.MOBILE_SCAN_MAX_MEMORY_MB = int(sum(s.nbytes for s in shots) / 1024 / 1024) + 4
     narrow = mobile_scan.fuse(shots).image.shape
     assert narrow[0] < wide[0] and narrow[1] < wide[1]
+
+
+@pytest.mark.parametrize("surface", ["wood", "light", "dark"])
+@pytest.mark.parametrize("corners", [ms.CORNERS[0], ms.BIG], ids=["normal", "big"])
+def test_the_print_is_found_on_real_looking_tables(surface, corners):
+    """Grain, light laminate or cloth with a window's light; the print small or filling
+    the frame. The editor's detection alone misses or picks something else on wood."""
+    image = ms.on_table(ms.print_image(), corners, ms.table(surface))
+    quad = mobile_scan._quad(image, mobile_scan.SINGLE)
+    assert np.abs(quad - np.float32(corners)).max() < 6
+
+
+def test_a_bordered_print_is_found_on_wood():
+    image = ms.on_table(ms.bordered_print(), ms.CORNERS[0], ms.table("wood"))
+    quad = mobile_scan._quad(image, mobile_scan.SINGLE)
+    assert np.abs(quad - np.float32(ms.CORNERS[0])).max() < 6
+
+
+def test_a_bare_table_has_no_print():
+    with pytest.raises(mobile_scan.MobileScanError):
+        mobile_scan._quad(ms.table("wood"), mobile_scan.SINGLE)
