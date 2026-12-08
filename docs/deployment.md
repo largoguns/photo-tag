@@ -31,7 +31,7 @@ PhotoTag necesita cinco carpetas en el NAS:
 
 | Carpeta | Contenido |
 |---|---|
-| `scans` | Escaneos (`inbox` donde los dejas, `processed` donde quedan los originales) y `incoming`, donde la web deja lo que recibe para el `worker` (los audios de las historias) |
+| `scans` | Escaneos (`inbox` donde los dejas, `processed` donde quedan los originales), `incoming`, donde la web deja lo que recibe para el `worker` (los audios de las historias, las tomas del móvil), y `mobile`, donde el `worker` guarda 30 días las tomas de [escanear con el móvil](spec/mobile-scan.md) |
 | `photos` | Fotos recortadas y miniaturas |
 | `export` | Fotos catalogadas con su XMP, para Immich |
 | `backups` | Copias diarias de la base de datos |
@@ -469,6 +469,8 @@ chown 1000:100 /srv/mergerfs/storage/data/phototag/models   # tu PUID:PGID
 ```
 
 **Al estrenar las webs para la familia y la IA de Google** no hay carpetas nuevas: las webs van dentro de `export` (en `export/webs/`, que el `worker` crea) y `web` monta ahora `export` en solo lectura para servir sus ZIP. Añade a Immich el patrón de exclusión `**/webs/**` (apartado 7, paso 6). La IA de Google es opcional: sin `GEMINI_API_KEY` no aparece (apartado 7h).
+
+**Al estrenar escanear con el móvil** no hay que crear nada: las tomas llegan a `scans/incoming/mobile` (que la web crea dentro de `incoming`) y el `worker` las guarda en `scans/mobile` (lo crea él, con su usuario) durante `MOBILE_SCAN_KEEP_SHOTS_DAYS` días. Las variables opcionales son `MOBILE_SCAN_MAX_SIDE` (6000, lado mayor de la imagen unida), `MOBILE_SCAN_KEEP_SHOTS_DAYS` (30), `MOBILE_SCAN_MAX_MEMORY_MB` (1500, memoria de una tanda; si no cabe, la imagen sale más pequeña) y `MOBILE_SCAN_GLARE_V` / `MOBILE_SCAN_GLARE_S` (0.90 / 0.18, umbrales del brillo). La captura usa la cámara, que el navegador solo permite con HTTPS: funciona por la dirección de Funnel, no por la IP del NAS.
 
 **Al estrenar la caché de imágenes** no hay que hacer nada: `web` y `worker` comparten el volumen Docker `phototag-cache` (`/data/cache`) con los avatares y las fotos difuminadas por vetos, que se regeneran solos si se borra. Si prefieres tenerlo en una carpeta del NAS, créala con el mismo propietario que las demás y pon su ruta en `HOST_CACHE_DIR`; su tamaño máximo es `IMAGE_CACHE_MAX_MB` (1024). No hace falta incluirla en las copias de seguridad. Para comprobar que ninguna foto se ha quedado sin miniaturas: `python manage.py check_thumbnails` en el `worker` (`--fix` las regenera; el `worker` también lo revisa cada noche y Administración avisa si falta alguna).
 

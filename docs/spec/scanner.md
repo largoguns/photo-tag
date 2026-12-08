@@ -4,6 +4,7 @@
 
 - Carpeta `/data/scans/inbox` con escaneos A4 (JPG, PNG o TIFF), resolución típica 300–600 ppp.
 - **Subidas desde la web**: cualquier usuario puede subir imágenes (pantalla «Subir»). Al subir elige el tipo: **escaneo con varias fotos** (se recorta como cualquier escaneo) o **foto suelta** (se usa la imagen entera, respetando la orientación EXIF, y solo se detectan caras). Se valida el tipo real (JPEG/PNG/TIFF) y el tamaño (`UPLOAD_MAX_MB`, 50 por defecto; hasta 20 ficheros por envío), se rechazan los duplicados por SHA-256 y el fichero se escribe en `inbox` de forma atómica. Cada subida queda registrada (`Upload`) con su estado (en cola, procesada, duplicada o con error) y el escaneo resultante guarda quién lo subió.
+- **[Escanear con el móvil](mobile-scan.md)**: tandas de 3 a 5 tomas de la misma copia (`POST /upload/mobile/`) con los tipos de subida **`mobile_single`** («Foto suelta con el móvil») y **`mobile_page`** («Página de álbum con el móvil»). El `worker` las une en una imagen enderezada y sin brillos (`MobileScanBatch`) y la deja en `inbox` como el fichero de la subida: la foto suelta se usa entera, como `single`; la página se separa en fotos con el **fondo estimado** (abajo). El `Scan` resultante guarda su origen (`source = mobile`) y cuántas tomas se usaron, que el panel «Escaneo de origen» muestra («Escaneada con el móvil · 5 tomas»). Las tomas se guardan en `/data/scans/mobile/<sha256 de la tanda>/` durante `MOBILE_SCAN_KEEP_SHOTS_DAYS` (30) días: mientras siguen ahí, reprocesar (`--force` o desde la web) las vuelve a unir.
 - Fondo blanco o casi blanco (tapa del escáner). Las fotos pueden estar ligeramente giradas y muy próximas, aunque normalmente no se tocan.
 
 ## Procesamiento
@@ -23,6 +24,8 @@ Para cada escaneo:
 8. Guardar cada foto como JPG de calidad 95 en `/data/photos/`, generar miniaturas (400 px y 1600 px) en `/data/photos/thumbs/` y crear en BD los registros `Scan`, `Photo` y `Face` (source `auto`) dentro de una transacción.
 9. Mover el escaneo original a `/data/scans/processed/` (nunca borrarlo).
 
+**Páginas de álbum del móvil**: el fondo no es la tapa blanca, sino el de la página (oscuro, de color o con textura). Su color se estima con la mediana de una franja del 3 % en los cuatro bordes y se separa lo que se aparta de él (distancia en Lab, con un mínimo que crece con la textura del borde), en lugar de lo que es más oscuro que el blanco. Si no se encuentra ninguna foto, la página entera se guarda como una sola foto y el escaneo va a revisión.
+
 ## Casos dudosos
 
 Marcar el `Scan` con `needs_review = True` cuando:
@@ -32,6 +35,7 @@ Marcar el `Scan` con `needs_review = True` cuando:
 - Dos rectángulos se solapen.
 - Se hayan separado fotos pegadas (5b).
 - La orientación de alguna foto sea dudosa (6b).
+- Una página de álbum del móvil sin fotos detectadas («No se han podido separar las fotos de la página»), o una foto del móvil con brillo sin resolver en más del 10 % ([escanear con el móvil](mobile-scan.md#errores-y-avisos)).
 - Alguna foto sea un posible duplicado (6c). En la cola se ven las dos fotos juntas y se puede descartar la copia o marcar «No es duplicado».
 
 Los escaneos marcados se procesan igualmente y aparecen en la cola de revisión del administrador (ver [cola de revisión](administration.md#cola-de-revisión)).
