@@ -150,7 +150,17 @@ def test_labels_and_ages(carmen):
     today = datetime.date(2026, 12, 4)
     assert life_dates.current_age_label(carmen, today) == "76 años"
     assert life_dates.age_text((29, 29)) == "29 años"
-    assert life_dates.age_text((29, 31)) == "hacia 30"
+    assert life_dates.age_text((29, 31)) == "unos 30 años"
+    assert life_dates.age_text((0, 0)) == "meses"
+    assert life_dates.age_text((1, 1)) == "1 año"
+
+
+def test_ages_in_the_videos_say_how_old_they_were():
+    assert life_dates.age_caption((29, 29)) == "Tenía 29 años"
+    assert life_dates.age_caption((1, 1)) == "Tenía 1 año"
+    assert life_dates.age_caption((29, 31)) == "Tenía unos 30 años"
+    assert life_dates.age_caption((0, 0)) == "Tenía meses"
+    assert life_dates.age_caption(None) == ""
 
 
 def test_who_is_in_it_shows_their_age(client, photo, carmen, alice):
@@ -406,7 +416,7 @@ def test_ages_in_the_captions(grandma):
     face = Face.objects.filter(person=grandma).select_related("photo", "person").first()
     item = Item(kind="face", pk=face.pk, year=face.photo.date_value.year)
 
-    assert years._caption(face, item, False, show_age=True) == "hacia 10"
+    assert years._caption(face, item, False, show_age=True) == "Tenía unos 10 años"
     assert years._caption(face, item, False) == "1950"
 
 
@@ -414,3 +424,13 @@ def test_the_quiz_asks_ages(db):
     from gamification.services import quiz
 
     assert "ages" in quiz.BUILDERS and quiz.KIND_LABELS["ages"] == "Edades"
+
+
+def test_the_longest_age_caption_fits_in_one_line_at_1080():
+    from videos.services import canvas, text
+
+    for frame in (canvas.Canvas(1080, 1080), canvas.Canvas(1080, 1920), canvas.Canvas(1920, 1080)):
+        overlay = text.caption("Tenía unos 30 años · Boda", frame)
+        size = max(18, frame.short_side // 22)
+        assert overlay.alpha.shape[1] < frame.width
+        assert overlay.alpha.shape[0] < 2.2 * size  # a single line

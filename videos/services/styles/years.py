@@ -67,13 +67,14 @@ def _event_text(photo, event_type_id=None):
 
 
 def _age(face):
-    """«2 años», «hacia 30»: the person's age in the photo, or "" (life-dates.md)."""
+    """«Tenía 2 años», «Tenía unos 30 años»: the person's age in the photo, or ""
+    (life-dates.md)."""
     from catalog.services import life_dates
 
     when = life_dates.photo_period(face.photo)
     if face.person is None or when is None:
         return ""
-    return life_dates.age_text(life_dates.age_range(face.person, when))
+    return life_dates.age_caption(life_dates.age_range(face.person, when))
 
 
 def _caption(face, item, show_event, event_type_id=None, show_age=False):

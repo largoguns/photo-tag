@@ -148,15 +148,37 @@ def age_range(person, when):
     return max(0, youngest), oldest
 
 
-def age_text(ages):
-    """«29 años», or «hacia 30» when the precisions leave a margin."""
-    if ages is None:
-        return ""
+def _age(ages):
+    """(age, exact): the age, or the middle of the range when the dates leave a margin."""
     youngest, oldest = ages
     if oldest - youngest <= APPROXIMATE_SPREAD:
-        return ngettext("%(age)s año", "%(age)s años", oldest) % {"age": oldest}
-    middle = round((youngest + oldest) / 2)
-    return _("hacia %(age)s") % {"age": middle}
+        return oldest, True
+    return round((youngest + oldest) / 2), False
+
+
+def age_text(ages):
+    """For the photo page: «29 años», «unos 30 años» when the precisions leave a margin,
+    «meses» under a year."""
+    if ages is None:
+        return ""
+    age, exact = _age(ages)
+    if age == 0:
+        return _("meses")
+    if exact:
+        return ngettext("%(age)s año", "%(age)s años", age) % {"age": age}
+    return ngettext("unos %(age)s año", "unos %(age)s años", age) % {"age": age}
+
+
+def age_caption(ages):
+    """For the videos' captions: «Tenía 29 años», «Tenía unos 30 años», «Tenía meses»."""
+    if ages is None:
+        return ""
+    age, exact = _age(ages)
+    if age == 0:
+        return _("Tenía meses")
+    if exact:
+        return ngettext("Tenía %(age)s año", "Tenía %(age)s años", age) % {"age": age}
+    return ngettext("Tenía unos %(age)s año", "Tenía unos %(age)s años", age) % {"age": age}
 
 
 def life_label(person):

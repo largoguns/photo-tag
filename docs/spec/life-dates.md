@@ -28,7 +28,7 @@ Registrar la **fecha de nacimiento** de las personas del catálogo (y, si proced
 
 - **Ficha de persona**: bajo el nombre, «n. 12 jun 1950» o «1950 – 2010», y la edad actual («76 años») o la que tenía al fallecer («murió con 60 años»).
 - **Árbol**: años de nacimiento y fallecimiento en cada nodo y en la vista de lista («1950–2010»).
-- **Vista de foto**: en «Quién sale» (y en el panel de cada cara al editar), la **edad aproximada** de cada persona en esa foto si se conocen las dos fechas («Carmen, 29 años»; «hacia 30» si las precisiones dejan margen).
+- **Vista de foto**: en «Quién sale» (y en el panel de cada cara al editar), la **edad aproximada** de cada persona en esa foto si se conocen las dos fechas («Carmen, 29 años»; «unos 30 años» si las precisiones dejan margen; «meses» si no llega al año).
 - **Relaciones**: al añadir un progenitor se avisa (sin bloquear) si tendría menos de 12 años al nacer su hijo.
 
 ## 1. Datación por personas
@@ -74,7 +74,7 @@ Tarjeta **«Cumpleaños de hoy»** con la cara de la persona, su edad, tres foto
 
 - En la ventana de vídeos automáticos ([vídeos](videos.md)) de la noche anterior (la que termina el día del cumpleaños), el `worker` genera para cada persona que cumple años un vídeo de **paso de los años** con **prioridad** sobre los demás vídeos automáticos de esa noche (cuenta para el máximo por noche):
   - portada «¡Feliz cumpleaños, Carmen!» (o «En recuerdo de Carmen», si ha fallecido);
-  - en cada fotograma, la **edad** en lugar del año («2 años», «hacia 30»);
+  - en cada fotograma, la **edad** en lugar del año: «Tenía 2 años», «Tenía unos 30 años» si las precisiones dejan margen, «Tenía meses» si no llega al año (`age_caption`; la vista de foto usa `age_text`, sin el «Tenía»);
   - música de las etiquetas **Alegre** y **Festivo** ([música etiquetada](music-tags.md)), o **Emotivo** en las personas fallecidas; sin canciones con esas etiquetas, la música automática de siempre.
 - Requisitos: caras válidas en al menos 3 años distintos, como el resto de vídeos de persona. Sin mascotas.
 - Es un vídeo automático más: cuenta para su límite de espacio, sale en «Vídeos nuevos» y en la ficha de la persona. Se **regenera cada año** (las opciones guardan el año) y sustituye al del año anterior; los vídeos automáticos normales de la persona van aparte.
