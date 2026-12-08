@@ -1985,6 +1985,113 @@ body.now-page .banner { display: none !important; }
   .now-upload { align-self: end; }
 }
 
+/* «Subir» (scanner.md, mobile-scan.md): the phone card first on the phone, beside on a computer. */
+.upload-page { max-width: 32rem; }
+.upload-layout { display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1.5rem; }
+.ms-card-head { display: flex; align-items: center; gap: .5rem; }
+.ms-card-head h2 { margin: 0; font-size: 1.15rem; }
+.ms-card-head .icon { width: 28px; height: 28px; color: var(--md-primary); }
+.ms-card .button { min-height: 48px; }
+.ms-card-desktop { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.upload-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; flex: none; }
+.upload-error { color: var(--md-error); }
+@media (min-width: 840px) {
+  .upload-page { max-width: 64rem; }
+  .upload-layout { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; align-items: start; }
+  .upload-layout .ms-card { grid-column: 2; grid-row: 1; }
+  .upload-layout #upload-form { grid-column: 1; grid-row: 1; }
+}
+
+/* ------------------------------------- Scanning with the phone (mobile-scan.md) -- */
+.ms { display: flex; flex-direction: column; gap: .5rem; min-height: 100dvh; }
+.ms-bar { display: flex; align-items: center; gap: .5rem; padding: calc(.25rem + env(safe-area-inset-top)) .5rem .25rem; }
+.ms-bar .immersive-icon, .ms-tips-open { flex: none; }
+.ms-panel { display: flex; flex-direction: column; gap: .5rem; }
+@media (max-width: 479px) {
+  .ms-tips-label { display: none; }
+  .ms-tips-open { min-width: 48px; padding: 0 .5rem; }
+  .ms-kind label > span .icon { display: none; }
+}
+.ms-kind { flex: 1 1 auto; max-width: 20rem; margin: 0 auto; }
+.ms-kind label > span { min-height: 44px; }
+.ms-tips-open { min-height: 44px; color: #fff; }
+.ms-counter { margin: 0 1rem; text-align: center; font-weight: 500; }
+.ms-note { margin: 0 1rem; }
+.ms-start { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; flex: 1; padding: 1rem 1.5rem; text-align: center; }
+.ms-start-text { max-width: 30rem; color: rgb(255 255 255 / .85); }
+.ms-start-button { min-height: 56px; min-width: 12rem; }
+.ms-viewfinder { position: relative; flex: 1; min-height: 55dvh; background: #000; overflow: hidden; }
+.ms-viewfinder video, .ms-review-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ms-review-shot { object-fit: contain; background: #000; }
+/* The guide frame: a portrait or landscape print, or a page almost filling the screen. */
+.ms-frame {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(80%, calc(55dvh * 3 / 4)); aspect-ratio: 3 / 4;
+  border: 2px solid rgb(255 255 255 / .9); border-radius: 6px; box-shadow: 0 0 0 100vmax rgb(0 0 0 / .35);
+  pointer-events: none;
+}
+.ms-frame[data-kind="page"] { width: 92%; aspect-ratio: auto; height: 88%; }
+.ms-frame[data-step=""] { display: none; }
+@media (orientation: landscape) {
+  .ms-frame { width: auto; height: 80%; aspect-ratio: 4 / 3; }
+  .ms-frame[data-kind="page"] { width: 92%; height: 88%; aspect-ratio: auto; }
+}
+.ms-dot {
+  position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%;
+  border: 2px solid #fff; background: rgb(255 255 255 / .2); display: grid; place-items: center;
+  color: #000; font-size: 14px; font-weight: 700; transition: transform .2s, background .2s;
+}
+.ms-dot.c { left: 50%; top: 50%; }
+.ms-dot.tl { left: 12%; top: 12%; } .ms-dot.tr { left: 88%; top: 12%; }
+.ms-dot.br { left: 88%; top: 88%; } .ms-dot.bl { left: 12%; top: 88%; }
+.ms-dot.active { background: #fff; transform: scale(1.5); animation: ms-pulse 1.2s ease-in-out infinite; }
+.ms-dot.done { background: var(--md-primary, #4caf50); border-color: #fff; }
+.ms-dot.done::after { content: "✓"; color: #fff; font-size: 13px; }
+@keyframes ms-pulse { 50% { transform: scale(1.9); } }
+.ms-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.ms-flash.on { animation: ms-flash .25s ease-out; }
+@keyframes ms-flash { from { opacity: .7; } to { opacity: 0; } }
+.ms-help { margin: 0 1rem; min-height: 1.5em; text-align: center; font-size: 1.05rem; font-weight: 500; }
+.ms-controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .5rem; padding: 0 .5rem; }
+.ms-side {
+  justify-self: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem;
+  min-width: 72px; min-height: 56px; padding: .25rem .5rem; border: 0; border-radius: 16px; background: transparent;
+  color: #fff; font: inherit; font-size: .85rem; cursor: pointer;
+}
+.ms-side .icon { width: 24px; height: 24px; }
+.ms-side:hover { background: rgb(255 255 255 / .12); }
+.ms-side:disabled { opacity: .4; cursor: default; }
+[data-ms-use].counting { background-image: linear-gradient(90deg, rgb(255 255 255 / .25) 50%, transparent 50%); background-size: 200% 100%; animation: ms-count 2s linear forwards; }
+@keyframes ms-count { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.ms-bottom { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; padding: 0 1rem calc(1rem + env(safe-area-inset-bottom)); }
+.ms-bottom .button { min-height: 48px; }
+.ms-sheet { color: var(--md-on-surface); }
+.now-page .ms-sheet .button:not(.primary):not(.danger):not(.tonal) { color: var(--md-primary); border-color: var(--md-outline); }
+.now-page .ms-sheet .button.text:not(.primary):not(.danger):not(.tonal) { border-color: transparent; }
+.ms-sheet .button:disabled { opacity: .5; }
+.ms-picks { display: flex; flex-wrap: wrap; gap: .5rem; }
+.ms-picks img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; }
+.ms-tips { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 1rem; }
+.ms-tips li { display: grid; grid-template-columns: 56px 1fr; gap: .75rem; align-items: center; }
+.ms-tip-art { width: 56px; height: 56px; border-radius: 12px; display: grid; place-items: center; }
+.ms-tip-art span { width: 26px; height: 34px; border-radius: 3px; background: #f4efe4; box-shadow: 0 1px 3px rgb(0 0 0 / .4); }
+.ms-tip-art.dark { background: #222; }
+.ms-tip-art.window { background: linear-gradient(135deg, #cfe3ff 0 45%, #444 45%); }
+.ms-tip-art.parallel { background: #333; }
+.ms-tip-art.parallel span { width: 34px; height: 26px; outline: 2px dashed #fff; outline-offset: 5px; }
+.ms-tip-art.album { background: #6b2b2b; }
+.ms-tip-art.album span { background: linear-gradient(135deg, #f4efe4 60%, #fff 60% 70%, #f4efe4 70%); }
+@media (min-width: 840px) {
+  .ms { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; grid-template-rows: auto 1fr; column-gap: 1rem; }
+  .ms > .ms-bar { grid-column: 1 / -1; }
+  .ms-viewfinder, .ms-start { grid-column: 1; grid-row: 2; min-height: calc(100dvh - 5rem); }
+  .ms-panel { grid-column: 2; grid-row: 2; padding-top: 1rem; }
+  .ms-panel .ms-bottom { padding-bottom: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ms-dot, .ms-dot.active, .ms-flash.on, [data-ms-use].counting { animation: none; transition: none; }
+}
+
 /* Align by hand: the two photos with 4 numbered points each. */
 .now-align { display: flex; flex-direction: column; gap: 1rem; }
 .now-align-photos { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }

@@ -409,6 +409,7 @@
       <summary><span class="panel-title">{% translate "Escaneo de origen" %}</span></summary>
       <div class="panel-body stack">
         <p class="muted">{% blocktranslate with name=photo.scan.file_name count counter=photo.scan.photos.count %}{{ name }} · {{ counter }} foto{% plural %}{{ name }} · {{ counter }} fotos{% endblocktranslate %}</p>
+        {% if photo.scan.source == "mobile" %}<p class="muted">{% icon "photo_camera" %} {% blocktranslate count counter=photo.scan.shots|default:1 %}Escaneada con el móvil · {{ counter }} toma{% plural %}Escaneada con el móvil · {{ counter }} tomas{% endblocktranslate %}</p>{% endif %}
         <p class="muted">{% translate "Reprocesar vuelve a recortar el original con el algoritmo actual y conserva los votos y los recortes manuales." %}</p>
         {# The detection is a help: a photo it missed is added by hand (docs/spec/scanner.md). #}
         <p class="muted">{% translate "Si la detección se dejó alguna foto del escaneo, añádela a mano." %}</p>

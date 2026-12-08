@@ -3779,12 +3779,19 @@
     ghost.style.opacity = "0.5";
   }
 
-  async function takeShot(root) {
-    const video = root.querySelector("[data-camera-video]");
-    const track = root.cameraStream && root.cameraStream.getVideoTracks()[0];
+  // A full-resolution photo from the camera track (ImageCapture on Android), or the video
+  // frame at the track's resolution as a JPEG of quality 92 (iPhone).
+  async function captureFrame(video, stream, options) {
+    const track = stream && stream.getVideoTracks()[0];
     let blob = null;
     if (track && window.ImageCapture) {
-      try { blob = await new ImageCapture(track).takePhoto(); } catch (error) { blob = null; }
+      const capture = new ImageCapture(track);
+      if (options) {
+        try { blob = await capture.takePhoto(options); } catch (error) { blob = null; }
+      }
+      if (!blob) {
+        try { blob = await capture.takePhoto(); } catch (error) { blob = null; }
+      }
     }
     if (!blob) {
       const canvas = document.createElement("canvas");
@@ -3793,6 +3800,11 @@
       canvas.getContext("2d").drawImage(video, 0, 0);
       blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
     }
+    return blob;
+  }
+
+  async function takeShot(root) {
+    const blob = await captureFrame(root.querySelector("[data-camera-video]"), root.cameraStream);
     root.cameraShot = blob;
     const shot = root.querySelector("[data-camera-shot]");
     shot.src = URL.createObjectURL(blob);
@@ -4336,4 +4348,495 @@
     box.dataset.selected = String(points.length - 1);
     saveHints(box, points);
   });
+  // --- Scanning with the phone (docs/spec/mobile-scan.md) -----------------------------------
+  // Guided capture: a centred shot, then one tilting the phone towards each corner, fired
+  // when the phone is still (and, with a gyroscope, tilted enough). Each batch goes to a
+  // queue kept in IndexedDB and uploads in the background, with retries, so the next print
+  // can be framed at once and nothing is lost if the page is reloaded.
+  const MS_CORNERS = ["tl", "tr", "br", "bl"];
+  const MS_DIRECTIONS = { tl: [-1, 1], tr: [1, 1], br: [1, -1], bl: [-1, -1] };
+  const MS_TILT_MIN = 7; // degrees
+  const MS_TILT_MAX = 25;
+  const MS_STILL_DIFF = 3.5; // mean grey difference of the 64 px frames
+  const MS_STILL_CENTRE_MS = 1200;
+  const MS_STILL_CORNER_MS = 400;
+  const MS_USE_AFTER_MS = 2000;
+  const MS_MIN_SHOTS = 3;
+  const MS_MAX_SHOTS = 5;
+  const MS_RETRY_MS = [2000, 5000, 15000, 30000, 60000];
+
+  const msQueue = {
+    db: null,
+    busy: false,
+    attempts: 0,
+    open() {
+      if (this.db) return Promise.resolve(this.db);
+      if (!window.indexedDB) return Promise.resolve(null);
+      return new Promise((resolve) => {
+        const request = window.indexedDB.open("phototag-mobile-scan", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore("batches", { keyPath: "id", autoIncrement: true });
+        request.onsuccess = () => { this.db = request.result; resolve(this.db); };
+        request.onerror = () => resolve(null);
+      });
+    },
+    memory: [],
+    async add(batch) {
+      const db = await this.open();
+      if (!db) { batch.id = Date.now(); this.memory.push(batch); return; }
+      await new Promise((resolve) => {
+        const tx = db.transaction("batches", "readwrite");
+        tx.objectStore("batches").add(batch);
+        tx.oncomplete = resolve;
+        tx.onerror = () => { this.memory.push(batch); resolve(); };
+      });
+    },
+    async all() {
+      const db = await this.open();
+      if (!db) return this.memory.slice();
+      const stored = await new Promise((resolve) => {
+        const request = db.transaction("batches").objectStore("batches").getAll();
+        request.onsuccess = () => resolve(request.result || []);
+        request.onerror = () => resolve([]);
+      });
+      return stored.concat(this.memory);
+    },
+    async remove(batch) {
+      this.memory = this.memory.filter((item) => item !== batch);
+      const db = await this.open();
+      if (!db) return;
+      await new Promise((resolve) => {
+        const tx = db.transaction("batches", "readwrite");
+        tx.objectStore("batches").delete(batch.id);
+        tx.oncomplete = resolve;
+        tx.onerror = resolve;
+      });
+    },
+  };
+
+  function msText(root, key, values) {
+    const texts = root.msTexts || {};
+    let text = key.split(".").reduce((node, part) => (node ? node[part] : undefined), texts) || "";
+    Object.entries(values || {}).forEach(([name, value]) => { text = text.replace(`%(${name})s`, value); });
+    return text;
+  }
+
+  async function msUpdateCounter(root) {
+    const counter = root.querySelector("[data-ms-counter]");
+    const pending = (await msQueue.all()).length;
+    const parts = [msText(root, "counter_scanned", { count: root.msScanned })];
+    if (pending) parts.push(msText(root, "counter_uploading", { count: pending }));
+    if (root.msFailed) parts.push(msText(root, "counter_failed", { count: root.msFailed }));
+    counter.textContent = parts.join(" · ");
+    counter.hidden = !root.msScanned && !pending && !root.msFailed;
+    root.msPending = pending;
+    // Without the guided camera (the phone's own one), «Terminar» sits at the bottom.
+    root.querySelector(".ms-finish-start").hidden = Boolean(root.msStream) || !root.msScanned;
+  }
+
+  async function msPump(root) {
+    if (msQueue.busy) return;
+    msQueue.busy = true;
+    try {
+      for (;;) {
+        const [batch] = await msQueue.all();
+        if (!batch) break;
+        const body = new FormData();
+        body.append("kind", batch.kind);
+        batch.shots.forEach((blob, index) => body.append("shots", blob, `shot-${index + 1}.jpg`));
+        let response = null;
+        try {
+          response = await fetch(root.dataset.postUrl, {
+            method: "POST", body, credentials: "same-origin",
+            headers: { "X-CSRFToken": csrfToken(), Accept: "application/json" },
+          });
+        } catch (error) { response = null; }
+        if (response && (response.ok || response.status === 400)) {
+          msQueue.attempts = 0;
+          if (!response.ok) {
+            root.msFailed += 1;
+            let reason = "";
+            try { reason = (await response.json()).message; } catch (error) { reason = ""; }
+            msNote(root, msText(root, "rejected", { reason }));
+          }
+          await msQueue.remove(batch);
+          await msUpdateCounter(root);
+          continue;
+        }
+        // Offline, a lost session or a server error: try again a bit later.
+        const wait = MS_RETRY_MS[Math.min(msQueue.attempts, MS_RETRY_MS.length - 1)];
+        msQueue.attempts += 1;
+        window.setTimeout(() => msPump(root), wait);
+        break;
+      }
+    } finally {
+      msQueue.busy = false;
+      await msUpdateCounter(root);
+    }
+  }
+
+  function msNote(root, text) {
+    const note = root.querySelector("[data-ms-note]");
+    note.textContent = text;
+    note.hidden = !text;
+  }
+
+  function msHelp(root, text) {
+    const help = root.querySelector("[data-ms-help]");
+    if (help.textContent !== text) help.textContent = text;
+    help.hidden = !text;
+  }
+
+  function msKind(root) {
+    const checked = root.querySelector("[data-ms-kind]:checked");
+    return checked ? checked.value : "mobile_single";
+  }
+
+  function msSyncFrame(root) {
+    const frame = root.querySelector("[data-ms-frame]");
+    frame.dataset.kind = msKind(root) === "mobile_page" ? "page" : "single";
+    frame.dataset.step = root.msStep < 0 ? "" : (root.msStep === 0 ? "c" : MS_CORNERS[root.msStep - 1]);
+    root.querySelectorAll("[data-ms-dot]").forEach((dot) => {
+      const name = dot.dataset.msDot;
+      dot.classList.toggle("done", root.msDone.has(name));
+      dot.classList.toggle("active", frame.dataset.step === name);
+    });
+  }
+
+  function msStepText(root) {
+    if (root.msStep === 0) return msText(root, msKind(root) === "mobile_page" ? "frame_page" : "frame");
+    const corner = MS_CORNERS[root.msStep - 1];
+    return root.msGyro ? msText(root, `tilt.${corner}`) : `${msText(root, `tilt.${corner}`)}. ${msText(root, "tilt_button")}`;
+  }
+
+  // Tilt (degrees) from the centre shot towards a corner, in screen coordinates (y up).
+  function msTilt(root) {
+    const now = root.msOrientation;
+    const base = root.msBase;
+    if (!now || !base) return null;
+    let x = now.gamma - base.gamma;
+    let y = -(now.beta - base.beta);
+    const angle = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+    if (angle === 90) [x, y] = [-y, x];
+    else if (angle === -90 || angle === 270) [x, y] = [y, -x];
+    return { x, y, size: Math.hypot(x, y) };
+  }
+
+  function msTiltReady(root) {
+    if (!root.msGyro) return false;
+    const tilt = msTilt(root);
+    if (!tilt || tilt.size < MS_TILT_MIN || tilt.size > MS_TILT_MAX) return false;
+    const [dx, dy] = MS_DIRECTIONS[MS_CORNERS[root.msStep - 1]];
+    return (tilt.x * dx + tilt.y * dy) / (tilt.size * Math.SQRT2) > 0.5;
+  }
+
+  // Stillness: consecutive frames of the video reduced to 64 px hardly change.
+  function msWatch(root) {
+    const video = root.querySelector("[data-ms-video]");
+    const canvas = document.createElement("canvas");
+    canvas.width = 64;
+    canvas.height = 48;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    let previous = null;
+    let stillSince = 0;
+    const tick = () => {
+      if (!root.msStream) return;
+      if (video.videoWidth && root.msStep >= 0 && !root.msShooting) {
+        context.drawImage(video, 0, 0, 64, 48);
+        const pixels = context.getImageData(0, 0, 64, 48).data;
+        const grey = new Float32Array(64 * 48);
+        for (let i = 0; i < grey.length; i += 1) grey[i] = (pixels[i * 4] + pixels[i * 4 + 1] + pixels[i * 4 + 2]) / 3;
+        let diff = Infinity;
+        if (previous) {
+          diff = 0;
+          for (let i = 0; i < grey.length; i += 1) diff += Math.abs(grey[i] - previous[i]);
+          diff /= grey.length;
+        }
+        previous = grey;
+        const moving = root.msMotion > 1.2;
+        const now = performance.now();
+        if (diff < MS_STILL_DIFF && !moving) stillSince = stillSince || now;
+        else stillSince = 0;
+        const held = stillSince ? now - stillSince : 0;
+        if (root.msStep === 0) {
+          if (held >= MS_STILL_CENTRE_MS && now - root.msStepAt > 1500) msShoot(root);
+        } else if (msTiltReady(root)) {
+          msHelp(root, msText(root, "hold"));
+          if (held >= MS_STILL_CORNER_MS) msShoot(root);
+        } else {
+          msHelp(root, msStepText(root));
+        }
+      }
+      root.msTimer = window.setTimeout(tick, 100);
+    };
+    tick();
+  }
+
+  async function msShoot(root) {
+    if (root.msShooting || root.msStep < 0) return;
+    root.msShooting = true;
+    const video = root.querySelector("[data-ms-video]");
+    const flash = root.querySelector("[data-ms-flash]");
+    flash.classList.remove("on");
+    void flash.offsetWidth;
+    flash.classList.add("on");
+    if (navigator.vibrate) navigator.vibrate(30);
+    try {
+      const blob = await captureFrame(video, root.msStream, { fillLightMode: "off" });
+      if (blob) {
+        const name = root.msStep === 0 ? "c" : MS_CORNERS[root.msStep - 1];
+        if (root.msStep === 0) {
+          root.msShots = [blob];
+          root.msBase = root.msOrientation ? { ...root.msOrientation } : null;
+        } else {
+          root.msShots.push(blob);
+        }
+        root.msDone.add(name);
+        msNext(root);
+      }
+    } finally {
+      root.msShooting = false;
+    }
+  }
+
+  function msNext(root) {
+    root.msStep += 1;
+    root.msStepAt = performance.now();
+    if (root.msStep > MS_CORNERS.length) { msReview(root); return; }
+    msSyncFrame(root);
+    msHelp(root, msStepText(root));
+    msSyncSkip(root);
+  }
+
+  function msSyncSkip(root) {
+    // A corner can be skipped while at least 3 shots are still possible.
+    const left = MS_CORNERS.length - root.msStep + 1;
+    root.querySelector("[data-ms-skip]").disabled = root.msStep === 0 || root.msShots.length + left - 1 < MS_MIN_SHOTS;
+  }
+
+  function msReview(root) {
+    root.msStep = -1;
+    msSyncFrame(root);
+    msHelp(root, msText(root, "done"));
+    const shot = root.querySelector("[data-ms-review-shot]");
+    shot.src = URL.createObjectURL(root.msShots[0]);
+    shot.hidden = false;
+    root.querySelector("[data-ms-controls]").hidden = true;
+    root.querySelector("[data-ms-review]").hidden = false;
+    const use = root.querySelector("[data-ms-use]");
+    use.classList.add("counting");
+    root.msUseTimer = window.setTimeout(() => msUse(root), MS_USE_AFTER_MS);
+  }
+
+  function msRestart(root) {
+    window.clearTimeout(root.msUseTimer);
+    root.querySelector("[data-ms-use]").classList.remove("counting");
+    const shot = root.querySelector("[data-ms-review-shot]");
+    if (shot.src) URL.revokeObjectURL(shot.src);
+    shot.hidden = true;
+    root.querySelector("[data-ms-review]").hidden = true;
+    root.querySelector("[data-ms-controls]").hidden = false;
+    root.msShots = [];
+    root.msDone = new Set();
+    root.msBase = null;
+    root.msStep = 0;
+    root.msStepAt = performance.now();
+    msSyncFrame(root);
+    msHelp(root, msStepText(root));
+    msSyncSkip(root);
+  }
+
+  async function msEnqueue(root, shots) {
+    await msQueue.add({ kind: msKind(root), shots, at: Date.now() });
+    root.msScanned += 1;
+    try { sessionStorage.setItem("ms-scanned", String(root.msScanned)); } catch (error) { /* private mode */ }
+    await msUpdateCounter(root);
+    msPump(root);
+  }
+
+  async function msUse(root) {
+    window.clearTimeout(root.msUseTimer);
+    const shots = root.msShots;
+    if (shots.length < MS_MIN_SHOTS) { msRestart(root); return; }
+    msRestart(root);
+    await msEnqueue(root, shots);
+  }
+
+  function msWarnCellular(root) {
+    const connection = navigator.connection;
+    if (!connection || connection.type !== "cellular" || storageGet("ms-cellular-warned")) return;
+    storageSet("ms-cellular-warned", "1");
+    msNote(root, msText(root, "cellular"));
+  }
+
+  async function msBegin(root) {
+    // On the iPhone the tilt needs permission, asked from this tap.
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") {
+      try { root.msGyroAllowed = (await DeviceOrientationEvent.requestPermission()) === "granted"; } catch (error) { root.msGyroAllowed = false; }
+    } else {
+      root.msGyroAllowed = "DeviceOrientationEvent" in window;
+    }
+    if (root.msGyroAllowed) {
+      window.addEventListener("deviceorientation", (event) => {
+        if (event.beta === null || event.gamma === null) return;
+        root.msOrientation = { beta: event.beta, gamma: event.gamma };
+        root.msGyro = true;
+      });
+      window.addEventListener("devicemotion", (event) => {
+        const a = event.acceleration;
+        if (a && a.x !== null) root.msMotion = Math.hypot(a.x || 0, a.y || 0, a.z || 0);
+      });
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { msNote(root, msText(root, "no_camera")); return; }
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 4096 }, height: { ideal: 3072 } },
+        audio: false,
+      });
+    } catch (error) {
+      msNote(root, msText(root, "no_camera"));
+      return;
+    }
+    const track = stream.getVideoTracks()[0];
+    // The torch makes exactly the glare we want to avoid.
+    try { await track.applyConstraints({ advanced: [{ torch: false }] }); } catch (error) { /* no torch */ }
+    root.msStream = stream;
+    root.querySelector("[data-ms-video]").srcObject = stream;
+    root.querySelector("[data-ms-start]").hidden = true;
+    root.querySelector("[data-ms-stage]").hidden = false;
+    msRestart(root);
+    msUpdateCounter(root);
+    msWarnCellular(root);
+    msWatch(root);
+  }
+
+  function msStop(root) {
+    window.clearTimeout(root.msTimer);
+    if (root.msStream) root.msStream.getTracks().forEach((track) => track.stop());
+    root.msStream = null;
+  }
+
+  async function msFinish(root) {
+    const dialog = root.querySelector("[data-ms-summary]");
+    root.querySelector("[data-ms-summary-text]").textContent = msText(root, "summary", { count: root.msScanned });
+    await msUpdateCounter(root);
+    root.querySelector("[data-ms-summary-pending]").hidden = !root.msPending;
+    if (typeof dialog.showModal === "function") dialog.showModal();
+  }
+
+  // The phone's own camera: HEIC (iPhone) is drawn on a canvas and sent as JPEG.
+  async function msToJpeg(file) {
+    const heic = /hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name);
+    if (!heic && /^image\/(jpeg|png)$/.test(file.type)) return file;
+    const url = URL.createObjectURL(file);
+    try {
+      const image = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = url;
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      canvas.getContext("2d").drawImage(image, 0, 0);
+      return await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+    } catch (error) {
+      return null;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  function msSyncPicks(root) {
+    const list = root.querySelector("[data-ms-picks]");
+    list.replaceChildren(...root.msPicks.map((blob) => {
+      const img = document.createElement("img");
+      img.alt = "";
+      img.src = URL.createObjectURL(blob);
+      img.onload = () => URL.revokeObjectURL(img.src);
+      return img;
+    }));
+    root.querySelector("[data-ms-picked]").textContent = root.msPicks.length ? msText(root, "picked", { count: root.msPicks.length }) : "";
+    root.querySelector("[data-ms-picks-send]").disabled = root.msPicks.length < MS_MIN_SHOTS || root.msPicks.length > MS_MAX_SHOTS;
+  }
+
+  function setupMobileScan(root) {
+    if (root.msReady) return;
+    root.msReady = true;
+    try { root.msTexts = JSON.parse(document.getElementById("mobile-scan-texts").textContent); } catch (error) { root.msTexts = {}; }
+    root.msScanned = Number((() => { try { return sessionStorage.getItem("ms-scanned"); } catch (error) { return 0; } })()) || 0;
+    root.msFailed = 0;
+    root.msStep = -1;
+    root.msShots = [];
+    root.msPicks = [];
+    root.msDone = new Set();
+    const remembered = storageGet("ms-kind");
+    const radio = remembered && root.querySelector(`[data-ms-kind][value="${remembered}"]`);
+    if (radio) radio.checked = true;
+    msSyncFrame(root);
+    if (!storageGet("ms-tips-seen")) {
+      storageSet("ms-tips-seen", "1");
+      const tips = root.querySelector("[data-ms-tips]");
+      if (typeof tips.showModal === "function") tips.showModal();
+    }
+    msUpdateCounter(root);
+    msPump(root); // batches left from a previous visit
+    window.addEventListener("online", () => msPump(root));
+    window.addEventListener("pagehide", () => msStop(root));
+  }
+
+  document.addEventListener("click", (event) => {
+    const root = event.target.closest("[data-mobile-scan]");
+    if (!root) return;
+    if (event.target.closest("[data-ms-begin]")) msBegin(root);
+    else if (event.target.closest("[data-ms-shutter]")) msShoot(root);
+    else if (event.target.closest("[data-ms-skip]")) msNext(root);
+    else if (event.target.closest("[data-ms-again]")) msRestart(root);
+    else if (event.target.closest("[data-ms-use]")) msUse(root);
+    else if (event.target.closest("[data-ms-finish]")) msFinish(root);
+    else if (event.target.closest("[data-ms-tips-open]")) root.querySelector("[data-ms-tips]").showModal();
+    else if (event.target.closest("[data-ms-system-open]")) root.querySelector("[data-ms-system]").showModal();
+    else if (event.target.closest("[data-ms-picks-clear]")) { root.msPicks = []; msSyncPicks(root); }
+    else if (event.target.closest("[data-ms-picks-send]")) {
+      const shots = root.msPicks.slice(0, MS_MAX_SHOTS);
+      root.msPicks = [];
+      msSyncPicks(root);
+      root.querySelector("[data-ms-system]").close();
+      msEnqueue(root, shots);
+    }
+  });
+  document.addEventListener("change", async (event) => {
+    const root = event.target.closest && event.target.closest("[data-mobile-scan]");
+    if (!root) return;
+    if (event.target.matches("[data-ms-kind]")) {
+      storageSet("ms-kind", event.target.value);
+      msSyncFrame(root);
+      if (root.msStep === 0) msHelp(root, msStepText(root));
+    } else if (event.target.matches("[data-ms-pick]")) {
+      for (const file of event.target.files) {
+        if (root.msPicks.length >= MS_MAX_SHOTS) break;
+        const jpeg = await msToJpeg(file);
+        if (jpeg) root.msPicks.push(jpeg);
+        else msNote(root, msText(root, "heic"));
+      }
+      event.target.value = "";
+      msSyncPicks(root);
+    }
+  });
+  ready(() => document.querySelectorAll("[data-mobile-scan]").forEach(setupMobileScan));
+
+  // «Subir»: the capture is offered only with a touch screen and a camera; on a computer,
+  // the card says to open PhotoTag on the phone.
+  async function syncMobileScanCard(card) {
+    let camera = false;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      camera = devices.some((device) => device.kind === "videoinput");
+    } catch (error) { camera = false; }
+    const phone = camera && navigator.maxTouchPoints > 0;
+    card.querySelector("[data-ms-card-phone]").hidden = !phone;
+    card.querySelector("[data-ms-card-desktop]").hidden = phone;
+  }
+  ready(() => document.querySelectorAll("[data-ms-card]").forEach(syncMobileScanCard));
 })();

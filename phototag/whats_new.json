@@ -138,5 +138,17 @@
       "en": "When you reach the black belt you earn a star and start again from white. Your points already count."
     },
     "link": {"url": "/accounts/profile/", "label": {"es": "Ver Mi perfil", "en": "See My profile"}}
+  },
+  {
+    "seq": 11,
+    "id": "mobile-scan",
+    "date": "2026-12-08",
+    "icon": "photo_camera",
+    "title": {"es": "Escanear con el móvil", "en": "Scan with your phone"},
+    "body": {
+      "es": "¿Fotos en papel y sin escáner? Haz 5 fotos con el móvil y PhotoTag la endereza y le quita los brillos. Está en «Subir».",
+      "en": "Paper photos and no scanner? Take 5 shots with your phone and PhotoTag straightens the photo and removes the glare. It's in «Upload»."
+    },
+    "link": {"url": "/upload/mobile/", "label": {"es": "Escanear con el móvil", "en": "Scan with your phone"}}
   }
 ]

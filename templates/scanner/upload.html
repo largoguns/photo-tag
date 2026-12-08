@@ -1,8 +1,17 @@
 {% extends "base.html" %}{% load i18n catalog_tags %}
 {% block title %}{% translate "Subir fotos" %}{% endblock %}
-{% block main_class %}container narrow{% endblock %}
+{% block main_class %}container upload-page{% endblock %}
 {% block content %}
 <h1>{% translate "Subir fotos" %}</h1>
+<div class="upload-layout">
+{# Scanning with the phone (docs/spec/mobile-scan.md): first on the phone; on a computer, #}
+{# where it cannot be used, it says to open PhotoTag on the phone. #}
+<section class="card stack ms-card" data-ms-card aria-labelledby="ms-card-title">
+  <div class="ms-card-head">{% icon "photo_camera" %}<h2 id="ms-card-title">{% translate "Escanear con el móvil" %}</h2></div>
+  <p class="muted">{% translate "Sin escáner: haz 5 tomas de la foto en papel y PhotoTag la endereza y le quita los brillos." %}</p>
+  <a class="button primary" href="{% url 'upload_mobile' %}" data-ms-card-phone>{% icon "photo_camera" %}<span>{% translate "Escanear con el móvil" %}</span></a>
+  <p class="ms-card-desktop" data-ms-card-desktop hidden>{% blocktranslate with url=site_url %}Ábrelo desde el móvil: {{ url }}{% endblocktranslate %}</p>
+</section>
 <form id="upload-form" method="post" enctype="multipart/form-data" class="card stack"
       data-error-text="{% translate 'No se ha podido subir. Comprueba la conexión e inténtalo de nuevo.' %}"
       data-uploading-text="{% translate 'Subiendo…' %}">
@@ -35,21 +44,30 @@
 
   <button type="submit" class="button primary">{% icon "upload" %}<span>{% translate "Subir" %}</span></button>
 </form>
+</div>
 
 <section class="stack" aria-labelledby="my-uploads-title">
   <h2 id="my-uploads-title">{% translate "Mis subidas" %}</h2>
   <ul class="list">
     {% for item in my_uploads %}
+    {% with batch=item.mobile_batch_or_none photo=item.first_photo %}
     <li class="list-item">
+      {% if batch and photo %}<img class="upload-thumb" src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}" alt="" loading="lazy">{% endif %}
       <div class="list-main">
-        <strong>{{ item.original_name }}</strong>
+        <strong>{% if batch %}{{ item.get_kind_display }}{% else %}{{ item.original_name }}{% endif %}</strong>
         <div class="meta">
+          {% if batch and item.status == 'pending' and batch.status != 'fused' %}
+          <span class="badge">{{ batch.get_status_display }}</span>
+          {% else %}
           <span class="badge {% if item.status == 'processed' %}ok{% elif item.status == 'failed' %}off{% elif item.status == 'duplicate' %}warn{% endif %}">{{ item.get_status_display }}</span>
-          <span class="muted">{{ item.get_kind_display }} · {{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</span>
-          {% if item.scan_id %}{% with photo=item.scan.photos.first %}{% if photo %}<a href="{% url 'photo_detail' photo.pk %}">{% translate "Ver fotos" %}</a>{% endif %}{% endwith %}{% endif %}
+          {% endif %}
+          <span class="muted">{% if batch %}{% blocktranslate count counter=batch.shots_received %}{{ counter }} toma{% plural %}{{ counter }} tomas{% endblocktranslate %}{% else %}{{ item.get_kind_display }}{% endif %} · {{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</span>
+          {% if photo %}<a href="{% url 'photo_detail' photo.pk %}">{% translate "Ver fotos" %}</a>{% endif %}
         </div>
+        {% for text in item.mobile_messages %}<p class="hint {% if batch.status == 'failed' %}upload-error{% else %}muted{% endif %}">{{ text }}</p>{% endfor %}
       </div>
     </li>
+    {% endwith %}
     {% empty %}
     <li class="empty">{% translate "Todavía no has subido nada." %}</li>
     {% endfor %}

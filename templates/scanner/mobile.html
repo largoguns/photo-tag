@@ -1,0 +1,116 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{# Scanning with the phone (docs/spec/mobile-scan.md): 5 guided shots of the same print #}
+{# (centre and four corners); each batch uploads in the background and the next print #}
+{# can be framed at once. Or 3 to 5 photos taken with the phone's own camera. #}
+{% block title %}{% translate "Escanear con el móvil" %}{% endblock %}
+{% block theme_color %}<meta name="theme-color" content="#000000">{% endblock %}
+{% block shell_class %}now-page mobile-scan-page{% endblock %}
+{% block shell %}{% endblock %}
+{% block main_class %}now-main now-camera-main{% endblock %}
+{% block content %}
+{{ texts|json_script:"mobile-scan-texts" }}
+<div class="ms" data-mobile-scan data-post-url="{% url 'upload_mobile' %}" data-kind="mobile_single">
+  <header class="ms-bar">
+    <a class="immersive-icon" href="{% url 'upload' %}" data-ms-exit aria-label="{% translate 'Salir' %}" title="{% translate 'Salir' %}">{% icon "close" %}</a>
+    <div class="segmented ms-kind" role="radiogroup" aria-label="{% translate 'Qué vas a escanear' %}">
+      {% for value, label in kinds %}
+      <label><input type="radio" name="ms-kind" value="{{ value }}" data-ms-kind {% if forloop.first %}checked{% endif %}><span>{% if value == "mobile_page" %}{% icon "layers" %}<span>{% translate "Página" %}</span>{% else %}{% icon "image" %}<span>{% translate "Foto suelta" %}</span>{% endif %}</span></label>
+      {% endfor %}
+    </div>
+    <button type="button" class="button text ms-tips-open" data-ms-tips-open aria-label="{% translate 'Consejos' %}" title="{% translate 'Consejos' %}">{% icon "help" %}<span class="ms-tips-label">{% translate "Consejos" %}</span></button>
+  </header>
+
+  {# Before the camera: «Empezar» asks for the camera (and, on the iPhone, the tilt). #}
+  <section class="ms-start" data-ms-start>
+    <p class="ms-start-text">{% translate "Pon la foto sobre una superficie oscura y mate, con luz de una ventana. Harás 5 tomas: una centrada y cuatro inclinando un poco el móvil hacia cada esquina; así se quitan los brillos." %}</p>
+    <button type="button" class="button primary ms-start-button" data-ms-begin>{% icon "photo_camera" %}<span>{% translate "Empezar" %}</span></button>
+  </section>
+
+  <div class="ms-viewfinder" data-ms-stage hidden>
+    <video playsinline muted autoplay data-ms-video></video>
+    <div class="ms-frame" data-ms-frame>
+      <span class="ms-dot c" data-ms-dot="c"></span>
+      <span class="ms-dot tl" data-ms-dot="tl"></span>
+      <span class="ms-dot tr" data-ms-dot="tr"></span>
+      <span class="ms-dot br" data-ms-dot="br"></span>
+      <span class="ms-dot bl" data-ms-dot="bl"></span>
+    </div>
+    <img class="ms-review-shot" alt="{% translate 'La toma central' %}" data-ms-review-shot hidden>
+    <div class="ms-flash" data-ms-flash aria-hidden="true"></div>
+  </div>
+  <div class="ms-panel">
+  <p class="ms-counter" data-ms-counter aria-live="polite" hidden></p>
+  <p class="message message-warning ms-note" data-ms-note role="status" hidden></p>
+  <p class="ms-help" data-ms-help aria-live="polite" hidden></p>
+
+  <div class="ms-controls" data-ms-controls hidden>
+    <button type="button" class="ms-side" data-ms-skip>{% icon "skip_next" %}<span>{% translate "Saltar" %}</span></button>
+    <button type="button" class="now-shutter" data-ms-shutter aria-label="{% translate 'Hacer la toma' %}">{% icon "photo_camera" %}</button>
+    <button type="button" class="ms-side" data-ms-finish>{% icon "check" %}<span>{% translate "Terminar" %}</span></button>
+  </div>
+  <div class="now-review" data-ms-review hidden>
+    <button type="button" class="button" data-ms-again>{% icon "replay" %}<span>{% translate "Repetir" %}</span></button>
+    <button type="button" class="button primary" data-ms-use>{% icon "check" %}<span>{% translate "Usar" %}</span></button>
+  </div>
+
+  <div class="ms-bottom">
+    <button type="button" class="button tonal ms-system" data-ms-system-open>{% icon "photo_camera" %}<span>{% translate "Usar la cámara del móvil" %}</span></button>
+    <button type="button" class="button ms-finish-start" data-ms-finish hidden>{% icon "check" %}<span>{% translate "Terminar" %}</span></button>
+  </div>
+  </div>
+
+  {# The phone's own camera: 3 to 5 photos of the same print, one by one or from the gallery. #}
+  <dialog class="sheet ms-sheet" data-ms-system aria-labelledby="ms-system-title">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-header">
+      <h2 id="ms-system-title">{% translate "Con la cámara del móvil" %}</h2>
+      <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+    </div>
+    <div class="sheet-body stack">
+      <p>{% translate "Haz una foto centrada y otras inclinando un poco el móvil hacia cada esquina, sin mover la foto. De 3 a 5 fotos." %}</p>
+      <div class="ms-picks" data-ms-picks></div>
+      <p class="muted" data-ms-picked aria-live="polite"></p>
+      <div class="actions">
+        <label class="button tonal">{% icon "photo_camera" %}<span>{% translate "Hacer una foto" %}</span><input type="file" accept="image/*" capture="environment" class="visually-hidden" data-ms-pick></label>
+        <label class="button">{% icon "photo_library" %}<span>{% translate "Elegir de la galería" %}</span><input type="file" accept="image/*" multiple class="visually-hidden" data-ms-pick></label>
+      </div>
+      <div class="actions">
+        <button type="button" class="button text" data-ms-picks-clear>{% translate "Empezar de nuevo" %}</button>
+        <button type="button" class="button primary" data-ms-picks-send disabled>{% icon "upload" %}<span>{% translate "Enviar" %}</span></button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="sheet ms-sheet" data-ms-tips aria-labelledby="ms-tips-title">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-header">
+      <h2 id="ms-tips-title">{% translate "Consejos" %}</h2>
+      <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+    </div>
+    <div class="sheet-body">
+      <ul class="ms-tips">
+        <li><span class="ms-tip-art dark" aria-hidden="true"><span></span></span><span>{% translate "Pon la foto sobre una superficie oscura y mate (una mesa oscura, un trapo, una cartulina negra) que contraste con su borde." %}</span></li>
+        <li><span class="ms-tip-art window" aria-hidden="true"><span></span></span><span>{% translate "Mejor con luz difusa, junto a una ventana de día, que bajo una lámpara del techo." %}</span></li>
+        <li><span class="ms-tip-art parallel" aria-hidden="true"><span></span></span><span>{% translate "El móvil paralelo a la mesa y la foto ocupando casi todo el marco." %}</span></li>
+        <li><span class="ms-tip-art album" aria-hidden="true"><span></span></span><span>{% translate "En álbumes con plástico habrá más brillo: si las fotos se pueden sacar sin dañarlas, mejor sueltas." %}</span></li>
+      </ul>
+      <form method="dialog" class="actions"><button class="button primary">{% translate "Entendido" %}</button></form>
+    </div>
+  </dialog>
+
+  <dialog class="sheet ms-sheet" data-ms-summary aria-labelledby="ms-summary-title">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-header">
+      <h2 id="ms-summary-title">{% translate "Sesión terminada" %}</h2>
+    </div>
+    <div class="sheet-body stack">
+      <p data-ms-summary-text></p>
+      <p class="muted" data-ms-summary-pending hidden>{% translate "Quedan tandas por subir: se subirán al volver a esta pantalla si cierras ahora." %}</p>
+      <div class="actions">
+        <form method="dialog"><button class="button">{% translate "Seguir escaneando" %}</button></form>
+        <a class="button primary" href="{% url 'upload' %}#my-uploads-title">{% translate "Ver mis subidas" %}</a>
+      </div>
+    </div>
+  </dialog>
+</div>
+{% endblock %}

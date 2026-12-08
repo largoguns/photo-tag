@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 12:59+0100\n"
+"POT-Creation-Date: 2026-12-08 13:59+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -270,6 +270,9 @@ msgstr "Event without protagonists reviewed"
 
 msgid "Subida"
 msgstr "Upload"
+
+msgid "Escaneo con el móvil"
+msgstr "Scan with the phone"
 
 msgid "Escaneo pedido"
 msgstr "Scan requested"
@@ -923,6 +926,13 @@ msgstr "Touching photos split automatically: check the crops"
 msgid "Posible duplicado de la foto %(photo)s"
 msgstr "Possible duplicate of photo %(photo)s"
 
+msgid "No se han podido separar las fotos de la página"
+msgstr "The photos on the page could not be separated"
+
+#, python-format
+msgid "Queda brillo sin quitar en el %(percent)s %% de la foto"
+msgstr "Glare remains on %(percent)s %% of the photo"
+
 msgid "Pendiente"
 msgstr "Pending"
 
@@ -1199,6 +1209,12 @@ msgstr "Scan with several photos"
 msgid "Foto suelta"
 msgstr "Single photo"
 
+msgid "Foto suelta con el móvil"
+msgstr "Loose photo with the phone"
+
+msgid "Página de álbum con el móvil"
+msgstr "Album page with the phone"
+
 msgid "En cola"
 msgstr "Queued"
 
@@ -1424,6 +1440,15 @@ msgstr "Discarded"
 
 msgid "Otra"
 msgstr "Another"
+
+msgid "Recibida"
+msgstr "Received"
+
+msgid "Uniendo las tomas"
+msgstr "Joining the shots"
+
+msgid "Unida"
+msgstr "Joined"
 
 msgid "Foto de hoy guardada. Se alinea en unos segundos."
 msgstr "Today's photo saved. It is aligned in a few seconds."
@@ -2936,7 +2961,9 @@ msgstr "You levelled up! You are now %(level)s."
 
 #, python-format
 msgid "¡Hay nuevos niveles! Con tus puntos ya eres nivel %(number)s · %(name)s"
-msgstr "There are new levels! With your points you are already level %(number)s · %(name)s"
+msgstr ""
+"There are new levels! With your points you are already level %(number)s · "
+"%(name)s"
 
 #, python-format
 msgid "Nuevo logro: %(name)s · %(what)s"
@@ -3588,6 +3615,46 @@ msgstr "Balanced"
 msgid "Hecha fuera"
 msgstr "Made outside"
 
+msgid "Tipo de subida no válido."
+msgstr "Invalid upload type."
+
+#, python-format
+msgid "Hacen falta de %(min)s a %(max)s tomas de la misma foto."
+msgstr "It takes %(min)s to %(max)s shots of the same photo."
+
+#, python-format
+msgid "Una toma supera el tamaño máximo de %(mb)s MB."
+msgstr "A shot is over the %(mb)s MB limit."
+
+msgid "Las tomas tienen que ser imágenes JPG o PNG."
+msgstr "The shots must be JPG or PNG images."
+
+msgid "Estas tomas ya se habían subido."
+msgstr "These shots had already been uploaded."
+
+msgid "En cola para procesar."
+msgstr "Queued for processing."
+
+msgid ""
+"No encuentro los bordes de la foto. Ponla sobre una superficie oscura y "
+"vuelve a intentarlo."
+msgstr ""
+"I can't find the edges of the photo. Put it on a dark surface and try again."
+
+msgid ""
+"Casi todas las tomas han salido movidas: se ha usado la mejor, sin quitar "
+"brillos."
+msgstr ""
+"Almost every shot came out blurry: the best one was used, without removing "
+"glare."
+
+msgid ""
+"Queda algo de brillo que no se ha podido quitar. Prueba con la luz de lado."
+msgstr "Some glare could not be removed. Try with the light from the side."
+
+msgid "No se han podido unir las tomas. Vuelve a intentarlo."
+msgstr "The shots could not be joined. Try again."
+
 msgid "Foto nueva"
 msgstr "New photo"
 
@@ -3625,9 +3692,6 @@ msgstr "This server does not have the scanning software installed."
 msgid "Error inesperado al escanear."
 msgstr "Unexpected error while scanning."
 
-msgid "Tipo de subida no válido."
-msgstr "Invalid upload type."
-
 #, python-format
 msgid "Supera el tamaño máximo de %(mb)s MB."
 msgstr "Exceeds the maximum size of %(mb)s MB."
@@ -3638,8 +3702,72 @@ msgstr "Not a valid JPG, PNG or TIFF image."
 msgid "Esta imagen ya se había subido."
 msgstr "This image had already been uploaded."
 
-msgid "En cola para procesar."
-msgstr "Queued for processing."
+msgid "Encaja la foto en el marco"
+msgstr "Fit the photo in the frame"
+
+msgid "Encaja la página en el marco"
+msgstr "Fit the page in the frame"
+
+msgid "Quieto…"
+msgstr "Hold still…"
+
+msgid "Inclina el móvil hacia el punto ↖"
+msgstr "Tilt the phone towards the dot ↖"
+
+msgid "Inclina el móvil hacia el punto ↗"
+msgstr "Tilt the phone towards the dot ↗"
+
+msgid "Inclina el móvil hacia el punto ↘"
+msgstr "Tilt the phone towards the dot ↘"
+
+msgid "Inclina el móvil hacia el punto ↙"
+msgstr "Tilt the phone towards the dot ↙"
+
+msgid "Después, pulsa el botón."
+msgstr "Then press the button."
+
+msgid "¡Listo! Revisa la toma central"
+msgstr "Done! Check the centre shot"
+
+#, python-format
+msgid "%(count)s escaneadas"
+msgstr "%(count)s scanned"
+
+#, python-format
+msgid "%(count)s subiendo"
+msgstr "%(count)s uploading"
+
+msgid "Cada foto ocupa unos 15–25 MB; mejor con wifi."
+msgstr "Each photo takes about 15–25 MB; Wi-Fi is better."
+
+msgid ""
+"No se puede usar la cámara aquí (el navegador no lo admite o no hay "
+"permiso). Usa la cámara del móvil."
+msgstr ""
+"The camera can't be used here (the browser doesn't support it or there is no "
+"permission). Use the phone's camera."
+
+msgid ""
+"Esta foto está en formato HEIC y no se ha podido convertir. En el iPhone, "
+"elige «Más compatible» en Ajustes → Cámara → Formatos."
+msgstr ""
+"This photo is in HEIC format and could not be converted. On the iPhone, "
+"choose “Most Compatible” in Settings → Camera → Formats."
+
+#, python-format
+msgid "%(count)s de 3 a 5 fotos"
+msgstr "%(count)s of 3 to 5 photos"
+
+msgid "En cola para subir"
+msgstr "Queued for upload"
+
+#, python-format
+msgid "Una tanda no se ha podido subir: %(reason)s"
+msgstr "A batch could not be uploaded: %(reason)s"
+
+#, python-format
+msgid "Has escaneado %(count)s fotos en esta sesión."
+msgstr "You scanned %(count)s photos in this session."
 
 msgid "Acceso denegado"
 msgstr "Access denied"
@@ -5124,6 +5252,12 @@ msgid "%(name)s · %(counter)s foto"
 msgid_plural "%(name)s · %(counter)s fotos"
 msgstr[0] "%(name)s · %(counter)s photo"
 msgstr[1] "%(name)s · %(counter)s photos"
+
+#, python-format
+msgid "Escaneada con el móvil · %(counter)s toma"
+msgid_plural "Escaneada con el móvil · %(counter)s tomas"
+msgstr[0] "Scanned with the phone · %(counter)s shot"
+msgstr[1] "Scanned with the phone · %(counter)s shots"
 
 msgid ""
 "Reprocesar vuelve a recortar el original con el algoritmo actual y conserva "
@@ -8057,6 +8191,113 @@ msgstr "Resolution"
 msgid "%(dpi)s ppp"
 msgstr "%(dpi)s dpi"
 
+msgid "Escanear con el móvil"
+msgstr "Scan with the phone"
+
+msgid "Salir"
+msgstr "Exit"
+
+msgid "Qué vas a escanear"
+msgstr "What are you scanning"
+
+msgid "Página"
+msgstr "Page"
+
+msgid "Consejos"
+msgstr "Tips"
+
+msgid ""
+"Pon la foto sobre una superficie oscura y mate, con luz de una ventana. "
+"Harás 5 tomas: una centrada y cuatro inclinando un poco el móvil hacia cada "
+"esquina; así se quitan los brillos."
+msgstr ""
+"Put the photo on a dark, matte surface, with light from a window. You'll "
+"take 5 shots: one centred and four tilting the phone a little towards each "
+"corner; that's how the glare is removed."
+
+msgid "Empezar"
+msgstr "Start"
+
+msgid "La toma central"
+msgstr "The centre shot"
+
+msgid "Saltar"
+msgstr "Skip"
+
+msgid "Hacer la toma"
+msgstr "Take the shot"
+
+msgid "Terminar"
+msgstr "Finish"
+
+msgid "Usar"
+msgstr "Use"
+
+msgid "Usar la cámara del móvil"
+msgstr "Use the phone's camera"
+
+msgid "Con la cámara del móvil"
+msgstr "With the phone's camera"
+
+msgid ""
+"Haz una foto centrada y otras inclinando un poco el móvil hacia cada "
+"esquina, sin mover la foto. De 3 a 5 fotos."
+msgstr ""
+"Take a centred photo and others tilting the phone a little towards each "
+"corner, without moving the photo. 3 to 5 photos."
+
+msgid "Hacer una foto"
+msgstr "Take a photo"
+
+msgid "Elegir de la galería"
+msgstr "Choose from the gallery"
+
+msgid "Empezar de nuevo"
+msgstr "Start again"
+
+msgid "Enviar"
+msgstr "Send"
+
+msgid ""
+"Pon la foto sobre una superficie oscura y mate (una mesa oscura, un trapo, "
+"una cartulina negra) que contraste con su borde."
+msgstr ""
+"Put the photo on a dark, matte surface (a dark table, a cloth, black card) "
+"that contrasts with its edge."
+
+msgid ""
+"Mejor con luz difusa, junto a una ventana de día, que bajo una lámpara del "
+"techo."
+msgstr ""
+"Soft light is better, next to a window by day, than under a ceiling lamp."
+
+msgid "El móvil paralelo a la mesa y la foto ocupando casi todo el marco."
+msgstr ""
+"The phone parallel to the table and the photo filling almost the whole frame."
+
+msgid ""
+"En álbumes con plástico habrá más brillo: si las fotos se pueden sacar sin "
+"dañarlas, mejor sueltas."
+msgstr ""
+"Albums with plastic sheets give more glare: if the photos can be taken out "
+"without damage, scan them loose."
+
+msgid "Sesión terminada"
+msgstr "Session finished"
+
+msgid ""
+"Quedan tandas por subir: se subirán al volver a esta pantalla si cierras "
+"ahora."
+msgstr ""
+"Some batches are still uploading: if you close now, they'll upload when you "
+"come back to this screen."
+
+msgid "Seguir escaneando"
+msgstr "Keep scanning"
+
+msgid "Ver mis subidas"
+msgstr "See my uploads"
+
 msgid "Últimos escaneos"
 msgstr "Recent scans"
 
@@ -8077,6 +8318,17 @@ msgstr ""
 
 msgid "Subir fotos"
 msgstr "Upload photos"
+
+msgid ""
+"Sin escáner: haz 5 tomas de la foto en papel y PhotoTag la endereza y le "
+"quita los brillos."
+msgstr ""
+"No scanner needed: take 5 shots of the paper photo and PhotoTag straightens "
+"it and removes the glare."
+
+#, python-format
+msgid "Ábrelo desde el móvil: %(url)s"
+msgstr "Open it on your phone: %(url)s"
 
 msgid "No se ha podido subir. Comprueba la conexión e inténtalo de nuevo."
 msgstr "The upload failed. Check your connection and try again."
@@ -8111,6 +8363,12 @@ msgstr ""
 
 msgid "Mis subidas"
 msgstr "My uploads"
+
+#, python-format
+msgid "%(counter)s toma"
+msgid_plural "%(counter)s tomas"
+msgstr[0] "%(counter)s shot"
+msgstr[1] "%(counter)s shots"
 
 msgid "Todavía no has subido nada."
 msgstr "You haven't uploaded anything yet."
