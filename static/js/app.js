@@ -3758,18 +3758,9 @@
     const ghost = root.querySelector("[data-camera-ghost]");
     ghost.src = root.dataset.ghostSrc;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { unsupported.hidden = false; return; }
-    let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 4096 }, height: { ideal: 3072 } },
-        audio: false,
-      });
-    } catch (error) {
-      unsupported.hidden = false;
-      return;
-    }
-    video.srcObject = stream;
     stage.hidden = false;
+    const stream = await openBackCamera(video);
+    if (!stream) { stage.hidden = true; unsupported.hidden = false; return; }
     controls.hidden = false;
     root.cameraStream = stream;
     const rotate = root.querySelector("[data-camera-rotate]");
@@ -3779,6 +3770,53 @@
     ghost.style.opacity = "0.5";
   }
 
+  // The back camera in `video`, with a preview the phone can draw. On Android (ImageCapture)
+  // the preview asks for a normal size: at the sensor's 4096×3072 many phones keep the
+  // camera on but show a black preview, and the photo is taken at full resolution anyway
+  // with takePhoto(). Elsewhere (iPhone) the photo is a video frame, so the video asks for
+  // the most. If no image arrives, simpler settings are tried. Returns the stream or null.
+  async function openBackCamera(video) {
+    const back = { facingMode: { ideal: "environment" } };
+    const attempts = window.ImageCapture
+      ? [{ ...back, width: { ideal: 1920 }, height: { ideal: 1440 } }, back]
+      : [{ ...back, width: { ideal: 4096 }, height: { ideal: 3072 } }, back];
+    for (const constraints of attempts) {
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: constraints, audio: false });
+      } catch (error) {
+        if (error && (error.name === "NotAllowedError" || error.name === "SecurityError")) return null;
+        continue;
+      }
+      video.srcObject = stream;
+      try { await video.play(); } catch (error) { /* the autoplay attribute */ }
+      if (await cameraShowsImage(video)) return stream;
+      stream.getTracks().forEach((track) => track.stop());
+      video.srcObject = null;
+    }
+    return null;
+  }
+
+  // Does the video show something within a few seconds (size known and not all black)?
+  async function cameraShowsImage(video) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 24;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    const started = performance.now();
+    while (performance.now() - started < 4000) {
+      if (video.videoWidth && video.readyState >= 2) {
+        context.drawImage(video, 0, 0, 32, 24);
+        const pixels = context.getImageData(0, 0, 32, 24).data;
+        let brightest = 0;
+        for (let i = 0; i < pixels.length; i += 4) brightest = Math.max(brightest, pixels[i], pixels[i + 1], pixels[i + 2]);
+        if (brightest > 8) return true;
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 150));
+    }
+    return false;
+  }
+
   // A full-resolution photo from the camera track (ImageCapture on Android), or the video
   // frame at the track's resolution as a JPEG of quality 92 (iPhone).
   async function captureFrame(video, stream, options) {
@@ -3786,8 +3824,16 @@
     let blob = null;
     if (track && window.ImageCapture) {
       const capture = new ImageCapture(track);
-      if (options) {
-        try { blob = await capture.takePhoto(options); } catch (error) { blob = null; }
+      let largest = {};
+      try {
+        const capabilities = await capture.getPhotoCapabilities();
+        if (capabilities.imageWidth && capabilities.imageHeight) {
+          largest = { imageWidth: capabilities.imageWidth.max, imageHeight: capabilities.imageHeight.max };
+        }
+      } catch (error) { largest = {}; }
+      for (const settings of [{ ...largest, ...(options || {}) }, largest]) {
+        if (blob || !Object.keys(settings).length) continue;
+        try { blob = await capture.takePhoto(settings); } catch (error) { blob = null; }
       }
       if (!blob) {
         try { blob = await capture.takePhoto(); } catch (error) { blob = null; }
@@ -4687,23 +4733,17 @@
       });
     }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { msNote(root, msText(root, "no_camera")); return; }
-    let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 4096 }, height: { ideal: 3072 } },
-        audio: false,
-      });
-    } catch (error) {
+    const video = root.querySelector("[data-ms-video]");
+    root.querySelector("[data-ms-start]").hidden = true;
+    root.querySelector("[data-ms-stage]").hidden = false;
+    const stream = await openBackCamera(video);
+    if (!stream) {
+      root.querySelector("[data-ms-stage]").hidden = true;
+      root.querySelector("[data-ms-start]").hidden = false;
       msNote(root, msText(root, "no_camera"));
       return;
     }
-    const track = stream.getVideoTracks()[0];
-    // The torch makes exactly the glare we want to avoid.
-    try { await track.applyConstraints({ advanced: [{ torch: false }] }); } catch (error) { /* no torch */ }
     root.msStream = stream;
-    root.querySelector("[data-ms-video]").srcObject = stream;
-    root.querySelector("[data-ms-start]").hidden = true;
-    root.querySelector("[data-ms-stage]").hidden = false;
     msRestart(root);
     msUpdateCounter(root);
     msWarnCellular(root);
