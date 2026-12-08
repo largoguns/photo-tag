@@ -119,6 +119,10 @@ def _ai_note(variant):
     """The same discreet note as in the application, for versions made with AI."""
     if variant.engine == "gemini":
         return _("Hecha con IA de Google: puede no ser exacta.")
+    if variant.engine == "external":
+        from catalog.services import external_versions
+
+        return external_versions.notice(variant)
     if variant.kind == PhotoVariant.Kind.RESTORED and variant.engine == "ai":
         return _("Restaurada con IA: algunos detalles son reconstruidos.")
     if variant.kind == PhotoVariant.Kind.COLORIZED:

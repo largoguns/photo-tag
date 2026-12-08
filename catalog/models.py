@@ -1843,3 +1843,50 @@ class FamilySiteBuild(models.Model):
 
     def __str__(self):
         return f"{self.site_id} build {self.status}"
+
+
+# ---------------------------------------------------------------------------
+# Versions made outside (docs/spec/external-versions.md)
+# ---------------------------------------------------------------------------
+
+
+class ExternalUpload(models.Model):
+    """Images edited outside PhotoTag (an AI chat) waiting to become the photo's restored
+    and colour versions: the worker aligns them with the original and makes a preview;
+    nothing is a version until an administrator saves it. Gone after 24 h otherwise."""
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", _("En cola")
+        RUNNING = "running", _("Procesándose")
+        READY = "ready", _("Lista para revisar")
+        FAILED = "failed", _("Error")
+        SAVED = "saved", _("Guardada")
+        DISCARDED = "discarded", _("Descartada")
+
+    class Tool(models.TextChoices):
+        GEMINI = "gemini", "Gemini"
+        CHATGPT = "chatgpt", "ChatGPT"
+        OTHER = "other", _("Otra")
+
+    photo = models.ForeignKey(Photo, on_delete=models.CASCADE, related_name="external_uploads")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.QUEUED)
+    tool = models.CharField(max_length=10, choices=Tool.choices, default=Tool.GEMINI)
+    color_only = models.BooleanField(default=True)
+    use_for_both = models.BooleanField(default=False)
+    # {"restored": file name, "colorized": file name} in INCOMING_DIR/external/<id>/.
+    files = models.JSONField(default=dict, blank=True)
+    # {"restored": {key, size, correlation, quality, fit, ...}, "colorized": {...}}.
+    results = models.JSONField(default=dict, blank=True)
+    notice = models.CharField(max_length=30, blank=True)  # «colour in the restored slot»
+    error = models.TextField(blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"external upload {self.photo_id} ({self.status})"

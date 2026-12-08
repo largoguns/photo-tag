@@ -86,6 +86,10 @@ ADMIN_COLOR_FILTERS = (RESTORE_QUEUE, RESTORED_TONIGHT)
 # Google's AI (docs/spec/ai-editing-gemini.md): only while the engine exists.
 RESTORED_PAID = "restored_gemini"
 COLORIZED_PAID = "colorized_gemini"
+# Made outside PhotoTag (docs/spec/external-versions.md); «Para editar fuera» for admins.
+RESTORED_EXTERNAL = "restored_external"
+COLORIZED_EXTERNAL = "colorized_external"
+TO_EDIT_OUTSIDE = "to_edit_outside"
 
 
 def color_options(user=None):
@@ -102,7 +106,13 @@ def color_options(user=None):
             (RESTORED_PAID, _("Restauradas · IA de Google")),
             (COLORIZED_PAID, _("Coloreadas · IA de Google")),
         ]
+    if PhotoVariant.objects.filter(engine="external").exists():
+        options[-1:-1] = [
+            (RESTORED_EXTERNAL, _("Restauradas · Hechas fuera")),
+            (COLORIZED_EXTERNAL, _("Coloreadas · Hechas fuera")),
+        ]
     if user is not None and getattr(user, "is_catalog_admin", False):
+        options += [(TO_EDIT_OUTSIDE, _("Para editar fuera"))]
         options += [
             (RESTORE_QUEUE, _("En cola para esta noche")),
             (RESTORED_TONIGHT, _("Restauradas esta noche")),
@@ -162,6 +172,18 @@ def gallery_queryset(params, user):
         photos = photos.filter(pk__in=_variants(PhotoVariant.Kind.RESTORED).filter(engine="ai"))
     elif params.get("color") == RESTORED_PAID:
         photos = photos.filter(pk__in=_variants(PhotoVariant.Kind.RESTORED).filter(engine="gemini"))
+    elif params.get("color") == RESTORED_EXTERNAL:
+        photos = photos.filter(
+            pk__in=_variants(PhotoVariant.Kind.RESTORED).filter(engine="external")
+        )
+    elif params.get("color") == COLORIZED_EXTERNAL:
+        photos = photos.filter(
+            pk__in=_variants(PhotoVariant.Kind.COLORIZED).filter(engine="external")
+        )
+    elif params.get("color") == TO_EDIT_OUTSIDE and getattr(user, "is_catalog_admin", False):
+        photos = photos.filter(needs_restore=True).exclude(
+            pk__in=_variants(PhotoVariant.Kind.RESTORED)
+        )
     elif params.get("color") == COLORIZED_PAID:
         photos = photos.filter(
             pk__in=_variants(PhotoVariant.Kind.COLORIZED).filter(engine="gemini")

@@ -63,6 +63,11 @@ EVENTS = {
     "restore.request": ("photos", _("Restauración pedida")),
     "restore.cancel": ("photos", _("Restauración cancelada")),
     "restore.now": ("photos", _("Restauración con IA adelantada")),
+    # Versions made outside (docs/spec/external-versions.md).
+    "external.export": ("photos", _("Foto sacada para editarla fuera")),
+    "external.upload": ("photos", _("Versiones hechas fuera subidas")),
+    "external.save": ("photos", _("Versión hecha fuera guardada")),
+    "external.discard": ("photos", _("Versiones hechas fuera descartadas")),
     # Websites for the family (docs/spec/family-sites.md).
     "family_site.create": ("admin", _("Web para la familia creada")),
     "family_site.update": ("admin", _("Web para la familia cambiada")),

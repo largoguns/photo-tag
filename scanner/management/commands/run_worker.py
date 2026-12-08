@@ -14,6 +14,7 @@ from catalog.services import (
     apparent_age,
     colorize_engines,
     colorize_jobs,
+    external_versions,
     family_sites,
     home,
     image_cache,
@@ -352,6 +353,14 @@ def build_scheduler():
         id="family_sites",
         **common,
     )
+    # Versions made outside (docs/spec/external-versions.md): a light queue.
+    scheduler.add_job(
+        job(external_versions.run_next),
+        "interval",
+        seconds=3,
+        id="external_versions",
+        **common,
+    )
     return scheduler
 
 
@@ -363,6 +372,7 @@ class Command(BaseCommand):
         colorize_jobs.recover_interrupted()
         ai_edit_jobs.recover_interrupted()
         family_sites.recover_interrupted()
+        external_versions.recover_interrupted()
         ai_edit_jobs.refresh_status(force=True)
         scheduler = build_scheduler()
         scheduler.start()
