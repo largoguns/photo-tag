@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 14:50+0100\n"
+"POT-Creation-Date: 2026-12-08 17:33+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -2621,6 +2621,9 @@ msgstr "That face is not this person."
 msgid "Foto principal actualizada."
 msgstr "Main photo updated."
 
+msgid "El archivo no está disponible ahora mismo."
+msgstr "The archive is not available right now."
+
 msgid "¡No quedan fotos sin catalogar!"
 msgstr "No uncataloged photos left!"
 
@@ -2736,6 +2739,43 @@ msgstr "Backup"
 msgid "Prueba de conexión"
 msgstr "Connection test"
 
+msgid "Copia a los discos"
+msgstr "Copy to the disks"
+
+msgid "Prueba de restauración"
+msgstr "Restore test"
+
+msgid "No hecha por seguridad"
+msgstr "Not made, for safety"
+
+#, python-format
+msgid "Copia a los discos %(id)s"
+msgstr "Copy to the disks %(id)s"
+
+msgid "Comprobación semanal"
+msgstr "Weekly check"
+
+msgid "Estado del archivo"
+msgstr "Archive status"
+
+msgid "El archivo en Drive no está montado: no se copia nada."
+msgstr "The archive in Drive is not mounted: nothing is copied."
+
+#, python-format
+msgid "La carpeta %(folder)s está vacía y su copia no: no se copia nada."
+msgstr "The folder %(folder)s is empty and its copy is not: nothing is copied."
+
+msgid "No hay carpeta para la copia en los discos (HOST_LOCAL_COPY_DIR)."
+msgstr "There is no folder for the copy on the disks (HOST_LOCAL_COPY_DIR)."
+
+#, python-format
+msgid "Copia a los discos hecha: %(files)d ficheros nuevos o cambiados."
+msgstr "Copy to the disks done: %(files)d new or changed files."
+
+#, python-format
+msgid "La copia a los discos no se ha hecho: %(reason)s"
+msgstr "The copy to the disks was not made: %(reason)s"
+
 msgid ""
 "El token de Google ha caducado o se ha revocado: repite la autorización "
 "(guía de despliegue, sección 9)."
@@ -2766,17 +2806,29 @@ msgstr "Unknown error."
 msgid "Error de rclone: %(error)s"
 msgstr "rclone error: %(error)s"
 
-msgid "No hay destino configurado: BACKUP_REMOTE está vacía."
-msgstr "No destination configured: BACKUP_REMOTE is empty."
-
 msgid "El fichero de prueba no se ha leído igual que se escribió."
 msgstr "The test file did not read back as it was written."
+
+#, python-format
+msgid "Archivo en Drive: %(reason)s"
+msgstr "Archive in Drive: %(reason)s"
+
+#, python-format
+msgid " (cuenta: %(used)s de %(total)s)"
+msgstr " (account: %(used)s of %(total)s)"
+
+#, python-format
+msgid "Archivo en Drive correcto: %(remote)s%(space)s"
+msgstr "Archive in Drive OK: %(remote)s%(space)s"
 
 #, python-format
 msgid "Conexión correcta: %(count)d copia en %(remote)s"
 msgid_plural "Conexión correcta: %(count)d copias en %(remote)s"
 msgstr[0] "Connection OK: %(count)d backup in %(remote)s"
 msgstr[1] "Connection OK: %(count)d backups in %(remote)s"
+
+msgid "No hay destino configurado: BACKUP_REMOTE está vacía."
+msgstr "No destination configured: BACKUP_REMOTE is empty."
 
 msgid "La base de datos no es PostgreSQL: no se ha hecho ninguna copia."
 msgstr "The database is not PostgreSQL: no backup was made."
@@ -2794,6 +2846,54 @@ msgstr "Local backup made, but the off-site copy failed: %(reason)s"
 
 msgid "La copia de seguridad externa ha fallado"
 msgstr "The off-site backup has failed"
+
+msgid "El archivo en Drive no está montado: no se guarda nada nuevo"
+msgstr "The archive in Drive is not mounted: nothing new is saved"
+
+msgid "Hay ficheros sin subir a Drive desde hace más de una hora"
+msgstr "Some files have been waiting to upload to Drive for over an hour"
+
+msgid "Hay errores al subir ficheros a Drive"
+msgstr "There are errors uploading files to Drive"
+
+msgid "La cuenta de Google está al 80 %: pronto hará falta ampliar el plan"
+msgstr "The Google account is 80 % full: the plan will need upgrading soon"
+
+msgid "La cuenta de Google está casi llena (95 %)"
+msgstr "The Google account is almost full (95 %)"
+
+msgid "El SSD del NAS se está llenando"
+msgstr "The NAS SSD is filling up"
+
+msgid "La copia nocturna en los discos ha fallado"
+msgstr "The nightly copy to the disks failed"
+
+msgid "La copia en los discos no se hace desde hace más de 48 h"
+msgstr "The copy to the disks has not run for over 48 h"
+
+msgid "La comprobación semanal de Drive ha encontrado diferencias"
+msgstr "The weekly Drive check found differences"
+
+msgid "La prueba de restauración ha fallado"
+msgstr "The restore test failed"
+
+msgid "No se ha comparado ningún fichero."
+msgstr "No file was compared."
+
+msgid "No hay ficheros en Drive que también estén en casa."
+msgstr "There are no files in Drive that are also at home."
+
+#, python-format
+msgid "No hay copias de la base de datos en %(remote)s"
+msgstr "There are no database copies in %(remote)s"
+
+#, python-format
+msgid "Prueba de restauración correcta: %(count)d ficheros iguales."
+msgstr "Restore test passed: %(count)d identical files."
+
+#, python-format
+msgid "Prueba de restauración fallida: %(differences)d diferencias. %(error)s"
+msgstr "Restore test failed: %(differences)d differences. %(error)s"
 
 #, python-format
 msgid "Historia de %(name)s: %(text)s"
@@ -2813,6 +2913,12 @@ msgstr "Backup requested. The worker will make it in a few seconds."
 
 msgid "Prueba pedida. El resultado aparecerá en la tarjeta en unos segundos."
 msgstr "Test requested. The result will appear on the card in a few seconds."
+
+msgid "Copia a los discos pedida. El worker la hará en breve."
+msgstr "Copy to the disks requested. The worker will make it shortly."
+
+msgid "Prueba de restauración pedida. Tarda unos minutos."
+msgstr "Restore test requested. It takes a few minutes."
 
 msgid "Gamificación"
 msgstr "Gamification"
@@ -3731,7 +3837,9 @@ msgstr "Then press the button."
 
 msgid ""
 "Inclina el móvil, sin mover la foto, hasta llevar el círculo al punto marcado"
-msgstr "Tilt the phone, without moving the photo, until the circle reaches the marked dot"
+msgstr ""
+"Tilt the phone, without moving the photo, until the circle reaches the "
+"marked dot"
 
 msgid "¡Listo! Revisa la toma central"
 msgstr "Done! Check the centre shot"
@@ -3775,7 +3883,8 @@ msgstr "A batch could not be uploaded: %(reason)s"
 #, python-format
 msgid ""
 "No se ha podido subir una tanda (%(reason)s): se volverá a intentar sola."
-msgstr "A batch could not be uploaded (%(reason)s): it will be retried automatically."
+msgstr ""
+"A batch could not be uploaded (%(reason)s): it will be retried automatically."
 
 msgid "sin conexión"
 msgstr "no connection"
@@ -7736,8 +7845,92 @@ msgstr "Relationship type"
 msgid "Centrar aquí"
 msgstr "Centre here"
 
-msgid "Copias de seguridad"
-msgstr "Backups"
+msgid "Archivo y copias"
+msgstr "Archive and backups"
+
+msgid "Archivo en Drive"
+msgstr "Archive in Drive"
+
+msgid "Desactivado: las fotos y los escaneos están en los discos del NAS."
+msgstr "Off: photos and scans are on the NAS disks."
+
+msgid "Aún sin comprobar: el worker lo mira cada 5 minutos."
+msgstr "Not checked yet: the worker looks every 5 minutes."
+
+msgid "Montado"
+msgstr "Mounted"
+
+msgid "Sin montar"
+msgstr "Not mounted"
+
+#, python-format
+msgid "%(counter)s fichero pendiente de subir"
+msgid_plural "%(counter)s ficheros pendientes de subir"
+msgstr[0] "%(counter)s file waiting to upload"
+msgstr[1] "%(counter)s files waiting to upload"
+
+msgid "Todo subido a Drive"
+msgstr "Everything uploaded to Drive"
+
+#, python-format
+msgid "%(counter)s error de subida"
+msgid_plural "%(counter)s errores de subida"
+msgstr[0] "%(counter)s upload error"
+msgstr[1] "%(counter)s upload errors"
+
+msgid "El servicio storage no responde"
+msgstr "The storage service does not answer"
+
+#, python-format
+msgid "Comprobado hace %(when)s"
+msgstr "Checked %(when)s ago"
+
+#, python-format
+msgid "Comprobación semanal (%(when)s): %(counter)s fichero igual"
+msgid_plural "Comprobación semanal (%(when)s): %(counter)s ficheros iguales"
+msgstr[0] "Weekly check (%(when)s): %(counter)s identical file"
+msgstr[1] "Weekly check (%(when)s): %(counter)s identical files"
+
+#, python-format
+msgid "Comprobación semanal (%(when)s): %(counter)s diferencia"
+msgid_plural "Comprobación semanal (%(when)s): %(counter)s diferencias"
+msgstr[0] "Weekly check (%(when)s): %(counter)s difference"
+msgstr[1] "Weekly check (%(when)s): %(counter)s differences"
+
+msgid "Sin comprobación semanal todavía"
+msgstr "No weekly check yet"
+
+#, python-format
+msgid "Prueba de restauración (%(when)s): correcta"
+msgstr "Restore test (%(when)s): passed"
+
+#, python-format
+msgid "Prueba de restauración (%(when)s): fallida"
+msgstr "Restore test (%(when)s): failed"
+
+msgid "Sin prueba de restauración todavía"
+msgstr "No restore test yet"
+
+#, python-format
+msgid "Cuenta de Google: %(used)s de %(total)s (%(percent)s %%)"
+msgstr "Google account: %(used)s of %(total)s (%(percent)s %%)"
+
+msgid "Espacio usado de la cuenta de Google"
+msgstr "Space used in the Google account"
+
+msgid "Pronto hará falta ampliar el plan de Google."
+msgstr "The Google plan will need upgrading soon."
+
+#, python-format
+msgid "Caché del SSD: %(used)s de %(total)s"
+msgstr "SSD cache: %(used)s of %(total)s"
+
+#, python-format
+msgid "SSD: %(free)s libres (%(percent)s %% usado)"
+msgstr "SSD: %(free)s free (%(percent)s %% used)"
+
+msgid "Copia de la base de datos"
+msgstr "Database backup"
 
 msgid "La última copia local ha fallado"
 msgstr "The last local backup failed"
@@ -7765,8 +7958,41 @@ msgstr[1] "Off-site: %(when)s · %(counter)s backups in %(remote)s"
 msgid "Copia externa desactivada"
 msgstr "Off-site copy turned off"
 
+msgid "Copia nocturna en los discos"
+msgstr "Nightly copy to the disks"
+
+msgid "Copiando a los discos…"
+msgstr "Copying to the disks…"
+
+#, python-format
+msgid "Última: %(when)s · %(counter)s fichero copiado (%(size)s)"
+msgid_plural "Última: %(when)s · %(counter)s ficheros copiados (%(size)s)"
+msgstr[0] "Last: %(when)s · %(counter)s file copied (%(size)s)"
+msgstr[1] "Last: %(when)s · %(counter)s files copied (%(size)s)"
+
+#, python-format
+msgid "Última: %(when)s · %(status)s"
+msgstr "Last: %(when)s · %(status)s"
+
+msgid "Aún no se ha hecho ninguna copia."
+msgstr "No copy has been made yet."
+
+msgid "Sin carpeta para la copia (HOST_LOCAL_COPY_DIR): no se hace."
+msgstr "No folder for the copy (HOST_LOCAL_COPY_DIR): it is not made."
+
 msgid "Haciendo la copia…"
 msgstr "Making the backup…"
+
+#, python-format
+msgid "Copia a los discos (%(when)s): %(message)s"
+msgstr "Copy to the disks (%(when)s): %(message)s"
+
+msgid "Probando la restauración…"
+msgstr "Testing the restore…"
+
+#, python-format
+msgid "Restauración (%(when)s): %(message)s"
+msgstr "Restore (%(when)s): %(message)s"
 
 msgid "Probando la conexión…"
 msgstr "Testing the connection…"
@@ -7774,9 +8000,6 @@ msgstr "Testing the connection…"
 #, python-format
 msgid "Prueba (%(when)s): %(message)s"
 msgstr "Test (%(when)s): %(message)s"
-
-msgid "Probar conexión"
-msgstr "Test connection"
 
 msgid ""
 "¿Hacer ahora una copia de la base de datos? Se sube también al destino "
@@ -7790,6 +8013,12 @@ msgstr "Back up"
 
 msgid "Hacer copia ahora"
 msgstr "Back up now"
+
+msgid "Copiar a los discos ahora"
+msgstr "Copy to the disks now"
+
+msgid "Probar restauración"
+msgstr "Test restore"
 
 #, python-format
 msgid ""

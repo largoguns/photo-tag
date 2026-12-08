@@ -1,41 +1,119 @@
 {% load i18n catalog_tags %}
-{# «Copias de seguridad» (docs/spec/remote-backup.md): polled while the worker has a request. #}
-<li id="backup-card"{% if backups.busy %} hx-get="{% url 'backup_card' %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+{# «Archivo y copias» (docs/spec/drive-storage.md, remote-backup.md), superadmin only: polled while the worker has a request. #}
+<li id="backup-card" class="admin-wide"{% if backups.busy %} hx-get="{% url 'backup_card' %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
   <div class="card admin-card backup-card">
-    <strong>{% translate "Copias de seguridad" %}</strong>
-    {% if backups.local_failed %}<span class="badge warn">{% icon "warning" %}{% translate "La última copia local ha fallado" %}</span>{% endif %}
-    {% if backups.failed %}
-    <span class="badge warn">{% icon "warning" %}{% translate "La última copia externa ha fallado" %}</span>
-    <span class="muted">{{ backups.failure_reason }}</span>
-    {% elif backups.stale %}
-    <span class="badge warn">{% icon "warning" %}{% blocktranslate with since=backups.last_remote.created_at|timesince %}La última copia externa es de hace {{ since }}{% endblocktranslate %}</span>
-    {% endif %}
-    {% if backups.last_local %}
-    <span class="muted">{% blocktranslate with when=backups.last_local.created_at|date:"SHORT_DATETIME_FORMAT" size=backups.last_local.size|filesizeformat %}Local: {{ when }} · {{ size }}{% endblocktranslate %}</span>
-    {% else %}
-    <span class="muted">{% translate "Aún no hay copias registradas." %}</span>
-    {% endif %}
-    {% if backups.last_remote %}
-    <span class="muted">{% blocktranslate with when=backups.last_remote.created_at|date:"SHORT_DATETIME_FORMAT" remote=backups.last_remote.remote count counter=backups.last_remote.remote_count|default:0 %}Externa: {{ when }} · {{ counter }} copia en {{ remote }}{% plural %}Externa: {{ when }} · {{ counter }} copias en {{ remote }}{% endblocktranslate %}</span>
-    {% elif backups.last_local and not backups.remote_configured %}
-    <span class="muted">{% translate "Copia externa desactivada" %}</span>
-    {% endif %}
-    {% with check=backups.last_check manual=backups.last_manual %}
+    <strong>{% translate "Archivo y copias" %}</strong>
+    {% for text in archive.alerts %}<span class="badge warn">{% icon "warning" %}{{ text }}</span>{% endfor %}
+    <div class="archive-sections">
+      <section aria-labelledby="archive-drive">
+        <h3 id="archive-drive">{% translate "Archivo en Drive" %}</h3>
+        {% if not archive.enabled %}
+        <span class="muted">{% translate "Desactivado: las fotos y los escaneos están en los discos del NAS." %}</span>
+        {% else %}{% with s=archive.status %}
+        {% if not s or not s.checked_at %}
+        <span class="muted">{% translate "Aún sin comprobar: el worker lo mira cada 5 minutos." %}</span>
+        {% else %}
+        {% if s.mounted %}<span class="muted">{% icon "check_circle" %}{% translate "Montado" %}</span>{% else %}<span class="badge warn">{% icon "warning" %}{% translate "Sin montar" %}</span>{% endif %}
+        {% if s.rc_ok %}
+        {% if s.uploads_pending %}<span class="{% if archive.pending_long %}badge warn{% else %}muted{% endif %}">{% blocktranslate count counter=s.uploads_pending %}{{ counter }} fichero pendiente de subir{% plural %}{{ counter }} ficheros pendientes de subir{% endblocktranslate %}</span>{% else %}<span class="muted">{% translate "Todo subido a Drive" %}</span>{% endif %}
+        {% if s.upload_errors %}<span class="badge warn">{% blocktranslate count counter=s.upload_errors %}{{ counter }} error de subida{% plural %}{{ counter }} errores de subida{% endblocktranslate %}</span>{% endif %}
+        {% else %}
+        <span class="badge warn">{% translate "El servicio storage no responde" %}</span>
+        {% endif %}
+        <span class="muted">{% blocktranslate with when=s.checked_at|timesince %}Comprobado hace {{ when }}{% endblocktranslate %}</span>
+        {% endif %}
+        {% with check=archive.last_cryptcheck %}
+        {% if check %}<span class="{% if check.ok %}muted{% else %}badge warn{% endif %}">{% if check.ok %}{% blocktranslate with when=check.started_at|date:"SHORT_DATE_FORMAT" count counter=check.checked %}Comprobación semanal ({{ when }}): {{ counter }} fichero igual{% plural %}Comprobación semanal ({{ when }}): {{ counter }} ficheros iguales{% endblocktranslate %}{% else %}{% blocktranslate with when=check.started_at|date:"SHORT_DATE_FORMAT" count counter=check.differences %}Comprobación semanal ({{ when }}): {{ counter }} diferencia{% plural %}Comprobación semanal ({{ when }}): {{ counter }} diferencias{% endblocktranslate %}{% if check.error %} · {{ check.error }}{% endif %}{% endif %}</span>
+        {% else %}<span class="muted">{% translate "Sin comprobación semanal todavía" %}</span>{% endif %}
+        {% endwith %}
+        {% with test=archive.last_restore_test %}
+        {% if test %}<span class="{% if test.ok %}muted{% else %}badge warn{% endif %}">{% if test.ok %}{% blocktranslate with when=test.started_at|date:"SHORT_DATE_FORMAT" %}Prueba de restauración ({{ when }}): correcta{% endblocktranslate %}{% else %}{% blocktranslate with when=test.started_at|date:"SHORT_DATE_FORMAT" %}Prueba de restauración ({{ when }}): fallida{% endblocktranslate %}{% if test.error %} · {{ test.error }}{% endif %}{% endif %}</span>
+        {% else %}<span class="muted">{% translate "Sin prueba de restauración todavía" %}</span>{% endif %}
+        {% endwith %}
+        {% if s.account_total %}
+        <span class="{% if archive.account_percent >= archive.account_warn %}badge warn{% else %}muted{% endif %}">{% blocktranslate with used=s.account_used|filesizeformat total=s.account_total|filesizeformat percent=archive.account_percent %}Cuenta de Google: {{ used }} de {{ total }} ({{ percent }} %){% endblocktranslate %}</span>
+        <meter class="archive-meter" min="0" max="100" low="{{ archive.account_warn }}" high="95" optimum="0" value="{{ archive.account_percent }}" aria-label="{% translate 'Espacio usado de la cuenta de Google' %}">{{ archive.account_percent }} %</meter>
+        {% if archive.account_percent >= archive.account_warn %}<span class="muted">{% translate "Pronto hará falta ampliar el plan de Google." %}</span>{% endif %}
+        {% endif %}
+        {% if s.cache_max %}
+        <span class="{% if archive.cache_percent >= archive.disk_warn %}badge warn{% else %}muted{% endif %}">{% blocktranslate with used=s.cache_used|default:0|filesizeformat total=s.cache_max|filesizeformat %}Caché del SSD: {{ used }} de {{ total }}{% endblocktranslate %}</span>
+        {% endif %}
+        {% endwith %}{% endif %}
+        {% if archive.ssd_free is not None %}
+        <span class="{% if archive.ssd_percent >= archive.disk_warn %}badge warn{% else %}muted{% endif %}">{% blocktranslate with free=archive.ssd_free|filesizeformat percent=archive.ssd_percent %}SSD: {{ free }} libres ({{ percent }} % usado){% endblocktranslate %}</span>
+        {% endif %}
+      </section>
+
+      <section aria-labelledby="archive-database">
+        <h3 id="archive-database">{% translate "Copia de la base de datos" %}</h3>
+        {% if backups.local_failed %}<span class="badge warn">{% icon "warning" %}{% translate "La última copia local ha fallado" %}</span>{% endif %}
+        {% if backups.failed %}
+        <span class="badge warn">{% icon "warning" %}{% translate "La última copia externa ha fallado" %}</span>
+        <span class="muted">{{ backups.failure_reason }}</span>
+        {% elif backups.stale %}
+        <span class="badge warn">{% icon "warning" %}{% blocktranslate with since=backups.last_remote.created_at|timesince %}La última copia externa es de hace {{ since }}{% endblocktranslate %}</span>
+        {% endif %}
+        {% if backups.last_local %}
+        <span class="muted">{% blocktranslate with when=backups.last_local.created_at|date:"SHORT_DATETIME_FORMAT" size=backups.last_local.size|filesizeformat %}Local: {{ when }} · {{ size }}{% endblocktranslate %}</span>
+        {% else %}
+        <span class="muted">{% translate "Aún no hay copias registradas." %}</span>
+        {% endif %}
+        {% if backups.last_remote %}
+        <span class="muted">{% blocktranslate with when=backups.last_remote.created_at|date:"SHORT_DATETIME_FORMAT" remote=backups.last_remote.remote count counter=backups.last_remote.remote_count|default:0 %}Externa: {{ when }} · {{ counter }} copia en {{ remote }}{% plural %}Externa: {{ when }} · {{ counter }} copias en {{ remote }}{% endblocktranslate %}</span>
+        {% elif backups.last_local and not backups.remote_configured %}
+        <span class="muted">{% translate "Copia externa desactivada" %}</span>
+        {% endif %}
+      </section>
+
+      <section aria-labelledby="archive-disks">
+        <h3 id="archive-disks">{% translate "Copia nocturna en los discos" %}</h3>
+        {% if archive.copy_running %}<span class="muted" role="status">{% translate "Copiando a los discos…" %}</span>{% endif %}
+        {% with run=archive.last_copy %}
+        {% if run %}
+        {% if run.status == "ok" %}
+        <span class="{% if archive.copy_stale %}badge warn{% else %}muted{% endif %}">{% blocktranslate with when=run.started_at|date:"SHORT_DATETIME_FORMAT" size=run.bytes|filesizeformat count counter=run.files %}Última: {{ when }} · {{ counter }} fichero copiado ({{ size }}){% plural %}Última: {{ when }} · {{ counter }} ficheros copiados ({{ size }}){% endblocktranslate %}</span>
+        {% else %}
+        <span class="badge warn">{% icon "warning" %}{% blocktranslate with when=run.started_at|date:"SHORT_DATETIME_FORMAT" status=run.get_status_display %}Última: {{ when }} · {{ status }}{% endblocktranslate %}</span>
+        {% if run.error %}<span class="muted">{{ run.error }}</span>{% endif %}
+        {% endif %}
+        {% elif archive.local_copy_enabled %}
+        <span class="muted">{% translate "Aún no se ha hecho ninguna copia." %}</span>
+        {% endif %}
+        {% if not archive.local_copy_enabled %}
+        <span class="muted">{% translate "Sin carpeta para la copia (HOST_LOCAL_COPY_DIR): no se hace." %}</span>
+        {% endif %}
+        {% endwith %}
+      </section>
+    </div>
+
+    {% with check=backups.last_check manual=backups.last_manual copy=backups.last_local_copy test=backups.last_restore_test %}
     {% if manual.active %}<span class="muted" role="status">{% translate "Haciendo la copia…" %}</span>{% endif %}
+    {% if copy %}<span class="muted" role="status">{% if copy.active %}{% translate "Copiando a los discos…" %}{% else %}{% blocktranslate with when=copy.finished_at|date:"SHORT_DATETIME_FORMAT" message=copy.message %}Copia a los discos ({{ when }}): {{ message }}{% endblocktranslate %}{% endif %}</span>{% endif %}
+    {% if test %}<span class="muted" role="status">{% if test.active %}{% translate "Probando la restauración…" %}{% else %}{% blocktranslate with when=test.finished_at|date:"SHORT_DATETIME_FORMAT" message=test.message %}Restauración ({{ when }}): {{ message }}{% endblocktranslate %}{% endif %}</span>{% endif %}
     {% if check %}
     <span class="muted" role="status">{% if check.active %}{% translate "Probando la conexión…" %}{% else %}{% blocktranslate with when=check.finished_at|date:"SHORT_DATETIME_FORMAT" message=check.message %}Prueba ({{ when }}): {{ message }}{% endblocktranslate %}{% endif %}</span>
     {% endif %}
     <div class="backup-actions">
       <form method="post" action="{% url 'backup_check' %}">
         {% csrf_token %}
-        <button type="submit" class="button small"{% if check.active %} disabled{% endif %}>{% icon "cloud_sync" %}<span>{% translate "Probar conexión" %}</span></button>
+        <button type="submit" class="button small"{% if check.active %} disabled{% endif %}>{% icon "cloud_sync" %}<span>{% translate "Comprobar conexión" %}</span></button>
       </form>
-      {% if user.is_superadmin %}
       <form method="post" action="{% url 'backup_now' %}"
             data-confirm="{% translate '¿Hacer ahora una copia de la base de datos? Se sube también al destino externo, si lo hay.' %}"
             data-confirm-ok="{% translate 'Hacer copia' %}">
         {% csrf_token %}
         <button type="submit" class="button small"{% if manual.active %} disabled{% endif %}>{% icon "backup" %}<span>{% translate "Hacer copia ahora" %}</span></button>
+      </form>
+      {% if archive.local_copy_enabled %}
+      <form method="post" action="{% url 'backup_local_copy' %}">
+        {% csrf_token %}
+        <button type="submit" class="button small"{% if copy.active or archive.copy_running %} disabled{% endif %}>{% icon "content_copy" %}<span>{% translate "Copiar a los discos ahora" %}</span></button>
+      </form>
+      {% endif %}
+      {% if archive.enabled %}
+      <form method="post" action="{% url 'backup_restore_test' %}">
+        {% csrf_token %}
+        <button type="submit" class="button small"{% if test.active %} disabled{% endif %}>{% icon "history" %}<span>{% translate "Probar restauración" %}</span></button>
       </form>
       {% endif %}
     </div>

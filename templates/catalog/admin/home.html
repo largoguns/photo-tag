@@ -19,7 +19,7 @@
   <li><a class="card admin-card" href="{% url 'family_sites' %}"><strong>{% translate "Webs para la familia" %}</strong><span class="muted">{% translate "Fotos y árbol de otra rama, para compartir sin abrir PhotoTag" %}</span></a></li>
   <li><a class="card admin-card" href="{% url 'export_home' %}"><strong>{% translate "Exportación a Immich" %}</strong><span class="muted">{% translate "XMP con caras y eventos" %}</span></a></li>
   {% if anecdotes_to_decide %}<li><a class="card admin-card" href="{% url 'admin_anecdotes' %}"><strong>{% translate "Anécdotas con avisos" %}</strong><span class="badge warn">{% blocktranslate count counter=anecdotes_to_decide %}{{ counter }} por decidir{% plural %}{{ counter }} por decidir{% endblocktranslate %}</span></a></li>{% endif %}
-  {% include "exporter/_backup_card.html" %}
+  {% if user.is_superadmin %}{% include "exporter/_backup_card.html" %}{% endif %}
   {% if missing_thumbnails %}<li><div class="card admin-card"><strong>{% translate "Miniaturas" %}</strong><span class="badge warn">{% blocktranslate count counter=missing_thumbnails %}{{ counter }} foto sin miniaturas{% plural %}{{ counter }} fotos sin miniaturas{% endblocktranslate %}</span><span class="muted">{% translate "Se están generando de nuevo en segundo plano." %}</span></div></li>{% endif %}
   {% if user.is_superadmin %}<li><a class="card admin-card" href="{% url 'user_list' %}"><strong>{% translate "Usuarios" %}</strong><span class="muted">{% translate "Altas, roles y contraseñas" %}</span></a></li>
   <li><a class="card admin-card" href="{% url 'audit' %}"><strong>{% translate "Auditoría" %}</strong><span class="muted">{% translate "Todo lo que ha hecho cada usuario" %}</span></a></li>{% endif %}
