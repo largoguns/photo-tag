@@ -1487,6 +1487,77 @@ async function celebrationFlows(page, variant, problems) {
   }
 }
 
+// Scanning with the phone (docs/spec/mobile-scan.md): the card in «Subir» (phone and
+// computer), the capture screen with Chromium's fake camera (tips, frame, the five shots by
+// hand, review, «Usar» queues and uploads the batch), the phone's own camera sheet, the
+// summary and the batch in «Mis subidas».
+async function mobileScanFlows(page, variant, problems) {
+  for (const width of [390, 1440]) {
+    const phone = width < 600;
+    const context = await page.context().browser().newContext({
+      colorScheme: variant.scheme, locale: variant.locale, hasTouch: phone, isMobile: phone,
+      viewport: { width, height: phone ? 844 : 900 }, extraHTTPHeaders: { "Accept-Language": variant.locale },
+    });
+    await context.addCookies(await page.context().cookies());
+    const tab = await context.newPage();
+    const fail = (name, issue) => problems.push({ variant: variant.name, width, url: `mobile-scan-${name}`, issues: [issue] });
+    const check = async (name) => {
+      await tab.screenshot({ path: path.join(outDir, `${variant.name}-${width}-mobile-scan-${name}.png`) });
+      const issues = await findIssues(tab);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `mobile-scan-${name}`, issues });
+    };
+    const tap = async (selector, name) => {
+      const box = await tab.locator(selector).first().boundingBox();
+      if (!box) fail(name, `missing ${selector}`);
+      else if (box.height < 44 || box.width < 44) fail(name, `touch target ${selector} ${Math.round(box.width)}x${Math.round(box.height)}`);
+    };
+    await tab.goto(`${base}/upload/`, { waitUntil: "networkidle" });
+    await tab.waitForTimeout(300);
+    const offered = await tab.locator("[data-ms-card-phone]").isVisible();
+    if (phone && !offered) fail("card", "the phone does not offer the capture");
+    if (!phone && !(await tab.locator("[data-ms-card-desktop]").isVisible())) fail("card", "the computer does not say «Ábrelo desde el móvil»");
+    await check("card");
+    await tab.goto(`${base}/upload/mobile/`, { waitUntil: "networkidle" });
+    await tab.waitForTimeout(400);
+    if (!(await tab.locator("[data-ms-tips]").isVisible())) fail("tips", "the tips do not open the first time");
+    await check("tips");
+    await tab.click("[data-ms-tips] form[method=dialog].actions button");
+    await check("start");
+    await tap("[data-ms-exit]", "start");
+    await tap("[data-ms-begin]", "start");
+    await tap("[data-ms-system-open]", "start");
+    await tab.click("[data-ms-begin]");
+    await tab.waitForTimeout(1500);
+    if (!(await tab.locator("[data-ms-stage]").isVisible())) fail("camera", "the camera did not start");
+    await check("camera");
+    await tap("[data-ms-shutter]", "camera");
+    await tap("[data-ms-skip]", "camera");
+    for (let shot = 0; shot < 5; shot += 1) {
+      await tab.click("[data-ms-shutter]");
+      await tab.waitForTimeout(700);
+      if (shot === 1) await check("corner");
+    }
+    if (!(await tab.locator("[data-ms-review]").isVisible())) fail("review", "no review after five shots");
+    await check("review");
+    // «Usar» fires on its own after 2 s: click it only if it is still there.
+    if (await tab.locator("[data-ms-use]").isVisible()) await tab.click("[data-ms-use]").catch(() => {});
+    await tab.waitForTimeout(2500);
+    const counter = await tab.locator("[data-ms-counter]").textContent();
+    if (!/1/.test(counter || "")) fail("queued", `counter says «${counter}»`);
+    await check("queued");
+    await tab.click("[data-ms-system-open]");
+    await tab.waitForTimeout(300);
+    await check("system");
+    await tab.click("[data-ms-system] .sheet-header button");
+    await tab.click(".ms-controls [data-ms-finish]");
+    await tab.waitForTimeout(300);
+    await check("summary");
+    await tab.goto(`${base}/upload/`, { waitUntil: "networkidle" });
+    await check("my-uploads");
+    await context.close();
+  }
+}
+
 async function restoreFlows(page, variant, problems) {
   const found = await page.evaluate(async () => {
     const first = async (query) => (await (await fetch(`/gallery/?${query}`)).text()).match(/href="(\/photos\/\d+\/)[?"]/)?.[1];
@@ -1608,7 +1679,7 @@ for (const variant of variants) {
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
-    thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
+    thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
   };
   if (onlyFlows.length) {
     for (const name of onlyFlows) await flows[name](page, variant, problems);
