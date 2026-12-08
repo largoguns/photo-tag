@@ -46,6 +46,7 @@ La especificación está dividida por capacidad: este índice recoge lo común a
 | [anecdotes.md](anecdotes.md) | `catalog`, `gamification` | Anécdotas: escritas para 1–4 personas, nombres ocultos, página y ficha sin destripar el juego, tipo de quiz «Anécdotas», puntos, avisos de error y privacidad |
 | [home.md](home.md) | `catalog` | Nuevo Inicio: recuerdo del día, cumpleaños, «Tu siguiente paso» con caras sin nombre que se repiten, «Entre todos», «Jugar», vídeos, historias y décadas; próximos cumpleaños en Personas |
 | [rich-notifications.md](rich-notifications.md) | `notifications` | Avisos enriquecidos: emoji, icono e imagen por tipo, botones, URLs de imagen firmadas, aviso de vídeos nuevos y preferencia de imágenes |
+| [celebrations.md](celebrations.md) | `gamification` | Celebraciones a pantalla completa al subir de nivel o conseguir un logro: foto en el centro, anillo del cinturón, confeti, secuencia, cuándo se muestran (y cuándo esperan) y preferencia |
 | [whats-new.md](whats-new.md) | — | Novedades: fichero de entradas en el repositorio, ventana al entrar tras un despliegue (colaboradores), página «Novedades» y un aviso push por versión |
 | [remote-backup.md](remote-backup.md) | `exporter` | Copia externa de la base de datos con rclone (Google Drive): subida, retención de las dos últimas, avisos, tarjeta de Administración y comandos |
 | [deploy.md](deploy.md) | — | Volúmenes, variables de entorno y requisitos del stack (la guía paso a paso está en [docs/deployment.md](../deployment.md)) |
