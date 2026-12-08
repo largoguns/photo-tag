@@ -5,7 +5,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required, superadmin_required
 from exporter.models import BackupRequest, ExportRequest
-from exporter.services import remote_backup
+from exporter.services import remote_backup, storage
 from exporter.services.export import photos_to_export, request_export
 
 
@@ -34,13 +34,17 @@ def export_start(request):
     return redirect("export_home")
 
 
-# --- «Copias de seguridad» card (docs/spec/remote-backup.md) ----------------------------
+# --- «Archivo y copias» card (remote-backup.md, drive-storage.md), superadmin only -------
 
 
-@admin_required
+def card_context():
+    return {"backups": remote_backup.summary(), "archive": storage.summary()}
+
+
+@superadmin_required
 def backup_card(request):
     """The card alone: Administration polls it while a request is waiting for the worker."""
-    return render(request, "exporter/_backup_card.html", {"backups": remote_backup.summary()})
+    return render(request, "exporter/_backup_card.html", card_context())
 
 
 def _queue(request, kind, done):
@@ -61,11 +65,31 @@ def backup_now(request):
     )
 
 
-@admin_required
+@superadmin_required
 @require_POST
 def backup_check(request):
     return _queue(
         request,
         BackupRequest.Kind.CHECK,
         _("Prueba pedida. El resultado aparecerá en la tarjeta en unos segundos."),
+    )
+
+
+@superadmin_required
+@require_POST
+def backup_local_copy(request):
+    return _queue(
+        request,
+        BackupRequest.Kind.LOCAL_COPY,
+        _("Copia a los discos pedida. El worker la hará en breve."),
+    )
+
+
+@superadmin_required
+@require_POST
+def backup_restore_test(request):
+    return _queue(
+        request,
+        BackupRequest.Kind.RESTORE_TEST,
+        _("Prueba de restauración pedida. Tarda unos minutos."),
     )

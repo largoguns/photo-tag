@@ -27,7 +27,7 @@ from catalog.services import (
 )
 from catalog.services import locations as location_service
 from catalog.services.persons import merge_persons
-from exporter.services import remote_backup
+from exporter import views as exporter_views
 from videos.music_views import music_counts
 
 
@@ -171,7 +171,7 @@ def admin_home(request):
             "videos_suspended": _videos_suspended(),
             "colorize": colorize_admin_views.summary(),
             "ai_paid": ai_paid_card(),
-            "backups": remote_backup.summary(),
+            **(exporter_views.card_context() if request.user.is_superadmin else {}),
             "missing_thumbnails": thumbnails.pending_count(),
             "anecdotes_to_decide": anecdote_service.for_administrators().count(),
         },

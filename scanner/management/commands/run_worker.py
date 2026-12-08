@@ -12,6 +12,7 @@ from django.utils import timezone
 from catalog.services import (
     ai_edit_jobs,
     apparent_age,
+    archive,
     colorize_engines,
     colorize_jobs,
     external_versions,
@@ -23,7 +24,15 @@ from catalog.services import (
     then_now,
     thumbnails,
 )
-from exporter.services import backup, export, remote_backup
+from exporter.services import (
+    backup,
+    export,
+    local_copy,
+    remote_backup,
+    storage,
+    storage_alerts,
+    storage_checks,
+)
 from notifications.services import digest, whats_new
 from scanner.management.commands.process_scans import watch_inbox
 from scanner.services import (
@@ -42,13 +51,21 @@ from videos.services import queue as video_queue
 logger = logging.getLogger("worker")
 
 
-def job(func):
-    """Run a scheduled job with fresh DB connections and logged failures."""
+def job(func, needs_archive=False):
+    """Run a scheduled job with fresh DB connections and logged failures.
+
+    `needs_archive`: the job reads or writes photos or scans, so it waits while the archive
+    in Drive is not mounted (docs/spec/drive-storage.md, «Salvaguardas»): it would find
+    every file missing, or write under the mount.
+    """
 
     @wraps(func)
     def wrapper():
         close_old_connections()
         try:
+            if needs_archive and not archive.available():
+                logger.info("event=job_paused job=%s reason=archive_unavailable", func.__name__)
+                return
             func()
         except Exception:
             logger.exception("event=job_failed job=%s", func.__name__)
@@ -65,11 +82,16 @@ def embeddings_and_groups():
         home.refresh_unnamed_groups()
 
 
+def monthly_restore_test():
+    if settings.STORAGE_ENABLED:
+        storage_checks.restore_test()
+
+
 def build_scheduler():
     scheduler = BackgroundScheduler(timezone=settings.TIME_ZONE)
     common = {"max_instances": 1, "coalesce": True}
     scheduler.add_job(
-        job(export.run_pending_requests),
+        job(export.run_pending_requests, needs_archive=True),
         "interval",
         seconds=settings.EXPORT_REQUEST_POLL_SECONDS,
         id="export_requests",
@@ -77,7 +99,7 @@ def build_scheduler():
     )
     if settings.EXPORT_INTERVAL_HOURS:
         scheduler.add_job(
-            job(export.export_pending),
+            job(export.export_pending, needs_archive=True),
             "interval",
             hours=settings.EXPORT_INTERVAL_HOURS,
             id="periodic_export",
@@ -92,21 +114,21 @@ def build_scheduler():
             **common,
         )
     scheduler.add_job(
-        job(rotation.apply_pending_rotations),
+        job(rotation.apply_pending_rotations, needs_archive=True),
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,
         id="photo_rotations",
         **common,
     )
     scheduler.add_job(
-        job(recrop.apply_pending_crops),
+        job(recrop.apply_pending_crops, needs_archive=True),
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,
         id="photo_crops",
         **common,
     )
     scheduler.add_job(
-        job(then_now.process_pending),
+        job(then_now.process_pending, needs_archive=True),
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,
         id="then_and_now",
@@ -130,21 +152,21 @@ def build_scheduler():
         **common,
     )
     scheduler.add_job(
-        job(stories.process_pending),
+        job(stories.process_pending, needs_archive=True),
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,
         id="voice_stories",
         **common,
     )
     scheduler.add_job(
-        job(recrop.apply_pending_additions),
+        job(recrop.apply_pending_additions, needs_archive=True),
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,
         id="photo_additions",
         **common,
     )
     scheduler.add_job(
-        job(deletion.run_cleanups),
+        job(deletion.run_cleanups, needs_archive=True),
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,
         id="file_cleanups",
@@ -152,14 +174,14 @@ def build_scheduler():
     )
     # Image cache (fix-image-cache): missing thumbnails and derived images.
     scheduler.add_job(
-        job(thumbnails.regenerate_pending),
+        job(thumbnails.regenerate_pending, needs_archive=True),
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,
         id="missing_thumbnails",
         **common,
     )
     scheduler.add_job(
-        job(thumbnails.check),
+        job(thumbnails.check, needs_archive=True),
         "cron",
         hour=4,
         minute=10,
@@ -183,28 +205,28 @@ def build_scheduler():
         **common,
     )
     scheduler.add_job(
-        job(deletion.run_reprocess_requests),
+        job(deletion.run_reprocess_requests, needs_archive=True),
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,
         id="scan_reprocess",
         **common,
     )
     scheduler.add_job(
-        job(recrop.make_missing_previews),
+        job(recrop.make_missing_previews, needs_archive=True),
         "interval",
         seconds=settings.EMBEDDING_POLL_SECONDS,
         id="scan_previews",
         **common,
     )
     scheduler.add_job(
-        job(embeddings_and_groups),
+        job(embeddings_and_groups, needs_archive=True),
         "interval",
         seconds=settings.EMBEDDING_POLL_SECONDS,
         id="face_embeddings",
         **common,
     )
     scheduler.add_job(
-        job(scene.compute_missing),
+        job(scene.compute_missing, needs_archive=True),
         "interval",
         seconds=settings.EMBEDDING_POLL_SECONDS,
         id="scene_fingerprints",
@@ -235,7 +257,7 @@ def build_scheduler():
         **common,
     )
     scheduler.add_job(
-        job(apparent_age.estimate_faces),
+        job(apparent_age.estimate_faces, needs_archive=True),
         "interval",
         seconds=settings.EMBEDDING_POLL_SECONDS,
         id="apparent_ages",
@@ -264,9 +286,47 @@ def build_scheduler():
         id="backup_alerts",
         **common,
     )
+    # Archive in Google Drive (docs/spec/drive-storage.md): state of the mount every 5
+    # minutes, the nightly copy to the USB disks after the backup, the weekly comparison
+    # with Drive and the monthly restore test (first STORAGE_CHECK_WEEKDAY of the month).
+    scheduler.add_job(job(storage.check), "interval", minutes=5, id="storage_status", **common)
+    scheduler.add_job(
+        job(storage_alerts.send_pending),
+        "interval",
+        minutes=settings.NOTIFY_POLL_MINUTES,
+        id="storage_alerts",
+        **common,
+    )
+    scheduler.add_job(
+        job(local_copy.run),
+        "cron",
+        hour=settings.LOCAL_COPY_HOUR,
+        minute=0,
+        id="local_copy",
+        **common,
+    )
+    scheduler.add_job(
+        job(storage_checks.cryptcheck),
+        "cron",
+        day_of_week=settings.STORAGE_CHECK_WEEKDAY,
+        hour=5,
+        minute=0,
+        id="storage_cryptcheck",
+        **common,
+    )
+    scheduler.add_job(
+        job(monthly_restore_test),
+        "cron",
+        day="1-7",
+        day_of_week=settings.STORAGE_CHECK_WEEKDAY,
+        hour=5,
+        minute=30,
+        id="storage_restore_test",
+        **common,
+    )
     # Memory videos: one job at a time in the whole system (max_instances=1).
     scheduler.add_job(
-        job(video_queue.run_next),
+        job(video_queue.run_next, needs_archive=True),
         "interval",
         seconds=settings.VIDEO_POLL_SECONDS,
         id="video_jobs",
@@ -274,7 +334,7 @@ def build_scheduler():
     )
     # Automatic videos: inside the night window, one at a time (docs/spec/videos.md, 9).
     scheduler.add_job(
-        job(video_auto.tick),
+        job(video_auto.tick, needs_archive=True),
         "interval",
         seconds=settings.VIDEO_AUTO_POLL_SECONDS,
         id="video_auto",
@@ -306,7 +366,7 @@ def build_scheduler():
     )
     # Colorized versions: one at a time (max_instances=1), beside a video job if any.
     scheduler.add_job(
-        job(colorize_jobs.run_next),
+        job(colorize_jobs.run_next, needs_archive=True),
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,
         id="colorize_jobs",
@@ -315,13 +375,13 @@ def build_scheduler():
     # Colorize engines measured on this machine (docs/spec/colorize-engines.md): the light
     # ones as soon as the worker starts, every one not measured yet at night.
     scheduler.add_job(
-        job(colorize_engines.measure_light),
+        job(colorize_engines.measure_light, needs_archive=True),
         "date",
         id="colorize_benchmark_light",
         **common,
     )
     scheduler.add_job(
-        job(colorize_engines.measure_pending),
+        job(colorize_engines.measure_pending, needs_archive=True),
         "cron",
         hour=3,
         minute=15,
@@ -331,7 +391,7 @@ def build_scheduler():
     # Restored versions and their previews (docs/spec/restore.md): their own turn, so a
     # preview takes seconds even while a photo is being colorized.
     scheduler.add_job(
-        job(colorize_jobs.run_next_restore),
+        job(colorize_jobs.run_next_restore, needs_archive=True),
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,
         id="restore_jobs",
@@ -340,7 +400,7 @@ def build_scheduler():
     # Restoring with AI (docs/spec/restore-ai.md): a turn of its own, heavy, at night
     # unless asked «now»; the steps not measured yet first, inside the night window.
     scheduler.add_job(
-        job(restore_ai_jobs.run_next),
+        job(restore_ai_jobs.run_next, needs_archive=True),
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,
         id="restore_ai_jobs",
@@ -357,14 +417,14 @@ def build_scheduler():
     # anything (Google does the work); every minute the status for web, tonight's batch,
     # the open batches and the old trials.
     scheduler.add_job(
-        job(ai_edit_jobs.run_now),
+        job(ai_edit_jobs.run_now, needs_archive=True),
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,
         id="ai_edit_now",
         **common,
     )
     scheduler.add_job(
-        job(ai_edit_jobs.tick),
+        job(ai_edit_jobs.tick, needs_archive=True),
         "interval",
         seconds=60,
         id="ai_edit_tick",
@@ -372,7 +432,7 @@ def build_scheduler():
     )
     # Websites for the family (docs/spec/family-sites.md): a light queue, one at a time.
     scheduler.add_job(
-        job(family_sites.run_next),
+        job(family_sites.run_next, needs_archive=True),
         "interval",
         seconds=5,
         id="family_sites",
@@ -380,7 +440,7 @@ def build_scheduler():
     )
     # Versions made outside (docs/spec/external-versions.md): a light queue.
     scheduler.add_job(
-        job(external_versions.run_next),
+        job(external_versions.run_next, needs_archive=True),
         "interval",
         seconds=3,
         id="external_versions",
@@ -399,6 +459,7 @@ class Command(BaseCommand):
         family_sites.recover_interrupted()
         external_versions.recover_interrupted()
         mobile_batches.recover()
+        job(storage.check)()  # the archive's state before anything else uses it
         ai_edit_jobs.refresh_status(force=True)
         scheduler = build_scheduler()
         scheduler.start()

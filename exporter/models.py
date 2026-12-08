@@ -85,6 +85,9 @@ class BackupRequest(models.Model):
     class Kind(models.TextChoices):
         BACKUP = "backup", _("Copia")
         CHECK = "check", _("Prueba de conexión")
+        # The archive in Drive (docs/spec/drive-storage.md).
+        LOCAL_COPY = "localcopy", _("Copia a los discos")
+        RESTORE_TEST = "restore", _("Prueba de restauración")
 
     class Status(models.TextChoices):
         PENDING = "pending", _("Pendiente")
@@ -112,3 +115,118 @@ class BackupRequest(models.Model):
     @property
     def active(self):
         return self.status in (self.Status.PENDING, self.Status.RUNNING)
+
+
+# --- Archive in Google Drive (docs/spec/drive-storage.md) -------------------------------
+
+
+class LocalCopyRun(models.Model):
+    """One nightly copy of the archive, the dumps and the videos to the USB disks."""
+
+    KEEP = 60
+
+    class Status(models.TextChoices):
+        RUNNING = "running", _("En curso")
+        OK = "ok", _("Correcta")
+        FAILED = "failed", _("Fallida")
+        REFUSED = "refused", _("No hecha por seguridad")
+
+    started_at = models.DateTimeField(default=timezone.now, db_index=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.RUNNING)
+    files = models.PositiveIntegerField(default=0)
+    bytes = models.PositiveBigIntegerField(default=0)
+    trash_removed = models.PositiveIntegerField(default=0)
+    error = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-started_at", "-id"]
+
+    def __str__(self):
+        return gettext("Copia a los discos %(id)s") % {"id": self.pk}
+
+    @classmethod
+    def prune(cls):
+        old = cls.objects.values_list("pk", flat=True)[cls.KEEP :]
+        cls.objects.filter(pk__in=list(old)).delete()
+
+
+class StorageCheckRun(models.Model):
+    """The weekly comparison with Drive and the monthly restore test."""
+
+    KEEP = 40
+
+    class Kind(models.TextChoices):
+        CRYPTCHECK = "cryptcheck", _("Comprobación semanal")
+        RESTORE = "restore", _("Prueba de restauración")
+
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    started_at = models.DateTimeField(default=timezone.now, db_index=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    ok = models.BooleanField(default=False)
+    checked = models.PositiveIntegerField(default=0)
+    differences = models.PositiveIntegerField(default=0)
+    details = models.JSONField(default=list, blank=True)  # first differing paths
+    error = models.TextField(blank=True)  # without secrets
+
+    class Meta:
+        ordering = ["-started_at", "-id"]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} {self.pk}"
+
+    @classmethod
+    def prune(cls):
+        for kind in cls.Kind.values:
+            old = cls.objects.filter(kind=kind).values_list("pk", flat=True)[cls.KEEP :]
+            cls.objects.filter(pk__in=list(old)).delete()
+
+
+class StorageStatus(models.Model):
+    """What the worker last saw of the mount, the SSD and the Google account (one row).
+
+    The web gets neither the rclone variables nor the remote control: Administration
+    shows what is here.
+    """
+
+    checked_at = models.DateTimeField(null=True, blank=True)
+    mounted = models.BooleanField(default=False)
+    rc_ok = models.BooleanField(default=False)
+    uploads_pending = models.PositiveIntegerField(default=0)
+    pending_since = models.DateTimeField(null=True, blank=True)
+    upload_errors = models.PositiveIntegerField(default=0)
+    error_checks = models.PositiveSmallIntegerField(default=0)  # checks in a row with errors
+    cache_used = models.PositiveBigIntegerField(null=True, blank=True)
+    cache_max = models.PositiveBigIntegerField(null=True, blank=True)
+    ssd_used = models.PositiveBigIntegerField(null=True, blank=True)
+    ssd_total = models.PositiveBigIntegerField(null=True, blank=True)
+    account_checked_at = models.DateTimeField(null=True, blank=True)
+    account_used = models.PositiveBigIntegerField(null=True, blank=True)
+    account_total = models.PositiveBigIntegerField(null=True, blank=True)
+    local_copy_enabled = models.BooleanField(default=False)
+    error = models.TextField(blank=True)
+
+    def __str__(self):
+        return gettext("Estado del archivo")
+
+    @classmethod
+    def load(cls):
+        status, _created = cls.objects.get_or_create(pk=1)
+        return status
+
+
+class StorageAlert(models.Model):
+    """A situation the superadmins are told about once, until it is solved."""
+
+    key = models.CharField(max_length=40, db_index=True)
+    active = models.BooleanField(default=True, db_index=True)
+    message = models.TextField(blank=True)  # Spanish, without secrets; translated on push
+    raised_at = models.DateTimeField(default=timezone.now)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-raised_at", "-id"]
+
+    def __str__(self):
+        return self.key

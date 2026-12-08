@@ -231,30 +231,83 @@ def upload_latest():
     return run
 
 
-def check_connection():
-    """Write, read and delete a small file and count the copies. Returns (ok, message)."""
-    if not configured():
-        return False, gettext("No hay destino configurado: BACKUP_REMOTE está vacía.")
+def _probe(remote):
+    """Write, read and delete a small file in `remote`. Returns an error text or ""."""
     content = f"PhotoTag {timezone.now().isoformat()}\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        probe = Path(tmp) / CHECK_FILE
+        probe.write_text(content)
+        _rclone("copyto", probe, remote_path(CHECK_FILE, remote))
+    read = _rclone("cat", remote_path(CHECK_FILE, remote))
+    _rclone("deletefile", remote_path(CHECK_FILE, remote))
+    if read != content:
+        return gettext("El fichero de prueba no se ha leído igual que se escribió.")
+    return ""
+
+
+def storage_configured():
+    """The rclone remote of the archive (gcrypt) has its variables (drive-storage.md)."""
+    name = settings.STORAGE_REMOTE.partition(":")[0].upper()
+    return bool(name) and bool(os.environ.get(f"RCLONE_CONFIG_{name}_TYPE"))
+
+
+def _check_archive_remotes():
+    """The Google account and the encrypted archive answer. Returns (ok, message)."""
+    from exporter.services import storage
+
     try:
-        with tempfile.TemporaryDirectory() as tmp:
-            probe = Path(tmp) / CHECK_FILE
-            probe.write_text(content)
-            _rclone("copyto", probe, remote_path(CHECK_FILE))
-        read = _rclone("cat", remote_path(CHECK_FILE))
-        _rclone("deletefile", remote_path(CHECK_FILE))
-        if read != content:
-            return False, gettext("El fichero de prueba no se ha leído igual que se escribió.")
-        count = len(_remote_dumps())
-    except RcloneError as exc:
-        logger.warning("event=backup_remote_check_failed error=%s", exc)
-        return False, explain(str(exc))
-    message = ngettext(
-        "Conexión correcta: %(count)d copia en %(remote)s",
-        "Conexión correcta: %(count)d copias en %(remote)s",
-        count,
-    ) % {"count": count, "remote": settings.BACKUP_REMOTE}
-    return True, message
+        used, total = storage.account_usage()
+        error = _probe(settings.STORAGE_REMOTE)
+    except (RcloneError, ValueError) as exc:
+        logger.warning("event=storage_remote_check_failed error=%s", exc)
+        return False, gettext("Archivo en Drive: %(reason)s") % {"reason": explain(str(exc))}
+    if error:
+        return False, gettext("Archivo en Drive: %(reason)s") % {"reason": error}
+    from django.template.defaultfilters import filesizeformat
+
+    space = (
+        gettext(" (cuenta: %(used)s de %(total)s)")
+        % {"used": filesizeformat(used), "total": filesizeformat(total)}
+        if total
+        else ""
+    )
+    return True, gettext("Archivo en Drive correcto: %(remote)s%(space)s") % {
+        "remote": settings.STORAGE_REMOTE,
+        "space": space,
+    }
+
+
+def check_connection():
+    """Test the backup destination and, if configured, the archive in Drive (gdrive and
+    gcrypt). Returns (ok, message); touches no copy."""
+    results = []
+    if configured():
+        try:
+            error = _probe(settings.BACKUP_REMOTE)
+            count = len(_remote_dumps())
+        except RcloneError as exc:
+            logger.warning("event=backup_remote_check_failed error=%s", exc)
+            results.append((False, explain(str(exc))))
+        else:
+            if error:
+                results.append((False, error))
+            else:
+                results.append(
+                    (
+                        True,
+                        ngettext(
+                            "Conexión correcta: %(count)d copia en %(remote)s",
+                            "Conexión correcta: %(count)d copias en %(remote)s",
+                            count,
+                        )
+                        % {"count": count, "remote": settings.BACKUP_REMOTE},
+                    )
+                )
+    if storage_configured():
+        results.append(_check_archive_remotes())
+    if not results:
+        return False, gettext("No hay destino configurado: BACKUP_REMOTE está vacía.")
+    return all(ok for ok, _message in results), " · ".join(message for _ok, message in results)
 
 
 # --- Requests from Administration -------------------------------------------------------
@@ -303,6 +356,14 @@ def run_pending_requests():
     try:
         if queued.kind == BackupRequest.Kind.CHECK:
             ok, message = check_connection()
+        elif queued.kind == BackupRequest.Kind.LOCAL_COPY:
+            from exporter.services import local_copy
+
+            ok, message = local_copy.summary_text(local_copy.run())
+        elif queued.kind == BackupRequest.Kind.RESTORE_TEST:
+            from exporter.services import storage_checks
+
+            ok, message = storage_checks.summary_text(storage_checks.restore_test())
         else:
             ok, message = run_summary(backup.backup_database(BackupRun.Trigger.MANUAL))
     except Exception as exc:
@@ -394,6 +455,8 @@ def summary(now=None):
         "stale": stale,
         "last_check": requests.filter(kind=BackupRequest.Kind.CHECK).first(),
         "last_manual": requests.filter(kind=BackupRequest.Kind.BACKUP).first(),
+        "last_local_copy": requests.filter(kind=BackupRequest.Kind.LOCAL_COPY).first(),
+        "last_restore_test": requests.filter(kind=BackupRequest.Kind.RESTORE_TEST).first(),
         "busy": requests.filter(
             status__in=[BackupRequest.Status.PENDING, BackupRequest.Status.RUNNING]
         ).exists(),
