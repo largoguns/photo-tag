@@ -95,4 +95,4 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 - `worker` con límite de memoria (`mem_limit: ${WORKER_MEM_LIMIT:-4g}`).
 - `healthcheck` en `db` y `web`; `web` y `worker` dependen de `db` sano.
 - `web` ejecuta migraciones, `collectstatic` y la creación del superadmin al arrancar.
-- Copia de seguridad: `pg_dump` diario a `/data/backups` con retención de 14 días, programado en `worker`, y [copia externa](remote-backup.md) con rclone de las dos últimas (paquetes `rclone` y `rsync` en la imagen). Con el [archivo en Drive](drive-storage.md), servicio `storage` (imagen `rclone/rclone`) y copia nocturna a los discos.
+- Copia de seguridad: `pg_dump` diario a `/data/backups` con retención de 14 días, programado en `worker`, y [copia externa](remote-backup.md) con rclone de las dos últimas (paquetes `rclone` y `rsync` en la imagen). Con el [archivo en Drive](drive-storage.md), servicio `storage` (imagen sobre `rclone/rclone`) y copia nocturna a los discos.

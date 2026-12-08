@@ -319,33 +319,27 @@ services:
   # gcrypt:archive in HOST_ARCHIVE_MOUNT, with a cache on the SSD that keeps all of it, and
   # uploads what is written 10 s later. Only with COMPOSE_PROFILES=storage (and
   # STORAGE_ENABLED=true). FUSE needs the device, SYS_ADMIN and no AppArmor profile; the
-  # host folder must be a shared mount (deployment.md, 9.2). Healthy while the marker of
-  # the archive can be read. The remote control is only on the internal network.
+  # host folder must be a shared mount (deployment.md, 9.2): Drive is mounted on top of its
+  # bind and never in its place. Healthy only with both mounts stacked, the bind shared and
+  # the marker of the archive readable. The remote control is only on the internal network.
   storage:
-    image: rclone/rclone:1.69.1
+    # rclone plus docker/storage-mount.sh and docker/storage-health.sh, rebuilt on every
+    # (re)deploy like web.
+    build:
+      context: .
+      dockerfile: docker/storage.Dockerfile
+    image: phototag-storage:latest
+    pull_policy: build
     profiles: [storage]
     restart: unless-stopped
     environment:
       <<: *rclone-env
       TZ: ${TZ:-Europe/Madrid}
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-100}
       RCLONE_RC_USER: ${STORAGE_RC_USER:-}
       RCLONE_RC_PASS: ${STORAGE_RC_PASS:-}
       RCLONE_VFS_CACHE_MAX_SIZE: ${STORAGE_CACHE_MAX_SIZE:-25G}
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        mnt=/mnt/phototag-archive
-        unmount() { fusermount3 -uz "$$mnt" 2>/dev/null || fusermount -uz "$$mnt" 2>/dev/null || true; }
-        unmount
-        rclone mount gcrypt:archive "$$mnt" --config /dev/null --cache-dir /cache \
-          --vfs-cache-mode full --vfs-cache-max-age 8760h --vfs-write-back 10s \
-          --dir-cache-time 8760h --poll-interval 1m --drive-use-trash=true \
-          --tpslimit 8 --transfers 4 --allow-other --umask 002 \
-          --uid ${PUID:-1000} --gid ${PGID:-100} --rc --rc-addr :5572 &
-        pid=$$!
-        trap 'kill -TERM $$pid 2>/dev/null; wait $$pid; unmount; exit 0' TERM INT
-        wait $$pid
-        unmount
     devices: [/dev/fuse]
     cap_add: [SYS_ADMIN]
     security_opt: [apparmor:unconfined]
@@ -358,7 +352,7 @@ services:
           create_host_path: true
       - ${HOST_STORAGE_CACHE_DIR:-phototag-storage-cache}:/cache
     healthcheck:
-      test: ["CMD-SHELL", "head -c 1 /mnt/phototag-archive/.phototag-archive > /dev/null"]
+      test: ["CMD", "/usr/local/bin/storage-health.sh"]
       interval: 30s
       timeout: 10s
       retries: 3

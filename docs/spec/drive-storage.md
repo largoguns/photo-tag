@@ -95,7 +95,7 @@ backups/…                  volcados de la base de datos
 
 ### Servicio `storage`
 
-Nuevo servicio en `docker-compose.yml` con la imagen oficial `rclone/rclone` (versión fijada), que monta `gcrypt:archive` en una carpeta del host y la comparte con `web` y `worker`:
+Nuevo servicio en `docker-compose.yml` con una imagen propia sobre la oficial `rclone/rclone` (versión fijada, `docker/storage.Dockerfile`), que monta `gcrypt:archive` en una carpeta del host y la comparte con `web` y `worker`:
 
 - `rclone mount gcrypt:archive /mnt/phototag-archive` con:
   - `--vfs-cache-mode full`, caché en el SSD (`HOST_STORAGE_CACHE_DIR`, montada en `/cache`), `--vfs-cache-max-size $STORAGE_CACHE_MAX_SIZE` (por defecto `25G`) y `--vfs-cache-max-age 8760h`: todo el archivo se queda en el SSD y las lecturas no van a internet;
@@ -103,9 +103,10 @@ Nuevo servicio en `docker-compose.yml` con la imagen oficial `rclone/rclone` (ve
   - `--dir-cache-time 8760h` con `--poll-interval 1m` (Drive avisa de cambios): los listados son instantáneos y se mantienen al día;
   - `--drive-use-trash=true` (lo borrado va a la papelera de Drive), `--tpslimit 8`, `--transfers 4`, `--allow-other`, `--uid`/`--gid` del usuario de la aplicación, `--umask 002`;
   - control remoto (`--rc --rc-addr :5572`, con usuario y contraseña de `STORAGE_RC_USER`/`STORAGE_RC_PASS`) solo en la red interna, para que el `worker` lea el estado (`vfs/stats`, `core/stats`). No se publica.
-- Requisitos de Docker: `devices: [/dev/fuse]`, `cap_add: [SYS_ADMIN]`, `security_opt: [apparmor:unconfined]`, y el montaje del host con propagación `rshared`. `web` y `worker` montan esa carpeta del host con propagación `rslave` en `/data/archive`. La guía explica cómo dejar la carpeta del host como montaje compartido si OMV no lo hace por defecto.
+- Requisitos de Docker: `devices: [/dev/fuse]`, `cap_add: [SYS_ADMIN]`, `security_opt: [apparmor:unconfined]`, y el montaje del host con propagación `rshared`. `web` y `worker` montan esa carpeta del host con propagación `rslave` en `/data/archive`. La carpeta del host es siempre un montaje compartido propio (bind `shared` en `/etc/fstab`); la guía explica cómo.
 - `restart: unless-stopped`, salida limpia con `fusermount -u` al parar.
-- **Healthcheck**: el fichero marcador `/mnt/phototag-archive/.phototag-archive` (creado en la migración) existe y se lee. `web` y `worker` dependen de `storage` con `condition: service_healthy`.
+- **Healthcheck**: en `/mnt/phototag-archive` hay dos montajes apilados (el bind del host, con propagación compartida, y el FUSE de rclone encima) y el fichero marcador `/mnt/phototag-archive/.phototag-archive` (creado en la migración) existe y se lee. Así `storage` no queda *healthy* con Drive montado solo dentro del contenedor.
+- **Montaje**: rclone monta siempre **encima** del bind del host. Al arrancar, al parar y tras salir rclone solo se desmonta si lo más alto de la carpeta es un FUSE (uno muerto de un contenedor anterior se desmonta y se anota en el log); si el bind del host no está, `storage` no monta Drive y sale con error. Los scripts están en `docker/storage-mount.sh` y `docker/storage-health.sh`, dentro de una imagen propia sobre la de rclone (`docker/storage.Dockerfile`). `web` y `worker` dependen de `storage` con `condition: service_healthy`.
 
 En `web` y `worker`, `/data/photos`, `/data/scans/processed` y `/data/scans/deleted` pasan a ser subcarpetas de `/data/archive` (enlaces en la imagen o rutas configurables `PHOTOS_DIR`, `SCANS_PROCESSED_DIR`, `SCANS_DELETED_DIR`; el agente elige la forma más simple y la documenta).
 
