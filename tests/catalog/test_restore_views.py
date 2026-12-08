@@ -327,6 +327,30 @@ def test_restored_thumbnails_only_for_who_chose_them(client, restored, alice):
     assert restored_url in thumbnail()
 
 
+def test_colour_thumbnails_only_for_who_chose_them_and_over_the_restored(client, restored, alice):
+    photo = restored.photo
+    old = PhotoVariant.objects.create(photo=photo, engine="zhang2016", image_key="old.jpg")
+    newest = PhotoVariant.objects.create(photo=photo, engine="ddcolor", image_key="new.jpg")
+    client.force_login(alice)
+
+    def thumbnail():
+        response = client.get(reverse("gallery"), {"block": "0"}, HTTP_HX_REQUEST="true")
+        return response.content.decode()
+
+    colour_url = reverse("color_image", args=[photo.pk, "400"])
+    restored_url = reverse("restored_image", args=[photo.pk, "400"])
+    assert colour_url not in thumbnail()
+    client.post(
+        reverse("profile"), {"save_gallery": "1", "gallery_restored": "1", "gallery_colorized": "1"}
+    )
+    alice.refresh_from_db()
+    assert alice.gallery_colorized and alice.gallery_restored
+    html = thumbnail()
+    # The colour version wins, the newest one (the one the photo page shows first).
+    assert colour_url in html and restored_url not in html
+    assert f"c{newest.pk}-" in html and f"c{old.pk}-" not in html
+
+
 # --- Batches ------------------------------------------------------------------------------
 
 

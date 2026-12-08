@@ -130,7 +130,7 @@ Interfaz común `Colorizer` con una única operación: recibe la luminancia de l
 ### 4.2 Galería
 
 - Nuevo filtro **«Modo de color»**: color, sepia, blanco y negro, monocromo tintado, coloreadas.
-- Las miniaturas siempre muestran el original. Las fotos con versión coloreada llevan un pequeño indicador.
+- Las miniaturas muestran el original salvo que el usuario elija en Mi perfil → Galería «Ver las versiones en color en la galería» (`User.gallery_colorized`, desactivada por defecto): entonces las fotos con versión en color se ven con la más reciente (la misma que abre primero la vista de foto). Si además tiene activada la de las restauradas y la foto tiene las dos, gana la de color. Al abrir la foto se sigue viendo la original. Las fotos con versión coloreada llevan un pequeño indicador.
 
 ### 4.3 Administración
 

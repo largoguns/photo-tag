@@ -150,5 +150,17 @@
       "en": "Paper photos and no scanner? Take 5 shots with your phone and PhotoTag straightens the photo and removes the glare. It's in «Upload»."
     },
     "link": {"url": "/upload/mobile/", "label": {"es": "Escanear con el móvil", "en": "Scan with your phone"}}
+  },
+  {
+    "seq": 12,
+    "id": "gallery-colour",
+    "date": "2026-12-08",
+    "icon": "palette",
+    "title": {"es": "La galería en color", "en": "The gallery in colour"},
+    "body": {
+      "es": "Si quieres, las fotos que ya tienen versión en color se ven así en la galería. Actívalo en Mi perfil → Galería.",
+      "en": "If you like, photos that already have a colour version are shown that way in the gallery. Turn it on in My profile → Gallery."
+    },
+    "link": {"url": "/accounts/profile/", "label": {"es": "Ver Mi perfil", "en": "See My profile"}}
   }
 ]

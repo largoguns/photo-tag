@@ -1487,6 +1487,23 @@ async function celebrationFlows(page, variant, problems) {
   }
 }
 
+// Mi perfil → Galería: the restored and colour thumbnails (restore.md, colorize.md).
+async function galleryPrefsFlows(page, variant, problems) {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    await page.goto(`${base}/accounts/profile/`, { waitUntil: "networkidle" });
+    await page.click("#setting-gallery summary");
+    await page.locator("#setting-gallery").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-gallery-prefs.png`) });
+    const issues = await findIssues(page);
+    for (const name of ["gallery_restored", "gallery_colorized"]) {
+      const box = await page.locator(`#setting-gallery label:has([name="${name}"])`).boundingBox();
+      if (!box || box.height < 44) issues.push(`touch target ${name} ${box ? Math.round(box.height) : "missing"}`);
+    }
+    if (issues.length) problems.push({ variant: variant.name, width, url: "gallery-prefs", issues });
+  }
+}
+
 // Scanning with the phone (docs/spec/mobile-scan.md): the card in «Subir» (phone and
 // computer), the capture screen with Chromium's fake camera (tips, frame, the five shots by
 // hand, review, «Usar» queues and uploads the batch), the phone's own camera sheet, the
@@ -1679,7 +1696,7 @@ for (const variant of variants) {
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
-    thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
+    thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
   };
   if (onlyFlows.length) {
     for (const name of onlyFlows) await flows[name](page, variant, problems);

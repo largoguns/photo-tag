@@ -182,7 +182,7 @@ Algunos puntos se han concretado al implementarla:
 - **Descarga**: `PhotoTag-<año>-<id>-restaurada.jpg`. Las caras vetadas se difuminan también en la restaurada y en la vista previa.
 - **Galería**:
   - «Restauradas» (`?color=restored`) y «Para restaurar» (`?color=to_restore`) son las dos últimas opciones del filtro «Modo de color».
-  - La preferencia «Ver las versiones restauradas en la galería» está en Mi perfil → Galería (`User.gallery_restored`). Al abrir la foto se sigue viendo la original.
+  - La preferencia «Ver las versiones restauradas en la galería» está en Mi perfil → Galería (`User.gallery_restored`), junto a la de las versiones en color ([colorize.md](colorize.md#42-galería)), que gana si la foto tiene las dos. Al abrir la foto se sigue viendo la original.
 - **En lote**:
   - Desde la barra de selección de la galería (botón de varita) y desde la página de un evento («Restaurar N fotos»), con la hoja de «Automático» y «Ajustar», sin vista previa. Entran las fotos visibles sin versión restaurada.
   - El lote es gradual, como el de coloreado, y se audita como `restore.batch`.

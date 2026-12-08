@@ -36,6 +36,10 @@ class User(AbstractUser):
     gallery_restored = models.BooleanField(
         _("Ver las versiones restauradas en la galería"), default=False
     )
+    # … and of the colour versions (docs/spec/colorize.md); colour wins over restored.
+    gallery_colorized = models.BooleanField(
+        _("Ver las versiones en color en la galería"), default=False
+    )
     # Profile photo chosen among the faces of the person the user identified as.
     avatar_face = models.ForeignKey(
         "catalog.Face", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"

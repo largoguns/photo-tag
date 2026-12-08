@@ -347,6 +347,18 @@ def block_photos(block, user):
                 photo_id__in=block.ids, kind=PhotoVariant.Kind.RESTORED
             ).values_list("pk", "photo_id", "created_at")
         }
+    # And the colour ones, which win over the restored (docs/spec/colorize.md): the newest,
+    # the same one the photo page shows first.
+    coloured = {}
+    if getattr(user, "gallery_colorized", False):
+        coloured = {  # oldest first: the newest of each photo stays
+            photo_id: f"c{pk}-{int(created.timestamp())}"
+            for pk, photo_id, created in PhotoVariant.objects.filter(
+                photo_id__in=block.ids, kind=PhotoVariant.Kind.COLORIZED
+            )
+            .order_by("created_at", "pk")
+            .values_list("pk", "photo_id", "created_at")
+        }
     told = set(_story_photos().filter(photo_id__in=block.ids).values_list("photo_id", flat=True))
     now = set(_then_now_photos().filter(photo_id__in=block.ids).values_list("photo_id", flat=True))
     for photo in photos:
@@ -355,5 +367,6 @@ def block_photos(block, user):
         photo.has_color_variant = photo.pk in colorized
         photo.has_stories = photo.pk in told
         photo.has_then_now = photo.pk in now
-        photo.restored_version = restored.get(photo.pk, "")
+        photo.colorized_version = coloured.get(photo.pk, "")
+        photo.restored_version = "" if photo.colorized_version else restored.get(photo.pk, "")
     return photos

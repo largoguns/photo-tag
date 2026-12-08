@@ -143,13 +143,14 @@
     <details class="setting" id="setting-gallery">
       <summary>
         {% icon "photo_library" %}
-        <span class="setting-text"><span class="setting-title">{% translate "Galería" %}</span><span class="setting-value">{% if user.gallery_restored %}{% translate "Versiones restauradas" %}{% else %}{% translate "Fotos originales" %}{% endif %}</span></span>
+        <span class="setting-text"><span class="setting-title">{% translate "Galería" %}</span><span class="setting-value">{% if user.gallery_colorized and user.gallery_restored %}{% translate "Versiones en color y restauradas" %}{% elif user.gallery_colorized %}{% translate "Versiones en color" %}{% elif user.gallery_restored %}{% translate "Versiones restauradas" %}{% else %}{% translate "Fotos originales" %}{% endif %}</span></span>
         {% icon "keyboard_arrow_down" %}
       </summary>
       <form method="post" class="setting-body stack">
         {% csrf_token %}
         <label class="checkbox"><input type="checkbox" name="gallery_restored" value="1"{% if user.gallery_restored %} checked{% endif %}><span>{% translate "Ver las versiones restauradas en la galería" %}</span></label>
-        <p class="muted">{% translate "Las fotos que tengan versión restaurada se ven así en la galería. Al abrirlas se sigue viendo la original." %}</p>
+        <label class="checkbox"><input type="checkbox" name="gallery_colorized" value="1"{% if user.gallery_colorized %} checked{% endif %}><span>{% translate "Ver las versiones en color en la galería" %}</span></label>
+        <p class="muted">{% translate "Las fotos que tengan esa versión se ven así en la galería; si tienen las dos, en color. Al abrirlas se sigue viendo la original." %}</p>
         <div class="actions"><button type="submit" name="save_gallery" class="button primary">{% translate "Guardar" %}</button></div>
       </form>
     </details>

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 13:59+0100\n"
+"POT-Creation-Date: 2026-12-08 14:10+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -75,6 +75,9 @@ msgstr "theme"
 
 msgid "Ver las versiones restauradas en la galería"
 msgstr "Show the restored versions in the gallery"
+
+msgid "Ver las versiones en color en la galería"
+msgstr "Show the colour versions in the gallery"
 
 msgid "Debe existir al menos un superadmin activo."
 msgstr "There must be at least one active superadmin."
@@ -4060,6 +4063,12 @@ msgstr ""
 msgid "Quitar veto"
 msgstr "Lift veto"
 
+msgid "Versiones en color y restauradas"
+msgstr "Colour and restored versions"
+
+msgid "Versiones en color"
+msgstr "Colour versions"
+
 msgid "Versiones restauradas"
 msgstr "Restored versions"
 
@@ -4067,11 +4076,9 @@ msgid "Fotos originales"
 msgstr "Original photos"
 
 msgid ""
-"Las fotos que tengan versión restaurada se ven así en la galería. Al "
-"abrirlas se sigue viendo la original."
-msgstr ""
-"Photos with a restored version show it in the gallery. Opening them still "
-"shows the original."
+"Las fotos que tengan esa versión se ven así en la galería; si tienen las "
+"dos, en color. Al abrirlas se sigue viendo la original."
+msgstr "Photos with that version are shown that way in the gallery; if they have both, in colour. When you open them, you still see the original."
 
 msgid ""
 "Por defecto se usa el idioma del navegador. La elección se guarda en este "
@@ -6033,9 +6040,6 @@ msgid ""
 msgstr ""
 "The «not classified» ones predate the detection: classify them with "
 "<code>manage.py classify_color</code>."
-
-msgid "Versiones en color"
-msgstr "Colour versions"
 
 msgid "Fotos coloreadas"
 msgstr "Colorized photos"
