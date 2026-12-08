@@ -43,7 +43,7 @@ fi
 rclone mount gcrypt:archive "$mnt" --config /dev/null --cache-dir /cache \
   --vfs-cache-mode full --vfs-cache-max-age 8760h --vfs-write-back 10s \
   --dir-cache-time 8760h --poll-interval 1m --drive-use-trash=true \
-  --tpslimit 8 --transfers 4 --allow-other --umask 002 \
+  --tpslimit 8 --transfers 4 --allow-other --allow-non-empty --umask 002 \
   --uid "${PUID:-1000}" --gid "${PGID:-100}" --rc --rc-addr :5572 &
 pid=$!
 trap 'kill -TERM $pid 2>/dev/null; wait $pid; unmount; exit 0' TERM INT

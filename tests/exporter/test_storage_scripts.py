@@ -87,7 +87,9 @@ def test_with_only_the_host_bind_nothing_is_unmounted(env):
 
     assert result.returncode == 0, result.stderr
     assert not [c for c in env.logged() if c.startswith("fusermount")]
-    assert [c for c in env.logged() if c.startswith("rclone mount gcrypt:archive")]
+    mounts = [c for c in env.logged() if c.startswith("rclone mount gcrypt:archive")]
+    # The host bind makes the folder a mount point: rclone refuses it without this flag.
+    assert mounts and "--allow-non-empty" in mounts[0]
     assert "anterior" not in result.stderr
 
 
