@@ -18,6 +18,10 @@ El administrador ve los escaneos con `needs_review` junto a sus recortes y puede
 
 **Administración → Coloreado y restauración** (solo administradores): fotos por modo de color, versiones en color y restauradas, espacio que ocupan, tareas en cola y en marcha, y los lotes de coloreado y de restauración con su progreso. Desde aquí se restauran en lote todas las fotos «Para restaurar». Ver [coloreado](colorize.md) y [restaurar fotos](restore.md). Queda en la auditoría: `colorize.batch`, `restore.batch`, `restore.request`, `restore.cancel`.
 
+## Archivo y copias
+
+Tarjeta **«Archivo y copias»** de la portada de Administración (solo superadmin; antes «Copias de seguridad»): estado del [archivo en Google Drive](drive-storage.md) (montado, ficheros pendientes de subir, errores, última comprobación semanal y prueba de restauración), espacio de la cuenta de Google, caché y espacio libre del SSD, la [copia de la base de datos](remote-backup.md) y la copia nocturna en los discos. Botones «Comprobar conexión», «Hacer copia ahora», «Copiar a los discos ahora» y «Probar restauración», que ejecuta el `worker`. Los avisos activos se muestran arriba y llegan una vez por situación a los superadmin.
+
 ## Webs para la familia
 
 **Administración → Webs para la familia** (solo administradores): una web estática por rama de la familia, con las fotos y el árbol del círculo de sus personas semilla. Antes de cada generación se revisa qué sale (resumen, círculo, fotos con gente de fuera, todas las fotos, nombres y excluidas) y se quita lo que no se quiera; el `worker` la genera y se descarga como ZIP. Ver [webs para la familia](family-sites.md). Queda en la auditoría: `family_site.create`, `family_site.update`, `family_site.delete`, `family_site.build` (con el número de fotos y personas) y `family_site.download`.

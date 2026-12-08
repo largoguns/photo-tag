@@ -50,6 +50,7 @@ La especificación está dividida por capacidad: este índice recoge lo común a
 | [celebrations.md](celebrations.md) | `gamification` | Celebraciones a pantalla completa al subir de nivel o conseguir un logro: foto en el centro, anillo del cinturón, confeti, secuencia, cuándo se muestran (y cuándo esperan) y preferencia |
 | [whats-new.md](whats-new.md) | — | Novedades: fichero de entradas en el repositorio, ventana al entrar tras un despliegue (colaboradores), página «Novedades» y un aviso push por versión |
 | [remote-backup.md](remote-backup.md) | `exporter` | Copia externa de la base de datos con rclone (Google Drive): subida, retención de las dos últimas, avisos, tarjeta de Administración y comandos |
+| [drive-storage.md](drive-storage.md) | `exporter`, `deploy` | Archivo en Google Drive cifrado con un montaje de rclone y caché en el SSD, salvaguardas sin montaje, copia nocturna en los discos, comprobaciones, restauración, migración y tarjeta «Archivo y copias» |
 | [deploy.md](deploy.md) | — | Volúmenes, variables de entorno y requisitos del stack (la guía paso a paso está en [docs/deployment.md](../deployment.md)) |
 | [quality.md](quality.md) | — | Tests obligatorios y criterios de aceptación |
 

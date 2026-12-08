@@ -489,7 +489,8 @@ Recalcula todo desde el historial y no envía avisos. Se puede repetir sin riesg
 ## 9. Copias de seguridad
 
 - El `worker` hace un volcado diario de la base de datos a las 03:00 en `phototag/backups/` (`phototag-AAAAMMDD-HHMMSS.dump`) y conserva 14 días.
-- Copia inmediata: Portainer → `phototag-worker-1` → **Console** → `python manage.py backup_db`, o el botón **«Hacer copia ahora»** de la tarjeta «Copias de seguridad» de Administración (superadmin).
+- Copia inmediata: Portainer → `phototag-worker-1` → **Console** → `python manage.py backup_db`, o el botón **«Hacer copia ahora»** de la tarjeta «Archivo y copias» de Administración (superadmin).
+- **Archivo en Google Drive** (opcional): las fotos y los escaneos, cifrados en una cuenta de Google dedicada, con caché en el SSD y copia nocturna en los discos. Guía en la sección 9.2.
 - **Copia externa** (opcional, recomendada): tras cada volcado, el `worker` sube una copia a Google Drive con rclone y allí deja siempre las dos últimas. Si la subida falla, la copia local se hace igual, la anterior de Drive no se borra y los superadmin reciben un aviso. Está desactivada hasta que pongas `BACKUP_REMOTE_ENABLED=true`; mientras, solo se hacen las copias locales. Se configura una sola vez con la guía de la sección 9.1. Especificación: [remote-backup.md](spec/remote-backup.md).
 - El volumen Docker `tailscale-state` guarda la identidad del NAS en Tailscale y la configuración de Funnel. Si se pierde, repite los pasos 3.2 y 5.1 (con una clave nueva).
 - Incluye la carpeta compartida `phototag` en tu copia de seguridad de OMV (por ejemplo, con el plugin *rsnapshot* o *borgbackup* de omv-extras): `photos`, `scans/processed` y `backups` son lo importante.
@@ -536,7 +537,7 @@ Se hace **una sola vez**, en un ordenador con navegador (el NAS no tiene).
    RCLONE_CONFIG_GDRIVE_TOKEN={"access_token":"…","token_type":"Bearer","refresh_token":"…","expiry":"…"}
    ```
    El token tal cual, sin comillas alrededor. El token solo se puede renovar con el mismo cliente con el que se creó: sin `CLIENT_ID` y `CLIENT_SECRET`, la copia fallaría en cuanto caducase (una hora). Si prefieres probar antes de activar la subida, deja `BACKUP_REMOTE_ENABLED=false` hasta que el paso 7 dé «Conexión correcta». Vuelve a desplegar el stack.
-7. **Comprueba** en Portainer → `phototag-worker-1` → **Console**: `python manage.py backup_remote_check` (o el botón **«Probar conexión»** de Administración), y después `python manage.py backup_db` para hacer la primera copia. Debe aparecer en la carpeta de Drive y en la tarjeta «Copias de seguridad» de Administración.
+7. **Comprueba** en Portainer → `phototag-worker-1` → **Console**: `python manage.py backup_remote_check` (o el botón **«Comprobar conexión»** de Administración), y después `python manage.py backup_db` para hacer la primera copia. Debe aparecer en la carpeta de Drive y en la tarjeta «Archivo y copias» de Administración.
 8. **Borra la configuración del PC** si no vas a usar más rclone allí: `.\rclone.exe config delete gdrive`. El token da acceso a los ficheros que crea rclone en tu Drive: trátalo como una contraseña.
 
 Notas:
@@ -545,6 +546,123 @@ Notas:
 - El proyecto de Google Cloud debe seguir **publicado** («En producción»): en modo «Prueba» Google caduca el token a los 7 días y la copia dejaría de funcionar. Si borras el cliente o el proyecto, hay que repetir los pasos 0–6.
 - Otro destino (OneDrive, R2, B2…) solo requiere cambiar las variables: `BACKUP_REMOTE` y las `RCLONE_CONFIG_<NOMBRE>_*` de ese remoto.
 - **Restaurar desde Drive**: descarga el `.dump` desde la carpeta `PhotoTag/backups` de Drive, cópialo a la carpeta `backups` del NAS y sigue el procedimiento de restauración de arriba.
+
+
+### 9.2 Archivo en Google Drive (cifrado), caché en el SSD y copia nocturna en los discos
+
+Con esto, las fotos, las versiones, las historias y los escaneos originales pasan a vivir en **Google Drive**, en una cuenta de Google dedicada y **cifrados** (Google solo ve nombres sin sentido). PhotoTag los ve como carpetas normales gracias al servicio `storage`, que monta Drive con rclone y guarda una **caché en el SSD** con todo el archivo: va igual de rápido que ahora y se sigue viendo sin internet. Cada noche a las 04:00 el `worker` copia el archivo **en claro** a los discos USB, que durante el día no se tocan. Especificación: [drive-storage.md](spec/drive-storage.md).
+
+> **Las dos contraseñas del cifrado son lo más importante de esta guía.** Sin ellas, lo que hay en Drive no se puede leer nunca más. Guárdalas en tu gestor de contraseñas antes de subir nada. Si se pierden, la copia de los discos es la que salva el archivo.
+
+Se hace por fases; cada una deja PhotoTag funcionando.
+
+#### Fase 1. Desplegar la versión nueva con todo desactivado
+
+1. Actualiza el stack como siempre (sección 8). Sin variables nuevas, todo sigue igual salvo que **las miniaturas y las vistas previas de los escaneos** pasan a `/data/local` (un volumen Docker, `phototag-local`). Si quieres que estén en una carpeta del SSD, créala con el mismo propietario que las demás y ponla en `HOST_LOCAL_DIR`, por ejemplo:
+   ```bash
+   sudo mkdir -p /var/lib/phototag/local && sudo chown 1000:100 /var/lib/phototag/local
+   ```
+2. Tras desplegar, en la consola del `worker`: `python manage.py regenerate_thumbs --missing`. Copia las miniaturas que ya había en `photos/thumbs` y `photos/previews` (rápido) y rehace las que falten. Mientras tanto la galería se ve bien: sirve otro tamaño y encola la miniatura.
+
+#### Fase 2. Cuenta de Google, cliente y cifrado
+
+1. **Crea una cuenta de Google nueva**, solo para PhotoTag (por ejemplo `phototag.familia@gmail.com`), con verificación en dos pasos. Sus 15 GB gratuitos son para el archivo.
+2. **Cliente OAuth propio**: repite el paso 0 de la sección 9.1 **con la cuenta nueva** (proyecto, Drive API, pantalla de consentimiento publicada «En producción», permiso `drive.file`, cliente de escritorio). Anota el ID y el secreto.
+3. **En tu PC**, `.\rclone.exe config` y crea dos remotos:
+   - `gdrive`: como en el paso 3 de la sección 9.1, con el cliente nuevo y **entrando con la cuenta nueva** en el navegador. Si ya tenías un `gdrive` de la copia externa, bórralo antes (`.\rclone.exe config delete gdrive`) o usa otro PC.
+   - `gcrypt`: `n` → nombre `gcrypt` → tipo `crypt` → `remote`: `gdrive:PhotoTag` → `filename_encryption`: `standard` → `directory_name_encryption`: `true` → contraseña: `g` (generar), 1024 bits, y `y` para usarla → segunda contraseña (*salt*): `g` y `y` también. **Copia las dos contraseñas en tu gestor de contraseñas ahora**, tal como las muestra (son las de verdad). Configuración avanzada: `n`, confirma con `y` y sal con `q`.
+4. **Copia los valores**: `.\rclone.exe config show` muestra el token de `gdrive` y las dos contraseñas de `gcrypt` ya ofuscadas (`password = …`, `password2 = …`): esas ofuscadas son las que van a Portainer.
+5. **Pruébalo en el PC**: `.\rclone.exe mkdir gcrypt:backups` y `.\rclone.exe lsd gdrive:PhotoTag`: en Drive debe aparecer una carpeta con un nombre cifrado (no `backups`).
+6. **Carpeta compartida para el montaje** (por SSH en el NAS). El montaje de Drive tiene que poder «propagarse» a los contenedores:
+   ```bash
+   sudo mkdir -p /mnt/phototag-archive
+   findmnt -o TARGET,PROPAGATION --target /mnt/phototag-archive
+   ```
+   Si la columna `PROPAGATION` dice `shared`, no hay que hacer nada. Si dice `private`, conviértela en un montaje compartido y déjalo fijo en `/etc/fstab`:
+   ```bash
+   echo '/mnt/phototag-archive /mnt/phototag-archive none bind,shared 0 0' | sudo tee -a /etc/fstab
+   sudo mount /mnt/phototag-archive && findmnt -o TARGET,PROPAGATION /mnt/phototag-archive
+   ```
+   Y la carpeta de la caché en el SSD: `sudo mkdir -p /var/lib/phototag/storage-cache`.
+7. **Variables en Portainer** (todavía sin activar el archivo):
+   ```
+   RCLONE_CONFIG_GDRIVE_TYPE=drive
+   RCLONE_CONFIG_GDRIVE_SCOPE=drive.file
+   RCLONE_CONFIG_GDRIVE_CLIENT_ID=<ID del cliente nuevo>
+   RCLONE_CONFIG_GDRIVE_CLIENT_SECRET=<secreto del cliente nuevo>
+   RCLONE_CONFIG_GDRIVE_TOKEN={"access_token":"…","refresh_token":"…",…}
+   RCLONE_CONFIG_GCRYPT_TYPE=crypt
+   RCLONE_CONFIG_GCRYPT_REMOTE=gdrive:PhotoTag
+   RCLONE_CONFIG_GCRYPT_FILENAME_ENCRYPTION=standard
+   RCLONE_CONFIG_GCRYPT_DIRECTORY_NAME_ENCRYPTION=true
+   RCLONE_CONFIG_GCRYPT_PASSWORD=<password ofuscada>
+   RCLONE_CONFIG_GCRYPT_PASSWORD2=<password2 ofuscada>
+   BACKUP_REMOTE=gcrypt:backups
+   STORAGE_RC_USER=phototag
+   STORAGE_RC_PASS=<una contraseña larga inventada>
+   ```
+   El cambio de `BACKUP_REMOTE` lleva las copias de la base de datos a la cuenta nueva, cifradas. Vuelve a desplegar.
+
+#### Fase 3. Comprobar
+
+En la consola del `worker`: `python manage.py backup_remote_check` (o **«Comprobar conexión»** en la tarjeta «Archivo y copias» de Administración). Debe decir «Conexión correcta…» para las copias y «Archivo en Drive correcto: gcrypt:archive (cuenta: … de 15,0 GB)».
+
+#### Fase 4. Migrar
+
+Con el stack funcionando (y `STORAGE_ENABLED` aún en `false`), en la consola del `worker`:
+
+```bash
+python manage.py storage_migrate
+```
+
+Sube las fotos (sin miniaturas) y los escaneos a `gcrypt:archive`, comprueba con `cryptcheck` que lo subido coincide con lo del NAS y solo entonces crea el marcador `.phototag-archive`. Con unos 10 GB tarda varias horas: el progreso sale en la consola y en el log del `worker`. Si se corta o encuentra diferencias, vuelve a lanzarlo: solo sube lo que falta.
+
+Mientras dura, se puede seguir usando PhotoTag; lo que se suba después se lleva al repetir el comando justo antes de la fase 5.
+
+#### Fase 5. Activar
+
+1. Crea la carpeta **nueva** de la copia nocturna en los discos, con el propietario de las demás:
+   ```bash
+   sudo mkdir -p /srv/mergerfs/storage/data/phototag-copy && sudo chown 1000:100 /srv/mergerfs/storage/data/phototag-copy
+   ```
+2. Repite `python manage.py storage_migrate` (lleva lo último) y, en Portainer, añade:
+   ```
+   STORAGE_ENABLED=true
+   COMPOSE_PROFILES=storage
+   HOST_ARCHIVE_MOUNT=/mnt/phototag-archive
+   HOST_STORAGE_CACHE_DIR=/var/lib/phototag/storage-cache
+   HOST_LOCAL_COPY_DIR=/srv/mergerfs/storage/data/phototag-copy
+   ```
+   `COMPOSE_PROFILES=storage` es lo que arranca el servicio `storage`. Vuelve a desplegar.
+3. Comprueba que aparece el contenedor `phototag-storage-1` y que llega a **healthy** (tarda hasta un minuto). `web` y `worker` esperan a que lo esté.
+4. En la consola del `worker`:
+   ```bash
+   python manage.py check_files
+   python manage.py local_copy
+   ```
+   `check_files` debe acabar con «… files checked: all fine.». La primera `local_copy` escribe todo el archivo en los discos; las siguientes, solo lo que cambie.
+5. **Pasa al SSD lo que queda en los discos** (para que durante el día no se toquen): crea en `/var/lib/phototag` las carpetas `scans`, `backups`, `videos`, `export` y `models` con el propietario de las demás, copia su contenido (`sudo rsync -a /srv/mergerfs/storage/data/phototag/backups/ /var/lib/phototag/backups/`, y así con cada una; de `scans` basta con `inbox`, `incoming` y `mobile`), cambia `HOST_SCANS_DIR`, `HOST_BACKUPS_DIR`, `HOST_VIDEOS_DIR`, `HOST_EXPORT_DIR` y `HOST_MODELS_DIR` y vuelve a desplegar. `HOST_PHOTOS_DIR` sigue siendo obligatoria pero ya no se usa.
+6. **Conserva las carpetas antiguas 30 días** (`photos`, `scans/processed`, `scans/deleted`) antes de borrarlas. Después, apunta `HOST_PHOTOS_DIR` a una carpeta vacía del SSD.
+7. **Copias de la cuenta anterior**: la copia externa de la base de datos ya va a `gcrypt:backups`. Cuando allí haya dos copias correctas (dos noches), puedes borrar la carpeta `PhotoTag/backups` de la cuenta antigua.
+
+#### Día a día
+
+- La tarjeta **«Archivo y copias»** de Administración (superadmin) muestra si el archivo está montado, lo que queda por subir, el espacio de la cuenta de Google y del SSD, la copia de la base de datos, la copia nocturna y las comprobaciones. Los problemas llegan como aviso a los superadmin, una vez por situación.
+- Cada domingo a las 05:00 el `worker` compara Drive con la copia de los discos (`cryptcheck`), y el primer domingo de cada mes hace una prueba de restauración descargando 20 ficheros al azar y la última copia de la base de datos (también con **«Probar restauración»** o `python manage.py storage_restore_test`).
+- **Cuenta casi llena**: al 80 % llega un aviso. Amplía el plan de Google One de esa cuenta (100 GB) antes del 95 %.
+- **Sin internet**: las fotos se siguen viendo (están en la caché del SSD) y lo nuevo se sube solo al volver la conexión.
+- Limpieza de Docker en el NAS (imágenes antiguas): tarea del sistema, `docker image prune` de vez en cuando.
+
+#### Restaurar
+
+| Qué falla | Qué hacer |
+|---|---|
+| El SSD (o el NAS entero) | Reinstala, crea las carpetas de la fase 2 (paso 6) y despliega el stack con las mismas variables: el montaje vuelve a ver Drive y la caché se rellena sola. La base de datos: descarga el último volcado con `python manage.py restore_archive --from drive --only backups` y restáuralo con `pg_restore` (sección 9). Después `python manage.py regenerate_thumbs --missing` y `python manage.py check_files`. |
+| La cuenta de Google (perdida o bloqueada) o las contraseñas del cifrado | Cuenta nueva y cifrado nuevo (fase 2 entera, con contraseñas nuevas), despliega y en la consola del `worker`: `python manage.py restore_archive --from local` (sube a Drive la copia de los discos y crea el marcador). Prueba antes con `--dry-run`. |
+| Los discos USB | Cámbialos, crea de nuevo la carpeta de `HOST_LOCAL_COPY_DIR` y lanza `python manage.py local_copy` (o espera a la noche). |
+| Un fichero borrado o estropeado por error | De la **papelera de Drive** de la cuenta (30 días; los nombres están cifrados, así que mejor por fecha), o de `.trash/<fecha>/` dentro de la carpeta de la copia en los discos (30 días), en claro. |
+
+`restore_archive` nunca borra ni sobrescribe: solo copia lo que falta (`--only photos,scans,backups,videos` para limitarlo) y al acabar comprueba los ficheros.
 
 ---
 
@@ -558,6 +676,10 @@ Notas:
 | `403 Forbidden (CSRF)` al iniciar sesión | `DJANGO_CSRF_TRUSTED_ORIGINS` incorrecto | Debe ser `https://phototag.tu-tailnet.ts.net`. |
 | La dirección no carga (no resuelve o no conecta) | Funnel no está activo, o el DNS aún no se ha propagado | `tailscale funnel status` en el contenedor `tailscale` (paso 5.1); espera 10 minutos la primera vez. |
 | «Funnel not available» o «not allowed» | Falta el atributo `funnel` o los certificados HTTPS | Completa el paso 3.1 y repite el 5.1. |
+| No aparece el contenedor `phototag-storage-1` | Falta `COMPOSE_PROFILES=storage` | Añádela en las variables del stack (sección 9.2, fase 5) y vuelve a desplegar. |
+| `storage` no arranca: «not a shared or slave mount» | La carpeta del montaje no es compartida | Fase 2, paso 6 de la sección 9.2 (`findmnt … PROPAGATION` debe decir `shared`). |
+| `storage` se queda en *unhealthy* y `web` no arranca | Falta el marcador `.phototag-archive` (no se migró) o las contraseñas del cifrado no son las de la migración | Mira el log de `storage`; si es el marcador, haz la fase 4 con `STORAGE_ENABLED=false`. Con contraseñas distintas Drive se ve vacío: pon las originales. |
+| «El archivo no está disponible ahora mismo» en la vista de foto | El montaje de Drive se ha caído | Reinicia `phototag-storage-1`. Mientras, PhotoTag no escribe nada nuevo y los escaneos esperan en la bandeja. |
 | Error 502 al abrir la web | Funnel no llega a `web` | Comprueba que `web` está *healthy* y que el destino de Funnel es exactamente `http://web:8000`. |
 | `phototag` aparece *Expired* en Tailscale | Caducó la clave del nodo | **Machines → phototag → Reauthenticate** (o una clave nueva en `TS_AUTHKEY` y redesplegar) y desactiva *key expiry* (paso 5.1.3). |
 | Tras redesplegar aparece otra máquina `phototag-1` | Se perdió el volumen `tailscale-state` | Borra la máquina antigua en Tailscale, renómbrala a `phototag` y repite el paso 5.1. |

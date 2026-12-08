@@ -2,6 +2,7 @@
 
 > Especificación de funcionalidad. Complementa al resto de la especificación ([índice](README.md)).
 > La guía para autorizar Google Drive está en la sección 9 de [docs/deployment.md](../deployment.md); las variables, en [despliegue](deploy.md).
+> Con el [archivo en Google Drive](drive-storage.md), el destino pasa a ser **`gcrypt:backups`**, cifrado y en la cuenta de Google dedicada (`BACKUP_REMOTE=gcrypt:backups`); la tarjeta pasa a «Archivo y copias» (solo superadmin) y «Probar conexión» se llama «Comprobar conexión» y comprueba también los remotos `gdrive` y `gcrypt`. Las copias de la cuenta anterior se quedan donde estaban.
 
 ## Objetivo
 

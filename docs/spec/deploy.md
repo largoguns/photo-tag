@@ -13,7 +13,7 @@
 | `/data/cache` | Imágenes derivadas que se pueden regenerar: avatares de cara (`faces/`) y fotos con caras vetadas difuminadas (`vetoed/`). Se puede borrar entera; no entra en las copias de seguridad | web y worker (rw) |
 | `pgdata` | Datos de PostgreSQL | db |
 
-Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PHOTOS_DIR`, `HOST_EXPORT_DIR`, `HOST_BACKUPS_DIR`, `HOST_MUSIC_DIR`, `HOST_CACHE_DIR`, `HOST_MODELS_DIR`). `HOST_MODELS_DIR` es obligatoria: se crea en el NAS **antes de desplegar**, con el mismo propietario que las demás (`PUID`/`PGID`). Sin `HOST_MUSIC_DIR`, la música va a un volumen Docker que Navidrome no ve. Sin `HOST_CACHE_DIR`, la caché de imágenes va al volumen Docker `phototag-cache`.
+Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PHOTOS_DIR`, `HOST_EXPORT_DIR`, `HOST_BACKUPS_DIR`, `HOST_MUSIC_DIR`, `HOST_CACHE_DIR`, `HOST_MODELS_DIR`, `HOST_LOCAL_DIR` y, con el [archivo en Drive](drive-storage.md), `HOST_ARCHIVE_MOUNT`, `HOST_STORAGE_CACHE_DIR` y `HOST_LOCAL_COPY_DIR`). Las miniaturas y las vistas previas de los escaneos viven en `HOST_LOCAL_DIR` (por defecto el volumen Docker `phototag-local`). `HOST_MODELS_DIR` es obligatoria: se crea en el NAS **antes de desplegar**, con el mismo propietario que las demás (`PUID`/`PGID`). Sin `HOST_MUSIC_DIR`, la música va a un volumen Docker que Navidrome no ve. Sin `HOST_CACHE_DIR`, la caché de imágenes va al volumen Docker `phototag-cache`.
 
 ## Variables de entorno
 
@@ -80,6 +80,7 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `BACKUP_REMOTE_ENABLED` | worker | `false` (activa la subida de la [copia externa](remote-backup.md); desactivada = solo copias locales) |
 | `BACKUP_REMOTE` | worker | (vacía) · `gdrive:PhotoTag/backups` (destino de rclone de la copia externa) |
 | `BACKUP_REMOTE_KEEP` / `BACKUP_REMOTE_TIMEOUT_SECONDS` | worker | `2` / `600` |
+| `STORAGE_ENABLED`, `COMPOSE_PROFILES`, `HOST_ARCHIVE_MOUNT`, `HOST_STORAGE_CACHE_DIR`, `STORAGE_CACHE_MAX_SIZE`, `STORAGE_RC_USER`/`STORAGE_RC_PASS`, `HOST_LOCAL_DIR`, `HOST_LOCAL_COPY_DIR`, `LOCAL_COPY_*`, `STORAGE_CHECK_WEEKDAY`, `DISK_WARN_PERCENT`, `RCLONE_CONFIG_GCRYPT_*` | ver [archivo en Drive](drive-storage.md) | `false`, vacía, `/mnt/phototag-archive`, volumen, `25G`… |
 | `RCLONE_CONFIG_GDRIVE_TYPE` / `RCLONE_CONFIG_GDRIVE_SCOPE` | worker | `drive` / `drive.file` |
 | `RCLONE_CONFIG_GDRIVE_TOKEN` | worker | Token de Google en JSON, una línea (**secreto**: solo en Portainer) |
 | `NOTIFY_IMAGE_TTL_HOURS` | web, worker | `72` (validez de las URLs firmadas de las imágenes de los avisos, [avisos enriquecidos](rich-notifications.md)) |
@@ -94,4 +95,4 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 - `worker` con límite de memoria (`mem_limit: ${WORKER_MEM_LIMIT:-4g}`).
 - `healthcheck` en `db` y `web`; `web` y `worker` dependen de `db` sano.
 - `web` ejecuta migraciones, `collectstatic` y la creación del superadmin al arrancar.
-- Copia de seguridad: `pg_dump` diario a `/data/backups` con retención de 14 días, programado en `worker`, y [copia externa](remote-backup.md) con rclone de las dos últimas (paquete `rclone` en la imagen).
+- Copia de seguridad: `pg_dump` diario a `/data/backups` con retención de 14 días, programado en `worker`, y [copia externa](remote-backup.md) con rclone de las dos últimas (paquetes `rclone` y `rsync` en la imagen). Con el [archivo en Drive](drive-storage.md), servicio `storage` (imagen `rclone/rclone`) y copia nocturna a los discos.
