@@ -62,6 +62,11 @@ x-app: &app
     STORY_MAX_SECONDS: ${STORY_MAX_SECONDS:-600}
     STORY_MAX_UPLOAD_MB: ${STORY_MAX_UPLOAD_MB:-30}
     STORY_EXPORT_TEXT: ${STORY_EXPORT_TEXT:-true}
+    # Versions made outside (docs/spec/external-versions.md): largest upload, most pixels
+    # and the correlation under which saving asks for confirmation.
+    EXTERNAL_VERSION_MAX_UPLOAD_MB: ${EXTERNAL_VERSION_MAX_UPLOAD_MB:-25}
+    EXTERNAL_VERSION_MAX_PIXELS: ${EXTERNAL_VERSION_MAX_PIXELS:-40000000}
+    EXTERNAL_VERSION_ALIGN_MIN: ${EXTERNAL_VERSION_ALIGN_MIN:-0.6}
     # Then and now (docs/spec/then-and-now.md): matches needed to align automatically and
     # largest photo of today (received in HOST_SCANS_DIR/incoming).
     THEN_NOW_MIN_INLIERS: ${THEN_NOW_MIN_INLIERS:-25}

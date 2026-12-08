@@ -261,6 +261,12 @@ GEMINI_BATCH_POLL_MINUTES = int(env("GEMINI_BATCH_POLL_MINUTES", "15"))
 GEMINI_BATCH_TIMEOUT_HOURS = float(env("GEMINI_BATCH_TIMEOUT_HOURS", "36"))
 GEMINI_ALIGN_MIN = float(env("GEMINI_ALIGN_MIN", "0.6"))
 GEMINI_PRICES = env("GEMINI_PRICES", "")
+# Versions made outside (docs/spec/external-versions.md): images edited in an AI chat,
+# uploaded by an administrator and aligned with the original. The web receives them in
+# INCOMING_DIR/external (it can write there); the worker processes them.
+EXTERNAL_VERSION_MAX_UPLOAD_MB = int(env("EXTERNAL_VERSION_MAX_UPLOAD_MB", "25"))
+EXTERNAL_VERSION_MAX_PIXELS = int(env("EXTERNAL_VERSION_MAX_PIXELS", "40000000"))
+EXTERNAL_VERSION_ALIGN_MIN = float(env("EXTERNAL_VERSION_ALIGN_MIN", "0.6"))
 # Life dates (docs/spec/life-dates.md): optional apparent-age model to date photos, the
 # birthday videos and how many days «Próximos cumpleaños» covers.
 LIFE_DATES_AGE_MODEL = env_bool("LIFE_DATES_AGE_MODEL", True)
