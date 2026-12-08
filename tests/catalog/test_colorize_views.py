@@ -1,5 +1,7 @@
 """Colour version on the photo page: generate, follow, view, download, delete; gallery."""
 
+import re
+
 import cv2
 import numpy as np
 import pytest
@@ -285,7 +287,10 @@ def test_downloading_the_colour_version(client, mono, colorized, alice):
     response = client.get(reverse("color_download", args=[mono.pk]))
 
     assert response.status_code == 200
-    assert f"PhotoTag-sin-fecha-{mono.pk}-color.jpg" in response["Content-Disposition"]
+    # A neutral name (docs/spec/external-versions.md): nothing of the catalogue in it.
+    assert re.search(
+        r'filename="phototag-[0-9a-f]{10}-color\.jpg"', response["Content-Disposition"]
+    )
     assert "attachment" in response["Content-Disposition"]
     entry = AuditLog.objects.get(action="photo.download")
     assert entry.details["color"] is True and entry.details["ids"] == [mono.pk]
