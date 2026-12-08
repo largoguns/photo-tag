@@ -38,6 +38,20 @@ def level_up(user, level):
     )
 
 
+def new_levels(user, level):
+    """The one-off notice of the levels up to 21 (gamification.md)."""
+    from gamification.services.levels import stars_text
+
+    return _send(
+        user,
+        lambda: (
+            gettext("¡Hay nuevos niveles! Con tus puntos ya eres nivel %(number)s · %(name)s")
+            % {"number": level.number, "name": level.name}
+            + (f" {stars_text(level.stars)}" if level.stars else "")
+        ),
+    )
+
+
 def achievement(user, code):
     from gamification.services.achievements import BY_CODE
 

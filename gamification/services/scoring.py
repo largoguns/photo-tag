@@ -116,7 +116,16 @@ def revoke(obj, reasons=None):
     events = ScoreEvent.objects.filter(ref_type=ref_type, ref_id=ref_id)
     if reasons:
         events = events.filter(reason__in=reasons)
+    users = set(events.values_list("user_id", flat=True))
     events.delete()
+    if users:
+        # A level lost: its unseen celebration goes (docs/spec/celebrations.md).
+        from django.contrib.auth import get_user_model
+
+        from gamification.services import celebrations
+
+        for user in get_user_model().objects.filter(pk__in=users):
+            celebrations.level_lost(user, total(user))
 
 
 def _progress_changed(user, before, notify):
@@ -126,10 +135,15 @@ def _progress_changed(user, before, notify):
     new_badges = achievements.check(user)
     if not notify:
         return
+    from gamification.services import celebrations
+
     if level_for(after).number > level_for(before).number:
+        # Several levels at once: one notice and one celebration, of the highest.
         announcements.level_up(user, level_for(after))
+        celebrations.level(user, level_for(after).number)
     for code in new_badges:
         announcements.achievement(user, code)
+        celebrations.achievement(user, code)
 
 
 # ---------------------------------------------------------------------------

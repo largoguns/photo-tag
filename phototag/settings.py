@@ -71,6 +71,8 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "axes.middleware.AxesMiddleware",
     "phototag.middleware.HtmxMiddleware",
+    # «HX-Trigger: celebration» when the request earned a level or a badge (celebrations.md).
+    "gamification.middleware.CelebrationTriggerMiddleware",
     # Fills in the version of the face avatars of a page with one query.
     "catalog.middleware.FaceVersionMiddleware",
 ]

@@ -2110,9 +2110,113 @@
     event.target.querySelectorAll("form[data-quiz-choose]").forEach(syncQuizChoose);
   });
 
+  // --- Celebrations (docs/spec/celebrations.md) ------------------------------------------
+  // A new level or badge: a full-screen window, one screen each (the level first). The ring
+  // fills with the new belt, confetti falls for 2.5 s, each screen accepted is marked seen
+  // (sendBeacon, so it arrives while navigating away). With «Reducir movimiento», only a fade.
+  const calmMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  function confetti(dialog, colour) {
+    const canvas = dialog.querySelector(".celebration-confetti");
+    if (!canvas || calmMotion.matches) return;
+    const context = canvas.getContext("2d");
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = canvas.clientWidth * ratio;
+    canvas.height = canvas.clientHeight * ratio;
+    const colours = [colour, "#f5c518", "#ffe082", colour];
+    const pieces = Array.from({ length: 120 }, () => ({
+      x: Math.random() * canvas.width, y: -Math.random() * canvas.height * 0.5,
+      vx: (Math.random() - 0.5) * 2 * ratio, vy: (2 + Math.random() * 3) * ratio,
+      size: (5 + Math.random() * 6) * ratio, turn: Math.random() * Math.PI, spin: (Math.random() - 0.5) * 0.3,
+      colour: colours[Math.floor(Math.random() * colours.length)],
+    }));
+    const started = performance.now();
+    const frame = (now) => {
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      const left = 2500 - (now - started);
+      if (left <= 0 || !dialog.open) return;
+      context.globalAlpha = Math.min(1, left / 500);
+      pieces.forEach((p) => {
+        p.x += p.vx; p.y += p.vy; p.turn += p.spin;
+        context.save(); context.translate(p.x, p.y); context.rotate(p.turn);
+        context.fillStyle = p.colour; context.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+        context.restore();
+      });
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+  function fillRing(screen) {
+    const ring = screen.querySelector("[data-celebration-ring]");
+    if (!ring) return;
+    if (!ring.hasAttribute("data-fill") || calmMotion.matches) { ring.style.setProperty("--p", "100"); return; }
+    const started = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - started) / 1000);
+      ring.style.setProperty("--p", String(Math.round(100 * (1 - (1 - t) ** 3))));
+      if (t < 1) requestAnimationFrame(step); else screen.classList.add("filled");
+    };
+    ring.style.setProperty("--p", "0");
+    requestAnimationFrame(step);
+  }
+  function setupCelebration(dialog) {
+    if (!dialog || dialog.dataset.ready || typeof dialog.showModal !== "function") return;
+    dialog.dataset.ready = "true";
+    const screens = Array.from(dialog.querySelectorAll("[data-celebration-screen]"));
+    let current = 0;
+    const markSeen = (screen) => {
+      if (!screen || screen.dataset.seen) return;
+      screen.dataset.seen = "true";
+      const body = new FormData();
+      body.append("csrfmiddlewaretoken", csrfToken());
+      const url = dialog.dataset.seenUrl.replace(/\/0\/seen\/$/, `/${screen.dataset.id}/seen/`);
+      if (!(navigator.sendBeacon && navigator.sendBeacon(url, body))) {
+        fetch(url, { method: "POST", credentials: "same-origin", body, keepalive: true }).catch(() => {});
+      }
+    };
+    const show = (index) => {
+      current = index;
+      screens.forEach((screen, i) => { screen.hidden = i !== index; });
+      const screen = screens[index];
+      screen.classList.remove("filled");
+      fillRing(screen);
+      confetti(dialog, getComputedStyle(screen).getPropertyValue("--to") || "#f5c518");
+      if (navigator.vibrate && !calmMotion.matches) { try { navigator.vibrate(60); } catch (error) { /* not allowed */ } }
+      const title = screen.querySelector(".celebration-title");
+      if (title) title.focus();
+    };
+    dialog.addEventListener("click", (event) => {
+      if (event.target.closest("[data-celebration-next]")) {
+        markSeen(screens[current]);
+        if (current + 1 < screens.length) show(current + 1); else dialog.close();
+      } else if (event.target.closest("[data-celebration-progress]")) {
+        markSeen(screens[current]);
+      }
+    });
+    dialog.addEventListener("cancel", () => markSeen(screens[current]));
+    dialog.addEventListener("close", () => { markSeen(screens[current]); document.dispatchEvent(new CustomEvent("celebration:closed")); });
+    dialog.showModal();
+    show(0);
+  }
+  // After an action that earned one (the response says «HX-Trigger: celebration»): never
+  // in the middle of a quiz game, nor over another open window.
+  document.addEventListener("celebration", () => {
+    if (document.querySelector("[data-celebration-wait]") || document.querySelector("dialog[data-celebration][open]")) return;
+    fetch("/celebrations/next/", { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
+      .then((response) => (response.status === 200 ? response.text() : ""))
+      .then((html) => {
+        if (!html) return;
+        document.querySelectorAll("dialog[data-celebration]").forEach((old) => old.remove());
+        document.body.insertAdjacentHTML("beforeend", html);
+        setupCelebration(document.querySelector("dialog[data-celebration]:not([data-ready])"));
+      })
+      .catch(() => {});
+  });
+
   // --- What's new (docs/spec/whats-new.md) -------------------------------------------
   // Shown once on a full page; closing it in any way (Entendido, ✕, Esc, the backdrop or
-  // «Probarlo») marks the entries seen. sendBeacon still arrives while navigating away.
+  // «Probar») marks the entries seen. sendBeacon still arrives while navigating away. A
+  // celebration goes first: what's new waits for it to close.
+  function openWhatsNew() {
   const whatsNew = document.querySelector("dialog[data-whats-new]");
   if (whatsNew && typeof whatsNew.showModal === "function") {
     let marked = false;
@@ -2131,6 +2235,14 @@
     whatsNew.showModal();
     const title = whatsNew.querySelector("h2");
     if (title) title.focus();
+  }
+  }
+  const pageCelebration = document.querySelector("dialog[data-celebration]");
+  if (pageCelebration) {
+    document.addEventListener("celebration:closed", openWhatsNew, { once: true });
+    setupCelebration(pageCelebration);
+  } else {
+    openWhatsNew();
   }
 
   // --- Photo view: prefetch the previous and next photos -------------------------------

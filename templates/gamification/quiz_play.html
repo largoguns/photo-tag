@@ -5,7 +5,7 @@
 {% translate "Volver al quiz" as back_label %}{% url 'quiz_home' as back_url %}
 {% include "_page_title.html" with back_url=back_url back_label=back_label title=kind_label %}
 {# Answering swaps only this card (the answer is checked on the server). #}
-<section id="quiz-card" class="card stack quiz-card{% if question.covers %} matching{% endif %}" aria-live="polite">
+<section id="quiz-card" class="card stack quiz-card{% if question.covers %} matching{% endif %}" aria-live="polite"{% if question %} data-celebration-wait{% endif %}>
   {% if question %}
   <div class="quiz-progress">
     <span class="muted">{% blocktranslate %}Pregunta {{ number }} de {{ total }}{% endblocktranslate %}</span>

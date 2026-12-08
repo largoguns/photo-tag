@@ -18,6 +18,34 @@ WHATS_NEW_SKIPPED = (
 )
 
 
+# Celebrations (docs/spec/celebrations.md) wait in the same places, and during a quiz game
+# (the views say so with request.celebration_waits; its results page shows them).
+CELEBRATION_SKIPPED = WHATS_NEW_SKIPPED
+
+
+def celebration_context(request, user, shell):
+    """The full-screen celebration of a new level or badge, on a normal full page. Only
+    collaborators score: one query for them, none for anyone else."""
+    match = getattr(request, "resolver_match", None)
+    if (
+        not shell
+        or not user.is_player
+        or getattr(request, "htmx_partial", False)
+        or request.headers.get("HX-Request") == "true"
+        or getattr(request, "celebration_waits", False)
+        or (match is not None and match.url_name in CELEBRATION_SKIPPED)
+    ):
+        return {}
+    from gamification.services import celebrations
+
+    if not celebrations.has_pending(user):
+        return {}
+    from gamification.celebration_views import context_for
+
+    window = context_for(user)
+    return {"celebration_window": window} if window else {}
+
+
 def whats_new_context(request, user, shell):
     """Unseen entries: a dot in the menu for everyone, the window for collaborators."""
     from phototag import whats_new
@@ -71,4 +99,5 @@ def navigation(request):
         "nav_scanner": bool(settings.SCANNER_URL),
         "gallery_names": GALLERY_NAMES,
         **whats_new_context(request, user, not user.must_change_password),
+        **celebration_context(request, user, not user.must_change_password),
     }

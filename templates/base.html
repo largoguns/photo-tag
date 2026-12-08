@@ -89,6 +89,7 @@
     </a>
   </nav>
   {% endwith %}
+  {% if celebration_window %}{% include "gamification/_celebration.html" %}{% endif %}
   {% if whats_new_window %}{% include "_whats_new_dialog.html" %}{% endif %}
   {% endif %}
   {% endblock %}

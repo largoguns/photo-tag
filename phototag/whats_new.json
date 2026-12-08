@@ -126,5 +126,17 @@
       "en": "When you look at a photo, the «Download» button at the bottom saves the version on screen: the original, the restored one or the colour one. Hold it, or tap ⋮ next to it, to choose another."
     },
     "link": {"url": "/gallery/", "label": {"es": "Ir a la galería", "en": "Go to the gallery"}}
+  },
+  {
+    "seq": 10,
+    "id": "levels-21",
+    "date": "2026-12-08",
+    "icon": "trophy",
+    "title": {"es": "Más niveles: hasta el 21", "en": "More levels: up to 21"},
+    "body": {
+      "es": "Al llegar al cinturón negro ganas una estrella y vuelves a empezar desde el blanco. Tus puntos ya cuentan.",
+      "en": "When you reach the black belt you earn a star and start again from white. Your points already count."
+    },
+    "link": {"url": "/accounts/profile/", "label": {"es": "Ver Mi perfil", "en": "See My profile"}}
   }
 ]

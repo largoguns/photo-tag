@@ -13,6 +13,7 @@ class NotificationSettingsForm(forms.ModelForm):
             "resolved",
             "scans",
             "achievements",
+            "celebrations",
             "challenges",
             "reviews",
             "questions",
@@ -38,3 +39,5 @@ class NotificationSettingsForm(forms.ModelForm):
         user = getattr(self.instance, "user", None)
         if user is None or not user.is_player:
             self.fields.pop("whats_new")
+            # Only collaborators score: no celebrations (docs/spec/celebrations.md).
+            self.fields.pop("celebrations")

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 12:17+0100\n"
+"POT-Creation-Date: 2026-12-08 12:59+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -2086,6 +2086,9 @@ msgctxt "short month format"
 msgid "b Y"
 msgstr "M Y"
 
+msgid "meses"
+msgstr "a few months old"
+
 #, python-format
 msgid "%(age)s año"
 msgid_plural "%(age)s años"
@@ -2093,8 +2096,25 @@ msgstr[0] "%(age)s year"
 msgstr[1] "%(age)s years"
 
 #, python-format
-msgid "hacia %(age)s"
-msgstr "about %(age)s"
+msgid "unos %(age)s año"
+msgid_plural "unos %(age)s años"
+msgstr[0] "about %(age)s year old"
+msgstr[1] "about %(age)s years old"
+
+msgid "Tenía meses"
+msgstr "A few months old"
+
+#, python-format
+msgid "Tenía %(age)s año"
+msgid_plural "Tenía %(age)s años"
+msgstr[0] "Aged %(age)s"
+msgstr[1] "Aged %(age)s"
+
+#, python-format
+msgid "Tenía unos %(age)s año"
+msgid_plural "Tenía unos %(age)s años"
+msgstr[0] "Aged about %(age)s"
+msgstr[1] "Aged about %(age)s"
 
 #, python-format
 msgid "n. %(date)s"
@@ -2915,8 +2935,23 @@ msgid "¡Has subido de nivel! Ahora eres %(level)s."
 msgstr "You levelled up! You are now %(level)s."
 
 #, python-format
+msgid "¡Hay nuevos niveles! Con tus puntos ya eres nivel %(number)s · %(name)s"
+msgstr "There are new levels! With your points you are already level %(number)s · %(name)s"
+
+#, python-format
 msgid "Nuevo logro: %(name)s · %(what)s"
 msgstr "New badge: %(name)s · %(what)s"
+
+#, python-format
+msgid "Grado %(grade)s de %(total)s"
+msgstr "Grade %(grade)s of %(total)s"
+
+msgid "Has llegado al nivel máximo"
+msgstr "You have reached the top level"
+
+#, python-format
+msgid "%(points)s puntos · Siguiente: %(next)s, a %(at)s"
+msgstr "%(points)s points · Next: %(next)s, at %(at)s"
 
 msgid "Curioso"
 msgstr "Curious"
@@ -2935,6 +2970,80 @@ msgstr "Family memory"
 
 msgid "Guardián del álbum"
 msgstr "Album guardian"
+
+msgid "Rastreador de raíces"
+msgstr "Root tracker"
+
+msgid "Restaurador de recuerdos"
+msgstr "Memory restorer"
+
+msgid "Historiador de la familia"
+msgstr "Family historian"
+
+msgid "Custodio de generaciones"
+msgstr "Keeper of generations"
+
+msgid "Narrador del linaje"
+msgstr "Lineage storyteller"
+
+msgid "Maestro archivero"
+msgstr "Master archivist"
+
+msgid "Sabio de la familia"
+msgstr "Family sage"
+
+msgid "Guardián del legado"
+msgstr "Guardian of the legacy"
+
+msgid "Memoria viva"
+msgstr "Living memory"
+
+msgid "Alma del álbum"
+msgstr "Soul of the album"
+
+msgid "Leyenda de la familia"
+msgstr "Family legend"
+
+msgid "Raíz de la familia"
+msgstr "Family root"
+
+msgid "Corazón del álbum"
+msgstr "Heart of the album"
+
+msgid "blanco"
+msgstr "white"
+
+msgid "amarillo"
+msgstr "yellow"
+
+msgid "naranja"
+msgstr "orange"
+
+msgid "verde"
+msgstr "green"
+
+msgid "azul"
+msgstr "blue"
+
+msgid "marrón"
+msgstr "brown"
+
+msgid "negro"
+msgstr "black"
+
+#, python-format
+msgid "Cinturón %(colour)s"
+msgstr "%(colour)s belt"
+
+#, python-format
+msgid "cinturón %(colour)s"
+msgstr "%(colour)s belt"
+
+#, python-format
+msgid "cinturón %(colour)s con una estrella"
+msgid_plural "cinturón %(colour)s con %(stars)s estrellas"
+msgstr[0] "%(colour)s belt with one star"
+msgstr[1] "%(colour)s belt with %(stars)s stars"
 
 msgid "¿Quién es?"
 msgstr "Who is it?"
@@ -3150,8 +3259,8 @@ msgid "Pleno en «Anécdotas»"
 msgstr "Perfect score in «Anecdotes»"
 
 #, python-format
-msgid "Nivel %(number)s · %(name)s · %(percent)s %%"
-msgstr "Level %(number)s · %(name)s · %(percent)s %%"
+msgid "Nivel %(number)s · %(name)s · %(belt)s · %(percent)s %%"
+msgstr "Level %(number)s · %(name)s · %(belt)s · %(percent)s %%"
 
 msgid ""
 "Las imágenes pueden verse en la pantalla de bloqueo. En Android puedes "
@@ -3178,6 +3287,9 @@ msgstr "My finished scans"
 
 msgid "Mis niveles y logros"
 msgstr "My levels and badges"
+
+msgid "Celebrar en pantalla mis niveles y logros"
+msgstr "Celebrate my levels and badges on screen"
 
 msgid "Retos para subir de nivel"
 msgstr "Challenges to level up"
@@ -3575,8 +3687,8 @@ msgstr[1] "and %(counter)s more"
 msgid "Entendido"
 msgstr "Got it"
 
-msgid "Probarlo"
-msgstr "Try it"
+msgid "Probar"
+msgstr "Try"
 
 msgid "Auditoría"
 msgstr "Audit"
@@ -4042,7 +4154,9 @@ msgstr "Colorize the restored one"
 msgid ""
 "En el mismo chat, justo después del paso 1, para que la IA parta de su "
 "propia restauración."
-msgstr "In the same chat, right after step 1, so the AI starts from its own restoration."
+msgstr ""
+"In the same chat, right after step 1, so the AI starts from its own "
+"restoration."
 
 msgid "Descargar la restaurada que ya tiene"
 msgstr "Download the restored one it already has"
@@ -4054,10 +4168,13 @@ msgid "el vestido de la novia era marfil"
 msgstr "the bride's dress was ivory"
 
 msgid "Cuando tengas las dos imágenes, descárgalas del chat y súbelas aquí."
-msgstr "When you have both images, download them from the chat and upload them here."
+msgstr ""
+"When you have both images, download them from the chat and upload them here."
 
 msgid "Cuando tengas la imagen restaurada, descárgala del chat y súbela aquí."
-msgstr "When you have the restored image, download it from the chat and upload it here."
+msgstr ""
+"When you have the restored image, download it from the chat and upload it "
+"here."
 
 msgid "Subir versiones"
 msgstr "Upload versions"
@@ -7619,6 +7736,42 @@ msgstr "Place"
 
 msgid "Árbol de la familia"
 msgstr "Family tree"
+
+msgid "¡Hay nuevos niveles!"
+msgstr "There are new levels!"
+
+#, python-format
+msgid "¡Nivel %(number)s!"
+msgstr "Level %(number)s!"
+
+#, python-format
+msgid "Con tus puntos ya eres nivel %(number)s"
+msgstr "With your points you are already level %(number)s"
+
+msgid "¡Logro conseguido!"
+msgstr "Badge earned!"
+
+#, python-format
+msgid "y %(counter)s logro más"
+msgid_plural "y %(counter)s logros más"
+msgstr[0] "and %(counter)s more badge"
+msgstr[1] "and %(counter)s more badges"
+
+#, python-format
+msgid "Paso %(step)s de %(total)s"
+msgstr "Step %(step)s of %(total)s"
+
+msgid "¡Genial!"
+msgstr "Great!"
+
+msgid "Ver mi progreso"
+msgstr "See my progress"
+
+msgid "Ver mis logros"
+msgstr "See my badges"
+
+msgid "Nivel máximo"
+msgstr "Top level"
 
 #, python-format
 msgid "Nivel %(number)s"

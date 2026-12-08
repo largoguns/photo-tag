@@ -125,6 +125,7 @@ def quiz_play(request, pk):
     attempt = get_object_or_404(QuizAttempt, pk=pk, user=request.user)
     if attempt.is_finished:
         return render(request, "gamification/quiz_play.html", _quiz_context(attempt))
+    request.celebration_waits = True  # never in the middle of a game (celebrations.md)
     attempt = quiz.mark_shown(attempt)
     index = quiz.current_index(attempt)
     question = quiz.public_question(attempt.questions[index])
@@ -141,6 +142,7 @@ def quiz_play(request, pk):
 def quiz_answer(request, pk):
     """Answer the current question: the same card comes back showing right and wrong."""
     attempt = get_object_or_404(QuizAttempt, pk=pk, user=request.user)
+    request.celebration_waits = True  # the results page shows them, after the game
     # Matching questions send one «match» per face asked about, in order.
     matching = "match" in request.POST
     if "pick_sent" in request.POST:  # choose N people (anecdotes)

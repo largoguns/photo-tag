@@ -1,0 +1,44 @@
+{% load i18n l10n catalog_tags %}
+{# A new level or badge (docs/spec/celebrations.md): full screen, the collaborator's photo in the middle, #}
+{# one screen per celebration in order (the level first). app.js [data-celebration]: the ring filling with #}
+{# the new belt, the confetti and «seen» when each screen is accepted. Never shown twice. #}
+{% with window=celebration_window %}
+<dialog class="celebration" data-celebration aria-labelledby="celebration-title-0" data-seen-url="{% url 'celebration_seen' 0 %}">
+  <canvas class="celebration-confetti" aria-hidden="true"></canvas>
+  <form method="dialog" class="celebration-close"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  {% for screen in window.screens %}
+  {% localize off %}
+  <section class="celebration-screen{% if screen.kind == 'achievement' %} is-achievement{% endif %}" data-celebration-screen data-id="{{ screen.celebration.pk }}"
+           data-belt="{{ screen.belt }}" style="--glow: var(--belt-{{ screen.belt }}); --from: var(--belt-{{ screen.previous_belt }}); --to: var(--belt-{{ screen.belt }});"{% if not forloop.first %} hidden{% endif %} aria-live="polite">
+  {% endlocalize %}
+    <div class="celebration-avatar">
+      <span class="celebration-ring" data-celebration-ring{% if screen.kind == "level" %} data-fill{% endif %}>
+        {% if window.avatar_face_id %}<img src="{% face_url window.avatar_face_id %}" alt="" width="220" height="220">{% else %}<span class="celebration-initials" aria-hidden="true">{{ window.initials }}</span>{% endif %}
+      </span>
+      {% if screen.kind == "level" and screen.stars %}<span class="celebration-stars{% if screen.new_star %} is-new{% endif %}" aria-hidden="true">{{ screen.stars }}</span>{% endif %}
+      {% if screen.kind == "achievement" %}<span class="celebration-medal" aria-hidden="true">{% icon screen.badge.icon %}</span>{% endif %}
+    </div>
+    {% if screen.kind == "level" %}
+    <h2 class="celebration-title" id="celebration-title-{{ forloop.counter0 }}" tabindex="-1">{% if screen.launch %}{% translate "¡Hay nuevos niveles!" %}{% else %}{% blocktranslate with number=screen.number %}¡Nivel {{ number }}!{% endblocktranslate %}{% endif %}</h2>
+    {% if screen.launch %}<p class="celebration-line">{% blocktranslate with number=screen.number %}Con tus puntos ya eres nivel {{ number }}{% endblocktranslate %}</p>{% endif %}
+    <p class="celebration-name">{{ screen.name }}</p>
+    <p class="celebration-belt">{{ screen.belt_label }}</p>
+    <p class="celebration-progress muted">{{ screen.progress }}</p>
+    {% else %}
+    <h2 class="celebration-title" id="celebration-title-{{ forloop.counter0 }}" tabindex="-1">{% translate "¡Logro conseguido!" %}</h2>
+    <p class="celebration-name">{{ screen.badge.name }}</p>
+    <p class="celebration-line">{{ screen.badge.requirement }}</p>
+    {% if screen.grade %}<p class="celebration-progress muted">{{ screen.grade }}</p>{% endif %}
+    {% if screen.more %}<p class="celebration-progress"><a href="{{ window.progress_url }}" data-celebration-progress>{% blocktranslate count counter=screen.more %}y {{ counter }} logro más{% plural %}y {{ counter }} logros más{% endblocktranslate %}</a></p>{% endif %}
+    {% endif %}
+    {% if window.screens|length > 1 %}
+    <p class="celebration-steps" aria-label="{% blocktranslate with step=forloop.counter total=window.screens|length %}Paso {{ step }} de {{ total }}{% endblocktranslate %}">{% for other in window.screens %}<span class="{% if forloop.counter == forloop.parentloop.counter %}on{% endif %}" aria-hidden="true"></span>{% endfor %}</p>
+    {% endif %}
+    <div class="celebration-actions">
+      <button type="button" class="button primary celebration-ok" data-celebration-next>{% if screen.last %}{% translate "¡Genial!" %}{% else %}{% translate "Siguiente" %}{% endif %}</button>
+      <a class="button text" href="{{ window.progress_url }}" data-celebration-progress>{% if screen.kind == "level" %}{% translate "Ver mi progreso" %}{% else %}{% translate "Ver mis logros" %}{% endif %}</a>
+    </div>
+  </section>
+  {% endfor %}
+</dialog>
+{% endwith %}

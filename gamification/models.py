@@ -93,3 +93,42 @@ class QuizAttempt(models.Model):
     @property
     def is_finished(self):
         return self.finished_at is not None
+
+
+class Celebration(models.Model):
+    """A full-screen celebration of a new level or badge (docs/spec/celebrations.md): shown
+    once inside the app and accepted by the collaborator."""
+
+    class Kind(models.TextChoices):
+        LEVEL = "level", "level"
+        ACHIEVEMENT = "achievement", "achievement"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="celebrations"
+    )
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    level = models.PositiveSmallIntegerField(null=True, blank=True)
+    code = models.CharField(max_length=40, blank=True)
+    launch = models.BooleanField(default=False)  # the first of the new levels (up to 21)
+    created_at = models.DateTimeField(default=timezone.now)
+    seen_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        indexes = [models.Index(fields=["user", "seen_at"], name="celebration_pending")]
+
+    def __str__(self):
+        return f"{self.user_id} {self.kind} {self.level or self.code}"
+
+
+class NewLevelsAnnouncement(models.Model):
+    """The one-off notice of the levels up to 21, sent once per collaborator."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+"
+    )
+    level = models.PositiveSmallIntegerField()
+    sent_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f"{self.user_id} level {self.level}"

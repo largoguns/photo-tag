@@ -42,6 +42,8 @@ class NotificationSettings(models.Model):
     scans = models.BooleanField(_("Mis escaneos terminados"), default=True)
     # Immediate: a new level or badge (only collaborators earn them).
     achievements = models.BooleanField(_("Mis niveles y logros"), default=True)
+    # docs/spec/celebrations.md: the full-screen celebration inside the app.
+    celebrations = models.BooleanField(_("Celebrar en pantalla mis niveles y logros"), default=True)
     challenges = models.BooleanField(_("Retos para subir de nivel"), default=True)
     # Administrators only: new event types and places waiting for their review.
     reviews = models.BooleanField(_("Eventos y lugares nuevos para revisar"), default=True)
