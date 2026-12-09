@@ -58,3 +58,4 @@ Thumbs.db
 # models/ locally or the NAS folder of models: never committed, never in the image.
 models/*.onnx
 models/*.part
+models/stt_*.txt

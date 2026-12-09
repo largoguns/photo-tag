@@ -20,6 +20,23 @@ Origin, licences and checks of each one: `models/NOTICE.md`.
     models/colorization_zhang2017.onnx models/colorization_ddcolor_tiny.onnx
   ```
 
+- `models-v3`: the dictation model of the anecdotes (Parakeet TDT 0.6B v3 INT8 for
+  sherpa-onnx, docs/spec/anecdote-voice-and-question.md), not converted: downloaded from its
+  origin at a fixed revision, renamed with the `stt_parakeet_tdt_0.6b_v3_` prefix and
+  attached as is:
+
+  ```bash
+  mkdir -p /tmp/parakeet && cd /tmp/parakeet
+  B=https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/ed5d745623472f97cfc2e6c2916ee248798fc5a8
+  for f in encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt; do
+    curl -fL -C - -o "stt_parakeet_tdt_0.6b_v3_$f" "$B/$f"
+  done
+  sha256sum stt_parakeet_tdt_0.6b_v3_*   # must match models/remote.json
+  gh release create models-v3 --repo largoguns/photo-tag --title "Models v3" \
+    --notes "Dictation model (Parakeet TDT 0.6B v3, CC-BY-4.0). Origin, licence and checks: models/NOTICE.md." \
+    stt_parakeet_tdt_0.6b_v3_*
+  ```
+
 ## 1. Convert
 
 In throw-away containers (torch, fastai and onnx are not project dependencies):

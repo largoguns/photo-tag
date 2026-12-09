@@ -883,11 +883,30 @@ async function anecdotesFlows(page, variant, problems) {
     await page.click("#anecdote-sheet .anecdote-more > summary");
     await page.waitForTimeout(500);  // the protagonist's photos
     await check("anecdote-form");
+    // «Dictar» (docs/spec/anecdote-voice-and-question.md), with the stt service up: the
+    // browser's fake microphone, «Parar», «Pasando a texto…» and back, nothing lost.
+    if (await page.locator("#anecdote-sheet [data-dictate-start]").count()) {
+      const before = await page.inputValue("#anecdote-text");
+      await page.click("#anecdote-sheet [data-dictate-start]");
+      try {
+        await page.waitForSelector("#anecdote-sheet [data-dictate-recording]:not([hidden])", { timeout: 5000 });
+        await page.waitForTimeout(1500);
+        await check("anecdote-dictating");
+        await page.click("#anecdote-sheet [data-dictate-stop]");
+        await page.waitForSelector("#anecdote-sheet [data-dictate-working]:not([hidden])", { timeout: 5000 }).catch(() => {});
+        await check("anecdote-dictate-working");
+        await page.waitForSelector("#anecdote-sheet [data-dictate-start]:not([hidden])", { timeout: 60000 });
+        if (!(await page.inputValue("#anecdote-text")).startsWith(before)) fail("dictating replaced the text");
+        const error = await page.locator("#anecdote-sheet [data-dictate-error]:not([hidden])").count();
+        if (error) fail(`dictating failed: ${await page.locator("#anecdote-sheet [data-dictate-error]").innerText()}`);
+      } catch (error) { fail(`dictating: ${error.message}`); }
+    }
     await page.click("#anecdote-sheet .anecdote-actions .button.primary");
     try {
       await page.waitForSelector("#anecdote-sheet .quiz-anecdote", { timeout: 5000 });
     } catch (error) { fail("no preview"); continue; }
     if (!(await page.locator("#anecdote-sheet .quiz-anecdote-text").innerText()).includes("███")) fail("the preview shows the name");
+    if (!(await page.locator("#anecdote-sheet [data-anecdote-question]").count())) fail("no game question in the preview");
     await check("anecdote-preview");
     await page.keyboard.press("Escape");
 

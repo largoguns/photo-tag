@@ -128,3 +128,19 @@ Some do not run well in OpenCV, so they run with `onnxruntime` (CPU), the only e
 - **Licence**: Apache-2.0, as stated by the GFPGAN repository.
 - **File**: sha256 `accc4757b26bdb89b32b4d3500d4f79c9dff97c1dd7c7104bf9dcb95e3311385`, 340 299 087 bytes.
 - **Interface**: input `input` `[1,3,512,512]` RGB in −1…1; output `[1,3,512,512]` RGB in −1…1. Run with `cv2.dnn`: about 7 s per face on a desktop CPU.
+
+## Model of dictating anecdotes (third-party ONNX)
+
+Used by the `stt` service (`scripts/stt_server.py`, docs/spec/anecdote-voice-and-question.md) to turn what is dictated into text, on the NAS. Published in ONNX by a third party and **not converted here**; attached as is to the `models-v3` Release and fetched by the `models` service into `HOST_MODELS_DIR`, checked by its sha256 (`models/remote.json`). Run with **sherpa-onnx** (CPU), loaded once when the service starts, with `STT_THREADS` threads.
+
+### `stt_parakeet_tdt_0.6b_v3_*` (encoder, decoder, joiner and tokens)
+
+- **What it does**: speech recognition of 16 kHz mono audio in 25 European languages, Spanish included, with punctuation and capitals (NVIDIA Parakeet TDT 0.6B v3, a FastConformer encoder with a Token-and-Duration Transducer decoder).
+- **Source**: `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx` and `tokens.txt` of [csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8) at revision `ed5d745623472f97cfc2e6c2916ee248798fc5a8` (the weights of [nvidia/parakeet-tdt-0.6b-v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) exported from the `.nemo` checkpoint and quantised to INT8 by the sherpa-onnx project). Renamed with the `stt_parakeet_tdt_0.6b_v3_` prefix.
+- **Licence**: CC-BY-4.0 (attribution: NVIDIA, «parakeet-tdt-0.6b-v3»; ONNX export by the k2-fsa/sherpa-onnx project).
+- **Files**:
+  - `stt_parakeet_tdt_0.6b_v3_encoder.int8.onnx`: sha256 `1afbe69c1ffdabee94755f42e4daf1d93549131a3da11356bda84fcef0f2c479`, 652 282 294 bytes.
+  - `stt_parakeet_tdt_0.6b_v3_decoder.int8.onnx`: sha256 `0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5`, 11 845 274 bytes.
+  - `stt_parakeet_tdt_0.6b_v3_joiner.int8.onnx`: sha256 `cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98`, 6 355 277 bytes.
+  - `stt_parakeet_tdt_0.6b_v3_tokens.txt` (the vocabulary, plain text): sha256 `d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d`, 93 939 bytes.
+- **Interface**: sherpa-onnx `OfflineRecognizer.from_transducer(..., model_type="nemo_transducer")`; float samples of 16 kHz mono in, text out. On a desktop CPU with 2 threads: 64 s of audio in about 11 s.

@@ -183,6 +183,10 @@ services:
       VIDEO_THEME_MIN_PER_CHAPTER: ${VIDEO_THEME_MIN_PER_CHAPTER:-1}
       VIDEO_THEME_MAX_PER_CHAPTER: ${VIDEO_THEME_MAX_PER_CHAPTER:-5}
       VIDEO_THEME_MAX_CHAPTERS: ${VIDEO_THEME_MAX_CHAPTERS:-30}
+      # Dictating anecdotes (docs/spec/anecdote-voice-and-question.md): the «stt» service
+      # (profile stt). Without it, or while it does not answer, there is no «Dictar» button.
+      STT_URL: ${STT_URL:-http://stt:8000}
+      STT_MAX_SECONDS: ${STT_MAX_SECONDS:-180}
     volumes:
       - ${HOST_PHOTOS_DIR:?HOST_PHOTOS_DIR is required}:/data/photos:ro
       # Web uploads go straight to the inbox; the rest of scans stays worker-only.
@@ -250,6 +254,8 @@ services:
       GEMINI_BATCH_TIMEOUT_HOURS: ${GEMINI_BATCH_TIMEOUT_HOURS:-36}
       GEMINI_ALIGN_MIN: ${GEMINI_ALIGN_MIN:-0.6}
       GEMINI_PRICES: ${GEMINI_PRICES:-}
+      # The text model of the anecdotes' game questions (anecdote-voice-and-question.md).
+      GEMINI_TEXT_MODEL: ${GEMINI_TEXT_MODEL:-gemini-3.1-flash-lite}
       VIDEO_MAX_DURATION_SECONDS: ${VIDEO_MAX_DURATION_SECONDS:-300}
       # How close faces are in person videos (eye distance / width): 0.18 head and shoulders.
       VIDEO_FACE_EYE_DISTANCE: ${VIDEO_FACE_EYE_DISTANCE:-0.18}
@@ -319,6 +325,36 @@ services:
       web:
         condition: service_started  # web builds the image
     networks: [egress]
+
+  # Dictating anecdotes (docs/spec/anecdote-voice-and-question.md): local speech to text
+  # with Parakeet (sherpa-onnx), its model loaded once from the models folder. Only with
+  # COMPOSE_PROFILES=stt. Internal network only: no published ports, no internet. One
+  # transcription at a time; STT_THREADS and the memory limit keep it from starving the worker.
+  stt:
+    image: phototag:latest
+    pull_policy: never  # uses the image built for web
+    profiles: [stt]
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-100}"
+    command: ["python", "scripts/stt_server.py"]
+    mem_limit: ${STT_MEM_LIMIT:-1500m}
+    environment:
+      TZ: ${TZ:-Europe/Madrid}
+      STT_THREADS: ${STT_THREADS:-2}
+      STT_MAX_SECONDS: ${STT_MAX_SECONDS:-180}
+      STT_MODELS_DIR: /data/models
+    volumes:
+      - ${HOST_MODELS_DIR:?HOST_MODELS_DIR is required}:/data/models:ro
+    depends_on:
+      models:
+        condition: service_completed_successfully  # the model is downloaded first
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
 
   # The archive in Google Drive (docs/spec/drive-storage.md): mounts the encrypted remote
   # gcrypt:archive in HOST_ARCHIVE_MOUNT/archive, with a cache on the SSD that keeps all of it, and

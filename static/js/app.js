@@ -1249,7 +1249,7 @@
   function addPersonChip(input, option) {
     const list = input.closest("fieldset").querySelector("[data-person-chips]");
     const id = option.dataset.personId;
-    // data-person-max (anecdotes: 4 protagonists at most).
+    // data-person-max: an optional maximum of chips.
     const max = Number(input.dataset.personMax || 0);
     const full = max && list && list.querySelectorAll("li").length >= max;
     if (list && id && !full && !list.querySelector(`input[name="persons"][value="${id}"]`)) {
@@ -3524,7 +3524,7 @@
   // The sheet records with MediaRecorder (Opus/WebM on Chrome and Android, AAC/MP4 on Safari
   // and iOS), lets the user listen before saving, and sends the audio with fetch. Without a
   // microphone (or permission) the story can be written or an audio file uploaded.
-  const story = { recorder: null, chunks: [], blob: null, stream: null, timer: null, started: 0, audioContext: null, wakeLock: null, saving: false };
+  const story = { recorder: null, blob: null, saving: false };
 
   function storyState(sheet, state) {
     sheet.querySelectorAll("[data-story-state]").forEach((el) => { el.hidden = el.dataset.storyState !== state; });
@@ -3563,16 +3563,6 @@
     return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
   }
 
-  function stopStoryStream() {
-    if (story.stream) story.stream.getTracks().forEach((track) => track.stop());
-    story.stream = null;
-    if (story.audioContext) story.audioContext.close().catch(() => {});
-    story.audioContext = null;
-    window.clearInterval(story.timer);
-    if (story.wakeLock) story.wakeLock.release().catch(() => {});
-    story.wakeLock = null;
-  }
-
   function recorderMime() {
     if (!window.MediaRecorder) return null;
     for (const type of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/aac"]) {
@@ -3581,78 +3571,108 @@
     return "";
   }
 
+  // A microphone recording, shared by the voice stories and dictating anecdotes:
+  // MediaRecorder with the best format the browser has, the clock (onTick, in seconds), the
+  // voice level (onLevel, 0..1), the screen kept on and a maximum length. Resolves to
+  // { stop(), discard() }; onStop(blob) gets the audio unless it was discarded. Rejects
+  // with Error("unsupported") or Error("denied") (no microphone permission).
+  async function startRecording({ maxSeconds, onTick, onLevel, onStop }) {
+    const mime = recorderMime();
+    if (mime === null || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("unsupported");
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (error) {
+      throw new Error("denied");
+    }
+    const state = { chunks: [], timer: null, audioContext: null, wakeLock: null, discarded: false, started: Date.now() };
+    const recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    const release = () => {
+      stream.getTracks().forEach((track) => track.stop());
+      if (state.audioContext) state.audioContext.close().catch(() => {});
+      state.audioContext = null;
+      window.clearInterval(state.timer);
+      if (state.wakeLock) state.wakeLock.release().catch(() => {});
+      state.wakeLock = null;
+    };
+    const stop = () => {
+      if (recorder.state !== "inactive") recorder.stop();
+      else release();
+    };
+    recorder.addEventListener("dataavailable", (event) => { if (event.data.size) state.chunks.push(event.data); });
+    recorder.addEventListener("stop", () => {
+      release();
+      if (!state.discarded && onStop) onStop(new Blob(state.chunks, { type: recorder.mimeType || mime || "audio/webm" }));
+    });
+    recorder.start(1000);
+    // Keep the screen on while recording.
+    if (navigator.wakeLock) navigator.wakeLock.request("screen").then((lock) => { state.wakeLock = lock; }).catch(() => {});
+    // Voice level, from an analyser on the microphone.
+    let analyser = null;
+    if (onLevel) {
+      try {
+        state.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        analyser = state.audioContext.createAnalyser();
+        analyser.fftSize = 512;
+        state.audioContext.createMediaStreamSource(stream).connect(analyser);
+      } catch (error) { analyser = null; }
+    }
+    const samples = analyser ? new Uint8Array(analyser.fftSize) : null;
+    const max = Number(maxSeconds) || 600;
+    state.timer = window.setInterval(() => {
+      const elapsed = (Date.now() - state.started) / 1000;
+      if (onTick) onTick(elapsed, max);
+      if (elapsed >= max) stop();
+      if (analyser) {
+        analyser.getByteTimeDomainData(samples);
+        let peak = 0;
+        for (const value of samples) peak = Math.max(peak, Math.abs(value - 128));
+        onLevel(Math.min(1, peak / 64));
+      }
+    }, 100);
+    return { stop, discard: () => { state.discarded = true; stop(); } };
+  }
+
   async function startStory(sheet) {
     const unsupported = sheet.querySelector("[data-story-unsupported]");
-    const mime = recorderMime();
-    if (mime === null || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      unsupported.hidden = false;
-      return;
-    }
+    const level = sheet.querySelector("[data-story-level]");
+    const clock = sheet.querySelector("[data-story-clock]");
+    const lastMinute = sheet.querySelector("[data-story-last-minute]");
+    story.blob = null;
     try {
-      story.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      story.recorder = await startRecording({
+        maxSeconds: sheet.dataset.maxSeconds,
+        onTick: (elapsed, max) => {
+          clock.textContent = formatClock(elapsed);
+          if (max - elapsed <= 60) lastMinute.hidden = false;
+        },
+        onLevel: (value) => { level.style.transform = `scaleX(${value})`; },
+        onStop: (blob) => {
+          story.recorder = null;
+          story.blob = blob;
+          sheet.querySelector("[data-story-preview]").src = URL.createObjectURL(blob);
+          storyState(sheet, "recorded");
+        },
+      });
     } catch (error) {
       unsupported.hidden = false;
       return;
     }
     unsupported.hidden = true;
-    story.chunks = [];
-    story.blob = null;
-    story.recorder = new MediaRecorder(story.stream, mime ? { mimeType: mime } : undefined);
-    const recorder = story.recorder;
-    recorder.addEventListener("dataavailable", (event) => { if (event.data.size) story.chunks.push(event.data); });
-    recorder.addEventListener("stop", () => {
-      if (story.recorder !== recorder) return; // discarded
-      story.blob = new Blob(story.chunks, { type: recorder.mimeType || mime || "audio/webm" });
-      stopStoryStream();
-      sheet.querySelector("[data-story-preview]").src = URL.createObjectURL(story.blob);
-      storyState(sheet, "recorded");
-    });
-    recorder.start(1000);
-    story.started = Date.now();
-    storyState(sheet, "recording");
-    // Keep the screen on while recording.
-    if (navigator.wakeLock) navigator.wakeLock.request("screen").then((lock) => { story.wakeLock = lock; }).catch(() => {});
-    // Voice level, from an analyser on the microphone.
-    const level = sheet.querySelector("[data-story-level]");
-    let analyser = null;
-    try {
-      story.audioContext = new (window.AudioContext || window.webkitAudioContext)();
-      analyser = story.audioContext.createAnalyser();
-      analyser.fftSize = 512;
-      story.audioContext.createMediaStreamSource(story.stream).connect(analyser);
-    } catch (error) { analyser = null; }
-    const samples = analyser ? new Uint8Array(analyser.fftSize) : null;
-    const max = Number(sheet.dataset.maxSeconds) || 600;
-    const clock = sheet.querySelector("[data-story-clock]");
-    const lastMinute = sheet.querySelector("[data-story-last-minute]");
     clock.textContent = "0:00";
     lastMinute.hidden = true;
-    story.timer = window.setInterval(() => {
-      const elapsed = (Date.now() - story.started) / 1000;
-      clock.textContent = formatClock(elapsed);
-      if (max - elapsed <= 60) lastMinute.hidden = false;
-      if (elapsed >= max) stopStory();
-      if (analyser) {
-        analyser.getByteTimeDomainData(samples);
-        let peak = 0;
-        for (const value of samples) peak = Math.max(peak, Math.abs(value - 128));
-        level.style.transform = `scaleX(${Math.min(1, peak / 64)})`;
-      }
-    }, 100);
+    storyState(sheet, "recording");
   }
 
   function stopStory() {
-    if (story.recorder && story.recorder.state !== "inactive") story.recorder.stop();
-    else stopStoryStream();
+    if (story.recorder) story.recorder.stop();
   }
 
   function resetStory(sheet) {
     const recorder = story.recorder;
     story.recorder = null; // a recording still running is discarded
-    if (recorder && recorder.state !== "inactive") recorder.stop();
-    stopStoryStream();
+    if (recorder) recorder.discard();
     story.blob = null;
-    story.chunks = [];
     story.saving = false;
     sheet.querySelector("[data-story-form]").reset();
     sheet.querySelector("[data-story-preview]").removeAttribute("src");
@@ -3687,6 +3707,121 @@
       sheet.querySelector("[data-story-file]").value = "";
       storyState(sheet, "idle");
     } else if (event.target.closest("[data-story-close]")) closeStory(sheet);
+  });
+
+  // --- Dictating anecdotes (docs/spec/anecdote-voice-and-question.md) ---------------------
+  // The same recording as the stories; the audio goes to the local model and the text is
+  // added where the cursor was (or at the end), never replacing what is written.
+  const dictation = { recorder: null, box: null };
+
+  function dictateState(box, state) {
+    box.querySelector("[data-dictate-start]").hidden = state !== "idle";
+    box.querySelector("[data-dictate-recording]").hidden = state !== "recording";
+    box.querySelector("[data-dictate-working]").hidden = state !== "working";
+    box.dataset.state = state;
+  }
+
+  function dictateError(box, text) {
+    const error = box.querySelector("[data-dictate-error]");
+    error.textContent = text || "";
+    error.hidden = !text;
+  }
+
+  function insertDictated(textarea, text) {
+    text = (text || "").trim();
+    if (!text) return;
+    const value = textarea.value;
+    const known = textarea.dataset.cursor !== undefined;
+    const position = known ? Math.min(Number(textarea.dataset.cursor), value.length) : value.length;
+    let before = value.slice(0, position);
+    let after = value.slice(position);
+    if (before && !/\s$/.test(before)) before += " ";
+    if (after && !/^\s/.test(after)) text += " ";
+    textarea.value = before + text + after;
+    textarea.dataset.cursor = String((before + text).length);
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  function sendDictation(box, blob) {
+    const textarea = box.closest("form").querySelector("textarea[name=text]");
+    const data = new FormData();
+    const type = blob.type || "";
+    data.append("audio", blob, `dictation.${type.includes("mp4") || type.includes("aac") ? "m4a" : "webm"}`);
+    dictateState(box, "working");
+    fetch(box.dataset.dictateUrl, { method: "POST", body: data, credentials: "same-origin", headers: { "X-Requested-With": "fetch", "X-CSRFToken": csrfToken() } })
+      .then(async (response) => {
+        let answer = {};
+        try { answer = await response.json(); } catch (error) { answer = {}; }
+        dictateState(box, "idle");
+        if (!response.ok) { dictateError(box, answer.error || box.dataset.errorFailed); return; }
+        insertDictated(textarea, answer.text);
+      })
+      .catch(() => { dictateState(box, "idle"); dictateError(box, box.dataset.errorFailed); });
+  }
+
+  async function startDictation(box) {
+    if (dictation.recorder) return;
+    track("anecdote.dictate");
+    dictateError(box, "");
+    const clock = box.querySelector("[data-dictate-clock]");
+    clock.textContent = "0:00";
+    try {
+      dictation.recorder = await startRecording({
+        maxSeconds: box.dataset.maxSeconds,
+        onTick: (elapsed) => { clock.textContent = formatClock(elapsed); },
+        onStop: (blob) => {
+          dictation.recorder = null;
+          if (box.isConnected && blob.size) sendDictation(box, blob);
+          else if (box.isConnected) dictateState(box, "idle");
+        },
+      });
+    } catch (error) {
+      dictateError(box, box.dataset.errorDenied);
+      return;
+    }
+    dictation.box = box;
+    dictateState(box, "recording");
+  }
+
+  function discardDictation() {
+    const recorder = dictation.recorder;
+    dictation.recorder = null;
+    if (recorder) recorder.discard();
+    if (dictation.box && dictation.box.isConnected) dictateState(dictation.box, "idle");
+    dictation.box = null;
+  }
+
+  document.addEventListener("click", (event) => {
+    const box = event.target.closest && event.target.closest("[data-dictate]");
+    if (box && event.target.closest("[data-dictate-start]")) startDictation(box);
+    else if (box && event.target.closest("[data-dictate-stop]") && dictation.recorder) dictation.recorder.stop();
+    // The game question: «Cambiar» shows its field; «Proponer otra» is counted.
+    const change = event.target.closest && event.target.closest("[data-question-change]");
+    if (change) {
+      track("anecdote.question_edit");
+      const block = change.closest("[data-anecdote-question]");
+      const field = block.querySelector("[data-question-field]");
+      field.hidden = false;
+      change.hidden = true;
+      field.querySelector("input").focus();
+    }
+    if (event.target.closest && event.target.closest("[data-question-again]")) track("anecdote.question_edit");
+  });
+  // Where the cursor was in the anecdote, for the dictated text.
+  ["keyup", "click", "select", "input", "focus"].forEach((name) => {
+    document.addEventListener(name, (event) => {
+      const target = event.target;
+      if (target && target.matches && target.matches(".anecdote-form textarea[name=text]") && document.activeElement === target) {
+        target.dataset.cursor = String(target.selectionStart);
+      }
+    }, true);
+  });
+  // Closing the sheet (or swapping its form) discards a dictation still recording.
+  document.addEventListener("close", (event) => {
+    if (event.target && event.target.id === "anecdote-sheet") discardDictation();
+  }, true);
+  document.addEventListener("htmx:beforeSwap", (event) => {
+    if (dictation.box && event.detail.target && event.detail.target.contains(dictation.box)) discardDictation();
   });
 
   // Escape: the same confirmation as «Cancelar».

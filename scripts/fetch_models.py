@@ -6,8 +6,9 @@ Run by the one-off «models» service on every deployment, never by the applicat
 
 Each entry of remote.json (name, url, size, sha256, license, source_revision) is fetched
 only when it is missing or its sha256 does not match: it is written to «name.part» and
-renamed when complete and checked, so a half file is never left behind. Only ONNX files:
-PyTorch weights (.pth, .pt, .ckpt, .bin) are pickles that can run code when opened.
+renamed when complete and checked, so a half file is never left behind. Only ONNX files
+and the plain-text vocabularies some of them need (the «tokens.txt» of the dictation
+model): PyTorch weights (.pth, .pt, .ckpt, .bin) are pickles that can run code when opened.
 A failed download never fails the deployment: that step or engine is simply not
 available (Administration shows it so). Nothing is deleted: files no longer listed are
 printed for the administrator to remove by hand. Standard library only.
@@ -21,14 +22,14 @@ from pathlib import Path
 
 CHUNK = 1 << 20
 TIMEOUT = 120  # seconds without data
-ALLOWED = (".onnx",)
+ALLOWED = (".onnx", ".txt")
 
 
 def fetch(entry, target_dir):
     """Download one model; True if it is there (already or now) with the right sha256."""
     name = entry["name"]
     if Path(name).name != name or not name.endswith(ALLOWED):
-        print(f"{name}: refused, only ONNX files are fetched")
+        print(f"{name}: refused, only ONNX files (and their .txt vocabularies) are fetched")
         return False
     target = Path(target_dir) / name
     if target.is_file() and sha256_of(target) == entry["sha256"]:

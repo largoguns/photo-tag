@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 17:29+0100\n"
+"POT-Creation-Date: 2026-12-09 20:15+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -645,7 +645,7 @@ msgstr "Video deleted"
 msgid "Ajustes de los vídeos automáticos cambiados"
 msgstr "Automatic video settings changed"
 
-#: accounts/services/audit_catalog.py:160 catalog/models.py:1829
+#: accounts/services/audit_catalog.py:160 catalog/models.py:1851
 #: templates/catalog/_photo_workspace.html:3 templates/catalog/now_new.html:27
 msgid "Foto"
 msgstr "Photo"
@@ -654,7 +654,7 @@ msgstr "Photo"
 msgid "Propuesta"
 msgstr "Proposed"
 
-#: accounts/services/audit_catalog.py:162 catalog/models.py:1831
+#: accounts/services/audit_catalog.py:162 catalog/models.py:1853
 #: templates/catalog/_person_sheets.html:91 templates/catalog/gallery.html:13
 #: templates/catalog/gallery.html:67 videos/models.py:12
 msgid "Persona"
@@ -969,39 +969,47 @@ msgstr "Google AI is working again."
 msgid "Guardada como versión de la foto."
 msgstr "Kept as a version of the photo."
 
-#: catalog/anecdote_views.py:177 catalog/services/anecdotes.py:189
+#: catalog/anecdote_views.py:211 catalog/services/anecdotes.py:191
 #: catalog/story_views.py:62
 msgid "Elige quién la cuenta."
 msgstr "Choose who tells it."
 
-#: catalog/anecdote_views.py:203
+#: catalog/anecdote_views.py:246
 msgid "Anécdota publicada."
 msgstr "Anecdote published."
 
-#: catalog/anecdote_views.py:208
+#: catalog/anecdote_views.py:251
 msgid "Anécdota guardada."
 msgstr "Anecdote saved."
 
-#: catalog/anecdote_views.py:273
+#: catalog/anecdote_views.py:291
+msgid "El dictado está ocupado, prueba en unos segundos."
+msgstr "Dictation is busy, try again in a few seconds."
+
+#: catalog/anecdote_views.py:297 templates/catalog/anecdotes/_dictate.html:5
+msgid "No se ha podido pasar a texto. Vuelve a intentarlo o escríbela."
+msgstr "It could not be turned into text. Try again or type it."
+
+#: catalog/anecdote_views.py:362
 msgid "Anécdota borrada."
 msgstr "Anecdote deleted."
 
-#: catalog/anecdote_views.py:286
+#: catalog/anecdote_views.py:375
 msgid ""
 "Gracias: avisaremos a quien la escribió y mientras no saldrá en el juego."
 msgstr ""
 "Thank you: we will let whoever wrote it know, and meanwhile it will not be "
 "in the game."
 
-#: catalog/anecdote_views.py:296
+#: catalog/anecdote_views.py:385
 msgid "Protagonistas mantenidos: vuelve al juego."
 msgstr "Protagonists kept: it is back in the game."
 
-#: catalog/anecdote_views.py:307
+#: catalog/anecdote_views.py:396
 msgid "Esta anécdota ya no saldrá en el juego."
 msgstr "This anecdote will no longer be in the game."
 
-#: catalog/anecdote_views.py:309
+#: catalog/anecdote_views.py:398
 msgid "Esta anécdota vuelve al juego."
 msgstr "This anecdote is back in the game."
 
@@ -1307,7 +1315,7 @@ msgstr "The photos on the page could not be separated"
 msgid "Queda brillo sin quitar en el %(percent)s %% de la foto"
 msgstr "Glare remains on %(percent)s %% of the photo"
 
-#: catalog/models.py:114 exporter/models.py:61
+#: catalog/models.py:114 catalog/models.py:1632 exporter/models.py:61
 #: templates/catalog/_justified_item.html:25
 msgid "Pendiente"
 msgstr "Pending"
@@ -1330,7 +1338,7 @@ msgstr "Exact date"
 #: catalog/models.py:120 catalog/models.py:332 catalog/models.py:1623
 #: templates/catalog/_batch_sheet.html:59 templates/catalog/_life_dates.html:33
 #: templates/catalog/_photo_workspace.html:354
-#: templates/catalog/anecdotes/_form.html:37
+#: templates/catalog/anecdotes/_form.html:42
 msgid "Año"
 msgstr "Year"
 
@@ -1425,7 +1433,7 @@ msgstr "j M Y"
 msgid "Procesando"
 msgstr "Processing"
 
-#: catalog/models.py:288 catalog/models.py:347
+#: catalog/models.py:288 catalog/models.py:347 catalog/models.py:1633
 #: templates/catalog/_tree_list.html:2 templates/family_site/tree.html:34
 #: videos/models.py:282
 msgid "Lista"
@@ -1501,7 +1509,7 @@ msgstr "Rejected"
 msgid "Cara %(id)s de %(photo)s"
 msgstr "Face %(id)s of %(photo)s"
 
-#: catalog/models.py:577 catalog/models.py:711 catalog/models.py:1796
+#: catalog/models.py:577 catalog/models.py:711 catalog/models.py:1818
 #: videos/models.py:198
 msgid "nombre"
 msgstr "name"
@@ -1538,7 +1546,7 @@ msgstr "One person"
 msgid "Dos personas"
 msgstr "Two people"
 
-#: catalog/models.py:601 catalog/models.py:1628
+#: catalog/models.py:601 catalog/models.py:1638
 msgid "protagonistas"
 msgstr "protagonists"
 
@@ -1573,7 +1581,7 @@ msgstr "longitude"
 msgid "Identidad de cara"
 msgstr "Face identity"
 
-#: catalog/models.py:760 catalog/models.py:1536 catalog/models.py:1830
+#: catalog/models.py:760 catalog/models.py:1536 catalog/models.py:1852
 #: catalog/views.py:828 templates/accounts/audit.html:13
 #: templates/accounts/audit.html:113 templates/catalog/_batch_sheet.html:24
 #: templates/catalog/_event_sheet.html:6 templates/catalog/_photo_facts.html:18
@@ -1630,6 +1638,7 @@ msgstr "Add"
 
 #: catalog/models.py:779 templates/catalog/_photo_workspace.html:265
 #: templates/catalog/admin/family_site.html:7
+#: templates/catalog/anecdotes/_question.html:25
 msgid "Cambiar"
 msgstr "Change"
 
@@ -1722,8 +1731,8 @@ msgstr "Loose photo with the phone"
 msgid "Página de álbum con el móvil"
 msgstr "Album page with the phone"
 
-#: catalog/models.py:960 catalog/models.py:1321 catalog/models.py:1791
-#: catalog/models.py:1858 catalog/models.py:1896 scanner/models.py:13
+#: catalog/models.py:960 catalog/models.py:1321 catalog/models.py:1813
+#: catalog/models.py:1880 catalog/models.py:1918 scanner/models.py:13
 #: templates/catalog/admin/colorize.html:22
 #: templates/catalog/admin/colorize.html:53 templates/videos/_status.html:14
 #: videos/models.py:29 videos/models.py:244
@@ -1807,8 +1816,8 @@ msgstr "Colorizing"
 msgid "Terminada"
 msgstr "Done"
 
-#: catalog/models.py:1324 catalog/models.py:1794 catalog/models.py:1861
-#: catalog/models.py:1899 catalog/models.py:1945 scanner/models.py:16
+#: catalog/models.py:1324 catalog/models.py:1816 catalog/models.py:1883
+#: catalog/models.py:1921 catalog/models.py:1967 scanner/models.py:16
 #: videos/models.py:32
 msgid "Error"
 msgstr "Error"
@@ -1955,124 +1964,145 @@ msgstr "Face %(number)s"
 msgid "respuesta"
 msgstr "answer"
 
-#: catalog/models.py:1626
+#: catalog/models.py:1627 templates/catalog/_photo_view_immersive.html:60
+msgid "IA"
+msgstr "AI"
+
+#: catalog/models.py:1628
+msgid "Autor"
+msgstr "Author"
+
+#: catalog/models.py:1631
+msgid "Sin pregunta"
+msgstr "No question"
+
+#: catalog/models.py:1634 exporter/models.py:20 exporter/models.py:64
+#: exporter/models.py:99
+msgid "Fallida"
+msgstr "Failed"
+
+#: catalog/models.py:1636
 msgid "anécdota"
 msgstr "anecdote"
 
-#: catalog/models.py:1664
+#: catalog/models.py:1659
+msgid "pregunta del juego"
+msgstr "game question"
+
+#: catalog/models.py:1686
 #, python-format
 msgid "Hacia %(year)s"
 msgstr "Around %(year)s"
 
-#: catalog/models.py:1671
+#: catalog/models.py:1693
 msgid "Abierto"
 msgstr "Open"
 
-#: catalog/models.py:1672
+#: catalog/models.py:1694
 msgid "Corregido"
 msgstr "Corrected"
 
-#: catalog/models.py:1673
+#: catalog/models.py:1695
 msgid "Descartado"
 msgstr "Dismissed"
 
-#: catalog/models.py:1679
+#: catalog/models.py:1701
 msgid "motivo"
 msgstr "reason"
 
-#: catalog/models.py:1703
+#: catalog/models.py:1725
 msgid "Quiz"
 msgstr "Quiz"
 
-#: catalog/models.py:1704
+#: catalog/models.py:1726
 msgid "Página de anécdotas"
 msgstr "Anecdotes page"
 
-#: catalog/models.py:1705
+#: catalog/models.py:1727
 msgid "Ficha de persona"
 msgstr "Person page"
 
-#: catalog/models.py:1790
+#: catalog/models.py:1812
 msgid "Sin generar"
 msgstr "Not generated"
 
-#: catalog/models.py:1792 catalog/models.py:1859 templates/videos/admin.html:39
+#: catalog/models.py:1814 catalog/models.py:1881 templates/videos/admin.html:39
 #: videos/models.py:30
 msgid "Generándose"
 msgstr "Generating"
 
-#: catalog/models.py:1793 catalog/models.py:1860
+#: catalog/models.py:1815 catalog/models.py:1882
 #: templates/catalog/_colorized_panel.html:33
 #: templates/catalog/_restored_panel.html:25
 msgid "Generada"
 msgstr "Made"
 
-#: catalog/models.py:1799
+#: catalog/models.py:1821
 msgid "incluir exparejas"
 msgstr "include ex-partners"
 
-#: catalog/models.py:1800
+#: catalog/models.py:1822
 msgid "fecha de corte"
 msgstr "cut-off date"
 
-#: catalog/models.py:1801
+#: catalog/models.py:1823
 msgid "excluir también las fotos sin fecha"
 msgstr "also leave out undated photos"
 
-#: catalog/models.py:1897
+#: catalog/models.py:1919
 msgid "Procesándose"
 msgstr "Processing"
 
-#: catalog/models.py:1898
+#: catalog/models.py:1920
 msgid "Lista para revisar"
 msgstr "Ready to review"
 
-#: catalog/models.py:1900
+#: catalog/models.py:1922
 msgid "Guardada"
 msgstr "Saved"
 
-#: catalog/models.py:1901 videos/models.py:248
+#: catalog/models.py:1923 videos/models.py:248
 msgid "Descartada"
 msgstr "Discarded"
 
-#: catalog/models.py:1906 catalog/services/external_versions.py:457
+#: catalog/models.py:1928 catalog/services/external_versions.py:457
 #: templates/catalog/home/_next_step.html:13
 msgid "Otra"
 msgstr "Another"
 
-#: catalog/models.py:1942
+#: catalog/models.py:1964
 msgid "Recibida"
 msgstr "Received"
 
-#: catalog/models.py:1943
+#: catalog/models.py:1965
 msgid "Uniendo las tomas"
 msgstr "Joining the shots"
 
-#: catalog/models.py:1944
+#: catalog/models.py:1966
 msgid "Unida"
 msgstr "Joined"
 
-#: catalog/models.py:2046
+#: catalog/models.py:2068
 msgid "Sin responder todavía"
 msgstr "Not answered yet"
 
-#: catalog/models.py:2047 templates/catalog/home/_usage_question.html:14
+#: catalog/models.py:2069 templates/catalog/home/_usage_question.html:14
 msgid "No sabía que existía"
 msgstr "I didn't know it existed"
 
-#: catalog/models.py:2048 templates/catalog/home/_usage_question.html:15
+#: catalog/models.py:2070 templates/catalog/home/_usage_question.html:15
 msgid "No me hace falta"
 msgstr "I don't need it"
 
-#: catalog/models.py:2049 templates/catalog/home/_usage_question.html:16
+#: catalog/models.py:2071 templates/catalog/home/_usage_question.html:16
 msgid "No entiendo cómo funciona"
 msgstr "I don't understand how it works"
 
-#: catalog/models.py:2050 templates/catalog/admin/usage_feature.html:32
+#: catalog/models.py:2072 templates/catalog/admin/usage_feature.html:32
 msgid "Otra cosa"
 msgstr "Something else"
 
-#: catalog/models.py:2051
+#: catalog/models.py:2073
 msgid "Sin respuesta"
 msgstr "No answer"
 
@@ -2911,48 +2941,72 @@ msgstr "Invalid operation."
 msgid "Esa prueba no tiene imagen."
 msgstr "That trial has no image."
 
-#: catalog/services/anecdotes.py:158
+#: catalog/services/anecdote_question.py:66
+msgid "La pregunta debe empezar por «¿» y acabar en «?»."
+msgstr "The question must start with «¿» and end with «?»."
+
+#: catalog/services/anecdote_question.py:67
+#, python-format
+msgid "La pregunta debe tener entre %(min)d y %(max)d caracteres."
+msgstr "The question must be between %(min)d and %(max)d characters long."
+
+#: catalog/services/anecdote_question.py:69
+msgid "La pregunta debe ser una sola línea."
+msgstr "The question must be a single line."
+
+#: catalog/services/anecdote_question.py:70
+msgid "La pregunta no puede nombrar a los protagonistas."
+msgstr "The question cannot name the protagonists."
+
+#: catalog/services/anecdote_question.py:71
+msgid "La pregunta no puede llevar el nombre de nadie."
+msgstr "The question cannot contain anyone's name."
+
+#: catalog/services/anecdote_question.py:193
+#, python-format
+msgid ""
+"Ya se han pedido %(max)d preguntas hoy para esta anécdota. Prueba mañana."
+msgstr ""
+"%(max)d questions have already been requested today for this anecdote. Try "
+"tomorrow."
+
+#: catalog/services/anecdotes.py:162
 msgid "Elige al menos un protagonista."
 msgstr "Choose at least one protagonist."
 
-#: catalog/services/anecdotes.py:160
-#, python-format
-msgid "Como mucho %(max)d protagonistas."
-msgstr "%(max)d protagonists at most."
-
-#: catalog/services/anecdotes.py:164
+#: catalog/services/anecdotes.py:166
 #, python-format
 msgid "Cuéntala con algo más de detalle: al menos %(min)d caracteres."
 msgstr "Tell it in a bit more detail: at least %(min)d characters."
 
-#: catalog/services/anecdotes.py:168
+#: catalog/services/anecdotes.py:170
 #, python-format
 msgid "Como mucho %(max)d caracteres."
 msgstr "%(max)d characters at most."
 
-#: catalog/services/anecdotes.py:174 catalog/services/life_dates.py:79
+#: catalog/services/anecdotes.py:176 catalog/services/life_dates.py:79
 #: catalog/services/voting.py:114
 msgid "Año no válido."
 msgstr "Invalid year."
 
-#: catalog/services/anecdotes.py:177 catalog/services/life_dates.py:82
+#: catalog/services/anecdotes.py:179 catalog/services/life_dates.py:82
 #: catalog/services/voting.py:116
 msgid "Año fuera de rango."
 msgstr "Year out of range."
 
-#: catalog/services/anecdotes.py:197
+#: catalog/services/anecdotes.py:199
 msgid "La foto ya no existe."
 msgstr "The photo no longer exists."
 
-#: catalog/services/anecdotes.py:361
+#: catalog/services/anecdotes.py:370
 msgid "Cuenta brevemente qué está mal."
 msgstr "Say briefly what is wrong."
 
-#: catalog/services/anecdotes.py:363
+#: catalog/services/anecdotes.py:372
 msgid "Es tu anécdota: puedes corregirla tú."
 msgstr "It is your anecdote: you can correct it yourself."
 
-#: catalog/services/anecdotes.py:394
+#: catalog/services/anecdotes.py:403
 msgid "Alguien cree que los protagonistas de tu anécdota no son correctos."
 msgstr "Someone thinks the protagonists of your anecdote are not right."
 
@@ -4004,6 +4058,22 @@ msgstr "The audio could not be processed."
 msgid "No se oye nada en el audio."
 msgstr "Nothing can be heard in the audio."
 
+#: catalog/services/stt.py:100 catalog/services/stt.py:141
+msgid "Eso no parece una grabación."
+msgstr "That does not look like a recording."
+
+#: catalog/services/stt.py:136
+msgid "No ha llegado ninguna grabación."
+msgstr "No recording arrived."
+
+#: catalog/services/stt.py:138
+msgid "La grabación es demasiado grande."
+msgstr "The recording is too big."
+
+#: catalog/services/stt.py:153
+msgid "La grabación está vacía."
+msgstr "The recording is empty."
+
 #: catalog/services/then_now.py:122
 msgid "Haz o elige una foto."
 msgstr "Take or choose a photo."
@@ -4324,10 +4394,6 @@ msgstr "Command"
 #: exporter/models.py:19 exporter/models.py:98
 msgid "Correcta"
 msgstr "Successful"
-
-#: exporter/models.py:20 exporter/models.py:64 exporter/models.py:99
-msgid "Fallida"
-msgstr "Failed"
 
 #: exporter/models.py:21
 msgid "Sin destino"
@@ -5068,37 +5134,37 @@ msgstr "Where was this photo taken?"
 msgid "¿Quién es quién?"
 msgstr "Who is who?"
 
-#: gamification/services/quiz.py:803
+#: gamification/services/quiz.py:809
 msgid "¿De quién es esta anécdota?"
 msgstr "Who is this anecdote about?"
 
-#: gamification/services/quiz.py:805
+#: gamification/services/quiz.py:811
 #, python-format
 msgid "¿Quiénes son? Elige %(count)d"
 msgstr "Who are they? Choose %(count)d"
 
-#: gamification/services/quiz.py:838
+#: gamification/services/quiz.py:848
 msgid "Esta anécdota no se puede jugar."
 msgstr "This anecdote cannot be played."
 
-#: gamification/services/quiz.py:880
+#: gamification/services/quiz.py:890
 msgid "Ese quiz no existe."
 msgstr "That quiz does not exist."
 
-#: gamification/services/quiz.py:967
+#: gamification/services/quiz.py:977
 #, python-format
 msgid "Elige %(count)d personas."
 msgstr "Choose %(count)d people."
 
-#: gamification/services/quiz.py:978
+#: gamification/services/quiz.py:988
 msgid "Elige una persona para cada emoji."
 msgstr "Choose a person for each emoji."
 
-#: gamification/services/quiz.py:979
+#: gamification/services/quiz.py:989
 msgid "Elige una de las opciones."
 msgstr "Choose one of the options."
 
-#: gamification/services/quiz.py:997
+#: gamification/services/quiz.py:1007
 msgid "Este quiz ya ha terminado."
 msgstr "This quiz is already over."
 
@@ -5421,7 +5487,7 @@ msgid "Escuchar"
 msgstr "Listen"
 
 #: notifications/services/digest.py:204
-#: templates/catalog/anecdotes/_card.html:37
+#: templates/catalog/anecdotes/_card.html:38
 msgid "Adivinar"
 msgstr "Guess"
 
@@ -5986,8 +6052,8 @@ msgstr "never"
 #: templates/catalog/_story_card.html:43
 #: templates/catalog/admin/event_types.html:12
 #: templates/catalog/admin/locations.html:21
-#: templates/catalog/anecdotes/_card.html:41
-#: templates/catalog/anecdotes/_preview.html:23
+#: templates/catalog/anecdotes/_card.html:42
+#: templates/catalog/anecdotes/_preview.html:25
 #: templates/videos/music_admin.html:50
 msgid "Editar"
 msgstr "Edit"
@@ -6192,7 +6258,7 @@ msgstr "Gallery"
 #: templates/catalog/admin/event_type_form.html:11
 #: templates/catalog/admin/family_site_form.html:30
 #: templates/catalog/admin/thresholds.html:12
-#: templates/catalog/anecdotes/_preview.html:24
+#: templates/catalog/anecdotes/_preview.html:26
 #: templates/catalog/event_detail.html:56 templates/catalog/now_new.html:35
 #: templates/catalog/now_new.html:42 templates/videos/admin.html:29
 #: templates/videos/music_admin.html:83 templates/videos/music_tag_form.html:12
@@ -6370,7 +6436,7 @@ msgstr ""
 #: templates/catalog/admin/event_type_form.html:12
 #: templates/catalog/admin/merge.html:15
 #: templates/catalog/admin/thresholds.html:13
-#: templates/catalog/anecdotes/_form.html:73 templates/catalog/crop.html:73
+#: templates/catalog/anecdotes/_form.html:78 templates/catalog/crop.html:73
 #: templates/catalog/now_align.html:24 templates/videos/_status.html:65
 #: templates/videos/music_tag_form.html:13
 msgid "Cancelar"
@@ -6722,8 +6788,12 @@ msgid ""
 msgid_plural ""
 "Se colorean las %(count)s fotos en blanco y negro o sepia, en la misma "
 "conversación y esa misma noche."
-msgstr[0] "%(count)s black and white or sepia photo is colorized, in the same conversation and that same night."
-msgstr[1] "The %(count)s black and white or sepia photos are colorized, in the same conversation and that same night."
+msgstr[0] ""
+"%(count)s black and white or sepia photo is colorized, in the same "
+"conversation and that same night."
+msgstr[1] ""
+"The %(count)s black and white or sepia photos are colorized, in the same "
+"conversation and that same night."
 
 #: templates/catalog/_ai_edit_batch.html:23
 msgid "Marcar para esta noche"
@@ -6824,7 +6894,7 @@ msgstr[1] ""
 
 #: templates/catalog/_batch_sheet.html:52 templates/catalog/_life_dates.html:17
 #: templates/catalog/_photo_workspace.html:347
-#: templates/catalog/anecdotes/_form.html:38
+#: templates/catalog/anecdotes/_form.html:43
 msgid "Precisión"
 msgstr "Precision"
 
@@ -7127,7 +7197,7 @@ msgstr ""
 #: templates/catalog/admin/family_site_form.html:33
 #: templates/catalog/admin/review_queue.html:56
 #: templates/catalog/admin/review_queue.html:58
-#: templates/catalog/anecdotes/_card.html:42 templates/catalog/now_view.html:35
+#: templates/catalog/anecdotes/_card.html:43 templates/catalog/now_view.html:35
 #: templates/catalog/now_view.html:36 templates/videos/_status.html:69
 #: templates/videos/_status.html:70
 msgid "Borrar"
@@ -7710,10 +7780,6 @@ msgstr "Share or download the photo"
 #: templates/catalog/_photo_view_immersive.html:59
 msgid "Editar la catalogación de la foto"
 msgstr "Edit the photo's cataloguing"
-
-#: templates/catalog/_photo_view_immersive.html:60
-msgid "IA"
-msgstr "AI"
 
 #: templates/catalog/_photo_view_immersive.html:63
 #: templates/catalog/_photo_workspace.html:161
@@ -8576,8 +8642,8 @@ msgstr "Tell an anecdote about this photo"
 
 #: templates/catalog/_story_card.html:12
 #: templates/catalog/anecdotes/_card.html:8
-#: templates/gamification/_quiz_anecdote.html:8
 #: templates/gamification/_quiz_anecdote.html:9
+#: templates/gamification/_quiz_anecdote.html:10
 #, python-format
 msgid "Contada por %(name)s"
 msgstr "Told by %(name)s"
@@ -8665,6 +8731,7 @@ msgid "Queda un minuto de grabación."
 msgstr "One minute of recording left."
 
 #: templates/catalog/_story_sheet.html:31
+#: templates/catalog/anecdotes/_dictate.html:10
 msgid "Parar"
 msgstr "Stop"
 
@@ -8690,27 +8757,27 @@ msgid "De qué va (opcional)"
 msgstr "What it is about (optional)"
 
 #: templates/catalog/_story_sheet.html:47
-#: templates/catalog/anecdotes/_form.html:47
+#: templates/catalog/anecdotes/_form.html:52
 msgid "¿Quién la cuenta?"
 msgstr "Who tells it?"
 
 #: templates/catalog/_story_sheet.html:49
-#: templates/catalog/anecdotes/_form.html:49
+#: templates/catalog/anecdotes/_form.html:54
 msgid "Yo"
 msgstr "Me"
 
 #: templates/catalog/_story_sheet.html:50
-#: templates/catalog/anecdotes/_form.html:50
+#: templates/catalog/anecdotes/_form.html:55
 msgid "Otra persona"
 msgstr "Someone else"
 
 #: templates/catalog/_story_sheet.html:54
-#: templates/catalog/anecdotes/_form.html:54
+#: templates/catalog/anecdotes/_form.html:59
 msgid "Quién la cuenta"
 msgstr "Who tells it"
 
 #: templates/catalog/_story_sheet.html:54
-#: templates/catalog/anecdotes/_form.html:54
+#: templates/catalog/anecdotes/_form.html:59
 msgid "Nombre de quien la cuenta"
 msgstr "Name of who tells it"
 
@@ -9041,6 +9108,10 @@ msgstr "Latest requests"
 #: templates/catalog/admin/ai.html:62
 msgid "Prueba"
 msgstr "Trial"
+
+#: templates/catalog/admin/ai.html:62
+msgid "Preguntas de anécdotas"
+msgstr "Anecdote questions"
 
 #: templates/catalog/admin/ai.html:62
 msgid "lote"
@@ -10296,75 +10367,82 @@ msgstr "They have used them all."
 msgid "¿De quién será?"
 msgstr "Who could it be about?"
 
-#: templates/catalog/anecdotes/_card.html:15
+#: templates/catalog/anecdotes/_card.html:16
 #: templates/catalog/anecdotes/_form.html:9
-#: templates/gamification/_quiz_anecdote.html:10
+#: templates/gamification/_quiz_anecdote.html:11
 msgid "Protagonistas"
 msgstr "Protagonists"
 
-#: templates/catalog/anecdotes/_card.html:19
-#: templates/catalog/anecdotes/_form.html:62
+#: templates/catalog/anecdotes/_card.html:20
+#: templates/catalog/anecdotes/_form.html:67
 #: templates/catalog/anecdotes/_photos.html:14
-#: templates/gamification/_quiz_anecdote.html:13
+#: templates/gamification/_quiz_anecdote.html:14
 msgid "Foto relacionada"
 msgstr "Related photo"
 
-#: templates/catalog/anecdotes/_card.html:25
+#: templates/catalog/anecdotes/_card.html:26
 msgid "Alguien cree que los protagonistas no son correctos:"
 msgstr "Someone thinks the protagonists are not right:"
 
-#: templates/catalog/anecdotes/_card.html:28
+#: templates/catalog/anecdotes/_card.html:29
 msgid "Corregir protagonistas"
 msgstr "Correct the protagonists"
 
-#: templates/catalog/anecdotes/_card.html:29
+#: templates/catalog/anecdotes/_card.html:30
 msgid "Mantenerlos"
 msgstr "Keep them"
 
-#: templates/catalog/anecdotes/_card.html:32
+#: templates/catalog/anecdotes/_card.html:33
 msgid "Con un aviso pendiente: no sale en el juego."
 msgstr "Reported: not in the game for now."
 
-#: templates/catalog/anecdotes/_card.html:33
+#: templates/catalog/anecdotes/_card.html:34
 msgid "Fuera del juego."
 msgstr "Out of the game."
 
-#: templates/catalog/anecdotes/_card.html:38
+#: templates/catalog/anecdotes/_card.html:39
 msgid "Ver sin jugar"
 msgstr "See without playing"
 
-#: templates/catalog/anecdotes/_card.html:42
+#: templates/catalog/anecdotes/_card.html:43
 msgid "¿Borrar esta anécdota?"
 msgstr "Delete this anecdote?"
 
-#: templates/catalog/anecdotes/_card.html:46
+#: templates/catalog/anecdotes/_card.html:47
 msgid "Volver a ponerla en el juego"
 msgstr "Put it back in the game"
 
-#: templates/catalog/anecdotes/_card.html:46
+#: templates/catalog/anecdotes/_card.html:47
 msgid "No quiero que esté en el juego"
 msgstr "I don't want it in the game"
 
-#: templates/catalog/anecdotes/_card.html:51
+#: templates/catalog/anecdotes/_card.html:52
 msgid "Los protagonistas no son correctos"
 msgstr "The protagonists are not right"
 
-#: templates/catalog/anecdotes/_card.html:53
+#: templates/catalog/anecdotes/_card.html:54
 msgid "¿Qué está mal?"
 msgstr "What is wrong?"
 
-#: templates/catalog/anecdotes/_card.html:54
+#: templates/catalog/anecdotes/_card.html:55
 msgid "Por ejemplo: no era Pepe, era su hermano"
 msgstr "For example: it was not Pepe, it was his brother"
 
-#: templates/catalog/anecdotes/_card.html:55
+#: templates/catalog/anecdotes/_card.html:56
 msgid "Avisar"
 msgstr "Report"
 
-#: templates/catalog/anecdotes/_form.html:9
-#, python-format
-msgid "(de 1 a %(max_protagonists)s)"
-msgstr "(1 to %(max_protagonists)s)"
+#: templates/catalog/anecdotes/_dictate.html:4
+msgid "Hay que dar permiso al micrófono para dictar."
+msgstr "Allow the microphone to dictate."
+
+#: templates/catalog/anecdotes/_dictate.html:6
+msgid "Dictar"
+msgstr "Dictate"
+
+#: templates/catalog/anecdotes/_dictate.html:12
+msgid "Pasando a texto…"
+msgstr "Turning it into text…"
 
 #: templates/catalog/anecdotes/_form.html:17
 msgid "Añadir un protagonista"
@@ -10374,7 +10452,7 @@ msgstr "Add a protagonist"
 msgid "La anécdota"
 msgstr "The anecdote"
 
-#: templates/catalog/anecdotes/_form.html:27
+#: templates/catalog/anecdotes/_form.html:30
 msgid ""
 "Escríbela para que se pueda adivinar: no hace falta poner los nombres de los "
 "protagonistas; si los pones, se ocultarán en el juego."
@@ -10382,23 +10460,23 @@ msgstr ""
 "Write it so it can be guessed: there is no need to name the protagonists; if "
 "you do, the names will be hidden in the game."
 
-#: templates/catalog/anecdotes/_form.html:32
+#: templates/catalog/anecdotes/_form.html:37
 msgid "Más detalles (opcional)"
 msgstr "More details (optional)"
 
-#: templates/catalog/anecdotes/_form.html:35
+#: templates/catalog/anecdotes/_form.html:40
 msgid "¿Cuándo fue?"
 msgstr "When was it?"
 
-#: templates/catalog/anecdotes/_form.html:39
+#: templates/catalog/anecdotes/_form.html:44
 msgid "Hacia ese año"
 msgstr "Around that year"
 
-#: templates/catalog/anecdotes/_form.html:40
+#: templates/catalog/anecdotes/_form.html:45
 msgid "Esa década"
 msgstr "That decade"
 
-#: templates/catalog/anecdotes/_form.html:74
+#: templates/catalog/anecdotes/_form.html:79
 msgid "Ver cómo queda"
 msgstr "Preview"
 
@@ -10421,16 +10499,48 @@ msgid ""
 msgstr ""
 "This is how it will look in the game. Check that no clue is too obvious."
 
-#: templates/catalog/anecdotes/_preview.html:20
+#: templates/catalog/anecdotes/_preview.html:22
 #, python-format
 msgid "Pregunta: ¿De quién es esta anécdota?"
 msgid_plural "Pregunta: ¿Quiénes son? Elige %(counter)s"
 msgstr[0] "Question: Who is this anecdote about?"
 msgstr[1] "Question: Who are they? Choose %(counter)s"
 
-#: templates/catalog/anecdotes/_preview.html:24
+#: templates/catalog/anecdotes/_preview.html:26
 msgid "Publicar"
 msgstr "Publish"
+
+#: templates/catalog/anecdotes/_question.html:6
+msgid "Pregunta del juego"
+msgstr "Game question"
+
+#: templates/catalog/anecdotes/_question.html:8
+msgid "La pregunta la propondrá la IA en un momento."
+msgstr "The AI will suggest the question in a moment."
+
+#: templates/catalog/anecdotes/_question.html:13
+msgid "No hay pregunta todavía."
+msgstr "No question yet."
+
+#: templates/catalog/anecdotes/_question.html:19
+msgid "Tu pregunta"
+msgstr "Your question"
+
+#: templates/catalog/anecdotes/_question.html:19
+msgid "Escribe tú la pregunta (opcional)"
+msgstr "Write the question yourself (optional)"
+
+#: templates/catalog/anecdotes/_question.html:20
+msgid "¿Quién se comió una empanada entera?"
+msgstr "Who ate a whole pie?"
+
+#: templates/catalog/anecdotes/_question.html:21
+msgid "Sin nombres ni apodos de nadie, entre «¿» y «?»."
+msgstr "No one's names or nicknames, between «¿» and «?»."
+
+#: templates/catalog/anecdotes/_question.html:27
+msgid "Proponer otra"
+msgstr "Suggest another"
 
 #: templates/catalog/anecdotes/_sheet.html:6
 #: templates/catalog/anecdotes/list.html:7

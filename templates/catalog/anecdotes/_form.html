@@ -6,7 +6,7 @@
   <input type="hidden" name="next" value="{{ next }}">
 
   <fieldset class="plain-fieldset stack anecdote-protagonists">
-    <legend>{% translate "Protagonistas" %} <span class="muted">{% blocktranslate %}(de 1 a {{ max_protagonists }}){% endblocktranslate %}</span></legend>
+    <legend>{% translate "Protagonistas" %}</legend>
     <ul class="chips" data-person-chips>
       {% for person in protagonists %}
       <li><button type="button" class="chip selected" data-chip-remove aria-label="{% blocktranslate with name=person.shown_name %}Quitar a {{ name }}{% endblocktranslate %}"><input type="hidden" name="persons" value="{{ person.pk }}">{{ person.shown_name }}{% icon "close" %}</button></li>
@@ -14,7 +14,7 @@
     </ul>
     <div class="combobox">
       <input type="text" id="anecdote-persons" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="anecdote-persons-list"
-             data-person-combobox data-person-multi data-person-max="{{ max_protagonists }}" aria-label="{% translate 'Añadir un protagonista' %}" placeholder="{% translate 'Añadir un protagonista' %}">
+             data-person-combobox data-person-multi aria-label="{% translate 'Añadir un protagonista' %}" placeholder="{% translate 'Añadir un protagonista' %}">
       <ul class="combobox-list" id="anecdote-persons-list" role="listbox" hidden></ul>
     </div>
     {% if errors.protagonists %}<p class="field-error" role="alert">{{ errors.protagonists }}</p>{% endif %}
@@ -23,10 +23,15 @@
   <div class="field">
     <label for="anecdote-text">{% translate "La anécdota" %}</label>
     <textarea id="anecdote-text" name="text" rows="6" minlength="{{ text_min }}" maxlength="{{ text_max }}" required data-counter aria-describedby="anecdote-tip anecdote-count">{{ text }}</textarea>
-    <p class="muted anecdote-count" id="anecdote-count" data-counter-for="anecdote-text" aria-live="polite">{{ text|length }} / {{ text_max }}</p>
+    <div class="anecdote-text-tools">
+      {% if can_dictate %}{% include "catalog/anecdotes/_dictate.html" %}{% endif %}
+      <p class="muted anecdote-count" id="anecdote-count" data-counter-for="anecdote-text" aria-live="polite">{{ text|length }} / {{ text_max }}</p>
+    </div>
     <p class="muted" id="anecdote-tip">{% translate "Escríbela para que se pueda adivinar: no hace falta poner los nombres de los protagonistas; si los pones, se ocultarán en el juego." %}</p>
     {% if errors.text %}<p class="field-error" role="alert">{{ errors.text }}</p>{% endif %}
   </div>
+
+  {% if anecdote or question_value or errors.question %}{% include "catalog/anecdotes/_question.html" %}{% endif %}
 
   <details class="panel anecdote-more"{% if era_year or told_by or photo or errors.era or errors.told_by %} open{% endif %}>
     <summary>{% translate "Más detalles (opcional)" %}</summary>

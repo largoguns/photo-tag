@@ -1,0 +1,14 @@
+{% load i18n catalog_tags %}{# «Dictar» (docs/spec/anecdote-voice-and-question.md): records with the microphone, #}
+{# the local model turns it into text, and the text is added where the cursor is. #}
+<div class="anecdote-dictate" data-dictate data-dictate-url="{% url 'anecdote_dictate' %}" data-max-seconds="{{ dictate_max }}"
+     data-error-denied="{% translate 'Hay que dar permiso al micrófono para dictar.' %}"
+     data-error-failed="{% translate 'No se ha podido pasar a texto. Vuelve a intentarlo o escríbela.' %}">
+  <button type="button" class="button tonal" data-dictate-start>{% icon "mic" %}{% translate "Dictar" %}</button>
+  <div class="anecdote-dictate-recording" data-dictate-recording hidden>
+    <span class="anecdote-dictate-dot" aria-hidden="true"></span>
+    <span class="anecdote-dictate-clock" data-dictate-clock aria-live="off">0:00</span>
+    <button type="button" class="button primary" data-dictate-stop>{% icon "stop-fill" %}{% translate "Parar" %}</button>
+  </div>
+  <p class="anecdote-dictate-working" data-dictate-working role="status" hidden><progress class="anecdote-progress" aria-hidden="true"></progress>{% translate "Pasando a texto…" %}</p>
+  <p class="field-error anecdote-dictate-error" data-dictate-error role="alert" hidden></p>
+</div>

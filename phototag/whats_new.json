@@ -208,5 +208,17 @@
       "en": "When you upload or scan photos, an administrator first checks they are cropped properly. Until then, «My uploads» says «Pending review»; after that they show up in the Gallery, ready to catalogue."
     },
     "link": {"url": "/upload/", "label": {"es": "Ir a Subir", "en": "Go to Upload"}}
+  },
+  {
+    "seq": 17,
+    "id": "anecdote-dictation-question",
+    "date": "2026-12-09",
+    "icon": "mic",
+    "title": {"es": "Cuenta las anécdotas de viva voz", "en": "Tell your anecdotes out loud"},
+    "body": {
+      "es": "Al contar una anécdota, pulsa «Dictar», habla y el texto aparece solo; puedes corregirlo después. Además, cada anécdota tiene ahora una pregunta para el juego, como «¿Quién se comió una empanada entera?»: la verás arriba en el quiz y en la página de Anécdotas, y puedes cambiarla si es tuya.",
+      "en": "When telling an anecdote, tap «Dictate», speak and the text appears by itself; you can fix it afterwards. Each anecdote also has a game question now, such as «Who ate a whole pie?»: you will see it at the top in the quiz and on the Anecdotes page, and you can change it if the anecdote is yours."
+    },
+    "link": {"url": "/anecdotes/", "label": {"es": "Ir a Anécdotas", "en": "Go to Anecdotes"}}
   }
 ]

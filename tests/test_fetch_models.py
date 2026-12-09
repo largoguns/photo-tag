@@ -113,7 +113,8 @@ def test_the_manifest_of_the_repository_is_valid():
         "restore_gfpgan_1.4.onnx",
     } <= names
     for entry in entries:
-        assert entry["name"].endswith(".onnx") and len(entry["sha256"]) == 64
+        # ONNX, or the plain-text vocabulary of the dictation model; never a pickle.
+        assert entry["name"].endswith((".onnx", ".txt")) and len(entry["sha256"]) == 64
         assert entry["url"].startswith(("https://github.com/", "https://huggingface.co/"))
         # A fixed revision, never a moving one.
         assert "/main/" not in entry["url"] and "/latest/" not in entry["url"]

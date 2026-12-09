@@ -253,6 +253,11 @@ INCOMING_DIR = DATA_DIR / "scans" / "incoming"
 STORIES_INCOMING_DIR = INCOMING_DIR / "stories"
 STORY_MAX_SECONDS = int(env("STORY_MAX_SECONDS", "600"))
 STORY_MAX_UPLOAD_MB = int(env("STORY_MAX_UPLOAD_MB", "30"))
+# Dictating anecdotes with the local `stt` service (docs/spec/anecdote-voice-and-question.md):
+# empty STT_URL, no «Dictar» button.
+STT_URL = env("STT_URL", "http://stt:8000")
+STT_MAX_SECONDS = int(env("STT_MAX_SECONDS", "180"))
+STT_MAX_UPLOAD_MB = int(env("STT_MAX_UPLOAD_MB", "15"))
 # Then and now (docs/spec/then-and-now.md): photos taken today from the same spot.
 NOW_INCOMING_DIR = INCOMING_DIR / "now"
 THEN_NOW_MIN_INLIERS = int(env("THEN_NOW_MIN_INLIERS", "25"))
@@ -281,6 +286,8 @@ GEMINI_BATCH_POLL_MINUTES = int(env("GEMINI_BATCH_POLL_MINUTES", "15"))
 GEMINI_BATCH_TIMEOUT_HOURS = float(env("GEMINI_BATCH_TIMEOUT_HOURS", "36"))
 GEMINI_ALIGN_MIN = float(env("GEMINI_ALIGN_MIN", "0.6"))
 GEMINI_PRICES = env("GEMINI_PRICES", "")
+# The text model of the anecdotes' game questions (docs/spec/anecdote-voice-and-question.md).
+GEMINI_TEXT_MODEL = env("GEMINI_TEXT_MODEL", "gemini-3.1-flash-lite")
 # Versions made outside (docs/spec/external-versions.md): images edited in an AI chat,
 # uploaded by an administrator and aligned with the original. The web receives them in
 # INCOMING_DIR/external (it can write there); the worker processes them.

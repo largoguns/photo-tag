@@ -19,6 +19,8 @@ dependencies = [
     "onnxruntime>=1.20,<2",
     # Only for the paid, optional AI engine of Google (docs/spec/ai-editing-gemini.md).
     "google-genai>=1.30,<2",
+    # Only for dictating anecdotes in the «stt» service (docs/spec/anecdote-voice-and-question.md).
+    "sherpa-onnx>=1.12,<2",
 ]
 
 [project.optional-dependencies]
