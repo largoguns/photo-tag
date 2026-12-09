@@ -103,15 +103,25 @@ def test_a_restored_monochrome_photo_keeps_its_tone():
 # --- Instructions ---------------------------------------------------------------------------
 
 
-def test_the_instructions_are_fixed_and_say_what_must_not_change():
-    restore = prompts.build("restore")
-    assert "blanco y negro" in restore and "No aumentes la nitidez" in restore
-    assert "conserva el grano" in restore and "Colorea" not in restore
-    colour = prompts.build("colorize")
-    assert colour.startswith("Colorea") and "No aumentes la nitidez ni retoques la piel" in colour
-    assert prompts.PROMPT_VERSION == 2
+def test_the_instructions_are_the_chat_ones_word_for_word():
+    assert prompts.build("restore") == (
+        "Restaura esta fotografía antigua. Corrige solo sus defectos: arañazos, polvo, manchas, "
+        "roturas, pliegues, zonas desvaídas y falta de nitidez. No cambies nada más. Mantén "
+        "exactamente el mismo encuadre, la misma proporción y el mismo tamaño que la original, "
+        "sin recortar, sin girar y sin añadir bordes. No inventes ni añadas detalles, personas "
+        "ni objetos, y no modifiques caras, expresiones, peinados, ropa ni posturas. Si la foto "
+        "es en blanco y negro o sepia, mantenla así. Devuélveme solo la imagen restaurada."
+    )
+    assert prompts.build("colorize", step_two=True) == (
+        "Ahora colorea la imagen restaurada que acabas de generar. Usa colores realistas y "
+        "propios de la época de la foto, con tonos de piel naturales. Cambia solo el color: "
+        "mantén exactamente el mismo encuadre, la misma proporción y el mismo tamaño, y no "
+        "modifiques ningún detalle, cara ni forma. Devuélveme solo la imagen coloreada."
+    )
+    assert prompts.build("colorize").startswith("Colorea esta fotografía. Usa colores")
+    assert prompts.PROMPT_VERSION == 3
     with pytest.raises(ValueError):
-        prompts.build("restore_colorize")  # always two requests now
+        prompts.build("restore_colorize")  # always two requests
 
 
 def test_the_panel_copies_the_same_instructions():
@@ -120,7 +130,7 @@ def test_the_panel_copies_the_same_instructions():
     assert external_prompts.RESTORE == prompts.RESTORE_TEXT
     assert external_prompts.PROMPT_VERSION == prompts.PROMPT_VERSION
     assert external_prompts.colorize("rojo").endswith("Datos de color: rojo")
-    assert "imagen restaurada" in external_prompts.COLORIZE
+    assert external_prompts.COLORIZE == prompts.build("colorize", step_two=True)
 
 
 def test_the_hint_only_goes_with_colour_in_one_short_line():
@@ -129,74 +139,6 @@ def test_the_hint_only_goes_with_colour_in_one_short_line():
     text = prompts.build("colorize", hint=hint)
     assert "Datos de color: el vestido era marfil" in text and "\n" not in text
     assert len(prompts.clean_hint(hint)) == prompts.MAX_HINT
-
-
-# --- «Fiel»: the original's detail, the answer's tone and repairs ------------------------------
-
-
-def high(image):
-    """The fine detail (what a wide blur takes away), in lightness."""
-    light = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)[..., 0].astype(np.float32)
-    return light - cv2.GaussianBlur(light, (0, 0), 6)
-
-
-def no_damage(image):
-    return np.zeros(image.shape[:2], np.uint8)
-
-
-def test_faithful_keeps_the_original_detail_when_the_answer_adds_some():
-    original = cv2.GaussianBlur(photo(), (0, 0), 3)  # a soft photo
-    invented = original.copy()
-    rng = np.random.default_rng(9)
-    noise = rng.normal(0, 25, original.shape[:2]).astype(np.float32)
-    invented = np.clip(invented + noise[..., None], 0, 255).astype(np.uint8)  # «sharper»
-
-    result, patched = framing.faithful(original, invented, no_damage(original))
-
-    assert patched == 0.0
-    assert np.abs(high(result) - high(original)).mean() < 1.5
-    assert np.abs(high(invented) - high(original)).mean() > 10
-
-
-def test_faithful_takes_a_global_change_of_contrast_and_colour():
-    original = photo()
-    lab = cv2.cvtColor(original, cv2.COLOR_BGR2LAB).astype(np.float32)
-    lab[..., 0] = np.clip((lab[..., 0] - 128) * 1.3 + 138, 0, 255)  # brighter, more contrast
-    lab[..., 2] = np.clip(lab[..., 2] + 20, 0, 255)  # warmer
-    answer = cv2.cvtColor(lab.astype(np.uint8), cv2.COLOR_LAB2BGR)
-
-    result, _ = framing.faithful(original, answer, no_damage(original))
-
-    got = cv2.cvtColor(result, cv2.COLOR_BGR2LAB).astype(np.float32)
-    assert abs(got[..., 0].mean() - lab[..., 0].mean()) < 3
-    assert abs(got[..., 2].mean() - lab[..., 2].mean()) < 3
-
-
-def test_faithful_takes_the_whole_answer_inside_the_damage():
-    original = photo()
-    answer = np.full_like(original, 200)
-    mask = no_damage(original)
-    mask[100:140, 200:400] = 255  # a scratch
-
-    result, patched = framing.faithful(original, answer, mask)
-
-    assert np.abs(result[110:130, 220:380].astype(int) - 200).max() <= 2
-    far = result[300:, :].astype(int) - original[300:, :].astype(int)
-    assert np.abs(far).mean() > 5  # outside, only the tone moved (not the answer itself)
-    assert 2 < patched < 4  # the grown mask, as a share of the photo
-
-
-def test_faithful_on_a_grey_photo_stays_grey_with_keep_tone():
-    original = cv2.cvtColor(cv2.cvtColor(photo(), cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
-    lab = cv2.cvtColor(original, cv2.COLOR_BGR2LAB)
-    lab[..., 1], lab[..., 2] = 140, 150  # the answer came back tinted
-    answer = cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
-
-    result, _ = framing.faithful(original, answer, no_damage(original))
-    result = framing.keep_tone(original, result)
-
-    ab = cv2.cvtColor(result, cv2.COLOR_BGR2LAB)[..., 1:].astype(int)
-    assert np.abs(ab - 128).mean() < 3
 
 
 # --- Gemini: prices, answers and errors -------------------------------------------------------
@@ -243,6 +185,59 @@ def test_an_answer_with_an_image():
     assert result.usage == {"input_tokens": 1200, "output_tokens": 1680}
 
 
+def test_the_model_turn_is_kept_as_it_came_with_its_signature():
+    from google.genai import types
+
+    jpeg = framing.encode_jpeg(photo())
+    parts = [
+        types.Part.from_text(text="Aquí está"),
+        types.Part(
+            inline_data=types.Blob(data=jpeg, mime_type="image/png"), thought_signature=b"sig"
+        ),
+    ]
+    result = gemini.parse_response(_response(parts))
+
+    turn = types.Content.model_validate_json(result.turn)
+    assert turn.role == "model" and turn.parts[0].text == "Aquí está"
+    assert turn.parts[1].inline_data.data == jpeg and turn.parts[1].thought_signature == b"sig"
+
+
+def test_a_thought_image_is_not_the_answer():
+    from google.genai import types
+
+    draft, final = b"draft", framing.encode_jpeg(photo())
+    parts = [
+        types.Part(inline_data=types.Blob(data=draft, mime_type="image/jpeg"), thought=True),
+        types.Part(inline_data=types.Blob(data=final, mime_type="image/jpeg")),
+    ]
+    assert gemini.parse_response(_response(parts)).image == final
+
+
+def test_step_two_sends_the_whole_conversation_in_order():
+    from google.genai import types
+
+    answer = types.Content(
+        role="model",
+        parts=[
+            types.Part(
+                inline_data=types.Blob(data=b"restored", mime_type="image/png"),
+                thought_signature=b"sig",
+            )
+        ],
+    ).model_dump_json(exclude_none=True)
+    history = [{"role": "user", "jpeg": b"photo", "text": "Restaura"}, answer]
+    request = base.Request("k", "m", b"", "Ahora colorea", "3:2", "1K", history=history)
+
+    contents = gemini.Gemini._contents(request)
+
+    assert [content.role for content in contents] == ["user", "model", "user"]
+    assert contents[0].parts[0].inline_data.data == b"photo"
+    assert contents[0].parts[1].text == "Restaura"
+    assert contents[1].parts[0].inline_data.data == b"restored"
+    assert contents[1].parts[0].thought_signature == b"sig"
+    assert [part.text for part in contents[2].parts] == ["Ahora colorea"]  # no image again
+
+
 def test_an_answer_without_an_image_is_refused():
     from google.genai import types
 
@@ -271,8 +266,11 @@ def test_a_line_of_a_batch_file():
         ],
         "usageMetadata": {"promptTokenCount": 1000, "candidatesTokenCount": 1120},
     }
+    data["candidates"][0]["content"]["role"] = "model"
+    data["candidates"][0]["content"]["parts"][0]["thoughtSignature"] = "c2ln"
     result = gemini.parse_json_response(data)
     assert result.image == jpeg and result.usage["output_tokens"] == 1120
+    assert '"thought_signature":"c2ln"' in result.turn
     assert isinstance(gemini.parse_json_response({"candidates": []}).error, base.Refused)
 
 
@@ -317,6 +315,59 @@ def test_the_request_asks_for_one_image_with_the_frame():
     config = gemini.Gemini._config(request)
     assert config.response_modalities == ["IMAGE"]
     assert (config.image_config.aspect_ratio, config.image_config.image_size) == ("4:3", "2K")
+
+
+def test_a_batch_carries_the_conversation_inline_and_in_a_file(monkeypatch):
+    """Both ways of sending a batch: inline (small) and as a JSONL file (big)."""
+    import json
+    from types import SimpleNamespace
+
+    from google.genai import types
+
+    answer = types.Content(
+        role="model",
+        parts=[
+            types.Part(
+                inline_data=types.Blob(data=b"restored", mime_type="image/png"),
+                thought_signature=b"sig",
+            )
+        ],
+    ).model_dump_json(exclude_none=True)
+    request = base.Request(
+        "job-1",
+        "m",
+        b"",
+        "Ahora colorea",
+        "3:2",
+        "1K",
+        history=[{"role": "user", "jpeg": b"photo", "text": "Restaura"}, answer],
+    )
+    sent = {}
+
+    def upload(file, config):
+        sent["lines"] = [json.loads(line) for line in open(file).read().splitlines()]
+        return SimpleNamespace(name="files/1")
+
+    def create(model, src, config):
+        sent["src"] = src
+        return SimpleNamespace(name="batches/1")
+
+    provider = gemini.Gemini(api_key="k")
+    provider._client = SimpleNamespace(
+        files=SimpleNamespace(upload=upload), batches=SimpleNamespace(create=create)
+    )
+
+    provider.submit_batch([request])
+    inline = sent["src"][0].contents
+    assert [c.role for c in inline] == ["user", "model", "user"]
+    assert inline[1].parts[0].thought_signature == b"sig"
+
+    monkeypatch.setattr(gemini, "INLINE_LIMIT", 1)
+    provider.submit_batch([request])
+    contents = sent["lines"][0]["request"]["contents"]
+    assert [c["role"] for c in contents] == ["user", "model", "user"]
+    assert contents[1]["parts"][0]["thought_signature"] == "c2ln"  # base64 of b"sig"
+    assert contents[2]["parts"] == [{"text": "Ahora colorea"}]
 
 
 @pytest.mark.slow

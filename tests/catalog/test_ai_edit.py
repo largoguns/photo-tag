@@ -26,7 +26,7 @@ from catalog.services import ai_budget, ai_edit_jobs, colorize_jobs, variant_sto
 from notifications.models import PushSubscription
 from notifications.services import push
 from scanner.services import ai_edit, colorize, images
-from scanner.services.ai_edit import base, framing
+from scanner.services.ai_edit import base, framing, prompts
 from tests.scanner.test_restore import textured
 
 pytestmark = pytest.mark.django_db
@@ -68,7 +68,8 @@ class Fake(base.Provider):
         return usage.get("cost") if usage else None
 
     def answer(self, request, batch=False):
-        image = framing.decode(request.jpeg)
+        # Step 2 of a conversation has no image of its own: it starts from the last answer.
+        image = framing.decode(request.jpeg or answer_image(request.history[-1]))
         if "olorea" in request.prompt:
             lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)
             lab[..., 1] = 160  # reddish
@@ -86,10 +87,12 @@ class Fake(base.Provider):
             )
         image = cv2.resize(image, None, fx=1.5, fy=1.5)  # its own resolution
         cost = self.price(request.model, request.image_size, batch) + self.extra_cost
+        jpeg = framing.encode_jpeg(image)
         return base.Result(
-            image=framing.encode_jpeg(image),
+            image=jpeg,
             usage={"input_tokens": 1000, "output_tokens": 1000, "cost": cost},
             images=1,
+            turn=model_turn(jpeg),
         )
 
     def edit(self, request):
@@ -115,6 +118,22 @@ class Fake(base.Provider):
 
     def check(self):
         return ["fake-normal", "fake-max", "text-model"]
+
+
+def model_turn(jpeg):
+    """The model's turn as Gemini gives it: the image with its signature."""
+    from google.genai import types
+
+    part = types.Part(
+        inline_data=types.Blob(data=jpeg, mime_type="image/jpeg"), thought_signature=b"firma"
+    )
+    return types.Content(role="model", parts=[part]).model_dump_json(exclude_none=True)
+
+
+def answer_image(turn):
+    from google.genai import types
+
+    return types.Content.model_validate_json(turn).parts[0].inline_data.data
 
 
 @pytest.fixture(autouse=True)
@@ -284,12 +303,11 @@ def test_restore_now_makes_the_restored_version_with_the_exact_size(fake, admin_
     assert AiUsage.objects.get().status == "charged"
 
 
-def test_colorize_now_takes_only_the_colour_and_lives_beside_the_other_styles(
-    fake, admin_user, mono
-):
+def test_colorize_now_keeps_the_answer_as_it_came_beside_the_other_styles(fake, admin_user, mono):
     PhotoVariant.objects.create(
         photo=mono, kind="colorized", engine="zhang2016", image_key="colorized/x.jpg"
     )
+    fake.invent = True  # whatever Google draws stays
     ai_edit_jobs.mark(
         admin_user, mono, "colorize", {"hint": "el coche era rojo"}, schedule=Schedule.NOW
     )
@@ -305,32 +323,88 @@ def test_colorize_now_takes_only_the_colour_and_lives_beside_the_other_styles(
     variant = PhotoVariant.objects.get(photo=mono, engine="gemini")
     original = cv2.imread(str(images.photo_path(mono.file_name)))
     out = cv2.cvtColor(read(variant), cv2.COLOR_BGR2LAB).astype(int)
-    lightness = cv2.cvtColor(original, cv2.COLOR_BGR2LAB)[..., 0].astype(int)
-    assert np.abs(out[..., 0] - lightness).mean() < 3  # the lightness of the photo
     assert out[..., 1].mean() > 145  # the colour of the answer
+    assert np.abs(high(read(variant)) - high(original)).mean() > 10  # and its detail
     assert variant.options["hint"] == "el coche era rojo"
-    assert "el coche era rojo" in fake.sent[0].prompt
+    request = fake.sent[0]
+    assert request.prompt.startswith("Colorea esta fotografía.") and request.history == []
+    assert request.prompt.endswith("Datos de color: el coche era rojo")
 
 
-def test_restore_and_colorize_at_once_makes_two_requests_from_the_restored_one(
-    fake, admin_user, mono
-):
+def test_restore_and_colorize_at_once_is_the_chat_conversation(fake, admin_user, mono):
     ai_edit_jobs.mark(admin_user, mono, "restore", {"also_colorize": True}, schedule=Schedule.NOW)
 
     ai_edit_jobs.run_now()
 
-    assert len(fake.sent) == 2  # restore, then colorize the restored photo
-    assert fake.sent[0].prompt.startswith("Restaura") and "Colorea" not in fake.sent[0].prompt
-    assert "Colorea" in fake.sent[1].prompt
+    restore, colour = fake.sent
+    assert restore.prompt == prompts.RESTORE_TEXT and restore.history == []
+    # Step 2: the photo and the first instructions, the model's answer as it came
+    # (signature included), then only the second instructions.
+    assert colour.prompt == prompts.COLORIZE_STEP_TWO and colour.jpeg == b""
+    assert colour.history[0] == {"role": "user", "jpeg": restore.jpeg, "text": restore.prompt}
+    assert colour.history[1] == fake.answer(restore).turn
+    assert colour.model == restore.model and colour.aspect_ratio == restore.aspect_ratio
     restored = PhotoVariant.objects.get(photo=mono, kind="restored")
     colored = PhotoVariant.objects.get(photo=mono, kind="colorized")
     assert restored.engine == colored.engine == "gemini"
-    lab = cv2.cvtColor(read(restored), cv2.COLOR_BGR2LAB)
-    assert np.abs(lab[..., 1:].astype(int) - 128).mean() < 3  # the restored one stays grey
-    assert colored.options["source"] == "restored"
+    assert colored.options["source"] == "restored" and colored.options["conversation"] is True
     assert colored.options["restored_at"] == restored.created_at.isoformat()
-    assert restored.options["prompt_version"] == colored.options["prompt_version"] == 2
+    assert restored.options["prompt_version"] == colored.options["prompt_version"] == 3
+    assert read(colored).shape == read(restored).shape
     assert AiUsage.objects.filter(status="charged").count() == 2
+
+
+def test_colorizing_a_google_restoration_later_continues_its_conversation(fake, admin_user, mono):
+    ai_edit_jobs.mark(admin_user, mono, "restore", schedule=Schedule.NOW)
+    ai_edit_jobs.run_now()
+    restored = PhotoVariant.objects.get(photo=mono, kind="restored")
+    assert variant_storage.read_chat(restored.image_key)["prompt"] == prompts.RESTORE_TEXT
+
+    ai_edit_jobs.mark(admin_user, mono, "colorize", {"from_restored": True}, schedule=Schedule.NOW)
+    ai_edit_jobs.run_now()
+
+    assert fake.sent[-1].prompt == prompts.COLORIZE_STEP_TWO
+    assert len(fake.sent[-1].history) == 2
+
+
+def test_colorizing_another_restoration_sends_it_with_its_own_instructions(fake, admin_user, mono):
+    image = cv2.imread(str(images.photo_path(mono.file_name)))
+    key, size = variant_storage.store(framing.encode_jpeg(image), "restored")
+    PhotoVariant.objects.create(
+        photo=mono, kind="restored", engine="classic", image_key=key, size=size
+    )
+    ai_edit_jobs.mark(admin_user, mono, "colorize", {"from_restored": True}, schedule=Schedule.NOW)
+    ai_edit_jobs.run_now()
+
+    request = fake.sent[-1]
+    assert request.history == [] and request.jpeg
+    assert request.prompt.startswith("Colorea esta fotografía.")
+
+
+def test_a_conversation_only_goes_on_with_the_same_model(fake, admin_user, mono):
+    ai_edit_jobs.mark(admin_user, mono, "restore", schedule=Schedule.NOW)
+    ai_edit_jobs.run_now()
+    ai_edit_jobs.mark(
+        admin_user,
+        mono,
+        "colorize",
+        {"from_restored": True, "quality": "max"},
+        schedule=Schedule.NOW,
+    )
+    ai_edit_jobs.run_now()
+
+    assert fake.sent[-1].model == "fake-max" and fake.sent[-1].history == []
+
+
+def test_the_conversation_goes_with_the_version_files(fake, admin_user, mono):
+    ai_edit_jobs.mark(admin_user, mono, "restore", schedule=Schedule.NOW)
+    ai_edit_jobs.run_now()
+    key = PhotoVariant.objects.get(photo=mono, kind="restored").image_key
+    assert variant_storage.chat_path(key).exists()
+
+    images.delete_photo_files(key)
+
+    assert not variant_storage.chat_path(key).exists()
 
 
 def test_restore_and_colorize_reserves_both_requests_or_none(fake, admin_user, mono, settings):
@@ -359,12 +433,14 @@ def test_at_night_the_colour_goes_in_a_second_batch_the_same_night(fake, admin_u
     ai_edit_jobs.poll_batches(NIGHT + datetime.timedelta(hours=1))
     assert PhotoVariant.objects.filter(photo=mono, kind="restored").exists()
     assert AiBatch.objects.count() == 2  # the colour went right after importing
-    assert "Colorea" in fake.sent[-1].prompt
+    assert fake.sent[-1].prompt == prompts.COLORIZE_STEP_TWO  # the same conversation
+    assert fake.sent[-1].history[1] == fake.answer(fake.sent[0], True).turn
 
     ai_edit_jobs.poll_batches(NIGHT + datetime.timedelta(hours=2))
 
     colored = PhotoVariant.objects.get(photo=mono, kind="colorized")
     assert colored.options["source"] == "restored" and colored.options["batch"] is True
+    assert colored.options["conversation"] is True
 
 
 def test_a_failed_restoration_drops_its_colour_request(fake, admin_user, mono):
@@ -382,8 +458,7 @@ def test_a_failed_restoration_drops_its_colour_request(fake, admin_user, mono):
 def test_the_sheet_shows_the_price_of_both_requests(fake, admin_user, client, mono):
     client.force_login(admin_user)
     page = client.get(reverse("photo_detail", args=[mono.pk])).content.decode()
-    assert "Fiel" in page and "Reconstruir" in page
-    assert "La IA puede cambiar caras y detalles" in page
+    assert "Fiel" not in page and "Usar también los detalles de la IA" not in page
     both = ai_edit_jobs.price("normal", "restore_colorize", False)
     assert both == pytest.approx(0.20)  # restore + colorize
     assert ai_edit_jobs.money(both) in page
@@ -394,50 +469,17 @@ def high(image):
     return light - cv2.GaussianBlur(light, (0, 0), 6)
 
 
-def test_faithful_is_the_default_and_keeps_the_original_detail(fake, admin_user, mono):
+def test_a_restoration_keeps_google_s_answer_as_it_came(fake, admin_user, mono):
     fake.invent = True
     ai_edit_jobs.mark(admin_user, mono, "restore", schedule=Schedule.NOW)
     ai_edit_jobs.run_now()
 
     variant = PhotoVariant.objects.get(photo=mono, kind="restored")
     original = cv2.imread(str(images.photo_path(mono.file_name)))
-    assert variant.options["mode_detail"] == "faithful"
-    assert "patched_percent" in variant.options
-    assert np.abs(high(read(variant)) - high(original)).mean() < 3
-
-
-def test_rebuild_keeps_the_whole_answer(fake, admin_user, mono):
-    fake.invent = True
-    ai_edit_jobs.mark(admin_user, mono, "restore", {"detail": "rebuild"}, schedule=Schedule.NOW)
-    ai_edit_jobs.run_now()
-
-    variant = PhotoVariant.objects.get(photo=mono, kind="restored")
-    original = cv2.imread(str(images.photo_path(mono.file_name)))
-    assert variant.options["mode_detail"] == "rebuild"
-    assert "patched_percent" not in variant.options
-    assert np.abs(high(read(variant)) - high(original)).mean() > 10
-
-
-def test_a_very_damaged_photo_suggests_rebuild(
-    fake, admin_user, client, mono, monkeypatch, settings
-):
-    settings.GEMINI_FAITHFUL_WARN_PERCENT = 25
-    monkeypatch.setattr(
-        ai_edit_jobs,
-        "damage_mask",
-        lambda image, photo: np.pad(
-            np.full((image.shape[0] // 2, image.shape[1]), 255, np.uint8),
-            ((0, image.shape[0] - image.shape[0] // 2), (0, 0)),
-        ),
-    )
-    ai_edit_jobs.mark(admin_user, mono, "restore", schedule=Schedule.NOW)
-    ai_edit_jobs.run_now()
-
-    variant = PhotoVariant.objects.get(photo=mono, kind="restored")
-    assert variant.options["patched_percent"] > 25
-    client.force_login(admin_user)
-    page = client.get(reverse("photo_detail", args=[mono.pk]) + "?v=restored").content.decode()
-    assert "Esta foto tenía muchos daños" in page and "Daños reparados" in page
+    restored = read(variant)
+    assert restored.shape == original.shape  # on the photo's frame and size
+    assert np.abs(high(restored) - high(original)).mean() > 10  # the answer's own detail
+    assert "mode_detail" not in variant.options and "patched_percent" not in variant.options
 
 
 def test_google_restores_at_1k_by_default():
@@ -743,15 +785,14 @@ def test_the_colorize_sheet_offers_the_style_with_its_price(fake, admin_user, cl
     client.force_login(admin_user)
     page = client.get(reverse("photo_detail", args=[mono.pk])).content.decode()
     assert 'value="gemini"' in page and "Colorear esta noche" in page
-    assert "Usar también los detalles de la IA" in page
 
     client.post(
         reverse("colorize_box", args=[mono.pk]),
-        {"engine": "gemini", "schedule": "night", "hint": "ojos azules", "full_detail": "1"},
+        {"engine": "gemini", "schedule": "night", "hint": "ojos azules"},
     )
 
     job = ColorizeJob.objects.get(engine="gemini")
-    assert job.operation == "colorize" and job.options["full_detail"] is True
+    assert job.operation == "colorize" and job.options["hint"] == "ojos azules"
 
 
 def test_administration_shows_the_budget_and_the_status(fake, admin_user, alice, client):
@@ -785,22 +826,20 @@ def test_trials_take_at_most_ten_photos_and_respect_the_budget(fake, mono, setti
         ai_edit_jobs.run_trial(list(range(11)))
     settings.GEMINI_MONTHLY_BUDGET_USD = 0.15
     trials = ai_edit_jobs.run_trial([mono.pk])
-    # One request (both modes from it) fits; the second model does not
-    assert [bool(t.image_key) for t in trials] == [True, True, False]
-    assert "Presupuesto" in trials[-1].error
+    assert [bool(t.image_key) for t in trials] == [True, False]  # the second does not fit
+    assert "Presupuesto" in trials[1].error
 
 
-def test_a_trial_saves_both_modes_from_one_request(fake, mono):
-    trials = ai_edit_jobs.run_trial([mono.pk], models=["fake-normal"])
+def test_a_restoration_saved_from_a_trial_colorizes_as_step_two(fake, admin_user, client, mono):
+    trial = ai_edit_jobs.run_trial([mono.pk], models=["fake-normal"])[0]
+    assert variant_storage.read_chat(trial.image_key)["model"] == "fake-normal"
+    ai_edit_jobs.save_trial(admin_user, trial)
 
-    assert len(fake.sent) == 1
-    assert [t.options["mode_detail"] for t in trials] == ["faithful", "rebuild"]
-    assert trials[0].cost is not None and trials[1].cost == 0
-    assert trials[0].image_key != trials[1].image_key
-    only = ai_edit_jobs.run_trial([mono.pk], models=["fake-normal"], detail="rebuild")
-    assert [t.options["mode_detail"] for t in only] == ["rebuild"]
-    with pytest.raises(colorize_jobs.ColorizeError):
-        ai_edit_jobs.run_trial([mono.pk], detail="otro")
+    ai_edit_jobs.mark(admin_user, mono, "colorize", {"from_restored": True}, schedule=Schedule.NOW)
+    ai_edit_jobs.run_now()
+
+    assert fake.sent[-1].prompt == prompts.COLORIZE_STEP_TWO
+    assert fake.sent[-1].history[1] == fake.answer(fake.sent[0]).turn
 
 
 def test_a_trial_can_be_kept_as_the_version(fake, admin_user, client, mono):
@@ -818,7 +857,7 @@ def test_a_trial_can_be_kept_as_the_version(fake, admin_user, client, mono):
 
 
 def test_old_trials_go_but_not_a_kept_one(fake, admin_user, mono):
-    kept, other = ai_edit_jobs.run_trial([mono.pk], models=["fake-normal"])
+    kept, other = ai_edit_jobs.run_trial([mono.pk])
     ai_edit_jobs.save_trial(admin_user, kept)
     later = datetime.datetime.now(tz=MADRID) + datetime.timedelta(days=8)
     assert ai_edit_jobs.purge_trials(later) >= 2

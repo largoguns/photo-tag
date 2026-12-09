@@ -383,7 +383,7 @@ Así, si alguna vez se filtrara, no serviría para nada más.
 2. Añade las variables:
    - `GEMINI_API_KEY` = la clave del paso 5.
    - `GEMINI_MONTHLY_BUDGET_USD` = `5` (o lo que quieras gastar como mucho al mes).
-   - Opcionales: `GEMINI_RESTORE_SIZE` (`1K`; en el modo «Fiel» el detalle es el del original, así que `2K` solo encarece), `GEMINI_FAITHFUL_SIGMA_PERCENT` (`1.5`) y `GEMINI_FAITHFUL_WARN_PERCENT` (`25`). Si ya tenías `GEMINI_RESTORE_SIZE=2K` en el stack, quítala o ponla a `1K`.
+   - Opcional: `GEMINI_RESTORE_SIZE` (`1K`, como el chat de Gemini). Si ya tenías `GEMINI_RESTORE_SIZE=2K` en el stack, quítala o ponla a `1K`.
 3. **Update the stack** (con «Re-pull image and redeploy» si despliegas desde Git).
 
 La clave solo llega al contenedor `worker`; `web` no la ve.
@@ -393,7 +393,7 @@ La clave solo llega al contenedor `worker`; `web` no la ve.
 1. En PhotoTag, **Administración → IA de pago** → **Comprobar conexión**. Debe decir «Disponible» y los modelos. Esta comprobación no gasta saldo.
 2. **Prueba con tus fotos** antes de lanzar lotes grandes: consola de `phototag-worker-1` en Portainer →
    `python manage.py ai_edit_trial --photos 12,34,56`
-   (los números son los de las fotos, los de su dirección `/photos/<número>/`). Cuesta unos céntimos. Al restaurar guarda los dos modos, «Fiel» y «Reconstruir», de la misma respuesta (`--detail faithful` o `--detail rebuild` para uno solo). Mira los resultados en **Administración → IA de pago → Pruebas** y guarda los que te gusten como versión.
+   (los números son los de las fotos, los de su dirección `/photos/<número>/`). Cuesta unos céntimos. Mira los resultados en **Administración → IA de pago → Pruebas** y guarda los que te gusten como versión.
 3. Después, marca fotos para restaurar o colorear «esta noche» y, por la mañana, llegará el resumen con lo gastado.
 
 ### Vigilar el gasto

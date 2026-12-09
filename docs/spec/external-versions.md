@@ -54,7 +54,7 @@ Dos pasos numerados, con el botón principal de cada uno grande y el resto como 
 - **«Copiar foto y abrir el chat»** (ordenador): copia la imagen al portapapeles (`navigator.clipboard.write` con un `ClipboardItem` `image/png`) y abre el chat elegido en una pestaña nueva; con «Otra», el botón es «Copiar foto». Mensaje: «Foto copiada. Pégala en el chat y después pega las instrucciones».
 - **«Copiar instrucciones»**, con el texto visible en un recuadro editable:
 
-  > Restaura esta fotografía antigua. Corrige solo sus defectos: arañazos, polvo, manchas, roturas, pliegues, zonas desvaídas y falta de nitidez. No cambies nada más. Mantén exactamente el mismo encuadre, la misma proporción y el mismo tamaño que la original, sin recortar, sin girar y sin añadir bordes. No inventes ni añadas detalles, personas ni objetos, y no modifiques caras, expresiones, peinados, ropa ni posturas. No aumentes la nitidez más allá de lo que tenía la foto, no retoques la piel ni embellezcas las caras, y conserva el grano y el desenfoque propios de la época. Si la foto es en blanco y negro o sepia, mantenla así. Devuélveme solo la imagen restaurada.
+  > Restaura esta fotografía antigua. Corrige solo sus defectos: arañazos, polvo, manchas, roturas, pliegues, zonas desvaídas y falta de nitidez. No cambies nada más. Mantén exactamente el mismo encuadre, la misma proporción y el mismo tamaño que la original, sin recortar, sin girar y sin añadir bordes. No inventes ni añadas detalles, personas ni objetos, y no modifiques caras, expresiones, peinados, ropa ni posturas. Si la foto es en blanco y negro o sepia, mantenla así. Devuélveme solo la imagen restaurada.
 
 - «Descargar», por si se prefiere adjuntarla a mano.
 
@@ -63,7 +63,7 @@ Dos pasos numerados, con el botón principal de cada uno grande y el resto como 
 - Se hace **en el mismo chat**, justo después del paso 1, para que la IA parta de su propia restauración.
 - **«Copiar instrucciones»**:
 
-  > Ahora colorea la imagen restaurada que acabas de generar. Usa colores realistas y propios de la época de la foto, con tonos de piel naturales. Cambia solo el color: mantén exactamente el mismo encuadre, la misma proporción y el mismo tamaño, y no modifiques ningún detalle, cara ni forma. No aumentes la nitidez ni retoques la piel. Devuélveme solo la imagen coloreada.
+  > Ahora colorea la imagen restaurada que acabas de generar. Usa colores realistas y propios de la época de la foto, con tonos de piel naturales. Cambia solo el color: mantén exactamente el mismo encuadre, la misma proporción y el mismo tamaño, y no modifiques ningún detalle, cara ni forma. Devuélveme solo la imagen coloreada.
 
 - Campo opcional **«Pista de color»** (hasta 200 caracteres: «el vestido de la novia era marfil»), que se añade al final como «Datos de color: …».
 
@@ -87,7 +87,7 @@ Se puede rellenar uno o los dos. En el ordenador se pueden **arrastrar las dos i
 Además:
 
 - **Hecha con**: «Gemini» (por defecto), «ChatGPT» u «Otra» (solo informativo, para el panel de la versión). Se recuerda la última elección del usuario.
-- **«Solo el color»** para la coloreada (activado por defecto, como en [IA de Google](ai-editing-gemini.md#solo-color-coloreado-fiel)): se toma solo el color de la imagen subida sobre la luminancia de la **restaurada** (la que se sube a la vez o la que ya tenga la foto; si no hay, el original). Así la coloreada coincide punto por punto con la restaurada y el fundido entre las dos no tiene saltos.
+- **«Solo el color»** para la coloreada (activado por defecto): se toma solo el color de la imagen subida sobre la luminancia de la **restaurada** (la que se sube a la vez o la que ya tenga la foto; si no hay, el original). Así la coloreada coincide punto por punto con la restaurada y el fundido entre las dos no tiene saltos.
 - Si solo se sube, en el hueco «Restaurada», una imagen con color nuevo de una foto monocroma (la IA restauró y coloreó a la vez), se avisa y se ofrece **«Usarla para las dos»**: la restaurada se queda con su luminancia y el tono del original, y la coloreada es la imagen entera.
 
 Al pulsar **«Subir»**, se procesa (ver abajo) y se muestra la **vista previa** de cada imagen en el comparador antes/después con el original, con:

@@ -6,12 +6,16 @@ Jobs are ColorizeJob rows with engine «gemini» (operation «restore» or «col
 do not use the worker's CPU (Google does the work), so they never wait for heavy jobs nor
 videos. Every request is reserved in the budget first (catalog/services/ai_budget.py).
 
+What is saved is Google's answer as it came, only put back on the photo's frame and size
+(framing.back and framing.align): no post-processing, so the result is the chat's.
+
 «Restaurar y colorear a la vez» is two jobs, as in Gemini's chat: the restore job and a
 colorize job of the restored version that waits for it (`options["after"]` = the restore
 job). Both requests are reserved before the first is sent; when the restoration is saved
 the colour job is released: «now», right after it; at night, in a second batch that same
-night. A restoration is «Fiel» by default (framing.faithful: only the tone, the colour and
-the repairs of the answer) or «Reconstruir» (the whole answer).
+night. The colour request continues the restoration's conversation (the photo, the restore
+instructions and the model's answer as it came, kept beside the restored version: see
+variant_storage.write_chat), then «Ahora colorea la imagen restaurada que acabas de generar…».
 
 `web` never sees the key: the worker writes what is offered in AiProviderStatus
 (refresh_status) and the pages read it from there.
@@ -282,11 +286,6 @@ def priced_operation(options):
     return options.get("operation") or "restore"
 
 
-def details():
-    """[(value, label)] of the restore modes (docs/spec/ai-editing-gemini.md)."""
-    return [(base.FAITHFUL, _("Fiel")), (base.REBUILD, _("Reconstruir"))]
-
-
 def options_from(data, photo, kind, row=None):
     """The validated options of a request. `kind`: «restore» or «colorize». Restoring and
     colorizing a monochrome photo is a restoration with `then_colorize` (and the colour
@@ -296,14 +295,10 @@ def options_from(data, photo, kind, row=None):
     quality = data.get("quality") if data.get("quality") in dict(qualities(row)) else NORMAL
     monochrome = colorize_jobs.is_monochrome(photo)
     options = {"operation": kind, "quality": quality}
-    if kind == "restore":
-        detail = data.get("detail")
-        options["detail"] = detail if detail in base.DETAILS else base.FAITHFUL
-        if data.get("also_colorize") and monochrome:
-            options["then_colorize"] = True
+    if kind == "restore" and data.get("also_colorize") and monochrome:
+        options["then_colorize"] = True
     if kind == "colorize" or options.get("then_colorize"):
         options["hint"] = prompts.clean_hint(data.get("hint"))
-        options["full_detail"] = bool(data.get("full_detail"))
     if kind == "colorize" and data.get("from_restored"):
         if colorize_jobs.restored_variant(photo) is not None:
             options["source"] = "restored"
@@ -316,7 +311,6 @@ def _child_options(options, parent):
         "operation": "colorize",
         "quality": options.get("quality", NORMAL),
         "hint": options.get("hint", ""),
-        "full_detail": bool(options.get("full_detail")),
         "source": "restored",
         "after": parent.pk,
     }
@@ -419,9 +413,7 @@ def mark(user, photo, kind, data=None, *, schedule=Schedule.NIGHT, audit_it=True
 
 
 def _audit(options):
-    audit_options = {
-        key: options[key] for key in ("operation", "quality", "detail") if key in options
-    }
+    audit_options = {key: options[key] for key in ("operation", "quality") if key in options}
     if options.get("then_colorize"):
         audit_options["operation"] = base.RESTORE_COLORIZE
     return audit_options
@@ -557,20 +549,75 @@ def _source(job):
 
 
 def _request(job, key, row=None):
-    """(base.Request, framed) of a job."""
-    image, _origin, _restored = _source(job)
+    """(base.Request, framed) of a job. Colorizing a restored version made by Google's AI
+    with the same model continues its conversation (_conversation); otherwise the request
+    is the image and the instructions."""
+    image, _origin, restored = _source(job)
     operation = operation_of(job)
+    model = _model(job, row)
+    hint = job.options.get("hint", "")
+    chat = _conversation(job, restored, model)
+    if chat is not None:
+        history, framed = chat
+        request = base.Request(
+            key=key,
+            model=model,
+            jpeg=b"",
+            prompt=prompts.build(operation, hint, step_two=True),
+            aspect_ratio=framed.aspect_ratio,
+            image_size=_size(operation),
+            history=history,
+        )
+        return request, framed
     framed = framing.prepare(image)
-    prompt = prompts.build(operation, job.options.get("hint", ""))
     request = base.Request(
         key=key,
-        model=_model(job, row),
+        model=model,
         jpeg=framed.jpeg,
-        prompt=prompt,
+        prompt=prompts.build(operation, hint),
         aspect_ratio=framed.aspect_ratio,
         image_size=_size(operation),
     )
     return request, framed
+
+
+def _conversation(job, restored, model):
+    """(history, framed) of the restoration that made `restored`, to colorize it as step 2
+    of the chat, or None: not from Google's AI, another model (its signatures only hold
+    for the same one), or the photo changed since (rotated)."""
+    if job.operation != COLORIZE or restored is None or restored.engine != ENGINE:
+        return None
+    chat = variant_storage.read_chat(restored.image_key)
+    if not chat or chat.get("model") != model or not chat.get("answer"):
+        return None
+    original = cv2.imread(str(images.photo_path(job.photo.file_name)), cv2.IMREAD_COLOR)
+    if original is None:
+        return None
+    framed = framing.prepare(original)
+    if list(framed.original) != list(chat.get("frame", {}).get("original", [])):
+        return None
+    history = [{"role": "user", "jpeg": framed.jpeg, "text": chat["prompt"]}, chat["answer"]]
+    return history, framed
+
+
+def _sent_options(request, framed):
+    """What a job remembers of its request: the frame (to put the answer back) and whether
+    it continued a conversation."""
+    return {"frame": _frame_options(framed), "conversation": bool(request.history)}
+
+
+def chat_of(model, prompt, framed, result):
+    """What is kept of a restoration to continue it later: model, instructions, frame and
+    the model's answer as it came. None if the provider gave no turn."""
+    if not result.turn:
+        return None
+    return {
+        "model": model,
+        "prompt": prompt,
+        "prompt_version": prompts.PROMPT_VERSION,
+        "frame": _frame_options(framed),
+        "answer": result.turn,
+    }
 
 
 def _frame_options(framed):
@@ -593,40 +640,14 @@ def _framed_from(options):
     )
 
 
-def damage_mask(image, photo):
-    """Dust and scratches of the original (the classic restoration's masks): where «Fiel»
-    takes the answer whole. Dark specks inside faces (pupils, moles) are not damage."""
-    from scanner.services import restore
-
-    faces = colorize_jobs._faces_of(photo)
-    return cv2.bitwise_or(restore.dust_mask(image, faces), restore.scratch_mask(image))
-
-
-def restored_image(source, aligned, photo, detail, monochrome):
-    """(restored image, extra options) of an aligned answer: «Fiel» keeps the original's
-    detail and takes the tone, the colour and the repairs; «Reconstruir», the answer."""
-    extra = {"mode_detail": detail}
-    if detail == base.FAITHFUL:
-        image, patched = framing.faithful(
-            source, aligned, damage_mask(source, photo), settings.GEMINI_FAITHFUL_SIGMA_PERCENT
-        )
-        extra["patched_percent"] = patched
-    else:
-        image = aligned
-    if monochrome:
-        image = framing.keep_tone(source, image)
-    return image, extra
-
-
 def versions_from(job, answer_bytes, framed, cost, batched):
-    """The version of an answer: aligned with the start image and with its exact size.
-    AlignmentFailed if the model reframed the photo."""
+    """The version of an answer: Google's image as it came, aligned with the start image and
+    with its exact size. AlignmentFailed if the model reframed the photo."""
     source, origin, restored = _source(job)
     answer = framing.back(framing.decode(answer_bytes), framed)
     aligned, correlation = framing.align(source, answer, settings.GEMINI_ALIGN_MIN)
     operation = operation_of(job)
-    monochrome = colorize_jobs.is_monochrome(job.photo)
-    common = {
+    options = {
         "mode": ENGINE,
         "operation": operation,
         "quality": job.options.get("quality", NORMAL),
@@ -636,23 +657,16 @@ def versions_from(job, answer_bytes, framed, cost, batched):
         "prompt_version": prompts.PROMPT_VERSION,
         "correlation": round(correlation, 3),
         "cost": cost,
-    }
-    if operation == "restore":
-        detail = job.options.get("detail") or base.FAITHFUL
-        image, extra = restored_image(source, aligned, job.photo, detail, monochrome)
-        return [(PhotoVariant.Kind.RESTORED, image, {**common, **extra, "source": origin})]
-    full = job.options.get("full_detail")
-    colored = aligned if full else framing.only_color(source, aligned)
-    options = {
-        **common,
-        "hint": job.options.get("hint", ""),
-        "full_detail": bool(full),
         "source": origin,
     }
+    if operation == "restore":
+        return [(PhotoVariant.Kind.RESTORED, aligned, options)]
+    options["hint"] = job.options.get("hint", "")
+    options["conversation"] = bool(job.options.get("conversation"))
     if restored is not None:
         options["restored_at"] = restored.created_at.isoformat()
         options["restored_variant"] = restored.pk
-    return [(PhotoVariant.Kind.COLORIZED, colored, options)]
+    return [(PhotoVariant.Kind.COLORIZED, aligned, options)]
 
 
 def save_versions(job, results):
@@ -735,6 +749,12 @@ def _apply(job, result, framed, usage, provider, batched):
         _finish(job, Status.FAILED, _("No se pudo guardar la versión."))
         logger.exception("event=ai_edit_failed job=%s", job.pk)
         return job
+    chat = chat_of(model, prompts.build(RESTORE), framed, result)
+    if job.operation == RESTORE and chat is not None:
+        try:
+            variant_storage.write_chat(variant.image_key, chat)
+        except OSError:  # the version stays; colorizing it later is a request of its own
+            logger.warning("event=ai_edit_chat_not_saved job=%s", job.pk)
     _finish(job, Status.DONE, variant=variant)
     logger.info("event=ai_edit_done job=%s photo=%s batch=%s", job.pk, job.photo_id, batched)
     return job
@@ -836,7 +856,7 @@ def _run_immediate(job, provider, row, sleep):
     except ColorizeError as exc:
         _finish(job, Status.FAILED, str(exc))
         return job
-    job.options = {**job.options, "frame": _frame_options(framed)}
+    job.options = {**job.options, **_sent_options(request, framed)}
     ColorizeJob.objects.filter(pk=job.pk).update(options=job.options)
     estimate = provider.price(request.model, request.image_size, False)
     for attempt in range(RETRIES):
@@ -970,7 +990,7 @@ def _send(provider, model, rows, now):
         submitted_at=now,
     )
     for job, request, framed, usage in rows:
-        job.options = {**job.options, "frame": _frame_options(framed)}
+        job.options = {**job.options, **_sent_options(request, framed)}
         ColorizeJob.objects.filter(pk=job.pk).update(
             status=Status.RUNNING,
             started_at=now,
@@ -1247,16 +1267,9 @@ def summary(now=None):
 # ---------------------------------------------------------------------------
 
 
-def trial_details(detail):
-    """The restore modes a trial keeps: «faithful», «rebuild» or both."""
-    return list(base.DETAILS) if detail in ("both", None, "") else [detail]
-
-
-def run_trial(photo_ids, operation="restore", models=None, detail="both", sleep=clock.sleep):
+def run_trial(photo_ids, operation="restore", models=None, sleep=clock.sleep):
     """Immediate requests of a few photos to each configured model; the results go to the
-    cache (AiTrial), not to versions. A restoration keeps one trial per mode (`detail`:
-    faithful, rebuild or both) from the same answer: «Fiel» is local post-processing and
-    costs nothing more. Returns the trials."""
+    cache (AiTrial), not to versions. Returns the trials."""
     provider = ai_edit.get_provider()
     if provider is None:
         raise ColorizeError(_("La IA de pago no está configurada."))
@@ -1264,34 +1277,33 @@ def run_trial(photo_ids, operation="restore", models=None, detail="both", sleep=
         raise ColorizeError(_("Como mucho %(count)s fotos.") % {"count": TRIAL_MAX})
     if operation not in base.OPERATIONS:
         raise ColorizeError(_("Operación no válida."))
-    if detail not in ("both", *base.DETAILS):
-        raise ColorizeError(_("Modo no válido."))
     refresh_status(force=False)
     models = models or [model for model in provider.models().values() if model]
-    modes = trial_details(detail) if operation == "restore" else [None]
     trials = []
     for photo in Photo.objects.filter(pk__in=photo_ids).order_by("pk"):
         if operation != "restore" and not colorize_jobs.is_monochrome(photo):
             continue
         for model in models:
-            trials.extend(_trial(provider, photo, operation, model, modes))
+            trials.append(_trial(provider, photo, operation, model))
     return trials
 
 
-def _trial(provider, photo, operation, model, modes):
-    """One request; one AiTrial per restore mode (the first one carries the cost)."""
+def _trial(provider, photo, operation, model):
+    """One request → one AiTrial with Google's image as it came (on the photo's frame). A
+    restoration keeps its conversation, so the version saved from it can be colorized as
+    step 2 of the chat."""
     image = cv2.imread(str(images.photo_path(photo.file_name)), cv2.IMREAD_COLOR)
-    first_options = {"mode_detail": modes[0]} if modes[0] else {}
-    trial = AiTrial.objects.create(
-        photo=photo, provider=ENGINE, model=model, operation=operation, options=first_options
-    )
-    if image is None:
-        AiTrial.objects.filter(pk=trial.pk).update(error=_("No se pudo leer la foto."))
+    trial = AiTrial.objects.create(photo=photo, provider=ENGINE, model=model, operation=operation)
+
+    def failed(error, **fields):
+        AiTrial.objects.filter(pk=trial.pk).update(error=error, **fields)
         trial.refresh_from_db()
-        return [trial]
+        return trial
+
+    if image is None:
+        return failed(_("No se pudo leer la foto."))
     framed = framing.prepare(image)
     size = _size(operation)
-    monochrome = colorize_jobs.is_monochrome(photo)
     request = base.Request(
         key=f"trial-{trial.pk}",
         model=model,
@@ -1305,16 +1317,12 @@ def _trial(provider, photo, operation, model, modes):
         trial=trial, model=model, operation=operation, size=size, batched=False, estimate=estimate
     )
     if usage is None:
-        AiTrial.objects.filter(pk=trial.pk).update(error=_("Presupuesto de IA del mes agotado."))
-        trial.refresh_from_db()
-        return [trial]
+        return failed(_("Presupuesto de IA del mes agotado."))
     try:
         result = provider.edit(request)
     except base.AiEditError as exc:
         _settle(usage, exc.usage, model, False, provider, str(exc))
-        AiTrial.objects.filter(pk=trial.pk).update(error=_refused_text(exc))
-        trial.refresh_from_db()
-        return [trial]
+        return failed(_refused_text(exc))
     real = provider.cost(model, result.usage, False)
     ai_budget.charge(usage, real)
     cost = real if real is not None else estimate
@@ -1322,29 +1330,15 @@ def _trial(provider, photo, operation, model, modes):
         answer = framing.back(framing.decode(result.image), framed)
         aligned, correlation = framing.align(image, answer, settings.GEMINI_ALIGN_MIN)
     except (framing.AlignmentFailed, ValueError):
-        AiTrial.objects.filter(pk=trial.pk).update(error=_("La IA cambió el encuadre."), cost=cost)
-        trial.refresh_from_db()
-        return [trial]
-    common = {"correlation": round(correlation, 3), "prompt_version": prompts.PROMPT_VERSION}
-    trials = []
-    for index, mode in enumerate(modes):
-        if operation == "colorize":
-            edited, extra = framing.only_color(image, aligned), {}
-        else:
-            edited, extra = restored_image(image, aligned, photo, mode, monochrome)
-        key, _size_bytes = variant_storage.store(colorize.encode_jpeg(edited), "trials")
-        if index:  # the same answer seen another way: no cost of its own
-            row = AiTrial.objects.create(
-                photo=photo, provider=ENGINE, model=model, operation=operation, cost=0
-            )
-        else:
-            row = trial
-        AiTrial.objects.filter(pk=row.pk).update(
-            image_key=key, cost=cost if not index else 0, options={**common, **extra}
-        )
-        row.refresh_from_db()
-        trials.append(row)
-    return trials
+        return failed(_("La IA cambió el encuadre."), cost=cost)
+    key, _size_bytes = variant_storage.store(colorize.encode_jpeg(aligned), "trials")
+    chat = chat_of(model, request.prompt, framed, result) if operation == "restore" else None
+    if chat is not None:
+        variant_storage.write_chat(key, chat)
+    options = {"correlation": round(correlation, 3), "prompt_version": prompts.PROMPT_VERSION}
+    AiTrial.objects.filter(pk=trial.pk).update(image_key=key, cost=cost, options=options)
+    trial.refresh_from_db()
+    return trial
 
 
 def save_trial(user, trial):

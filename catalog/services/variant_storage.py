@@ -7,6 +7,7 @@ that knows about paths, so moving to an object storage only has to change it.
 """
 
 import hashlib
+import json
 from pathlib import Path
 
 from django.conf import settings
@@ -60,6 +61,35 @@ def store(data, prefix=PREFIX):
         thumb_path(key, s).stat().st_size for s in settings.THUMBNAIL_SIZES
     )
     return key, size
+
+
+# The conversation with Google's AI that made a restored version (docs/spec/ai-editing-gemini.md,
+# «Restaurar y colorear»): beside its image, with the same name. Colorizing that version later
+# continues the same conversation, like step 2 of the chat. Removed with the image
+# (images.delete_photo_files).
+CHAT_SUFFIX = ".chat.json"
+
+
+def chat_path(key):
+    return path(key).with_suffix(CHAT_SUFFIX)
+
+
+def write_chat(key, data):
+    target = chat_path(key)
+    partial = target.with_name(f".{target.name}.partial")
+    try:
+        partial.write_text(json.dumps(data))
+        partial.replace(target)
+    finally:
+        partial.unlink(missing_ok=True)
+
+
+def read_chat(key):
+    """The conversation of a version's image, or None."""
+    try:
+        return json.loads(chat_path(key).read_text())
+    except (OSError, ValueError):
+        return None
 
 
 def used_bytes():

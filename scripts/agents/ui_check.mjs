@@ -1309,23 +1309,6 @@ async function paidAiFlows(page, variant, problems) {
         await page.waitForTimeout(300);
         await tap('#restore-sheet [data-restore-panel="gemini"] .ai-edit-actions button', "restore-buttons");
         await check("restore-sheet");
-        // «Fiel» / «Reconstruir»: thumb-sized, the rebuild warning, remembered on the next visit.
-        const rebuild = '#restore-sheet [data-restore-panel="gemini"] label:has([data-ai-detail][value="rebuild"])';
-        if (await page.locator(rebuild).count()) {
-          await tap(rebuild, "restore-detail");
-          await page.click(rebuild);
-          await page.waitForTimeout(200);
-          if (!(await page.locator('#restore-sheet [data-restore-panel="gemini"] [data-ai-detail-note="rebuild"]').isVisible())) fail("restore-detail", "no warning with «Reconstruir»");
-          await check("restore-rebuild");
-          await page.reload({ waitUntil: "networkidle" });
-          const kept = await page.locator('#restore-sheet [data-restore-panel="gemini"] [data-ai-detail][value="rebuild"]').isChecked();
-          if (!kept) fail("restore-detail", "«Reconstruir» not remembered");
-          await page.evaluate(() => localStorage.removeItem("phototag.aiDetail"));
-          await page.reload({ waitUntil: "networkidle" });
-          await restore.click();
-          await page.click('#restore-sheet label:has([data-restore-mode][value="gemini"])');
-          await page.waitForTimeout(300);
-        } else fail("restore-detail", "no «Fiel» / «Reconstruir»");
         const also = page.locator('#restore-sheet [data-ai-also]');
         if (await also.count()) {
           await page.click('#restore-sheet label:has([data-ai-also])');

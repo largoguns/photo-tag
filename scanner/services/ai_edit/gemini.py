@@ -138,22 +138,41 @@ def _usage(metadata):
     return {key: int(value) for key, value in usage.items() if value}
 
 
+def _turn_json(content):
+    """The model's turn as it came (every part and signature), as JSON text: what a later
+    request of the same conversation sends back. None if it cannot be kept."""
+    if content is None:
+        return None
+    try:
+        if isinstance(content, dict):
+            from google.genai import types
+
+            content = types.Content.model_validate_json(json.dumps(content))
+        return content.model_dump_json(exclude_none=True)
+    except Exception:  # an odd answer: the version is still made, without the conversation
+        logger.warning("event=ai_edit_turn_unreadable")
+        return None
+
+
 def parse_response(response):
     """Result of a GenerateContentResponse (an SDK object)."""
     usage = _usage(getattr(response, "usage_metadata", None))
     images = []
     reasons = []
+    turn = None
     for candidate in getattr(response, "candidates", None) or []:
         content = getattr(candidate, "content", None)
         for part in getattr(content, "parts", None) or []:
             data = getattr(getattr(part, "inline_data", None), "data", None)
-            if data:
+            if data and not getattr(part, "thought", None):
                 images.append(data if isinstance(data, bytes) else base64.b64decode(data))
+                if turn is None:
+                    turn = _turn_json(content)
         reason = getattr(candidate, "finish_reason", None)
         if reason is not None:
             reasons.append(str(getattr(reason, "value", reason)))
     if images:
-        return base.Result(image=images[0], usage=usage, images=len(images))
+        return base.Result(image=images[0], usage=usage, images=len(images), turn=turn)
     feedback = getattr(response, "prompt_feedback", None)
     blocked = getattr(feedback, "block_reason", None)
     if blocked is not None:
@@ -166,15 +185,19 @@ def parse_json_response(data):
     """Result of a response of a batch file (JSON, camelCase or snake_case)."""
     usage = _usage(data.get("usageMetadata") or data.get("usage_metadata"))
     images, reasons = [], []
+    turn = None
     for candidate in data.get("candidates") or []:
-        for part in (candidate.get("content") or {}).get("parts") or []:
+        content = candidate.get("content") or {}
+        for part in content.get("parts") or []:
             inline = part.get("inlineData") or part.get("inline_data") or {}
-            if inline.get("data"):
+            if inline.get("data") and not part.get("thought"):
                 images.append(base64.b64decode(inline["data"]))
+                if turn is None:
+                    turn = _turn_json(content)
         if candidate.get("finishReason") or candidate.get("finish_reason"):
             reasons.append(str(candidate.get("finishReason") or candidate.get("finish_reason")))
     if images:
-        return base.Result(image=images[0], usage=usage, images=len(images))
+        return base.Result(image=images[0], usage=usage, images=len(images), turn=turn)
     feedback = data.get("promptFeedback") or data.get("prompt_feedback") or {}
     if feedback.get("blockReason") or feedback.get("block_reason"):
         reasons.append(str(feedback.get("blockReason") or feedback.get("block_reason")))
@@ -237,12 +260,31 @@ class Gemini(base.Provider):
 
     @staticmethod
     def _contents(request):
+        """The conversation of a request: its history (the user turns as image and text, the
+        model's turns exactly as they came, signatures included) and then the new turn."""
         from google.genai import types
 
-        return [
-            types.Part.from_bytes(data=request.jpeg, mime_type="image/jpeg"),
-            request.prompt,
-        ]
+        def user(jpeg, text):
+            parts = [types.Part.from_bytes(data=jpeg, mime_type="image/jpeg")] if jpeg else []
+            return types.Content(role="user", parts=[*parts, types.Part.from_text(text=text)])
+
+        contents = []
+        for turn in request.history:
+            if isinstance(turn, str):
+                contents.append(types.Content.model_validate_json(turn))
+            else:
+                contents.append(user(turn.get("jpeg"), turn["text"]))
+        contents.append(user(request.jpeg, request.prompt))
+        return contents
+
+    @staticmethod
+    def _size(request):
+        """About the bytes of a request inside a batch."""
+        history = sum(
+            len(turn) if isinstance(turn, str) else len(turn.get("jpeg") or b"") * 4 // 3
+            for turn in request.history
+        )
+        return len(request.jpeg) * 4 // 3 + len(request.prompt) + history
 
     def edit(self, request):
         try:
@@ -262,22 +304,12 @@ class Gemini(base.Provider):
         if not requests:
             raise ValueError("an empty batch")
         model = requests[0].model
-        size = sum(len(request.jpeg) * 4 // 3 + len(request.prompt) for request in requests)
+        size = sum(self._size(request) for request in requests)
         try:
             if size < INLINE_LIMIT:
                 source = [
                     types.InlinedRequest(
-                        contents=[
-                            types.Content(
-                                role="user",
-                                parts=[
-                                    types.Part.from_bytes(
-                                        data=request.jpeg, mime_type="image/jpeg"
-                                    ),
-                                    types.Part.from_text(text=request.prompt),
-                                ],
-                            )
-                        ],
+                        contents=self._contents(request),
                         config=self._config(request),
                         metadata={"key": request.key},
                     )
@@ -303,18 +335,8 @@ class Gemini(base.Provider):
                         "key": request.key,
                         "request": {
                             "contents": [
-                                {
-                                    "role": "user",
-                                    "parts": [
-                                        {
-                                            "inline_data": {
-                                                "mime_type": "image/jpeg",
-                                                "data": base64.b64encode(request.jpeg).decode(),
-                                            }
-                                        },
-                                        {"text": request.prompt},
-                                    ],
-                                }
+                                json.loads(content.model_dump_json(exclude_none=True))
+                                for content in self._contents(request)
                             ],
                             "generation_config": {
                                 "response_modalities": ["IMAGE"],

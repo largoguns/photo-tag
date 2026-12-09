@@ -168,37 +168,3 @@ def keep_tone(original, restored):
     lab = cv2.cvtColor(original, cv2.COLOR_BGR2LAB)
     lab[..., 0] = cv2.cvtColor(restored, cv2.COLOR_BGR2LAB)[..., 0]
     return cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
-
-
-DAMAGE_GROW_PX = 3  # the damage mask is widened this much…
-DAMAGE_SOFT_PX = 2  # …and its edge softened this much, so a patch blends in
-
-
-def faithful(original, aligned, damage_mask, sigma_percent=1.5):
-    """«Fiel» (docs/spec/ai-editing-gemini.md): (result, percent of the photo patched).
-
-    The detail is always the original's: from the answer (aligned, same size) only the
-    low frequencies are taken (contrast, fading, colour casts), as the difference of two
-    wide Gaussian blurs in Lab (sigma: `sigma_percent` of the longest side). Inside the
-    damage mask (dust and scratches of the original), the whole answer, to cover them.
-    So the model cannot invent faces, glasses nor objects outside the damage."""
-    height, width = original.shape[:2]
-    sigma = max(1.0, sigma_percent / 100 * max(height, width))
-    source = cv2.cvtColor(original, cv2.COLOR_BGR2LAB).astype(np.float32)
-    answer = cv2.cvtColor(aligned, cv2.COLOR_BGR2LAB).astype(np.float32)
-    low_source = cv2.GaussianBlur(source, (0, 0), sigma)
-    low_answer = cv2.GaussianBlur(answer, (0, 0), sigma)
-    result = source + (low_answer - low_source)
-    mask = (np.asarray(damage_mask) > 0).astype(np.uint8)
-    patched = 0.0
-    if mask.any():
-        grow = cv2.getStructuringElement(
-            cv2.MORPH_ELLIPSE, (2 * DAMAGE_GROW_PX + 1, 2 * DAMAGE_GROW_PX + 1)
-        )
-        mask = cv2.dilate(mask, grow)
-        patched = float(mask.mean() * 100)
-        alpha = cv2.GaussianBlur(mask.astype(np.float32), (0, 0), DAMAGE_SOFT_PX)
-        alpha = np.maximum(alpha, mask.astype(np.float32))[..., None]  # full inside the mark
-        result = result * (1 - alpha) + answer * alpha
-    result = np.clip(np.rint(result), 0, 255).astype(np.uint8)
-    return cv2.cvtColor(result, cv2.COLOR_LAB2BGR), round(patched, 1)

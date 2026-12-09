@@ -1,7 +1,7 @@
 """Compare before launching a batch (docs/spec/ai-editing-gemini.md): a few photos sent to
-each configured model of Google's AI, at the normal price and within the budget. A
-restoration keeps the result of each mode («Fiel», «Reconstruir») from the same answer.
-The results go to Administration → «IA de pago» → «Pruebas», not to versions."""
+each configured model of Google's AI, at the normal price and within the budget, with the
+same instructions and no post-processing. The results go to Administration → «IA de pago» →
+«Pruebas», not to versions."""
 
 from django.core.management.base import BaseCommand, CommandError
 
@@ -17,12 +17,6 @@ class Command(BaseCommand):
         parser.add_argument("--photos", required=True, help="Photo numbers: 12,34,56")
         parser.add_argument("--operation", default="restore", choices=base.OPERATIONS)
         parser.add_argument("--model", action="append", help="Only this model (repeatable)")
-        parser.add_argument(
-            "--detail",
-            default="both",
-            choices=("both", *base.DETAILS),
-            help="Restore modes kept from each answer (no extra cost): faithful, rebuild or both",
-        )
 
     def handle(self, *args, **options):
         try:
@@ -30,9 +24,7 @@ class Command(BaseCommand):
         except ValueError:
             raise CommandError("--photos takes numbers separated by commas") from None
         try:
-            trials = ai_edit_jobs.run_trial(
-                ids, options["operation"], options["model"], options["detail"]
-            )
+            trials = ai_edit_jobs.run_trial(ids, options["operation"], options["model"])
         except ColorizeError as exc:
             raise CommandError(str(exc)) from None
         for trial in trials:
@@ -42,7 +34,5 @@ class Command(BaseCommand):
                 outcome = f"{trial.cost:.3f} USD"
             else:
                 outcome = "ok"
-            mode = (trial.options or {}).get("mode_detail")
-            label = f" · {mode}" if mode else ""
-            self.stdout.write(f"photo {trial.photo_id} · {trial.model}{label} · {outcome}")
+            self.stdout.write(f"photo {trial.photo_id} · {trial.model} · {outcome}")
         self.stdout.write(f"{len(trials)} trials: Administración → IA de pago → Pruebas")

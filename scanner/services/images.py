@@ -60,7 +60,9 @@ def make_thumbnails(file_name, sizes=None, source=None):
 
 
 def delete_photo_files(file_name):
-    for path in [photo_path(file_name)] + [
+    main = photo_path(file_name)
+    # .chat.json: the conversation kept beside a version made with Google's AI.
+    for path in [main, main.with_suffix(".chat.json")] + [
         thumb_path(file_name, size) for size in settings.THUMBNAIL_SIZES
     ]:
         path.unlink(missing_ok=True)

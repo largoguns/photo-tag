@@ -9,17 +9,12 @@ instructions (prompts.py), and gives back an image or a typed error.
 from dataclasses import dataclass, field
 
 # Operations of one request. «Restaurar y colorear a la vez» (RESTORE_COLORIZE) is not one:
-# it is two requests, restore and then colorize the restored photo (ai_edit_jobs.py); the
-# name stays for its price and the interface.
+# it is two requests, restore and then colorize the restored photo in the same conversation
+# (ai_edit_jobs.py); the name stays for its price and the interface.
 RESTORE = "restore"
 COLORIZE = "colorize"
 RESTORE_COLORIZE = "restore_colorize"
 OPERATIONS = (RESTORE, COLORIZE)
-
-# How much of a restoration is taken (docs/spec/ai-editing-gemini.md, «Fiel» y «Reconstruir»).
-FAITHFUL = "faithful"  # tone, colour and repairs of the answer; the detail of the original
-REBUILD = "rebuild"  # the whole answer
-DETAILS = (FAITHFUL, REBUILD)
 
 
 class AiEditError(Exception):
@@ -60,7 +55,11 @@ class AuthError(AiEditError):
 
 @dataclass
 class Request:
-    """One image to edit: `key` identifies it in a batch (the job's request key)."""
+    """One image to edit: `key` identifies it in a batch (the job's request key).
+
+    `history`: the earlier turns of the conversation, sent before this one, as the
+    provider gave them (Result.turn) or as a user turn ({"role": "user", "jpeg", "text"}).
+    With history, `jpeg` may be empty: the new turn is only the text (step 2 of the chat)."""
 
     key: str
     model: str
@@ -68,6 +67,7 @@ class Request:
     prompt: str
     aspect_ratio: str
     image_size: str
+    history: list = field(default_factory=list)
 
 
 @dataclass
@@ -79,6 +79,9 @@ class Result:
     error: AiEditError | None = None
     usage: dict = field(default_factory=dict)
     images: int = 0  # images in the answer (some batches return and charge several)
+    # The model's turn exactly as it came (JSON text of the provider's own format, with its
+    # signatures), to continue the conversation later; None if the provider has no such thing.
+    turn: str | None = None
 
 
 # Batch states, provider-independent.
