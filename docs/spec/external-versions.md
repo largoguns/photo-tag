@@ -141,10 +141,9 @@ Tarea de la cola ligera del `worker` (no espera a las pesadas), con progreso por
 
 En «Coloreado y restauración», recuento de versiones hechas fuera, por herramienta.
 
-## Exportación a Immich y webs para la familia
+## Webs para la familia
 
-- Immich: con `RESTORE_EXPORT=true` se exporta la restaurada, sea del motor que sea, incluida la hecha fuera.
-- [Webs para la familia](family-sites.md): las versiones hechas fuera se incluyen como cualquier otra, con la misma nota de IA.
+En las [webs para la familia](family-sites.md), las versiones hechas fuera se incluyen como cualquier otra, con la misma nota de IA.
 
 ## Variables de entorno
 

@@ -33,7 +33,7 @@ PhotoTag necesita cinco carpetas en el NAS:
 |---|---|
 | `scans` | Escaneos (`inbox` donde los dejas, `processed` donde quedan los originales), `incoming`, donde la web deja lo que recibe para el `worker` (los audios de las historias, las tomas del móvil), y `mobile`, donde el `worker` guarda 30 días las tomas de [escanear con el móvil](spec/mobile-scan.md) |
 | `photos` | Fotos recortadas y miniaturas |
-| `export` | Fotos catalogadas con su XMP, para Immich |
+| `export` | [Webs para la familia](spec/family-sites.md), en `export/webs/` |
 | `backups` | Copias diarias de la base de datos |
 | `videos` | Vídeos de recuerdos y sus miniaturas |
 
@@ -67,6 +67,8 @@ En esta guía las carpetas viven en un pool **mergerfs** de OMV (varios discos u
    - El pool debe estar montado **antes** de que arranque Docker (OMV lo hace por defecto). Si tras un reinicio los contenedores ven las carpetas vacías, reinicia el stack.
 
 6. Opcional: comparte `phototag/scans/inbox` por SMB (**Servicios → SMB/CIFS → Comparticiones**) para dejar los escaneos desde el PC o el propio escáner.
+
+> **Si vienes de una versión con la exportación a Immich**: lo que se exportó entonces sigue en `export` (carpetas por año, `sin-fecha` y sus `.xmp`); PhotoTag ya no lo usa ni lo borra solo. Puedes borrarlo a mano: todo lo que hay en `export` **salvo `webs/`**. Quita también de Immich la biblioteca externa que apuntaba ahí.
 
 ---
 
@@ -171,7 +173,7 @@ La clave solo se usa en el primer arranque: después, la identidad del NAS queda
    | `VAPID_*` | Déjalas vacías en el primer despliegue; se configuran en el paso 6.6. |
    | `HOST_*_DIR` | Las rutas del paso 1. |
 
-   Opcionales (tienen valor por defecto): `POLL_INTERVAL_SECONDS` (60), `MIN_PHOTO_AREA_RATIO` (0.03), `FACE_SCORE_THRESHOLD` (0.7), `FACE_MATCH_THRESHOLD` (0.363), `EMBEDDING_POLL_SECONDS` (60), `COLOR_GRAYSCALE_MAX_CHROMA` (6), `COLOR_MONO_MAX_HUE_SPREAD` (15), `COLOR_SEPIA_HUE_MIN` (30) y `COLOR_SEPIA_HUE_MAX` (95) para el modo de color, `COLORIZE_ENGINE` (`zhang2016`), `COLORIZE_JOB_TIMEOUT_SECONDS` (180), `COLORIZE_ENGINES`, `COLORIZE_MAX_SECONDS` (180), `COLORIZE_MAX_MEMORY_MB` (3000), `COLORIZE_THREADS` (3), `COLORIZE_DEOLDIFY_RENDER_FACTOR` (35), `COLORIZE_BLEND_WEIGHT` (0.5) y `WORKER_MEM_LIMIT` (`4g`) para el coloreado (sección 7f), `RESTORE_MAX_CHROMA_GAIN` (1.3), `RESTORE_DUST_MAX_AREA` (0.0002) y `RESTORE_EXPORT` (`false`) para la restauración, `SCENE_MATCH_THRESHOLD` (0.5), `SCENE_MATCH_STRONG` (0.75), `BATCH_MAX_PHOTOS` (200), `EXPORT_INTERVAL_HOURS` (0 = solo exportación manual), `VIDEO_JOB_TIMEOUT_SECONDS` (900), `VIDEO_MAX_DURATION_SECONDS` (300), `VIDEO_MIN_FACE_PX` (80), `VIDEO_MAX_YAW_RATIO` (0.35), `VIDEO_MAX_FRAMES` (60), `VIDEO_FACE_EYE_DISTANCE` (0.18; más alto, caras más cerca), `VIDEO_EVENT_MIN_PHOTOS` (8), `VIDEO_DUPLICATE_HAMMING` (6), `VIDEO_THEME_MIN_YEARS` (3), `VIDEO_THEME_MIN_PER_CHAPTER` (1), `VIDEO_THEME_MAX_PER_CHAPTER` (5) y `VIDEO_THEME_MAX_CHAPTERS` (30) para los vídeos de recuerdos. Para la IA de Google, de pago y opcional, `GEMINI_API_KEY` y `GEMINI_MONTHLY_BUDGET_USD` (y las demás `GEMINI_*`; ver el apartado 7h). Si la base de datos tiene fotos de antes de la detección de duplicados, `python manage.py find_duplicates` en el `worker` calcula sus hashes (y marca las copias para revisión). Del mismo modo, `python manage.py classify_color` en el `worker` clasifica por modo de color (color, sepia, monocromo tintado o blanco y negro) las fotos de antes de esa funcionalidad, y `python manage.py restore_report informe.csv --save` analiza para la restauración (dominante, croma y motas) las fotos de antes de ella y marca las «Para restaurar».
+   Opcionales (tienen valor por defecto): `POLL_INTERVAL_SECONDS` (60), `MIN_PHOTO_AREA_RATIO` (0.03), `FACE_SCORE_THRESHOLD` (0.7), `FACE_MATCH_THRESHOLD` (0.363), `EMBEDDING_POLL_SECONDS` (60), `COLOR_GRAYSCALE_MAX_CHROMA` (6), `COLOR_MONO_MAX_HUE_SPREAD` (15), `COLOR_SEPIA_HUE_MIN` (30) y `COLOR_SEPIA_HUE_MAX` (95) para el modo de color, `COLORIZE_ENGINE` (`zhang2016`), `COLORIZE_JOB_TIMEOUT_SECONDS` (180), `COLORIZE_ENGINES`, `COLORIZE_MAX_SECONDS` (180), `COLORIZE_MAX_MEMORY_MB` (3000), `COLORIZE_THREADS` (3), `COLORIZE_DEOLDIFY_RENDER_FACTOR` (35), `COLORIZE_BLEND_WEIGHT` (0.5) y `WORKER_MEM_LIMIT` (`4g`) para el coloreado (sección 7f), `RESTORE_MAX_CHROMA_GAIN` (1.3) y `RESTORE_DUST_MAX_AREA` (0.0002) para la restauración, `SCENE_MATCH_THRESHOLD` (0.5), `SCENE_MATCH_STRONG` (0.75), `BATCH_MAX_PHOTOS` (200), `VIDEO_JOB_TIMEOUT_SECONDS` (900), `VIDEO_MAX_DURATION_SECONDS` (300), `VIDEO_MIN_FACE_PX` (80), `VIDEO_MAX_YAW_RATIO` (0.35), `VIDEO_MAX_FRAMES` (60), `VIDEO_FACE_EYE_DISTANCE` (0.18; más alto, caras más cerca), `VIDEO_EVENT_MIN_PHOTOS` (8), `VIDEO_DUPLICATE_HAMMING` (6), `VIDEO_THEME_MIN_YEARS` (3), `VIDEO_THEME_MIN_PER_CHAPTER` (1), `VIDEO_THEME_MAX_PER_CHAPTER` (5) y `VIDEO_THEME_MAX_CHAPTERS` (30) para los vídeos de recuerdos. Para la IA de Google, de pago y opcional, `GEMINI_API_KEY` y `GEMINI_MONTHLY_BUDGET_USD` (y las demás `GEMINI_*`; ver el apartado 7h). Si la base de datos tiene fotos de antes de la detección de duplicados, `python manage.py find_duplicates` en el `worker` calcula sus hashes (y marca las copias para revisión). Del mismo modo, `python manage.py classify_color` en el `worker` clasifica por modo de color (color, sepia, monocromo tintado o blanco y negro) las fotos de antes de esa funcionalidad, y `python manage.py restore_report informe.csv --save` analiza para la restauración (dominante, croma y motas) las fotos de antes de ella y marca las «Para restaurar».
 
 6. **Deploy the stack**. La primera vez tarda varios minutos: Portainer clona el repositorio y construye la imagen (OpenCV y dependencias).
 
@@ -237,26 +239,7 @@ Ninguno de los contenedores publica puertos en el NAS; es lo correcto.
 
 ---
 
-## 7. Conectar Immich
-
-Immich sigue en su propio stack; solo necesita leer la carpeta `export`:
-
-1. En el stack de Immich, añade al servicio `immich-server` el volumen en solo lectura:
-
-   ```yaml
-   volumes:
-     - /srv/mergerfs/storage/data/phototag/export:/mnt/phototag:ro
-   ```
-
-2. Redespliega Immich.
-3. Immich → **Administración → Bibliotecas externas → Crear**, ruta de importación `/mnt/phototag`.
-4. Immich → **Administración → Ajustes → Ajustes de metadatos**: activa la **importación de caras desde los metadatos**.
-5. Tras cada exportación de PhotoTag (**Administración → Exportación a Immich → Exportar ahora**), **reescanea** la biblioteca externa.
-6. **Excluye las webs para la familia**: PhotoTag las genera en `export/webs/` ([webs para la familia](spec/family-sites.md)) y Immich no debe importarlas. En la biblioteca externa → **Patrones de exclusión**, añade `**/webs/**` y guarda.
-
----
-
-## 7b. Escanear desde PhotoTag (escáner de red)
+## 7. Escanear desde PhotoTag (escáner de red)
 
 Si tu impresora multifunción escanea por red con **eSCL/AirScan** (la HP DeskJet 2700 series lo hace), un administrador puede escanear desde **Administración → Escanear**: coloca las fotos en el cristal, pulsa **Escanear** y el NAS recibe la imagen y la procesa. Funciona desde el móvil junto a la impresora; tu PC no interviene.
 
@@ -468,7 +451,7 @@ mkdir -p /srv/mergerfs/storage/data/phototag/models
 chown 1000:100 /srv/mergerfs/storage/data/phototag/models   # tu PUID:PGID
 ```
 
-**Al estrenar las webs para la familia y la IA de Google** no hay carpetas nuevas: las webs van dentro de `export` (en `export/webs/`, que el `worker` crea) y `web` monta ahora `export` en solo lectura para servir sus ZIP. Añade a Immich el patrón de exclusión `**/webs/**` (apartado 7, paso 6). La IA de Google es opcional: sin `GEMINI_API_KEY` no aparece (apartado 7h).
+**Al estrenar las webs para la familia y la IA de Google** no hay carpetas nuevas: las webs van dentro de `export` (en `export/webs/`, que el `worker` crea) y `web` monta ahora `export` en solo lectura para servir sus ZIP. La IA de Google es opcional: sin `GEMINI_API_KEY` no aparece (apartado 7h).
 
 **Al estrenar escanear con el móvil** no hay que crear nada: las tomas llegan a `scans/incoming/mobile` (que la web crea dentro de `incoming`) y el `worker` las guarda en `scans/mobile` (lo crea él, con su usuario) durante `MOBILE_SCAN_KEEP_SHOTS_DAYS` días. Las variables opcionales son `MOBILE_SCAN_MAX_SIDE` (6000, lado mayor de la imagen unida), `MOBILE_SCAN_KEEP_SHOTS_DAYS` (30), `MOBILE_SCAN_MAX_MEMORY_MB` (1500, memoria de una tanda; si no cabe, la imagen sale más pequeña) y `MOBILE_SCAN_GLARE_V` / `MOBILE_SCAN_GLARE_S` (0.90 / 0.18, umbrales del brillo). La captura usa la cámara, que el navegador solo permite con HTTPS: funciona por la dirección de Funnel, no por la IP del NAS. Si una tanda falla («No encuentro los bordes de la foto») y sus tomas siguen guardadas, `python manage.py retry_mobile_scans` en el `worker` la vuelve a poner en cola (todas las fallidas, o las que se indiquen por número).
 
@@ -489,7 +472,7 @@ Recalcula todo desde el historial y no envía avisos. Se puede repetir sin riesg
 ## 9. Copias de seguridad
 
 - El `worker` hace un volcado diario de la base de datos a las 03:00 en `phototag/backups/` (`phototag-AAAAMMDD-HHMMSS.dump`) y conserva 14 días.
-- Copia inmediata: Portainer → `phototag-worker-1` → **Console** → `python manage.py backup_db`, o el botón **«Hacer copia ahora»** de la tarjeta «Archivo y copias» de Administración (superadmin).
+- Copia inmediata: Portainer → `phototag-worker-1` → **Console** → `python manage.py backup_db`, o el botón **«Hacer copia ahora»** de la pantalla «Archivo y copias» de Administración (superadmin).
 - **Archivo en Google Drive** (opcional): las fotos y los escaneos, cifrados en una cuenta de Google dedicada, con caché en el SSD y copia nocturna en los discos. Guía en la sección 9.2.
 - **Copia externa** (opcional, recomendada): tras cada volcado, el `worker` sube una copia a Google Drive con rclone y allí deja siempre las dos últimas. Si la subida falla, la copia local se hace igual, la anterior de Drive no se borra y los superadmin reciben un aviso. Está desactivada hasta que pongas `BACKUP_REMOTE_ENABLED=true`; mientras, solo se hacen las copias locales. Se configura una sola vez con la guía de la sección 9.1. Especificación: [remote-backup.md](spec/remote-backup.md).
 - El volumen Docker `tailscale-state` guarda la identidad del NAS en Tailscale y la configuración de Funnel. Si se pierde, repite los pasos 3.2 y 5.1 (con una clave nueva).
@@ -537,7 +520,7 @@ Se hace **una sola vez**, en un ordenador con navegador (el NAS no tiene).
    RCLONE_CONFIG_GDRIVE_TOKEN={"access_token":"…","token_type":"Bearer","refresh_token":"…","expiry":"…"}
    ```
    El token tal cual, sin comillas alrededor. El token solo se puede renovar con el mismo cliente con el que se creó: sin `CLIENT_ID` y `CLIENT_SECRET`, la copia fallaría en cuanto caducase (una hora). Si prefieres probar antes de activar la subida, deja `BACKUP_REMOTE_ENABLED=false` hasta que el paso 7 dé «Conexión correcta». Vuelve a desplegar el stack.
-7. **Comprueba** en Portainer → `phototag-worker-1` → **Console**: `python manage.py backup_remote_check` (o el botón **«Comprobar conexión»** de Administración), y después `python manage.py backup_db` para hacer la primera copia. Debe aparecer en la carpeta de Drive y en la tarjeta «Archivo y copias» de Administración.
+7. **Comprueba** en Portainer → `phototag-worker-1` → **Console**: `python manage.py backup_remote_check` (o el botón **«Comprobar conexión»** de Administración), y después `python manage.py backup_db` para hacer la primera copia. Debe aparecer en la carpeta de Drive y en la pantalla «Archivo y copias» de Administración.
 8. **Borra la configuración del PC** si no vas a usar más rclone allí: `.\rclone.exe config delete gdrive`. El token da acceso a los ficheros que crea rclone en tu Drive: trátalo como una contraseña.
 
 Notas:
@@ -601,7 +584,7 @@ Se hace por fases; cada una deja PhotoTag funcionando.
 
 #### Fase 3. Comprobar
 
-En la consola del `worker`: `python manage.py backup_remote_check` (o **«Comprobar conexión»** en la tarjeta «Archivo y copias» de Administración). Debe decir «Conexión correcta…» para las copias y «Archivo en Drive correcto: gcrypt:archive (cuenta: … de 15,0 GB)».
+En la consola del `worker`: `python manage.py backup_remote_check` (o **«Comprobar conexión»** en la pantalla «Archivo y copias» de Administración). Debe decir «Conexión correcta…» para las copias y «Archivo en Drive correcto: gcrypt:archive (cuenta: … de 15,0 GB)».
 
 #### Fase 4. Migrar
 
@@ -643,7 +626,7 @@ Mientras dura, se puede seguir usando PhotoTag; lo que se suba después se lleva
 
 #### Día a día
 
-- La tarjeta **«Archivo y copias»** de Administración (superadmin) muestra si el archivo está montado, lo que queda por subir, el espacio de la cuenta de Google y del SSD, la copia de la base de datos, la copia nocturna y las comprobaciones. Los problemas llegan como aviso a los superadmin, una vez por situación.
+- La pantalla **«Archivo y copias»** de Administración (superadmin, bloque Sistema) muestra si el archivo está montado, lo que queda por subir, el espacio de la cuenta de Google y del SSD, la copia de la base de datos, la copia nocturna y las comprobaciones. Los problemas llegan como aviso a los superadmin, una vez por situación.
 - Cada domingo a las 05:00 el `worker` compara Drive con la copia de los discos (`cryptcheck`), y el primer domingo de cada mes hace una prueba de restauración descargando 20 ficheros al azar y la última copia de la base de datos (también con **«Probar restauración»** o `python manage.py storage_restore_test`).
 - **Cuenta casi llena**: al 80 % llega un aviso. Amplía el plan de Google One de esa cuenta (100 GB) antes del 95 %.
 - **Sin internet**: las fotos se siguen viendo (están en la caché del SSD) y lo nuevo se sube solo al volver la conexión.
@@ -692,4 +675,3 @@ Mientras dura, se puede seguir usando PhotoTag; lo que se suba después se lleva
 | «La impresora no responde» al escanear | Impresora apagada, en reposo profundo o fuera de la WiFi | Enciéndela, comprueba el icono de WiFi y que `http://IP/eSCL/ScannerCapabilities` responde; ejecuta `scanner_check` en el worker. |
 | «No se encuentra el escáner» | `SCANNER_URL` mal escrita o la IP cambió | Revisa la reserva de IP en el router y la variable (debe terminar en `/eSCL`). |
 | El móvil no ofrece instalar la app | No es HTTPS, o el aviso se descartó | Abre siempre `https://…`; en Android usa menú ⋮ → Instalar; en iPhone, Safari → Compartir. Para volver a ver el aviso, borra los datos del sitio. |
-| Las fotos exportadas no aparecen en Immich | La biblioteca externa no se ha reescaneado | Immich → Bibliotecas externas → *Scan*. |

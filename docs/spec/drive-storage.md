@@ -38,7 +38,7 @@ Los vídeos subidos por la familia quedan para una fase posterior.
 | Volcados de la base de datos (`/data/backups`) | SSD + `gcrypt:backups` | Sí |
 | Vídeos de recuerdos generados (`/data/videos`) | SSD | Sí |
 | Caché (`/data/cache`), caché del montaje | SSD | No |
-| Exportación (`/data/export`: webs para la familia y, si se usa, Immich) | **SSD** | No (se regenera) |
+| Exportación (`/data/export`: webs para la familia) | **SSD** | No (se regenera) |
 | Modelos de IA (`/data/models`) | **SSD** | No (se descargan al desplegar) |
 | Música de Navidrome | Discos USB (sin cambios: es de Navidrome) | No |
 
@@ -63,7 +63,7 @@ Google Drive (cifrado), a los 10 s
 
 Para ello, en la migración, **todas las carpetas del host de PhotoTag pasan al SSD** (por ejemplo, bajo `/var/lib/phototag`): `HOST_SCANS_DIR` (para `inbox`, `incoming` y `mobile`), `HOST_BACKUPS_DIR`, `HOST_VIDEOS_DIR`, `HOST_EXPORT_DIR`, `HOST_MODELS_DIR`, `HOST_STORAGE_CACHE_DIR` y `HOST_LOCAL_DIR`. Solo `HOST_LOCAL_COPY_DIR` apunta a los discos.
 
-- **Exportación** (`/data/export`): ahí se generan las [webs para la familia](family-sites.md). La exportación a Immich sigue existiendo pero no se usa; si algún día se activa, Immich puede leer esa carpeta del SSD como biblioteca externa.
+- **Exportación** (`/data/export`): ahí se generan las [webs para la familia](family-sites.md).
 - **Modelos de IA** (~1,4 GB): se leen al cargar cada modelo. En el SSD, el `worker` no despierta los discos para restaurar o colorear. Si la IA local está apagada (`RESTORE_AI_ENABLED=false`), se pueden borrar.
 - **Escaneos con `scans/processed` dentro del montaje y `scans/inbox` fuera**: `HOST_SCANS_DIR` es la carpeta local del SSD y el montaje de Drive se superpone en `processed` y `deleted`.
 
@@ -164,7 +164,7 @@ Después, en la guía: cambiar las variables y desplegar (la aplicación pasa a 
 
 ## Administración
 
-La tarjeta «Copias de seguridad» pasa a **«Archivo y copias»** (superadmin):
+La tarjeta «Copias de seguridad» pasa a **«Archivo y copias»** (superadmin). Es una pantalla propia (`/admin/archive/`, con las acciones de copia bajo esa ruta: `backups/now/`, `backups/check/`…), enlazada desde el bloque Sistema de la [portada de Administración](admin-home-redesign.md); sus botones vuelven a ella:
 
 - **Archivo en Drive**: montado o no, ficheros pendientes de subir, errores de subida, última comprobación semanal y última prueba de restauración.
 - **Espacio de la cuenta de Google** (`rclone about gdrive:`): usado de 15 GB (o del plan que tenga), con aviso al 80 % («pronto hará falta ampliar el plan») y al 95 %.
@@ -173,7 +173,7 @@ La tarjeta «Copias de seguridad» pasa a **«Archivo y copias»** (superadmin):
 - **Copia nocturna en los discos**: última, ficheros y estado.
 - Botones: «Copiar a los discos ahora», «Comprobar conexión» (`backup_remote_check` para `gdrive` y `gcrypt`), «Probar restauración».
 
-Avisos (a los superadmin, una vez por situación hasta que se resuelva): archivo sin montar, subidas pendientes más de 1 h o con errores, cuenta de Google al 80 % y al 95 %, SSD por encima del límite, copia nocturna fallida o sin hacer en 48 h, comprobación semanal con diferencias, prueba de restauración fallida.
+Avisos (a los superadmin, una vez por situación hasta que se resuelva; también como chips en «Requiere atención» de la portada de Administración): archivo sin montar, subidas pendientes más de 1 h o con errores, cuenta de Google al 80 % y al 95 %, SSD por encima del límite, copia nocturna fallida o sin hacer en 48 h, comprobación semanal con diferencias, prueba de restauración fallida.
 
 ## Variables de entorno
 
@@ -222,7 +222,7 @@ Con el rclone simulado de los tests de la copia externa (script falso en el `PAT
 - Estado del montaje a partir de respuestas simuladas de `vfs/stats`: avisos por subidas pendientes y errores; avisos de espacio de la cuenta y del SSD en sus umbrales.
 - Con `STORAGE_ENABLED=false`, todo como antes.
 - Ningún secreto (`RCLONE_CONFIG_*`, `STORAGE_RC_*`) en logs, mensajes ni en Administración.
-- Revisión visual de la tarjeta «Archivo y copias» en 390 px y 1440 px.
+- Revisión visual de la pantalla «Archivo y copias» en 390 px y 1440 px.
 - Prueba manual en el NAS (en el PR): montaje, subida de un escaneo, lectura con la red cortada, reinicio del `storage` con subidas pendientes.
 
 ## Criterios de aceptación
@@ -246,6 +246,6 @@ Con el rclone simulado de los tests de la copia externa (script falso en el `PAT
 - `README.md`: fila para este fichero.
 - `remote-backup.md`: destino `gcrypt:backups` en la cuenta dedicada.
 - `scanner.md`, `restore.md`, `colorize.md`, `voice-stories.md`: las miniaturas y vistas previas en `THUMBS_DIR`/`PREVIEWS_DIR`.
-- `administration.md`: la tarjeta «Archivo y copias».
+- `administration.md`: la pantalla «Archivo y copias».
 - `security.md`: el cifrado, dónde viven sus contraseñas, el servicio `storage` (privilegios de FUSE, sin puertos publicados) y el control remoto solo en la red interna.
 - `docs/deployment.md`: sección 9.2 con la guía, el servicio `storage` y las variables nuevas.

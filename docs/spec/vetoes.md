@@ -4,7 +4,7 @@
 
 ## Objetivo
 
-Que un miembro de la familia pueda dejar de ver a una persona (por ejemplo, una expareja) sin borrarla del archivo familiar. El veto es **personal**: solo afecta a quien veta; el resto de usuarios la sigue viendo igual y la exportación no cambia.
+Que un miembro de la familia pueda dejar de ver a una persona (por ejemplo, una expareja) sin borrarla del archivo familiar. El veto es **personal**: solo afecta a quien veta; el resto de usuarios la sigue viendo igual.
 
 ## Vetar y quitar el veto
 
@@ -43,7 +43,6 @@ Las URL de imágenes llevan una marca que cambia con cada veto (`?v=<versión de
 - Solo se difuminan las caras **identificadas o propuestas** como esa persona. Si sale en una foto sin etiquetar, se ve.
 - Los vídeos de eventos o temáticas se generan una vez para todos. Puede salir en ellos de fondo.
 - No cambian:
-  - la exportación al NAS;
   - las pantallas de administración (fusionar, revisión, recorte del escaneo);
   - los textos de autoría con su nombre de usuario.
 - Escribir datos no se filtra: si quien veta escribe su nombre exacto al etiquetar una cara, se la reconoce, y las validaciones del árbol la tienen en cuenta.

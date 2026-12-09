@@ -169,10 +169,6 @@ Comando `python manage.py ai_edit_trial --photos 12,34,56 [--operation restore|c
 - Resumen de la mañana: añade lo hecho con Gemini y lo gastado (sin avisos por foto).
 - Avisos a administradores: presupuesto del mes agotado, motor en pausa (sin saldo, tope de Google o clave inválida), coste anómalo de un lote. Cada uno una sola vez hasta que cambie la situación.
 
-## Exportación a Immich
-
-Sin cambios: `RESTORE_EXPORT=true` exporta la restaurada, sea del motor que sea.
-
 ## Variables de entorno
 
 Solo en el `worker`:

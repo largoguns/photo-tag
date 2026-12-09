@@ -58,7 +58,7 @@ Las exclusiones se guardan con la web y se aplican cada vez que se vuelve a gene
 ## Nombres
 
 - Salen los nombres de **todas las personas identificadas en las fotos incluidas**, sean o no del círculo. En el árbol solo aparece el círculo.
-- Se usa **solo el nombre a mostrar** de la persona, sin honorífico y **nunca los apodos**, que son internos de la familia y no salen de PhotoTag. Es el mismo criterio que la [exportación a Immich](exporter.md).
+- Se usa **solo el nombre a mostrar** de la persona, sin honorífico y **nunca los apodos**, que son internos de la familia y no salen de PhotoTag.
 - No hay campo nuevo: si un nombre no está bien, se corrige en la ficha de la persona, como siempre.
 
 ## Revisar y generar
@@ -67,6 +67,7 @@ Las exclusiones se guardan con la web y se aplican cada vez que se vuelve a gene
 
 - Lista de webs con su nombre, semillas, número de fotos y personas, fecha de la última generación y estado.
 - **«Nueva web»**: nombre de la web (por ejemplo, «Familia de Pepita»), una o varias semillas (búsqueda laxa de personas), «Incluir exparejas», fecha de corte opcional y «Excluir también las fotos sin fecha».
+- Una persona que es la **única semilla** de una web no se puede [eliminar](delete-persons.md) hasta añadir otra semilla o borrar la web; si hay más semillas, al eliminarla solo se quita de ellas.
 
 ### Revisión (antes de cada generación)
 
@@ -179,5 +180,4 @@ robots.txt            Disallow: /
 - `people.md`: los apodos y el honorífico nunca salen en las webs para la familia.
 - `administration.md`: la sección «Webs para la familia».
 - `family-tree.md`: el árbol se reutiliza para la web, limitado al círculo.
-- `exporter.md`: la carpeta `/data/export/webs/`, separada de la de Immich (Immich no debe importarla: si la biblioteca externa apunta a `/data/export`, excluir `webs/` en sus patrones de exclusión, o mover la exportación de Immich a una subcarpeta; documentarlo en `docs/deployment.md`).
 - `security.md`: qué sale en la web y qué nunca.

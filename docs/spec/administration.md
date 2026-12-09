@@ -1,14 +1,22 @@
 # Administración: cola de revisión y auditoría
 
+## Portada
+
+La portada de Administración (`/admin/`) agrupa las opciones en **bloques por área**, cada uno con su icono y su color: **Revisión**, **Catálogo**, **Imagen e IA**, **Vídeos y música**, **Compartir** y **Sistema** (solo superadmin). Cada opción es una fila con su icono, un dato en una línea y, si hay algo pendiente, una insignia. Arriba, la tarjeta **«Requiere atención»** reúne un chip por cada aviso activo (escaneos por revisar, fechas incoherentes, canciones con error, avisos del archivo…) que lleva a su pantalla; sin avisos, «Todo en orden». Al final, la actividad reciente. Una opción o un aviso solo se ven si se tiene permiso para su pantalla. Detalle en [nueva portada de Administración](admin-home-redesign.md).
+
 ## Cola de revisión
 
 El administrador ve los escaneos con `needs_review` junto a sus recortes y puede marcarlos como correctos o descartar recortes erróneos. Un recorte concreto se corrige con el editor de recorte ([ajuste manual del recorte](scanner.md#ajuste-manual-del-recorte)); una foto que la detección no encontró se añade con «Añadir foto» ([añadir una foto a mano](scanner.md#añadir-una-foto-a-mano)); para rehacer todo el escaneo, el botón «Reprocesar» (o `process_scans --force`).
 
-**Borrar** (solo administradores, con confirmación): una foto (desde la cola o la vista de foto) o un escaneo entero con todas sus fotos (cola o panel «Escaneo de origen»). Se eliminan caras, propuestas, votos y las personas, tipos de evento o ubicaciones provisionales que solo existían por ellas. Si la foto se exportó, se borran también su JPG y su `.xmp` de la exportación, para que Immich la retire. Al borrar un escaneo su original se aparta en `scans/deleted/` (nunca se borra), y ese fichero o un reescaneo se pueden volver a procesar. La web solo cambia la base de datos; los ficheros los limpia el `worker` desde una cola (`FileCleanup`). Todo queda en la auditoría.
+**Borrar** (solo administradores, con confirmación): una foto (desde la cola o la vista de foto) o un escaneo entero con todas sus fotos (cola o panel «Escaneo de origen»). Se eliminan caras, propuestas, votos y las personas, tipos de evento o ubicaciones provisionales que solo existían por ellas. Al borrar un escaneo su original se aparta en `scans/deleted/` (nunca se borra), y ese fichero o un reescaneo se pueden volver a procesar. La web solo cambia la base de datos; los ficheros los limpia el `worker` desde una cola (`FileCleanup`). Todo queda en la auditoría.
 
 ## Anécdotas con avisos
 
-**Administración → Anécdotas con avisos** (solo administradores, tarjeta con el número pendiente): las [anécdotas](anecdotes.md) con un aviso de protagonistas incorrectos que su autor no ha respondido en 14 días, o cuyo autor ya no está. El administrador corrige los protagonistas (se resuelven los avisos) o los mantiene (se descartan).
+**Administración → Anécdotas con avisos** (solo administradores, fila del bloque Revisión con el número pendiente): las [anécdotas](anecdotes.md) con un aviso de protagonistas incorrectos que su autor no ha respondido en 14 días, o cuyo autor ya no está. El administrador corrige los protagonistas (se resuelven los avisos) o los mantiene (se descartan).
+
+## Limpiar personas
+
+**Administración → Catálogo → «Limpiar personas»** (`/admin/people/cleanup/`, solo administradores), con tres pestañas: **Candidatas** (personas con 1 o 2 fotos, sin relaciones, sin usuario vinculado ni nada más que las sostenga; se eliminan de una en una o en lote, o se marcan «Mantener»), **Provisionales** (sin votar desde hace más de 90 días) y **Papelera** (las eliminadas en los últimos 30 días, con «Recuperar»). Una persona también se elimina desde el menú ⋮ de su ficha. Ver [eliminar personas](delete-persons.md). Queda en la auditoría: `person.delete`, `person.restore`, `person.keep`, `face.ignore` y `face.unignore`.
 
 ## Música
 
@@ -20,7 +28,7 @@ El administrador ve los escaneos con `needs_review` junto a sus recortes y puede
 
 ## Archivo y copias
 
-Tarjeta **«Archivo y copias»** de la portada de Administración (solo superadmin; antes «Copias de seguridad»): estado del [archivo en Google Drive](drive-storage.md) (montado, ficheros pendientes de subir, errores, última comprobación semanal y prueba de restauración), espacio de la cuenta de Google, caché y espacio libre del SSD, la [copia de la base de datos](remote-backup.md) y la copia nocturna en los discos. Botones «Comprobar conexión», «Hacer copia ahora», «Copiar a los discos ahora» y «Probar restauración», que ejecuta el `worker`. Los avisos activos se muestran arriba y llegan una vez por situación a los superadmin.
+Pantalla **«Archivo y copias»** (`/admin/archive/`, solo superadmin; antes la tarjeta «Copias de seguridad» de la portada), a la que se llega desde el bloque Sistema de la portada: estado del [archivo en Google Drive](drive-storage.md) (montado, ficheros pendientes de subir, errores, última comprobación semanal y prueba de restauración), espacio de la cuenta de Google, caché y espacio libre del SSD, la [copia de la base de datos](remote-backup.md) y la copia nocturna en los discos. Botones «Comprobar conexión», «Hacer copia ahora», «Copiar a los discos ahora» y «Probar restauración», que ejecuta el `worker` y que vuelven a esta pantalla. Los avisos activos se muestran arriba de la pantalla, también como chips en «Requiere atención» de la portada (con «La última copia local/externa ha fallado»), y llegan una vez por situación a los superadmin.
 
 ## Webs para la familia
 

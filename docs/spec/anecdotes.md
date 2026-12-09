@@ -98,7 +98,6 @@ Un tipo nuevo de [quiz](quiz.md), con su tarjeta (después de «Apodos»):
 - Un usuario vinculado a una persona («Soy yo») puede **sacar del juego** cualquier anécdota en la que sea protagonista, con «No quiero que esté en el juego» (y volver a ponerla). Sigue visible en la página y en su ficha, completa, pero ya no se juega. Un administrador también puede hacerlo.
 - Un administrador puede editar o borrar cualquier anécdota.
 - Los **avisos push no revelan protagonistas**: preferencia «Anécdotas nuevas» (activada por defecto), resumen agrupado como el de preguntas: «Hay 3 anécdotas nuevas para adivinar» (solo las jugables para ese usuario, nunca las suyas), que abre el quiz.
-- Las anécdotas no se exportan a Immich.
 
 ## Auditoría
 

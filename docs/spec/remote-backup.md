@@ -2,7 +2,7 @@
 
 > Especificación de funcionalidad. Complementa al resto de la especificación ([índice](README.md)).
 > La guía para autorizar Google Drive está en la sección 9 de [docs/deployment.md](../deployment.md); las variables, en [despliegue](deploy.md).
-> Con el [archivo en Google Drive](drive-storage.md), el destino pasa a ser **`gcrypt:backups`**, cifrado y en la cuenta de Google dedicada (`BACKUP_REMOTE=gcrypt:backups`); la tarjeta pasa a «Archivo y copias» (solo superadmin) y «Probar conexión» se llama «Comprobar conexión» y comprueba también los remotos `gdrive` y `gcrypt`. Las copias de la cuenta anterior se quedan donde estaban.
+> Con el [archivo en Google Drive](drive-storage.md), el destino pasa a ser **`gcrypt:backups`**, cifrado y en la cuenta de Google dedicada (`BACKUP_REMOTE=gcrypt:backups`); la tarjeta pasa a ser la pantalla «Archivo y copias» (`/admin/archive/`, solo superadmin, enlazada desde la [portada de Administración](admin-home-redesign.md); sus botones vuelven a ella), y «Probar conexión» se llama «Comprobar conexión» y comprueba también los remotos `gdrive` y `gcrypt`. Las copias de la cuenta anterior se quedan donde estaban.
 
 ## Objetivo
 
@@ -47,7 +47,7 @@ Detalles:
   - aviso destacado si la última copia externa falló o si la última correcta tiene más de 48 h;
   - botón **«Hacer copia ahora»** (solo superadmin, con confirmación), que encola en el `worker` lo mismo que el proceso nocturno, y botón **«Probar conexión»** (administradores), que hace la comprobación de `backup_remote_check` y muestra su resultado.
   - Los dos botones crean una petición (`BackupRequest`) que ejecuta el `worker`, el único con rclone configurado; mientras hay una pendiente, la tarjeta se actualiza sola.
-- **Aviso push** a los superadmin con avisos activados ([notificaciones](notifications.md)) cuando la copia externa falla tras el reintento: «La copia de seguridad externa ha fallado», que abre Administración. Inmediato, como mucho uno al día y respetando las horas de silencio (la copia nocturna cae dentro de ellas: el aviso sale al terminar). Sin preferencia nueva.
+- **Aviso push** a los superadmin con avisos activados ([notificaciones](notifications.md)) cuando la copia externa falla tras el reintento: «La copia de seguridad externa ha fallado», que abre la pantalla «Archivo y copias». Inmediato, como mucho uno al día y respetando las horas de silencio (la copia nocturna cae dentro de ellas: el aviso sale al terminar). Sin preferencia nueva.
 - Queda en la [auditoría](administration.md): `backup.manual` (copia pedida desde la web) y `backup.remote_failed`.
 
 ## Comandos
@@ -89,7 +89,7 @@ Con un rclone simulado (un script falso en el `PATH` de los tests que registra l
 - Los mensajes de error y los logs no contienen el token.
 - `backup_remote_check`: resultado correcto y mensajes de error comprensibles.
 - `backup_db --remote-only` sube el volcado local más reciente.
-- Tarjeta de Administración: aviso si falló o si la última correcta tiene más de 48 h; «Hacer copia ahora» solo para superadmin.
+- Pantalla «Archivo y copias»: aviso si falló o si la última correcta tiene más de 48 h; «Hacer copia ahora» solo para superadmin.
 
 ## Criterios de aceptación
 

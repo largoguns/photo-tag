@@ -73,7 +73,6 @@ Todos los tipos se pueden proponer de forma explícita aunque falte el eslabón 
 - Se auditan la creación, el voto, la decisión y el borrado de relaciones, con eventos en la categoría «Personas».
 - [Gamificación](gamification.md): las relaciones aceptadas puntúan, cuenta el voto que coincide con el resultado y hay un logro nuevo, Genealogista. Si una relación aceptada se sustituye o se quita, sus puntos se retiran. `rebuild_scores` las incluye.
 - **Fusionar personas** pasa las relaciones a la persona destino. Se descartan las relaciones de la persona consigo misma, se juntan los duplicados y las propuestas que entren en conflicto pasan a `superseded`.
-- Las relaciones no se exportan a Immich (ver [fuera de alcance](README.md#fuera-de-alcance)).
 
 **Implementación:**
 - Toda la lógica va en servicios testeables:

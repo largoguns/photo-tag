@@ -70,7 +70,6 @@ Las dos fotos lado a lado (apiladas en móvil), con **4 puntos numerados** en ca
 - **Inicio**: tarjeta «Antes y ahora» con la más reciente.
 - **Puntos**: +15 por foto actual alineada (automática o a mano), una por foto antigua y usuario; se retiran al borrarla. Logro «Viajero en el tiempo» (5).
 - **Auditoría**: `now_photo.create`, `now_photo.align`, `now_photo.delete`.
-- **Exportación a Immich**: no se exportan.
 
 ## Borrar
 

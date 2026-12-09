@@ -140,7 +140,6 @@ Interfaz común `Colorizer` con una única operación: recibe la luminancia de l
 
 ## 5. Relación con otras funcionalidades
 
-- **Exportación** ([exporter.md](exporter.md)): se exporta siempre el original. Las versiones coloreadas no se exportan salvo que se active `COLORIZE_EXPORT_VARIANTS`, en cuyo caso se exportan como fichero aparte con el sufijo `-color`.
 - **Vídeos de recuerdos** ([videos.md](videos.md)): fuera de alcance por ahora. En el futuro, opción para usar las versiones coloreadas cuando existan.
 - **Chromecast**: se envía la versión que se esté viendo.
 
@@ -154,7 +153,6 @@ Interfaz común `Colorizer` con una única operación: recibe la luminancia de l
 | `COLOR_SEPIA_HUE_MAX` | `95` | Tono máximo (grados) para considerar sepia |
 | `COLORIZE_ENGINE` | `zhang2016` | Motor de coloreado por defecto |
 | `COLORIZE_JOB_TIMEOUT_SECONDS` | `180` | Tiempo máximo de una tarea |
-| `COLORIZE_EXPORT_VARIANTS` | `false` | Exportar también las versiones coloreadas |
 
 ## 7. Dependencias nuevas
 

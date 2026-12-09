@@ -62,7 +62,7 @@ Mismas reglas que siempre ([votación](voting.md)): crear la propuesta cuenta co
 - `remove`: el evento objetivo se borra y la propuesta que lo creó pasa a `superseded`.
 - Las propuestas abiertas que tenían como objetivo un evento que cambia o desaparece pasan a `superseded`.
 - Se limpian los tipos de evento y las personas provisionales que se quedan sin referencias.
-- La foto se marca para volver a exportarse y se recalcula su estado (quitar el único evento la devuelve a «En curso»).
+- Se registra el cambio de catalogación de la foto (`catalog_changed_at`) y se recalcula su estado (quitar el único evento la devuelve a «En curso»).
 
 **Concurrencia:** aceptar bloquea la foto y vuelve a comprobar las reglas. Si dejaron de cumplirse (otra propuesta llenó el último hueco, añadió ese tipo o su evento ya no está), la propuesta pasa a `superseded` en lugar de aceptarse.
 
@@ -113,7 +113,6 @@ El resumen al volver lo cuenta por separado («Evento: añadido en 8, 3 ya lo te
 |---|---|
 | [Votación](voting.md) | Reglas de este documento; `cataloged` con al menos un evento |
 | [Sugerencias por parecido](photo-suggestions.md) | Se sugieren eventos mientras la foto tenga hueco, también si ya tiene alguno; nunca los que ya tiene ni tipos sin protagonistas que ya tiene. Una foto de referencia aporta todos sus eventos |
-| [Exportación](exporter.md) | Todas las etiquetas `Eventos/<tipo>` y sus descripciones en `dc:subject` y `digiKam:TagsList`. `dc:Description` une las descripciones con « · ». Añadir, cambiar o quitar un evento cuenta como cambio de catalogación |
 | [Vídeos](videos.md) | Las fuentes evento, temática y combinada seleccionan por `PhotoEvent`: una foto entra en los vídeos de cada uno de sus eventos y tipos. La huella de desactualización sale de las fotos elegidas. En los rótulos por año, el evento del tipo del vídeo o, si no hay, el primero |
 | [Gamificación](gamification.md) | Añadir o cambiar un evento aceptado: 10 puntos. Quitar uno: 5. Si el evento creado por una propuesta se cambia o se quita después, sus puntos se retiran (la propuesta pasa a `superseded`). `rebuild_scores` lo incluye |
 | [Auditoría](administration.md) | Las propuestas de evento registran la acción y el evento objetivo |
@@ -139,7 +138,7 @@ El resumen al volver lo cuenta por separado («Evento: añadido en 8, 3 ya lo te
 3. Una foto puede tener a la vez «Cumpleaños de Ana» y «Cumpleaños de Luis».
 4. Quitar un evento pasa por votación; quitar el último devuelve la foto a «En curso».
 5. Con el chip Evento en «Vacaciones» y «Cumpleaños», la galería muestra solo las fotos que tienen los dos.
-6. La foto aparece en la página de cada uno de sus eventos, en sus vídeos y, exportada, en Immich con las etiquetas de ambos.
+6. La foto aparece en la página de cada uno de sus eventos, y en sus vídeos.
 7. Las fotos y propuestas existentes siguen funcionando tras la migración, sin perder eventos, protagonistas ni votos.
 8. El panel de eventos es cómodo en móvil (390 px) y en escritorio (1440 px).
 

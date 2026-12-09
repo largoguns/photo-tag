@@ -11,12 +11,12 @@ Cada persona puede tener un **honorífico** y varios **apodos**. Cualquier colab
 - **Honorífico**: un tratamiento opcional que va delante del nombre («Tito», «Tita», «Abuela»). Hay uno como mucho. Se guarda con mayúscula inicial («tito» → «Tito»).
   - **El tratamiento no va en el nombre.** Estas palabras de tratamiento se reconocen sin tildes ni mayúsculas: abuela, abuelo, bisabuela, bisabuelo, tito, tita, tío, tía, yaya, yayo, padrino y madrina.
     - **Personas nuevas:** si un nombre escrito empieza por una de ellas, se separa al crear la persona («abuela ana» → honorífico «Abuela» + nombre «Ana»). Escribir el nombre visible («Abuela Ana») encuentra a esa persona.
-    - **Personas que ya existen:** Administración → **Tratamientos en el nombre** lista las que lo llevan metido y las separa una a una o todas a la vez, con auditoría y reexportación. Si ya tenían ese mismo honorífico («Abuela Abuela Ana»), solo se limpia el nombre. Las que tienen otro honorífico distinto se dejan para revisarlas a mano. La portada de Administración muestra cuántas quedan.
+    - **Personas que ya existen:** Administración → **Tratamientos en el nombre** lista las que lo llevan metido y las separa una a una o todas a la vez, con auditoría. Si ya tenían ese mismo honorífico («Abuela Abuela Ana»), solo se limpia el nombre. Las que tienen otro honorífico distinto se dejan para revisarlas a mano. La portada de Administración muestra cuántas quedan.
     - No se separa si no queda nombre («Abuela» a secas).
 - **Apodos**: una lista, que puede estar vacía, de motes («Pico pata», «Pico Paco»). Se recortan y se guardan tal cual. No hay dos apodos iguales en la misma persona (sin distinguir tildes ni mayúsculas), pero sí pueden repetirse entre personas distintas.
   - **Emoji del apodo:** cada apodo puede llevar de 1 a 3 emojis que lo recuerden («Pico pata» → 🐦🦶). Se escriben con el teclado de emojis del sistema, sin selector propio. Se quitan los espacios y se rechaza todo lo que no sean emojis; cuenta como uno lo que se ve como uno («👨‍👩‍👧», «👍🏽», «🇪🇸»). Vacío lo quita. Se usan en el quiz «Emojis» ([quiz familiar](quiz.md)).
 - **Nombre visible**: honorífico + nombre a mostrar («Tito» + «Paco» = «Tito Paco»), o solo el nombre a mostrar si no hay honorífico. Se usa en toda la interfaz: recuadros y sugerencias de cara, chips, listado y ficha de personas, árbol, ranking y auditoría. Cambiar el nombre a mostrar ([pantallas](screens.md)) sigue siendo cosa de administradores y no pasa por votación.
-- **Fuera de PhotoTag**: los apodos y el honorífico **nunca** salen en las [webs para la familia](family-sites.md), que usan solo el nombre a mostrar, igual que la [exportación a Immich](exporter.md).
+- **Fuera de PhotoTag**: los apodos y el honorífico **nunca** salen en las [webs para la familia](family-sites.md), que usan solo el nombre a mostrar.
 - **Búsqueda**: la [búsqueda laxa](screens.md) también busca por el honorífico y los apodos. «tito paco» y «pico pata» encuentran a la misma persona. Si el resultado aparece por un apodo, la sugerencia lo indica («Tito Paco · Pico pata»).
 
 **Ficha de persona.** El nombre visible va como título, con un lápiz para cambiar el honorífico o quitarlo. Bajo el nombre, los **apodos** aparecen como chips (con su emoji delante, si lo tienen), seguidos de un chip «+ Apodo». Tocar cualquiera abre la hoja «Apodos», que muestra cada apodo con su campo de emoji (✓ para guardarlo) y «Quitar», y el campo «Añadir apodo» con un emoji opcional («+ Apodo» lleva directamente a ese campo). Los apodos solo se ven en la ficha.
@@ -25,7 +25,6 @@ Cada persona puede tener un **honorífico** y varios **apodos**. Cualquier colab
 
 **Integración con el resto de la aplicación:**
 - **Fusionar personas**: se conserva el honorífico de la persona destino (o el de la absorbida si la destino no tiene) y se juntan los apodos de las dos sin duplicados. Si los dos tienen el mismo apodo, se queda el emoji de la persona destino o, si no tiene, el de la absorbida.
-- [Exportación](exporter.md): `mwg-rs:Name` sigue siendo el nombre a mostrar, sin honorífico. Cambiar el honorífico, los apodos o sus emojis no reexporta nada.
 
 **Implementación:**
 - La lógica va en `catalog/services/person_details.py` (normalizar, validar, guardar y auditar). Bloquea la persona con `select_for_update`.
@@ -40,8 +39,7 @@ Las mascotas se etiquetan como cualquier persona del álbum, pero marcadas como 
 
 - **Marcar:**
   - cualquier colaborador lo hace desde el menú ⋮ de la ficha («Es una mascota» / «Es una persona»), con confirmación, sin votación y con auditoría (`person.pet`);
-  - no se puede marcar a quien tiene relaciones de persona o un usuario vinculado («Soy yo»), ni desmarcar a quien tiene relaciones «Mascota de»; el mensaje dice qué quitar antes;
-  - marcar o desmarcar vuelve a exportar sus fotos.
+  - no se puede marcar a quien tiene relaciones de persona o un usuario vinculado («Soy yo»), ni desmarcar a quien tiene relaciones «Mascota de»; el mensaje dice qué quitar antes.
 - **Sugerencias de caras:** las caras de mascotas quedan fuera del índice. Nunca se sugiere una mascota para una cara y una mascota no recibe «Puede que aparezca en».
   - **Límite conocido:** a la cara de una mascota que aún no tiene nombre todavía se le pueden sugerir personas, porque no hay detector de animales; es solo una sugerencia.
 - **Ficha:**
@@ -53,8 +51,13 @@ Las mascotas se etiquetan como cualquier persona del álbum, pero marcadas como 
   - Personas tiene las pestañas **Personas | 🐾 Mascotas**, en cuanto hay alguna;
   - el autocompletado de nombres y la hoja de personas de la galería marcan las mascotas con 🐾.
 - **[Quiz](quiz.md):** en «¿Quién es?» las mascotas solo se preguntan entre mascotas (y las personas entre personas); un grupo de menos de 4 no se pregunta.
-- **[Exportación](exporter.md):** sus regiones van con `mwg-rs:Type = Pet`.
 
 ## Vetar a una persona
 
 Desde el menú ⋮ de su ficha, cualquier usuario puede vetar a una persona solo para sí: deja de verla en toda la app y sus caras se le difuminan. Los vetos se quitan en Mi perfil → «Personas vetadas». Detalle en [vetar personas](vetoes.md).
+
+## Eliminar a una persona
+
+Los administradores pueden **eliminar** a una persona dada de alta por error o que no aporta nada (el vecino que salió en una foto) desde el menú ⋮ de su ficha, **«Eliminar persona»**. Antes de confirmar se ve qué se toca (caras, relaciones, eventos, propuestas abiertas…) y no se puede eliminar a quien es la persona de un usuario, la única protagonista de una anécdota o la única semilla de una web para la familia. Sus caras se quedan en las fotos sin nombre y, por defecto, se **descartan**: no vuelven a sugerirse en «¿Sabes quién es?», en los grupos de caras sin nombre ni en los juegos, y cuentan como resueltas en el progreso del catálogo.
+
+Las eliminadas pasan **30 días** en la **papelera** (pestaña de Administración → «Limpiar personas»), desde donde se pueden **«Recuperar»** con lo que siga existiendo. Detalle, «Limpiar personas» y caras descartadas en [eliminar personas](delete-persons.md).

@@ -47,7 +47,7 @@ El **contraste** se calcula como el clásico, pero sobre una copia suavizada (de
 ### 3. Detalle y grano
 
 1. Real-ESRGAN x2plus sobre la foto entera, **por teselas** (512 px con 32 px de solape, para que la memoria no dependa del tamaño de la foto). El modelo necesita lados pares: una tesela impar (el borde de una foto de ancho o alto impar) se amplía por reflejo y se recorta después.
-2. El resultado (el doble de grande) se reduce a las dimensiones originales con `INTER_AREA`. **La variante tiene siempre el tamaño del original** (lo necesitan la exportación y los recuadros de cara).
+2. El resultado (el doble de grande) se reduce a las dimensiones originales con `INTER_AREA`. **La variante tiene siempre el tamaño del original** (lo necesitan los recuadros de cara).
 3. Se mezcla con la entrada según la intensidad: baja 40 %, **media 70 %** (por defecto), alta 100 %. Real-ESRGAN tiende a dejar texturas de «pintura»; la mezcla lo evita.
 4. En fotos monocromas o sepia, el modelo recibe la luminancia como RGB gris y se conserva el tono original (solo se sustituye la luminancia).
 
@@ -171,10 +171,6 @@ La restauración con IA es **una tarea nocturna por defecto**. Solo los **admini
 ### Colorear a partir de la restaurada
 
 Funciona igual con una restaurada con IA (y es donde más se nota). La coloreada guarda de qué partió.
-
-## Exportación a Immich
-
-Sin cambios: con `RESTORE_EXPORT=true` se exporta la restaurada, sea clásica o con IA.
 
 ## Variables de entorno
 

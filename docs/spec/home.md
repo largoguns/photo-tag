@@ -37,13 +37,14 @@ Una sola tarjeta con **la acción que más ayuda ahora**, siempre con una imagen
 | 3 | Hay fotos sin catalogar | La siguiente foto sin catalogar con lo que le falta («Le falta el evento y la fecha») | «Catalogarla» · «Otra foto» |
 | 4 | Todo catalogado | «¡Todo catalogado!» | «Jugar» |
 
-- **Cara que se repite**: entre las caras sin persona ni propuesta de identidad abierta, las que tienen más caras sin nombre parecidas (vectores SFace, similitud coseno ≥ `FACE_MATCH_THRESHOLD`, contando fotos distintas). Lo calcula el `worker` cada noche y cuando hay huellas de caras nuevas (tras un escaneo), y guarda las 30 primeras en `UnnamedFaceGroup`; Inicio solo lee esa tabla. El texto dice «parece salir», porque es una estimación.
+- **Cara que se repite**: entre las caras sin persona ni propuesta de identidad abierta (y no **descartadas**, [eliminar personas](delete-persons.md#caras-descartadas)), las que tienen más caras sin nombre parecidas (vectores SFace, similitud coseno ≥ `FACE_MATCH_THRESHOLD`, contando fotos distintas). Lo calcula el `worker` cada noche y cuando hay huellas de caras nuevas (tras un escaneo), y guarda las 30 primeras en `UnnamedFaceGroup`; Inicio solo lee esa tabla. El texto dice «parece salir», porque es una estimación.
 - «Otra foto» / «Otra» pasa a la siguiente candidata sin recargar la página (HTMX, `home_next_step`) y no vuelve a ofrecer la descartada ese día (se recuerda en la sesión).
 - Debajo, **una línea** con las propuestas que esperan el voto del usuario: «3 propuestas esperan tu voto · Votar» (galería con «Pendientes de mi voto»). Si no hay, no aparece.
 
 ### 4. «Entre todos»
 
 - **Anillo de progreso** (`role="img"`, «68 % de las fotos catalogadas») y «1.240 de 1.820 fotos catalogadas».
+- Las caras descartadas cuentan como resueltas: una foto no queda sin catalogar por la cara de un desconocido.
 - «Esta semana habéis identificado 142 caras» (propuestas de identidad aceptadas en 7 días); con 0, «Esta semana: todavía nada. ¿Empiezas tú?».
 - El hito actual, si lo hay.
 - Para colaboradores ([gamificación](gamification.md)): «Tú: Nivel 4 · Detective · 320 pts» y «Ranking».

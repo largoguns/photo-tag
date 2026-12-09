@@ -3,9 +3,9 @@
 | Entidad | Campos principales |
 |---|---|
 | `Scan` | hash, fichero, fecha de procesado, needs_review, reviewed, subido_por (nullable), ancho y alto del original, reprocesado pedido |
-| `FileCleanup` | tipo (`photo`, `export`, `preview`, `original`), nombre o ruta, fecha. Tareas de ficheros pendientes tras un borrado |
+| `FileCleanup` | tipo (`photo`, `preview`, `original`, `video`, `story`, `now`), nombre o ruta, fecha. Tareas de ficheros pendientes tras un borrado |
 | `Upload` | usuario, nombre original, nombre guardado, tipo (`scan`/`single`), sha256, tamaño, estado (`pending`, `processed`, `duplicate`, `failed`), scan (nullable) |
-| `Photo` | scan, fichero, índice, ancho, alto, ángulo, estado (`pending`, `in_progress`, `cataloged`), exportada_en, giro aplicado, giro pendiente, rectángulo de recorte, cuadrilátero de perspectiva (nullable), recorte pendiente (nullable), recorte manual, versión de imagen, phash, posible_duplicado_de (nullable), ubicación aceptada (nullable), huella de escena y rasgos de la copia (nullable, [huella de escena](scanner.md#huella-de-escena-y-rasgos-de-la-copia)) |
+| `Photo` | scan, fichero, índice, ancho, alto, ángulo, estado (`pending`, `in_progress`, `cataloged`), último cambio de catalogación, giro aplicado, giro pendiente, rectángulo de recorte, cuadrilátero de perspectiva (nullable), recorte pendiente (nullable), recorte manual, versión de imagen, phash, posible_duplicado_de (nullable), ubicación aceptada (nullable), huella de escena y rasgos de la copia (nullable, [huella de escena](scanner.md#huella-de-escena-y-rasgos-de-la-copia)) |
 | `Person` | nombre a mostrar, honorífico (opcional), es_mascota ([mascotas](people.md#mascotas)), notas, creada_por, merged_into (nullable), user vinculado (nullable), fechas de nacimiento y fallecimiento con su precisión ([fechas de vida](life-dates.md)) |
 | `PersonNickname` | person, texto, texto normalizado, fecha. Único por (person, texto normalizado). Ver [honorífico y apodos](people.md#honorífico-y-apodos) |
 | `PersonDetailProposal` | person, campo (`honorific`/`nickname`), acción (`set`/`add`/`remove`), texto, nickname (nullable, para `remove`), autor, fecha, estado (`open`, `accepted`, `rejected`, `superseded`), decidida_en, decidida_por. Ver [honorífico y apodos](people.md#honorífico-y-apodos) |

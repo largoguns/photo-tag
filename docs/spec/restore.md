@@ -106,10 +106,6 @@ Se ofrecen como un preajuste **«Automático»** (los valores por defecto) y una
 
 Desde la barra de selección de la galería y desde la página de un evento: **«Restaurar N fotos»** con el preajuste «Automático» o ajustes propios, como el coloreado en lote (solo administradores, hasta `BATCH_MAX_PHOTOS`).
 
-## Exportación a Immich
-
-Por defecto se exporta el original. Con `RESTORE_EXPORT=true`, se exporta la versión restaurada en lugar del original cuando existe (los metadatos XMP no cambian, porque las dimensiones son las mismas). Cambiar o borrar la versión restaurada marca la foto para volver a exportarse.
-
 ## Administración
 
 En la pantalla de coloreado (o una común «Versiones de las fotos»): número de fotos restauradas, para restaurar y espacio ocupado por las variantes; botón para restaurar en lote todas las «Para restaurar».
@@ -120,7 +116,6 @@ En la pantalla de coloreado (o una común «Versiones de las fotos»): número d
 |---|---|---|
 | `RESTORE_MAX_CHROMA_GAIN` | `1.3` | Aumento máximo de croma al recuperar el color |
 | `RESTORE_DUST_MAX_AREA` | `0.0002` | Área máxima de una mota (fracción de la foto) |
-| `RESTORE_EXPORT` | `false` | Exportar la versión restaurada en lugar del original |
 
 Los umbrales de detección (dominante, croma, motas por megapíxel) son constantes con nombre en `scanner/services/restore.py`, ajustables tras revisar el informe.
 
@@ -135,7 +130,7 @@ Con imágenes sintéticas:
 - La variante tiene las dimensiones del original y el original no cambia.
 - Detección: `needs_color_restore` en una foto con dominante y no en una neutra.
 - Colorear a partir de la restaurada y aviso al regenerarla.
-- Selector de tres versiones con su URL; filtro de galería; preferencia de miniaturas; lote; exportación con `RESTORE_EXPORT`.
+- Selector de tres versiones con su URL; filtro de galería; preferencia de miniaturas; lote.
 - Revisión visual de la hoja con vista previa y del comparador en 390 px y 1440 px.
 
 ## Criterios de aceptación
@@ -187,4 +182,3 @@ Algunos puntos se han concretado al implementarla:
   - Desde la barra de selección de la galería (botón de varita) y desde la página de un evento («Restaurar N fotos»), con la hoja de «Automático» y «Ajustar», sin vista previa. Entran las fotos visibles sin versión restaurada.
   - El lote es gradual, como el de coloreado, y se audita como `restore.batch`.
 - **Administración**: la pantalla de coloreado pasa a llamarse «Coloreado y restauración». Añade una sección «Versiones restauradas» con las restauradas, las «Para restaurar» (enlazadas a la galería), las tareas en cola y en marcha, y el botón «Restaurar las N fotos» (preajuste «Automático», todas las marcadas). Los lotes de los dos tipos se listan juntos, cada uno con su icono.
-- **Exportación**: con `RESTORE_EXPORT`, al crear, regenerar o borrar la versión restaurada, la foto se marca para volver a exportarse (`catalog_changed_at`).

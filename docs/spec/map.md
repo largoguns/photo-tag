@@ -11,7 +11,6 @@ Las fotos escaneadas no traen coordenadas, así que el mapa muestra las **ubicac
   - **«Guardar en el mapa»** guarda la posición y la localidad; «Quitar del mapa» las borra. Si el punto se mueve y aún no se ha guardado, la sección lo avisa y resalta ese botón. Cada formulario de la ficha dice qué guarda («Guardar nombre», «Guardar en el mapa»).
   - Las coordenadas se escriben en la página sin formato local: con coma decimal, el navegador leería 37,38 como 37.
   - Queda en la auditoría (`location.place`, `location.unplace`).
-  - No se reexporta nada, porque el XMP solo lleva el nombre de la ubicación.
 - **Al revisar un lugar nuevo**, la localidad propuesta se puede corregir junto al nombre, y hay un enlace «Situar en el mapa».
 - **En la lista de Ubicaciones**, cada fila muestra la localidad y la insignia «Sin situar». Un filtro «Sin situar en el mapa (N)» las reúne, y la portada de Administración da el número.
 - **Al fusionar**, el destino conserva su posición y su localidad, o hereda las de la absorbida si no tenía.

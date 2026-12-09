@@ -79,17 +79,12 @@ Caso típico: el nieto graba con su móvil a la abuela, que no tiene usuario. En
 - **Puntos**: +10 por historia con audio de al menos 20 s o texto de al menos 200 caracteres, como mucho una vez por foto y usuario; se retiran si ya no le queda ninguna que cumpla. Logro «Cuentacuentos» (10 historias).
 - **Auditoría**: `story.create`, `story.edit`, `story.delete`.
 
-## Exportación
-
-En la exportación a Immich, el texto de las historias (no el audio) se añade a `dc:Description` tras la descripción de los eventos, separado por « · », con «Historia de <nombre>:». Crear, editar o borrar una historia marca la foto para volver a exportarse. Se puede desactivar con `STORY_EXPORT_TEXT=false`.
-
 ## Variables de entorno
 
 | Variable | Defecto | Descripción |
 |---|---|---|
 | `STORY_MAX_SECONDS` | `600` | Duración máxima de una grabación |
 | `STORY_MAX_UPLOAD_MB` | `30` | Tamaño máximo del audio subido |
-| `STORY_EXPORT_TEXT` | `true` | Incluir el texto de las historias en la exportación |
 
 Volumen nuevo en `web`: `${HOST_SCANS_DIR}/incoming:/data/scans/incoming` con escritura (la carpeta se crea antes con el propietario de las demás). El `worker` ya ve toda la carpeta de escaneos.
 
@@ -101,7 +96,6 @@ Volumen nuevo en `web`: `${HOST_SCANS_DIR}/incoming:/data/scans/incoming` con es
 - Permisos: editar y borrar solo autor o administrador; el audio exige sesión y admite rangos.
 - Filtro «Con historias» de la galería, icono e Inicio.
 - Avisos agrupados (nunca al autor), puntos con mínimos, una vez por foto, logro y retirada al borrar.
-- Exportación: texto en `dc:Description`, y nada con `STORY_EXPORT_TEXT=false`.
 - Revisión visual de la hoja de grabación y del reproductor en 390 px y 1440 px.
 
 ## Criterios de aceptación

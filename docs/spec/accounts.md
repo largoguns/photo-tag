@@ -13,7 +13,7 @@
 | Rol | Permisos |
 |---|---|
 | **Superadmin** | Todo lo del administrador + gestión de usuarios (incluidos administradores) |
-| **Administrador** | Tipos de evento, umbrales de votación, cola de revisión, fusión de personas, decisiones forzadas, exportación |
+| **Administrador** | Tipos de evento, umbrales de votación, cola de revisión, fusión de personas, decisiones forzadas |
 | **Colaborador** | Ver fotos, proponer y votar |
 
 ## Superadmin
