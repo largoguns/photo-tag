@@ -54,7 +54,7 @@ Dos pasos numerados, con el botón principal de cada uno grande y el resto como 
 - **«Copiar foto y abrir el chat»** (ordenador): copia la imagen al portapapeles (`navigator.clipboard.write` con un `ClipboardItem` `image/png`) y abre el chat elegido en una pestaña nueva; con «Otra», el botón es «Copiar foto». Mensaje: «Foto copiada. Pégala en el chat y después pega las instrucciones».
 - **«Copiar instrucciones»**, con el texto visible en un recuadro editable:
 
-  > Restaura esta fotografía antigua. Corrige solo sus defectos: arañazos, polvo, manchas, roturas, pliegues, zonas desvaídas y falta de nitidez. No cambies nada más. Mantén exactamente el mismo encuadre, la misma proporción y el mismo tamaño que la original, sin recortar, sin girar y sin añadir bordes. No inventes ni añadas detalles, personas ni objetos, y no modifiques caras, expresiones, peinados, ropa ni posturas. Si la foto es en blanco y negro o sepia, mantenla así. Devuélveme solo la imagen restaurada.
+  > Restaura esta fotografía antigua. Corrige solo sus defectos: arañazos, polvo, manchas, roturas, pliegues, zonas desvaídas y falta de nitidez. No cambies nada más. Mantén exactamente el mismo encuadre, la misma proporción y el mismo tamaño que la original, sin recortar, sin girar y sin añadir bordes. No inventes ni añadas detalles, personas ni objetos, y no modifiques caras, expresiones, peinados, ropa ni posturas. No aumentes la nitidez más allá de lo que tenía la foto, no retoques la piel ni embellezcas las caras, y conserva el grano y el desenfoque propios de la época. Si la foto es en blanco y negro o sepia, mantenla así. Devuélveme solo la imagen restaurada.
 
 - «Descargar», por si se prefiere adjuntarla a mano.
 
@@ -63,14 +63,14 @@ Dos pasos numerados, con el botón principal de cada uno grande y el resto como 
 - Se hace **en el mismo chat**, justo después del paso 1, para que la IA parta de su propia restauración.
 - **«Copiar instrucciones»**:
 
-  > Ahora colorea la imagen restaurada que acabas de generar. Usa colores realistas y propios de la época de la foto, con tonos de piel naturales. Cambia solo el color: mantén exactamente el mismo encuadre, la misma proporción y el mismo tamaño, y no modifiques ningún detalle, cara ni forma. Devuélveme solo la imagen coloreada.
+  > Ahora colorea la imagen restaurada que acabas de generar. Usa colores realistas y propios de la época de la foto, con tonos de piel naturales. Cambia solo el color: mantén exactamente el mismo encuadre, la misma proporción y el mismo tamaño, y no modifiques ningún detalle, cara ni forma. No aumentes la nitidez ni retoques la piel. Devuélveme solo la imagen coloreada.
 
 - Campo opcional **«Pista de color»** (hasta 200 caracteres: «el vestido de la novia era marfil»), que se añade al final como «Datos de color: …».
 
 **Al final del panel**: «Cuando tengas las dos imágenes, descárgalas del chat y súbelas aquí», con el botón **«Subir versiones»**, que abre la hoja de subida de esa foto.
 
 - Los chats de IA no garantizan el mismo tamaño en píxeles aunque se le pida; PhotoTag lo corrige al subir (ver «Procesado»).
-- Las instrucciones viven en el código (`catalog/services/external_prompts.py`), versionadas. Lo editado en el recuadro solo vale para esa vez.
+- Las instrucciones viven en el código, versionadas, y son **las mismas** que usa la [IA de Google](ai-editing-gemini.md#instrucciones-prompts) desde PhotoTag (`scanner/services/ai_edit/prompts.py`; `catalog/services/external_prompts.py` las reutiliza). Lo editado en el recuadro solo vale para esa vez.
 - Cada botón de copiar confirma con un aviso breve («Foto copiada», «Instrucciones del paso 1 copiadas») y marca el paso con ✓, para no perderse al ir y volver entre pestañas.
 
 ## Devolver la versión
