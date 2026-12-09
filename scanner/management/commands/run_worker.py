@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from catalog.services import (
     ai_edit_jobs,
+    anecdote_question,
     apparent_age,
     archive,
     colorize_engines,
@@ -436,6 +437,15 @@ def build_scheduler():
         "interval",
         seconds=60,
         id="ai_edit_tick",
+        **common,
+    )
+    # The anecdotes' game questions (docs/spec/anecdote-voice-and-question.md): a few
+    # text requests to Google's AI at a time, inside the same budget.
+    scheduler.add_job(
+        job(anecdote_question.run_pending),
+        "interval",
+        seconds=20,
+        id="anecdote_questions",
         **common,
     )
     # Websites for the family (docs/spec/family-sites.md): a light queue, one at a time.

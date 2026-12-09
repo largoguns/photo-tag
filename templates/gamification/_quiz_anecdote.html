@@ -1,6 +1,7 @@
 {% load i18n catalog_tags %}{# An anecdote in the quiz (docs/spec/anecdotes.md): masked before answering, #}
 {# complete after it, with who told it, its photo and links to the protagonists. #}
 <figure class="quiz-anecdote{% if reveal %} revealed{% endif %}">
+  {% if question.headline %}<p class="quiz-anecdote-headline">{{ question.headline }}</p>{% endif %}
   {% if question.era %}<p class="quiz-anecdote-era">{{ question.era }}</p>{% endif %}
   <blockquote class="quiz-anecdote-text">{% if reveal %}{{ reveal.text|linebreaksbr }}{% else %}{{ question.story|linebreaksbr }}{% endif %}</blockquote>
   {% if reveal %}

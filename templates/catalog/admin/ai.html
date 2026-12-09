@@ -59,7 +59,7 @@
     <ul class="list compact">
       {% for usage in ai.usage %}
       <li class="list-item ai-request">
-        <span>{% if usage.photo_id_ref %}<a href="{% url 'photo_detail' usage.photo_id_ref %}">{% blocktranslate with id=usage.photo_id_ref %}Foto {{ id }}{% endblocktranslate %}</a>{% elif usage.trial %}{% translate "Prueba" %}{% endif %} · {{ usage.operation }} · {% if usage.batched %}{% translate "lote" %}{% else %}{% translate "ahora" %}{% endif %}</span>
+        <span>{% if usage.photo_id_ref %}<a href="{% url 'photo_detail' usage.photo_id_ref %}">{% blocktranslate with id=usage.photo_id_ref %}Foto {{ id }}{% endblocktranslate %}</a>{% elif usage.trial %}{% translate "Prueba" %}{% endif %}{% if usage.operation == "anecdote_question" %}{% translate "Preguntas de anécdotas" %}{% else %} · {{ usage.operation }}{% endif %} · {% if usage.batched %}{% translate "lote" %}{% else %}{% translate "ahora" %}{% endif %}</span>
         <span class="muted">{{ usage.created_at|date:"SHORT_DATETIME_FORMAT" }} · {% blocktranslate with estimated=usage.estimated|usd %}previsto {{ estimated }}{% endblocktranslate %}{% if usage.real is not None %} · {% blocktranslate with real=usage.real|usd %}real {{ real }}{% endblocktranslate %}{% endif %} · {{ usage.get_status_display }}</span>
         {% if usage.error %}<span class="colorize-style-warning">{% icon "warning" %}{{ usage.error|truncatechars:160 }}</span>{% endif %}
       </li>

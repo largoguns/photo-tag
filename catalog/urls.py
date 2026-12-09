@@ -281,6 +281,17 @@ urlpatterns = [
     path("anecdotes/form/", anecdote_views.anecdote_form, name="anecdote_form"),
     path("anecdotes/save/", anecdote_views.anecdote_save, name="anecdote_save"),
     path("anecdotes/photos/", anecdote_views.anecdote_photos, name="anecdote_photos"),
+    path("anecdotes/dictate/", anecdote_views.anecdote_dictate, name="anecdote_dictate"),
+    path(
+        "anecdotes/<int:pk>/question/",
+        anecdote_views.anecdote_question_block,
+        name="anecdote_question",
+    ),
+    path(
+        "anecdotes/<int:pk>/question/again/",
+        anecdote_views.anecdote_question_again,
+        name="anecdote_question_again",
+    ),
     path("anecdotes/<int:pk>/reveal/", anecdote_views.anecdote_reveal, name="anecdote_reveal"),
     path("anecdotes/<int:pk>/guess/", anecdote_views.anecdote_guess, name="anecdote_guess"),
     path("anecdotes/<int:pk>/delete/", anecdote_views.anecdote_delete, name="anecdote_delete"),

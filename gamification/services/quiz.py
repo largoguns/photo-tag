@@ -52,10 +52,10 @@ LURES = 2  # names offered besides those of the people asked about (at least)
 # Never sent to the browser before answering (and the photo id never at all; the anecdote
 # id neither: its page would give the protagonists away).
 PRIVATE_KEYS = frozenset({"answer", "photo_id", "anecdote_id"})
-# Anecdotes (docs/spec/anecdotes.md): options for one protagonist, and for several (with
-# 4 protagonists, more).
+# Anecdotes (docs/spec/anecdotes.md): options for one protagonist, for two or three, and
+# wrong ones besides the protagonists from four on (there is no maximum of protagonists).
 ANECDOTE_OPTIONS_MANY = 6
-ANECDOTE_OPTIONS_FOUR = 8
+ANECDOTE_WRONG_MANY = 4
 
 # Order of the cards on the quiz page: related kinds side by side.
 ORDER = (
@@ -766,11 +766,17 @@ class _AnecdoteContext:
 def _anecdote_question(anecdote, rng, context):
     """«¿De quién es esta anécdota?» (4 options) or «¿Quiénes son? Elige N» (6, or 8 with 4
     protagonists), with the protagonists' names hidden in the text."""
+    from catalog.models import Anecdote
     from catalog.services import anecdotes
 
     protagonists = list(anecdote.protagonists.all())
     count = len(protagonists)
-    size = OPTIONS if count == 1 else ANECDOTE_OPTIONS_FOUR if count == 4 else ANECDOTE_OPTIONS_MANY
+    if count == 1:
+        size = OPTIONS
+    elif count < 4:
+        size = ANECDOTE_OPTIONS_MANY
+    else:
+        size = count + ANECDOTE_WRONG_MANY
     mine = {p.pk for p in protagonists}
     pets = any(p.is_pet for p in protagonists)
     close = set().union(*(context.close_to(pk) for pk in mine)) - mine
@@ -807,6 +813,10 @@ def _anecdote_question(anecdote, rng, context):
         "images": [],
         "story": anecdotes.masked(anecdote),
         "era": anecdote.era_label,
+        # The game question as the card's headline (docs/spec/anecdote-voice-and-question.md).
+        "headline": anecdote.question
+        if anecdote.question and anecdote.question_status == Anecdote.QuestionStatus.READY
+        else "",
         "options": [_person_option(person, context.avatars) for person in options],
         "answer": answer[0] if count == 1 else answer,
         "anecdote_id": anecdote.pk,

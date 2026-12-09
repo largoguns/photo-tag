@@ -1,0 +1,31 @@
+{% load i18n catalog_tags %}{# The game question of an anecdote (docs/spec/anecdote-voice-and-question.md): what #}
+{# the AI proposed, or the author's own. Inside the preview and the edit form; refreshed #}
+{# every few seconds while the AI is proposing it. The field travels with the form. #}
+<section class="anecdote-question stack" id="anecdote-question" data-anecdote-question
+  {% if question_poll %} hx-get="{% url 'anecdote_question' anecdote.pk %}?poll={{ question_poll }}" hx-trigger="every 5s [!this.querySelector('[name=question]').value]" hx-target="this" hx-swap="outerHTML" hx-select="#anecdote-question"{% endif %}>
+  <h3 class="anecdote-question-label">{% icon "quiz" %}{% translate "Pregunta del juego" %}</h3>
+  {% if question_state == "pending" %}
+  <p class="anecdote-question-pending muted" role="status">{% translate "La pregunta la propondrá la IA en un momento." %}</p>
+  {% if anecdote %}<progress class="anecdote-progress" aria-hidden="true"></progress>{% endif %}
+  {% elif question_state == "ready" %}
+  <p class="anecdote-question-text">{{ question }}</p>
+  {% else %}
+  <p class="muted">{% translate "No hay pregunta todavía." %}</p>
+  {% endif %}
+  {% if question_error %}<p class="field-error" role="alert">{{ question_error }}</p>{% endif %}
+  {% if errors.question %}<p class="field-error" role="alert">{{ errors.question }}</p>{% endif %}
+
+  <div class="field anecdote-question-field" data-question-field{% if question_state == "ready" and not errors.question and question_value == question %} hidden{% endif %}>
+    <label for="anecdote-question-input">{% if question_state == "ready" %}{% translate "Tu pregunta" %}{% else %}{% translate "Escribe tú la pregunta (opcional)" %}{% endif %}</label>
+    <input type="text" id="anecdote-question-input" name="question" value="{{ question_value|default:'' }}" maxlength="{{ question_max }}" placeholder="{% translate '¿Quién se comió una empanada entera?' %}" autocomplete="off">
+    <p class="muted">{% translate "Sin nombres ni apodos de nadie, entre «¿» y «?»." %}</p>
+  </div>
+  {% if question_state == "ready" or anecdote %}
+  <div class="actions anecdote-question-actions">
+    {% if question_state == "ready" %}<button type="button" class="button text" data-question-change{% if errors.question or question_value != question %} hidden{% endif %}>{% icon "edit" %}{% translate "Cambiar" %}</button>{% endif %}
+    {% if anecdote and question_engine and question_state != "pending" and question_left %}
+    <button type="button" class="button text" hx-post="{% url 'anecdote_question_again' anecdote.pk %}" hx-target="#anecdote-question" hx-swap="outerHTML" hx-select="#anecdote-question" data-question-again>{% icon "wand_stars" %}{% translate "Proponer otra" %}</button>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>

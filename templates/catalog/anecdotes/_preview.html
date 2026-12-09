@@ -13,7 +13,9 @@
   {% if photo %}<input type="hidden" name="photo" value="{{ photo.pk }}">{% endif %}
 
   <p class="muted">{% translate "Así se verá en el juego. Comprueba que no se escapa ninguna pista demasiado obvia." %}</p>
+  {% include "catalog/anecdotes/_question.html" %}
   <figure class="quiz-anecdote">
+    {% if question_state == "ready" %}<p class="quiz-anecdote-headline">{{ question }}</p>{% endif %}
     {% if era_label %}<p class="quiz-anecdote-era">{{ era_label }}</p>{% endif %}
     <blockquote class="quiz-anecdote-text">{{ preview|linebreaksbr }}</blockquote>
   </figure>

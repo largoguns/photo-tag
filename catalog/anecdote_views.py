@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from accounts.permissions import admin_required
 from catalog import presenters
 from catalog.models import Anecdote, AnecdoteSeen, EventType, Person, PhotoEvent
-from catalog.services import anecdotes, stories
+from catalog.services import anecdote_question, anecdotes, stories, stt
 
 PAGE_SIZE = 200
 
@@ -46,6 +46,11 @@ def decorate(user, rows, revealed=None, playable=None):
             person.avatar_id = faces.get(person.pk)
         anecdote.complete = anecdote.pk in revealed or anecdote.hidden_from_quiz
         anecdote.shown_text = anecdote.text if anecdote.complete else anecdotes.masked(anecdote)
+        anecdote.headline = (
+            anecdote.question
+            if anecdote.question and anecdote.question_status == Anecdote.QuestionStatus.READY
+            else ""
+        )
         anecdote.can_play = anecdote.pk in playable and not anecdote.complete
         anecdote.editable = anecdotes.can_change(user, anecdote)
         anecdote.can_hide = anecdote.complete and anecdotes.can_hide(user, anecdote)
@@ -114,8 +119,31 @@ def _form_context(request, values=None, anecdote=None, errors=None):
         "errors": errors or {},
         "text_min": anecdotes.TEXT_MIN,
         "text_max": anecdotes.TEXT_MAX,
-        "max_protagonists": anecdotes.MAX_PROTAGONISTS,
         "next": _back(request, request.headers.get("HX-Current-URL")),
+        "can_dictate": stt.available(),
+        "dictate_max": stt.max_seconds(),
+    } | _question_context(anecdote, values.get("question"))
+
+
+def _question_context(anecdote, posted=None, poll=0):
+    """The game question block (docs/spec/anecdote-voice-and-question.md): its state, the
+    question and whether to keep refreshing it while the AI is proposing it."""
+    state = anecdote_question.view_state(anecdote)
+    question = anecdote.question if anecdote is not None else ""
+    return {
+        "question_state": state,
+        "question": question,
+        "question_value": question if posted is None else posted,
+        "question_max": anecdote_question.QUESTION_MAX,
+        "question_engine": anecdote_question.engine_available(),
+        "question_poll": poll + 1
+        if anecdote is not None and state == "pending" and poll < anecdote_question.POLL_TIMES
+        else 0,
+        "question_left": max(
+            0, anecdote_question.DAILY_MAX - anecdote_question.attempts_today(anecdote)
+        )
+        if anecdote is not None
+        else 0,
     }
 
 
@@ -145,7 +173,7 @@ def anecdote_form(request):
             if photo is not None:
                 values["photo"] = photo
                 ids += [p.pk for p in stories.default_persons(photo, request.user)]
-        values["protagonists"] = anecdotes._persons(ids)[: anecdotes.MAX_PROTAGONISTS]
+        values["protagonists"] = anecdotes._persons(ids)
     return render(request, "catalog/anecdotes/_form.html", _form_context(request, values, anecdote))
 
 
@@ -161,6 +189,11 @@ def _posted(request):
     }
 
 
+def _posted_question(request):
+    """The question field, if the form had it (None if not)."""
+    return request.POST.get("question") if "question" in request.POST else None
+
+
 @require_POST
 def anecdote_save(request):
     """Checks the form and shows the preview; with «confirm», publishes (or saves)."""
@@ -170,45 +203,101 @@ def anecdote_save(request):
         if not anecdotes.can_change(request.user, anecdote):
             return HttpResponse(status=403)
     posted = _posted(request)
+    question = _posted_question(request)
     teller_missing = request.POST.get("teller") == "person" and not posted["told_by_id"]
     try:
         values = anecdotes.clean(**posted)
         if teller_missing:
             raise ValidationError({"told_by": _("Elige quién la cuenta.")})
+        current = anecdote.question if anecdote is not None else ""
+        if question is not None and question.strip() and question.strip() != current:
+            anecdote_question.clean_author_question(question, values["protagonists"])
     except ValidationError as exc:
         partial = {
             "protagonists": anecdotes._persons(posted["protagonist_ids"]),
             "text": posted["text"],
             "era_year": posted["era_year"],
             "era_precision": posted["era_precision"],
+            "question": question,
         }
         errors = {field: messages_[0] for field, messages_ in exc.message_dict.items()}
         context = _form_context(request, partial, anecdote, errors)
         # 200: HTMX only swaps successful responses; the form comes back with its errors.
         return render(request, "catalog/anecdotes/_form.html", context)
+    values_with_question = values | {"question": question}
     if request.POST.get("action") == "edit":
         return render(
-            request, "catalog/anecdotes/_form.html", _form_context(request, values, anecdote)
+            request,
+            "catalog/anecdotes/_form.html",
+            _form_context(request, values_with_question, anecdote),
         )
     if not request.POST.get("confirm"):
         preview = anecdotes.mask(values["text"], values["protagonists"])
         era = Anecdote(era_year=values["era_year"], era_precision=values["era_precision"])
-        context = _form_context(request, values, anecdote) | {
+        context = _form_context(request, values_with_question, anecdote) | {
             "preview": preview,
             "era_label": era.era_label,
         }
         return render(request, "catalog/anecdotes/_preview.html", context)
+    protagonists = values["protagonists"]
+    before = anecdote.question if anecdote is not None else ""
     if anecdote is None:
         anecdote = anecdotes.create(request.user, **values)
         messages.success(request, _("Anécdota publicada."))
     else:
         anecdotes.edit(request.user, anecdote, **values)
         if anecdotes.open_reports(anecdote).exists():
-            anecdotes.correct(request.user, anecdote, [p.pk for p in values["protagonists"]])
+            anecdotes.correct(request.user, anecdote, [p.pk for p in protagonists])
         messages.success(request, _("Anécdota guardada."))
+    anecdote_question.apply_posted(request.user, anecdote, question, protagonists, before)
     response = HttpResponse(status=204)
     response["HX-Redirect"] = _back(request) + f"#anecdote-{anecdote.pk}"
     return response
+
+
+def anecdote_question_block(request, pk):
+    """The question block, refreshed every few seconds while the AI proposes it (HTMX)."""
+    anecdote = get_object_or_404(Anecdote, pk=pk)
+    if not anecdotes.can_change(request.user, anecdote):
+        return HttpResponse(status=403)
+    poll = request.GET.get("poll", "")
+    context = _question_context(anecdote, poll=int(poll) if poll.isdigit() else 0)
+    return render(request, "catalog/anecdotes/_question.html", context | {"anecdote": anecdote})
+
+
+@require_POST
+def anecdote_question_again(request, pk):
+    """«Proponer otra»: the AI proposes a new one (it counts for the daily maximum)."""
+    anecdote = get_object_or_404(Anecdote, pk=pk)
+    error = ""
+    try:
+        anecdote_question.propose_again(request.user, anecdote)  # PermissionDenied → 403
+    except ValidationError as exc:
+        error = exc.messages[0]
+    context = _question_context(anecdote) | {"anecdote": anecdote, "question_error": error}
+    return render(request, "catalog/anecdotes/_question.html", context)
+
+
+@require_POST
+def anecdote_dictate(request):
+    """«Dictar»: the recording to text with the local model; the audio is never kept."""
+    from django.http import JsonResponse
+
+    upload = request.FILES.get("audio")
+    try:
+        text = stt.transcribe_upload(upload)
+    except stt.Busy:
+        return JsonResponse(
+            {"error": _("El dictado está ocupado, prueba en unos segundos.")}, status=429
+        )
+    except stt.BadAudio as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    except stt.Unavailable:
+        return JsonResponse(
+            {"error": _("No se ha podido pasar a texto. Vuelve a intentarlo o escríbela.")},
+            status=503,
+        )
+    return JsonResponse({"text": text})
 
 
 def anecdote_photos(request):

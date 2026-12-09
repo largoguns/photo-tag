@@ -1623,6 +1623,16 @@ class Anecdote(models.Model):
         YEAR = "year", _("Año")
         DECADE = "decade", _("Década")
 
+    class QuestionSource(models.TextChoices):
+        AI = "ai", _("IA")
+        AUTHOR = "author", _("Autor")
+
+    class QuestionStatus(models.TextChoices):
+        NONE = "none", _("Sin pregunta")
+        PENDING = "pending", _("Pendiente")
+        READY = "ready", _("Lista")
+        FAILED = "failed", _("Fallida")
+
     text = models.TextField(_("anécdota"))
     protagonists = models.ManyToManyField(
         Person, related_name="anecdotes", verbose_name=_("protagonistas")
@@ -1644,6 +1654,18 @@ class Anecdote(models.Model):
         Photo, null=True, blank=True, on_delete=models.SET_NULL, related_name="anecdotes"
     )
     hidden_from_quiz = models.BooleanField(default=False)
+    # The game question, a headline that gives nobody away (docs/spec/
+    # anecdote-voice-and-question.md): proposed by Google's AI or written by the author.
+    question = models.CharField(_("pregunta del juego"), max_length=90, blank=True)
+    question_source = models.CharField(
+        max_length=10, choices=QuestionSource.choices, default=QuestionSource.AI
+    )
+    question_status = models.CharField(
+        max_length=10, choices=QuestionStatus.choices, default=QuestionStatus.NONE, db_index=True
+    )
+    question_text_hash = models.CharField(max_length=64, blank=True)
+    question_attempts = models.PositiveSmallIntegerField(default=0)  # requests on that day
+    question_attempts_on = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
 

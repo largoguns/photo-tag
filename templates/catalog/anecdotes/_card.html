@@ -10,6 +10,7 @@
       <span class="muted">{% if anecdote.era_label %}{{ anecdote.era_label }} · {% endif %}{{ anecdote.created_at|date:"SHORT_DATE_FORMAT" }}</span>
     </div>
   </header>
+  {% if anecdote.headline %}<h3 class="anecdote-headline">{{ anecdote.headline }}</h3>{% endif %}
   <p class="anecdote-text">{{ anecdote.shown_text|linebreaksbr }}</p>
   {% if anecdote.complete %}
   <ul class="chips" aria-label="{% translate 'Protagonistas' %}">

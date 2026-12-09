@@ -93,9 +93,9 @@ def test_limits_of_protagonists_and_length(family):
     with pytest.raises(ValidationError) as error:
         anecdotes.clean([], STORY)
     assert "protagonists" in error.value.message_dict
-    five = [Person.objects.create(display_name=f"P{i}") for i in range(5)]
-    with pytest.raises(ValidationError):
-        anecdotes.clean([p.pk for p in five], STORY)
+    # No maximum of protagonists.
+    six = [Person.objects.create(display_name=f"P{i}") for i in range(6)]
+    assert len(anecdotes.clean([p.pk for p in six], STORY)["protagonists"]) == 6
     with pytest.raises(ValidationError) as error:
         anecdotes.clean([pepa.pk], "Muy corta")
     assert "text" in error.value.message_dict
@@ -366,3 +366,16 @@ def test_new_anecdotes_notification_never_names_anyone(family, alice, bob):
     assert payload["body"] == "Hay 2 anécdotas nuevas para adivinar"
     assert payload["url"] == reverse("quiz_home")
     assert "Pepa" not in str(payload) and "Rosa" not in str(payload)
+
+
+def test_five_protagonists_play_with_four_wrong_options(alice):
+    import random
+
+    from gamification.services import quiz
+
+    people = [Person.objects.create(display_name=f"Persona {i}") for i in range(12)]
+    anecdote = write(alice, people[:5])
+    question = quiz._anecdote_question(anecdote, random.Random(3), quiz._AnecdoteContext())
+    assert question["choose"] == 5
+    assert len(question["options"]) == 9
+    assert question["text"] == "¿Quiénes son? Elige 5"

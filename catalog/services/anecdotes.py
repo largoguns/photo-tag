@@ -30,7 +30,6 @@ from catalog.services import names, vetoes
 logger = logging.getLogger("catalog")
 
 TEXT_MIN, TEXT_MAX = 40, 1500
-MAX_PROTAGONISTS = 4
 REASON_MAX = 300
 MASK = "███"
 
@@ -105,7 +104,14 @@ def mask(text, protagonists):
     terms = set()
     for person in protagonists:
         terms |= terms_for(person, nicknames.get(person.pk, []))
+    for start, end in sorted(spans(text, terms), reverse=True):
+        text = text[:start] + MASK + text[end:]
+    return text
 
+
+def spans(text, terms):
+    """(start, end) of every mention of `terms` in `text`, as whole words, without accents
+    or case, the longest terms first; names that are common words only with a capital."""
     folded, positions = _fold(text)
     taken = []  # (start, end) in `text`, longest terms first
     for term in sorted(terms, key=lambda t: (-len(t), t)):
@@ -120,9 +126,7 @@ def mask(text, protagonists):
             if any(start < other_end and other_start < end for other_start, other_end in taken):
                 continue
             taken.append((start, end))
-    for start, end in sorted(taken, reverse=True):
-        text = text[:start] + MASK + text[end:]
-    return text
+    return taken
 
 
 def masked(anecdote):
@@ -156,8 +160,6 @@ def clean(protagonist_ids, text, era_year=None, era_precision="", told_by_id=Non
     protagonists = _persons(protagonist_ids)
     if not protagonists:
         errors["protagonists"] = _("Elige al menos un protagonista.")
-    elif len(protagonists) > MAX_PROTAGONISTS:
-        errors["protagonists"] = _("Como mucho %(max)d protagonistas.") % {"max": MAX_PROTAGONISTS}
     text = " ".join(line.strip() for line in str(text or "").strip().splitlines()).strip()
     text = re.sub(r" {2,}", " ", text)
     if len(text) < TEXT_MIN:
@@ -215,6 +217,10 @@ def create(user, **values):
     anecdote.protagonists.set(protagonists)
     audit.log(user, "anecdote.create", anecdote, protagonists=[p.pk for p in protagonists])
     _award_or_revoke(anecdote)
+    # Its game question comes later from the worker: publishing never waits for the AI.
+    from catalog.services import anecdote_question
+
+    anecdote_question.queue(anecdote)
     return anecdote
 
 
@@ -229,6 +235,9 @@ def edit(user, anecdote, **values):
     anecdote.protagonists.set(protagonists)
     audit.log(user, "anecdote.edit", anecdote, protagonists=[p.pk for p in protagonists])
     _award_or_revoke(anecdote)
+    from catalog.services import anecdote_question
+
+    anecdote_question.text_changed(anecdote)
     return anecdote
 
 

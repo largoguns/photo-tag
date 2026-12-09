@@ -36,7 +36,11 @@ PRICES = {
         "input_per_m": 2.00,
         "output_per_m": 120.0,
     },
+    # The text model of the anecdotes' game questions (docs/spec/
+    # anecdote-voice-and-question.md), checked on the pricing page on 2026-12-09.
+    "gemini-3.1-flash-lite": {"input_per_m": 0.25, "output_per_m": 1.50},
 }
+TEXT_MAX_TOKENS = 60  # a one-line question
 BATCH_DISCOUNT = 0.5
 INPUT_TOKENS = 1400  # an image (about 1,120 tokens) plus the instructions
 INLINE_LIMIT = 18 * 1024 * 1024  # the Batch API takes inline requests up to 20 MB
@@ -90,6 +94,16 @@ def _row(model):
     return table["gemini-3-pro-image" if "pro" in model else "gemini-3.1-flash-image"]
 
 
+def _text_row(model):
+    table = prices()
+    if model in table:
+        return table[model]
+    for name, row in table.items():
+        if model.startswith(name):
+            return row
+    return table["gemini-3.1-flash-lite"]
+
+
 def scrub(text):
     """The message of an error, never with the key in it."""
     text = str(text or "")
@@ -133,7 +147,9 @@ def _usage(metadata):
     get = metadata.get if isinstance(metadata, dict) else lambda k: getattr(metadata, k, None)
     usage = {
         "input_tokens": get("prompt_token_count") or get("promptTokenCount") or 0,
-        "output_tokens": get("candidates_token_count") or get("candidatesTokenCount") or 0,
+        # The thinking is charged as output too.
+        "output_tokens": (get("candidates_token_count") or get("candidatesTokenCount") or 0)
+        + (get("thoughts_token_count") or get("thoughtsTokenCount") or 0),
     }
     return {key: int(value) for key, value in usage.items() if value}
 
@@ -285,6 +301,42 @@ class Gemini(base.Provider):
             for turn in request.history
         )
         return len(request.jpeg) * 4 // 3 + len(request.prompt) + history
+
+    def text_cost(self, model, input_tokens, output_tokens):
+        row = _text_row(model)
+        total = (
+            input_tokens * row.get("input_per_m", 0.0)
+            + output_tokens * row.get("output_per_m", 0.0)
+        ) / 1_000_000
+        return round(total, 6)
+
+    def text(self, prompt, model=None):
+        """A short text answer (the anecdotes' game questions): the least thinking the model
+        allows and a one-line output. → (text, input tokens, output tokens)."""
+        from google.genai import types
+
+        config = types.GenerateContentConfig(
+            max_output_tokens=TEXT_MAX_TOKENS,
+            thinking_config=types.ThinkingConfig(thinking_level="minimal"),
+        )
+        try:
+            response = self.client.models.generate_content(
+                model=model or settings.GEMINI_TEXT_MODEL, contents=prompt, config=config
+            )
+        except Exception as exc:
+            raise classify(exc) from None
+        usage = _usage(getattr(response, "usage_metadata", None))
+        answer = ""
+        for candidate in getattr(response, "candidates", None) or []:
+            content = getattr(candidate, "content", None)
+            for part in getattr(content, "parts", None) or []:
+                if getattr(part, "text", None) and not getattr(part, "thought", None):
+                    answer += part.text
+            if answer:
+                break
+        if not answer.strip():
+            raise base.Refused("no text", usage)
+        return answer.strip(), usage.get("input_tokens", 0), usage.get("output_tokens", 0)
 
     def edit(self, request):
         try:

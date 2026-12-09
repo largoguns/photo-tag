@@ -31,7 +31,7 @@ from django.conf import settings  # noqa: E402
 from django.utils import timezone  # noqa: E402
 
 from accounts.models import Role, User  # noqa: E402
-from catalog.models import EventType, Face, Person, Photo, PhotoEvent  # noqa: E402
+from catalog.models import Anecdote, EventType, Face, Person, Photo, PhotoEvent  # noqa: E402
 from catalog.services import voting  # noqa: E402
 from scanner.services import pipeline  # noqa: E402
 
@@ -578,6 +578,16 @@ ANECDOTES = [
     "Aprendió a montar en bici con cuarenta años y el primer día se metió en la fuente de la "
     "plaza.",
 ]
+# Their game questions (docs/spec/anecdote-voice-and-question.md), as if the AI had
+# proposed them; the last ones stay without one.
+ANECDOTE_QUESTIONS = [
+    "¿Quién se quedó encerrada en el baño de una boda?",
+    "¿Quién se perdió buscando churros en la feria?",
+    "¿Quiénes acabaron pidiendo bocadillos para cuarenta?",
+    "¿Quién tuvo que bajar del tejado con los bomberos?",
+    "¿Quién cantó demasiado alto en la misa del gallo?",
+    "¿Quién dejó el coche nuevo atascado en la playa?",
+]
 
 
 def seed_home():
@@ -625,7 +635,15 @@ def seed_anecdotes(maria):
         if index == 2:
             group.append(people[(index + 1) % len(people)])
         values = anecdotes.clean([p.pk for p in group], text, era_year=1970 + index * 3)
-        anecdotes.create(maria, **values)
+        anecdote = anecdotes.create(maria, **values)
+        if index < len(ANECDOTE_QUESTIONS):
+            from catalog.services import anecdote_question
+
+            Anecdote.objects.filter(pk=anecdote.pk).update(
+                question=ANECDOTE_QUESTIONS[index],
+                question_status=Anecdote.QuestionStatus.READY,
+                question_text_hash=anecdote_question.text_hash(anecdote.text),
+            )
 
 
 def seed_stories(demo, maria):
