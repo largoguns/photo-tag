@@ -410,9 +410,8 @@ def seed_paid_ai(demo):
     from catalog.services.colorize_jobs import MONOCHROME
 
     sizes = {
-        "restore": (0.1017, 0.0508),
+        "restore": (0.0677, 0.0338),  # 1K, like colorizing
         "colorize": (0.0677, 0.0338),
-        "restore_colorize": (0.1017, 0.0508),
     }
     prices = {
         "normal": {op: {"now": now, "batch": batch} for op, (now, batch) in sizes.items()},

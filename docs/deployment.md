@@ -331,7 +331,7 @@ Hay tres barreras, y conviene ponerlas todas:
 2. **Tope mensual del proyecto** (en Google AI Studio). Red de seguridad si algún día activas la recarga.
 3. **Presupuesto de PhotoTag** (`GEMINI_MONTHLY_BUDGET_USD`). Es el que ves en Administración. La aplicación no envía nada que lo supere.
 
-Como referencia: restaurar una foto de noche (por lotes) cuesta unos 0,05 $ y colorearla unos 0,035 $; hacerlo «ahora», el doble.
+Como referencia: restaurar una foto de noche (por lotes) cuesta unos 0,035 $ y colorearla otro tanto (restaurar y colorear son dos peticiones, unos 0,07 $); hacerlo «ahora», el doble.
 
 ### 1. Entrar en Google AI Studio
 
@@ -383,6 +383,7 @@ Así, si alguna vez se filtrara, no serviría para nada más.
 2. Añade las variables:
    - `GEMINI_API_KEY` = la clave del paso 5.
    - `GEMINI_MONTHLY_BUDGET_USD` = `5` (o lo que quieras gastar como mucho al mes).
+   - Opcionales: `GEMINI_RESTORE_SIZE` (`1K`; en el modo «Fiel» el detalle es el del original, así que `2K` solo encarece), `GEMINI_FAITHFUL_SIGMA_PERCENT` (`1.5`) y `GEMINI_FAITHFUL_WARN_PERCENT` (`25`). Si ya tenías `GEMINI_RESTORE_SIZE=2K` en el stack, quítala o ponla a `1K`.
 3. **Update the stack** (con «Re-pull image and redeploy» si despliegas desde Git).
 
 La clave solo llega al contenedor `worker`; `web` no la ve.
@@ -392,7 +393,7 @@ La clave solo llega al contenedor `worker`; `web` no la ve.
 1. En PhotoTag, **Administración → IA de pago** → **Comprobar conexión**. Debe decir «Disponible» y los modelos. Esta comprobación no gasta saldo.
 2. **Prueba con tus fotos** antes de lanzar lotes grandes: consola de `phototag-worker-1` en Portainer →
    `python manage.py ai_edit_trial --photos 12,34,56`
-   (los números son los de las fotos, los de su dirección `/photos/<número>/`). Cuesta unos céntimos. Mira los resultados en **Administración → IA de pago → Pruebas** y guarda los que te gusten como versión.
+   (los números son los de las fotos, los de su dirección `/photos/<número>/`). Cuesta unos céntimos. Al restaurar guarda los dos modos, «Fiel» y «Reconstruir», de la misma respuesta (`--detail faithful` o `--detail rebuild` para uno solo). Mira los resultados en **Administración → IA de pago → Pruebas** y guarda los que te gusten como versión.
 3. Después, marca fotos para restaurar o colorear «esta noche» y, por la mañana, llegará el resumen con lo gastado.
 
 ### Vigilar el gasto
