@@ -20,6 +20,31 @@ def pytest_addoption(parser):
     )
 
 
+# Models the suite runs for real (face detection in the pipeline, embeddings, scenes…).
+# They are not in the repository (models/remote.json); the big optional ones skip instead.
+CORE_MODELS = (
+    "YUNET_MODEL_PATH",
+    "SFACE_MODEL_PATH",
+    "SCENE_MODEL_PATH",
+    "FACE_MESH_MODEL_PATH",
+)
+
+
+def pytest_sessionstart(session):
+    from django.conf import settings
+
+    missing = [
+        Path(getattr(settings, name)).name
+        for name in CORE_MODELS
+        if not Path(getattr(settings, name)).is_file()
+    ]
+    if missing:
+        raise pytest.UsageError(
+            f"Missing models: {', '.join(missing)}. Download them once with:\n"
+            "  python scripts/fetch_models.py models/remote.json models"
+        )
+
+
 def pytest_collection_modifyitems(config, items):
     if config.getoption("--heavy") or config.getoption("markexpr"):
         return

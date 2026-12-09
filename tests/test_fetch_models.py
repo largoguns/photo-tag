@@ -118,4 +118,31 @@ def test_the_manifest_of_the_repository_is_valid():
         # A fixed revision, never a moving one.
         assert "/main/" not in entry["url"] and "/latest/" not in entry["url"]
         assert entry["license"] and entry["source_revision"]
-        assert entry["size"] > 10_000_000  # only what does not fit in the repository
+        assert entry["size"] > 0
+
+
+def test_every_model_the_app_uses_is_in_the_manifest_and_none_is_committed(settings):
+    """No model in the repository or the image: each one comes from models/remote.json."""
+    import subprocess
+
+    from scanner.services import colorize, restore_ai
+
+    root = Path(__file__).resolve().parents[1]
+    listed = {entry["name"] for entry in json.loads((root / "models/remote.json").read_text())}
+    used = {
+        Path(settings.YUNET_MODEL_PATH).name,
+        Path(settings.SFACE_MODEL_PATH).name,
+        Path(settings.SCENE_MODEL_PATH).name,
+        Path(settings.FACE_MESH_MODEL_PATH).name,
+    }
+    for engine in colorize.ENGINES.values():
+        used.update(engine.MODELS)
+    used.update(
+        model.file
+        for model in (restore_ai.LAMA, restore_ai.ESRGAN, *restore_ai.FACE_ENGINES.values())
+    )
+    assert used <= listed, used - listed
+    tracked = subprocess.run(
+        ["git", "ls-files", "*.onnx"], cwd=root, capture_output=True, text=True, check=False
+    ).stdout.split()
+    assert tracked == []

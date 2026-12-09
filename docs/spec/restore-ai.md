@@ -81,8 +81,8 @@ Se usan modelos **ya publicados en ONNX** por sus autores o por proyectos conoci
 
 ### Dónde viven: una carpeta del NAS
 
-- Nueva carpeta del host **`HOST_MODELS_DIR`** (por ejemplo, junto a las demás carpetas de datos de PhotoTag), montada en el `worker` en **`/data/models` de solo lectura**. Variable `REMOTE_MODELS_DIR=/data/models` en la aplicación.
-- Los modelos pequeños que ya están en el repositorio (`models/*.onnx`) siguen donde están.
+- Nueva carpeta del host **`HOST_MODELS_DIR`** (por ejemplo, junto a las demás carpetas de datos de PhotoTag), montada en `web` y `worker` en **`/data/models` de solo lectura**. Variable `REMOTE_MODELS_DIR=/data/models` en la aplicación.
+- **Todos los modelos viven en esa carpeta**, también los pequeños (YuNet, SFace, MobileNetV2, Face Mesh y los de coloreado `zhang2016`, `zhang2017` y `ddcolor`, en la Release `models-v2`): ninguno está en el repositorio ni en la imagen, que se clona y construye antes en cada despliegue. Todas las rutas de modelos parten de `REMOTE_MODELS_DIR`; en local es la carpeta `models/` del repositorio, ignorada por git y rellenada con `python scripts/fetch_models.py models/remote.json models` (los tests lo piden si falta alguno).
 - Los modelos de la Release `models-v1` (`deoldify`, `ddcolor_large`) **pasan también a la carpeta**: el Dockerfile deja de descargarlos, la imagen pesa medio giga menos y se construye antes.
 - Así los modelos sobreviven a las reconstrucciones de la imagen y no se descargan de nuevo en cada despliegue.
 

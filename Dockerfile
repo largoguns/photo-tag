@@ -34,9 +34,10 @@ RUN groupadd --system --gid 1000 phototag \
 
 COPY --from=builder /opt/venv /opt/venv
 WORKDIR /app
-# The models too big for the repository (models/remote.json) are not in the image: the
-# one-off «models» service downloads them to a NAS folder when deploying
-# (docs/spec/restore-ai.md), so they survive rebuilds and the image stays small.
+# No model is in the repository or the image (models/remote.json): the one-off «models»
+# service downloads them to a NAS folder when deploying (docs/spec/restore-ai.md), so they
+# survive rebuilds and the clone and the image stay small. The test stage gets them
+# mounted: docker run -v "$PWD/models":/app/models:ro phototag:test
 COPY --chown=phototag:phototag . .
 
 RUN mkdir -p /data/scans/inbox /data/scans/processed /data/photos /data/export /data/backups \

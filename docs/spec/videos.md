@@ -131,7 +131,7 @@ Opción activada por defecto: máscara elíptica difuminada alrededor de la cara
 
 - Es una opción del estilo «Paso de los años» («Transición con morphing», desactivada por defecto), no un estilo aparte: entre cara y cara, morphing en lugar del fundido cruzado.
 
-- Puntos faciales con **MediaPipe Face Landmarker** (478 puntos, licencia Apache 2.0), en su conversión a ONNX ejecutada con OpenCV (ver §18). El modelo se incluye en el repositorio y en la imagen Docker; no se descarga en tiempo de ejecución.
+- Puntos faciales con **MediaPipe Face Landmarker** (478 puntos, licencia Apache 2.0), en su conversión a ONNX ejecutada con OpenCV (ver §18). El modelo (`face_landmarks.onnx`) se descarga al desplegar en la carpeta de modelos, como todos ([restaurar con IA](restore-ai.md#dónde-viven-una-carpeta-del-nas)); nunca en tiempo de ejecución.
 - Se añaden 8 puntos fijos en el borde del lienzo (esquinas y puntos medios) para que el fondo también se deforme de forma continua.
 - Triangulación de Delaunay sobre la media de los puntos de cada par de caras (`cv2.Subdiv2D`).
 - Para cada fotograma intermedio con factor `t` de 0 a 1: deformar ambas caras hacia los puntos interpolados (transformación afín por triángulo) y mezclarlas con peso `t`.

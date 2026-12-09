@@ -32,7 +32,13 @@ python3 -m venv .venv
 Para ejecutar la suite completa (con los tests pesados) dentro de la imagen:
 
 ```bash
-docker build --target test -t phototag:test . && docker run --rm phototag:test
+docker build --target test -t phototag:test . && docker run --rm -v "$PWD/models":/app/models:ro phototag:test
+```
+
+Los modelos no están en el repositorio ni en la imagen. Descárgalos una vez a `models/` (ignorada por git) antes de ejecutar los tests o la aplicación en local:
+
+```bash
+python scripts/fetch_models.py models/remote.json models
 ```
 
 Para levantar el stack en local, copia `.env.example` a `.env`, rellénalo y ejecuta:
@@ -110,7 +116,7 @@ Los escaneos dudosos (menos de 1 o más de 6 fotos, relación de aspecto mayor d
 
 ## Modelos de terceros
 
-Los modelos van en `models/` y se incluyen en la imagen; nunca se descargan en tiempo de ejecución. El origen, el sha256 y la licencia de los que no vienen de OpenCV Zoo ni de ONNX Model Zoo están en [models/NOTICE.md](models/NOTICE.md):
+Ningún modelo está en el repositorio ni en la imagen: están publicados en Releases del repositorio o en su origen y listados en [models/remote.json](models/remote.json) (URL fija, tamaño, sha256 y licencia). En el NAS los descarga el servicio `models` en cada despliegue, solo los que faltan; en local, `python scripts/fetch_models.py models/remote.json models`. Nunca se descargan en tiempo de ejecución. El origen y la licencia de cada uno están en [models/NOTICE.md](models/NOTICE.md):
 
 - **Coloreado `zhang2016`** (`colorization_zhang2016.onnx`): «Colorful Image Colorization», Zhang, Isola y Efros (ECCV 2016), licencia BSD-2-Clause, © 2016 Richard Zhang, Phillip Isola, Alexei A. Efros. Convertido a ONNX desde los pesos de los autores con `scripts/agents/convert_zhang2016.py`.
 - **Coloreado `ddcolor`** (`colorization_ddcolor_tiny.onnx`, opcional): DDColor tiny, Kang et al. (ICCV 2023), licencia Apache-2.0 (código y pesos de piddnad). Convertido a ONNX con precisión mixta desde los pesos de los autores con `scripts/agents/convert_ddcolor.py`.

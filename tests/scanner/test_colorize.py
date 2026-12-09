@@ -126,7 +126,7 @@ def test_the_result_is_encoded_as_jpeg():
 
 
 def test_engines_without_their_model_are_not_offered(settings, tmp_path):
-    settings.COLORIZE_MODELS_DIR = tmp_path
+    settings.COLORIZE_MODELS_DIR = settings.REMOTE_MODELS_DIR = tmp_path
 
     assert colorize.available_engines() == []
     with pytest.raises(colorize.EngineUnavailable):

@@ -54,7 +54,7 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
-# Colorize models published in the models Release (models/remote.json): the image
-# downloads them when it is built, they never go in the repository.
-models/colorization_deoldify.onnx
-models/colorization_ddcolor_large.onnx
+# Every model lives in a GitHub Release (models/remote.json) and is downloaded into
+# models/ locally or the NAS folder of models: never committed, never in the image.
+models/*.onnx
+models/*.part

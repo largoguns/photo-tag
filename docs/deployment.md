@@ -302,13 +302,13 @@ Para tener música adecuada (emotiva, alegre, festiva, Navidad, sevillanas, chil
 Los estilos de coloreado ([más motores de coloreado](spec/colorize-engines.md)) solo se ofrecen a los usuarios cuando se han medido en el NAS y no pasan de `COLORIZE_MAX_SECONDS` (180 s) ni de `COLORIZE_MAX_MEMORY_MB` (3000 MB):
 
 - El `worker` mide los ligeros nada más arrancar y el resto de noche (a las 3:15). Para medir ya: Portainer → `phototag-worker-1` → **Console** → `python manage.py colorize_benchmark`. Los resultados se ven en Administración → Coloreado y restauración.
-- «Fotos antiguas» (DeOldify) y «Más vivo · alta calidad» (DDColor grande) no caben en el repositorio: viven en la carpeta `models` del NAS (`HOST_MODELS_DIR`) y los descarga el servicio `models` en cada despliegue (ver «Restaurar con IA», abajo). Si la descarga falla, el despliegue sigue y esos estilos no están disponibles. «Más vivo · alta calidad» además está desactivado: añádelo a `COLORIZE_ENGINES` para probarlo.
+- Los modelos de todos los estilos (y los de caras y escenas) no están en el repositorio: viven en la carpeta `models` del NAS (`HOST_MODELS_DIR`) y los descarga el servicio `models` en cada despliegue (ver «Restaurar con IA», abajo). Si la descarga falla, el despliegue sigue y esos estilos no están disponibles. «Más vivo · alta calidad» además está desactivado: añádelo a `COLORIZE_ENGINES` para probarlo.
 - El `worker` tiene un **límite de memoria** (`WORKER_MEM_LIMIT`, por defecto `4g`): si el coloreado (o cualquier otra cosa) se dispara, Docker detiene el `worker` y no el NAS entero; Portainer lo vuelve a arrancar. Con 8 GB en el NAS no conviene subirlo de 4 GB.
 - `COLORIZE_THREADS` (3) deja libre uno de los cuatro hilos del i3 mientras se colorea.
 
 ## 7g. Restaurar con IA y la carpeta de modelos
 
-[Restaurar con IA](spec/restore-ai.md) usa modelos ONNX públicos (LaMa, Real-ESRGAN, CodeFormer y GFPGAN, unos 1,5 GB con los de coloreado) que viven en una carpeta del NAS, `HOST_MODELS_DIR`, montada en `/data/models`:
+Todos los modelos ONNX (detección y reconocimiento de caras, escenas, coloreado y [Restaurar con IA](spec/restore-ai.md): unos 1,8 GB) viven en una carpeta del NAS, `HOST_MODELS_DIR`, montada en `/data/models`. Ninguno está en el repositorio ni en la imagen:
 
 - En cada despliegue arranca primero el servicio de un solo uso **`models`** (`phototag-models-1`): descarga solo lo que falta o no coincide con su sha256 y termina. El `worker` espera a que acabe; el primer despliegue tarda unos minutos más por la descarga. Su registro (Portainer → `phototag-models-1` → **Logs**) dice qué se descargó, qué ya estaba y qué ficheros sobran (no borra nada: bórralos tú si quieres).
 - Si una descarga falla, el despliegue sigue y ese paso o estilo no está disponible (Administración → Coloreado y restauración lo muestra). Para reintentarlo, **vuelve a desplegar**.

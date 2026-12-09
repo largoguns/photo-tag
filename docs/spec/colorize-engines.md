@@ -98,7 +98,7 @@ Estos retoques también se aplican a las versiones generadas con los motores act
 
 GitHub no admite ficheros de más de 100 MB, y aunque se cuanticen, `deoldify` y `ddcolor_large` probablemente no quepan.
 
-- Los modelos que no quepan en el repositorio se publican como **adjuntos de una Release del propio repositorio** (`models-v1`), con su sha256 en `models/remote.json` (nombre, URL, tamaño, sha256, licencia y revisión de origen).
+- Los modelos se publican como **adjuntos de una Release del propio repositorio** (`models-v1` los grandes, `models-v2` los que antes estaban en el repositorio; ningún modelo va ya en el repositorio), con su sha256 en `models/remote.json` (nombre, URL, tamaño, sha256, licencia y revisión de origen).
 - Viven en la carpeta del NAS **`HOST_MODELS_DIR`** (`/data/models`, `REMOTE_MODELS_DIR`) y los descarga el servicio de un solo uso **`models`** en cada despliegue, comprobando el sha256 ([restaurar con IA](restore-ai.md#modelos-ya-convertidos-descargados-al-desplegar-en-una-carpeta-del-nas)); ya no se descargan al construir la imagen. Nunca en tiempo de ejecución.
 - Si la descarga falla, el despliegue **no falla**: el motor simplemente queda no disponible (y se ve así en Administración).
 - `scripts/agents/` incluye cómo convertir cada modelo y subirlo a la Release, y `models/NOTICE.md` recoge origen, licencia, sha256, conversión y comprobación de cada uno, como los actuales.

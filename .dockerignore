@@ -27,9 +27,10 @@ README.md
 AGENTS.md
 CLAUDE.md
 docs/
-# Downloaded by the «models» service into the NAS folder of models (models/remote.json).
-models/colorization_deoldify.onnx
-models/colorization_ddcolor_large.onnx
+# The models are downloaded by the «models» service into the NAS folder of models
+# (models/remote.json), never baked into the image.
+models/*.onnx
+models/*.part
 
 # Playwright for scripts/agents (setup_ui.sh)
 .cache/

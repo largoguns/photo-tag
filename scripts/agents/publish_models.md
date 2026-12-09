@@ -1,11 +1,24 @@
 # Publishing the models of the Release
 
-Some colorize models do not fit in the repository (more than 100 MB per file even
-quantized): `colorization_deoldify.onnx` and `colorization_ddcolor_large.onnx`
-(docs/spec/colorize-engines.md, «Modelos grandes»; origin and checks in `models/NOTICE.md`).
-They are attached to the GitHub Release `models-v1` of this repository and listed in
-`models/remote.json`; the one-off `models` service downloads them into the NAS folder of
-models on each deployment (`scripts/fetch_models.py`, docs/spec/restore-ai.md).
+No model is committed: every ONNX file is attached to a GitHub Release of this repository
+(or fetched from its origin at a fixed revision) and listed in `models/remote.json`; the
+one-off `models` service downloads them into the NAS folder of models on each deployment
+(`scripts/fetch_models.py`, docs/spec/restore-ai.md), and locally
+`python scripts/fetch_models.py models/remote.json models` fills the git-ignored `models/`.
+Origin, licences and checks of each one: `models/NOTICE.md`.
+
+- `models-v1`: `colorization_deoldify.onnx` and `colorization_ddcolor_large.onnx`.
+- `models-v2`: the ones committed until 2026-12-09, unchanged: YuNet, SFace, MobileNetV2,
+  Face Mesh and the colorize models `zhang2016`, `zhang2017` and `ddcolor` (tiny). Created
+  from a checkout that has them in `models/`:
+
+  ```bash
+  gh release create models-v2 --title "Models v2" \
+    --notes "The models that were in the repository. Origin, licences and checks: models/NOTICE.md." \
+    models/face_detection_yunet_2023mar.onnx models/face_recognition_sface_2021dec.onnx \
+    models/mobilenetv2-7.onnx models/face_landmarks.onnx models/colorization_zhang2016.onnx \
+    models/colorization_zhang2017.onnx models/colorization_ddcolor_tiny.onnx
+  ```
 
 ## 1. Convert
 

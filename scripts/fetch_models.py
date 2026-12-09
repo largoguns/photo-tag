@@ -70,7 +70,7 @@ def leftovers(entries, target_dir):
     return sorted(
         path.name
         for path in folder.iterdir()
-        if path.is_file() and path.name not in listed and not path.name.startswith(".")
+        if path.is_file() and path.name not in listed and path.name.endswith(ALLOWED)
     )
 
 

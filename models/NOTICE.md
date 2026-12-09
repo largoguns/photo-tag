@@ -1,5 +1,17 @@
 # Third-party models
 
+No model is in the repository or in the Docker image. Every one is listed in
+`models/remote.json` (URL at a fixed revision, size, sha256, licence) and downloaded by
+`scripts/fetch_models.py`: by the one-off `models` service into the NAS folder of models
+on each deployment, and by hand into the git-ignored `models/` for local work. The ones
+below up to «Models of the Release `models-v1`» (YuNet, SFace, MobileNetV2, Face Mesh and
+the colorize models `zhang2016`, `zhang2017` and `ddcolor`) were committed until
+2026-12-09 and are now attached, unchanged (same sha256), to the Release `models-v2`.
+YuNet (`face_detection_yunet_2023mar.onnx`, MIT) and SFace
+(`face_recognition_sface_2021dec.onnx`, Apache-2.0) come from OpenCV Zoo
+(opencv/opencv_zoo); MobileNetV2 (`mobilenetv2-7.onnx`, Apache-2.0) from the ONNX Model
+Zoo (onnx/models).
+
 ## `face_landmarks.onnx`
 
 - **What it does**: locates 478 points on a real face (MediaPipe Face Mesh V2) for the face morphing of memory videos (`videos/services/mesh.py`). It only finds points; nothing is generated.
@@ -37,7 +49,7 @@
 
 ## Models of the Release `models-v1`
 
-Too big for GitHub even quantized (more than 100 MB per file), so they are attached to the repository's Release `models-v1` and listed in `models/remote.json` (name, URL, size, sha256, licence, source revision). They live in the NAS folder of models (`HOST_MODELS_DIR`, `/data/models`) and the one-off `models` service downloads them **on each deployment** (`scripts/fetch_models.py`), only when missing or with another sha256; a failed or wrong download leaves that engine unavailable without failing the deployment (docs/spec/restore-ai.md). They are never downloaded at run time, and never committed (`.gitignore`). How to publish them: `scripts/agents/publish_models.md`.
+Too big for GitHub even quantized (more than 100 MB per file), so they were the first ones attached to the repository's Release `models-v1` and listed in `models/remote.json` (name, URL, size, sha256, licence, source revision). They live in the NAS folder of models (`HOST_MODELS_DIR`, `/data/models`) and the one-off `models` service downloads them **on each deployment** (`scripts/fetch_models.py`), only when missing or with another sha256; a failed or wrong download leaves that engine unavailable without failing the deployment (docs/spec/restore-ai.md). They are never downloaded at run time, and never committed (`.gitignore`). How to publish them: `scripts/agents/publish_models.md`.
 
 ### `colorization_deoldify.onnx`
 

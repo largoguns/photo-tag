@@ -218,8 +218,13 @@ POLL_INTERVAL_SECONDS = int(env("POLL_INTERVAL_SECONDS", "60"))
 MIN_PHOTO_AREA_RATIO = float(env("MIN_PHOTO_AREA_RATIO", "0.03"))
 CROP_INSET_PX = int(env("CROP_INSET_PX", "4"))
 FACE_SCORE_THRESHOLD = float(env("FACE_SCORE_THRESHOLD", "0.7"))
+# Every ONNX model (models/remote.json): never in the repository nor in the image. In the
+# NAS, a folder filled by the one-off «models» service on each deployment and mounted
+# read-only in web and worker (/data/models, docs/spec/restore-ai.md); locally, the
+# git-ignored models/ of the checkout (python scripts/fetch_models.py models/remote.json models).
+REMOTE_MODELS_DIR = Path(env("REMOTE_MODELS_DIR", str(BASE_DIR / "models")))
 YUNET_MODEL_PATH = Path(
-    env("YUNET_MODEL_PATH", str(BASE_DIR / "models" / "face_detection_yunet_2023mar.onnx"))
+    env("YUNET_MODEL_PATH", str(REMOTE_MODELS_DIR / "face_detection_yunet_2023mar.onnx"))
 )
 THUMBNAIL_SIZES = (400, 1600)
 
@@ -295,7 +300,7 @@ MOBILE_SHOTS_DIR = DATA_DIR / "scans" / "mobile"
 # Life dates (docs/spec/life-dates.md): optional apparent-age model to date photos, the
 # birthday videos and how many days «Próximos cumpleaños» covers.
 LIFE_DATES_AGE_MODEL = env_bool("LIFE_DATES_AGE_MODEL", True)
-AGE_MODEL_PATH = Path(env("AGE_MODEL_PATH", str(BASE_DIR / "models" / "age_buckets.onnx")))
+AGE_MODEL_PATH = Path(env("AGE_MODEL_PATH", str(REMOTE_MODELS_DIR / "age_buckets.onnx")))
 VIDEO_BIRTHDAY_ENABLED = env_bool("VIDEO_BIRTHDAY_ENABLED", True)
 BIRTHDAY_UPCOMING_DAYS = int(env("BIRTHDAY_UPCOMING_DAYS", "7"))
 UPLOAD_MAX_FILES = int(env("UPLOAD_MAX_FILES", "20"))
@@ -303,7 +308,7 @@ DATA_UPLOAD_MAX_NUMBER_FILES = UPLOAD_MAX_FILES
 
 # Identity suggestions (SFace). Suggestions only: identities are always voted.
 SFACE_MODEL_PATH = Path(
-    env("SFACE_MODEL_PATH", str(BASE_DIR / "models" / "face_recognition_sface_2021dec.onnx"))
+    env("SFACE_MODEL_PATH", str(REMOTE_MODELS_DIR / "face_recognition_sface_2021dec.onnx"))
 )
 FACE_MATCH_THRESHOLD = float(env("FACE_MATCH_THRESHOLD", "0.363"))
 # Deleted people stay in the bin this many days (docs/spec/delete-persons.md).
@@ -313,10 +318,10 @@ EMBEDDING_POLL_SECONDS = int(env("EMBEDDING_POLL_SECONDS", "60"))
 
 # Event, year and location suggestions from similar photos (MobileNetV2 scene fingerprints,
 # print features, same scan and same people). Suggestions only: values are always voted.
-SCENE_MODEL_PATH = Path(env("SCENE_MODEL_PATH", str(BASE_DIR / "models" / "mobilenetv2-7.onnx")))
+SCENE_MODEL_PATH = Path(env("SCENE_MODEL_PATH", str(REMOTE_MODELS_DIR / "mobilenetv2-7.onnx")))
 # Face points for the face morphing of memory videos (MediaPipe Face Mesh, ONNX).
 FACE_MESH_MODEL_PATH = Path(
-    env("FACE_MESH_MODEL_PATH", str(BASE_DIR / "models" / "face_landmarks.onnx"))
+    env("FACE_MESH_MODEL_PATH", str(REMOTE_MODELS_DIR / "face_landmarks.onnx"))
 )
 SCENE_MATCH_THRESHOLD = float(env("SCENE_MATCH_THRESHOLD", "0.5"))
 SCENE_MATCH_STRONG = float(env("SCENE_MATCH_STRONG", "0.75"))
@@ -328,10 +333,7 @@ COLOR_SEPIA_HUE_MIN = float(env("COLOR_SEPIA_HUE_MIN", "30"))
 COLOR_SEPIA_HUE_MAX = float(env("COLOR_SEPIA_HUE_MAX", "95"))
 # Colorizing monochrome photos (docs/spec/colorize.md 3): default engine and its models.
 COLORIZE_ENGINE = env("COLORIZE_ENGINE", "zhang2016")
-COLORIZE_MODELS_DIR = Path(env("COLORIZE_MODELS_DIR", str(BASE_DIR / "models")))
-# The big models (models/remote.json): a NAS folder filled by the «models» service when
-# deploying, read-only in the worker (docs/spec/restore-ai.md).
-REMOTE_MODELS_DIR = Path(env("REMOTE_MODELS_DIR", str(DATA_DIR / "models")))
+COLORIZE_MODELS_DIR = Path(env("COLORIZE_MODELS_DIR", str(REMOTE_MODELS_DIR)))
 COLORIZE_JOB_TIMEOUT_SECONDS = int(env("COLORIZE_JOB_TIMEOUT_SECONDS", "180"))
 # More engines and resource control (docs/spec/colorize-engines.md).
 COLORIZE_ENGINES = [
