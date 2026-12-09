@@ -9,7 +9,7 @@
 | `/data/export` | Las [webs para la familia](family-sites.md), en `webs/` | worker (rw); web (ro, para descargar el ZIP de las webs) |
 | `/data/backups` | Copias de la BD | worker (rw) |
 | `/data/music` | Música de PhotoTag compartida con Navidrome ([música etiquetada](music-tags.md)): `Jamendo/` (importada) y `Etiquetas/<etiqueta>/` | worker (rw); Navidrome la escanea |
-| `/data/models` | Modelos grandes (`deoldify`, `ddcolor_large` y los de [restaurar con IA](restore-ai.md)), descargados por el servicio `models` en cada despliegue | models (rw); worker y web (ro: la web solo comprueba qué modelos hay para ofrecer motores y pasos) |
+| `/data/models` | Modelos grandes (`deoldify`, `ddcolor_large`, los de [restaurar con IA](restore-ai.md) y el de [dictar anécdotas](anecdote-voice-and-question.md)), descargados por el servicio `models` en cada despliegue | models (rw); worker, web y stt (ro: la web solo comprueba qué modelos hay para ofrecer motores y pasos) |
 | `/data/cache` | Imágenes derivadas que se pueden regenerar: avatares de cara (`faces/`) y fotos con caras vetadas difuminadas (`vetoed/`). Se puede borrar entera; no entra en las copias de seguridad | web y worker (rw) |
 | `pgdata` | Datos de PostgreSQL | db |
 
@@ -64,7 +64,10 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `GEMINI_RESTORE_SIZE` / `GEMINI_COLORIZE_SIZE` | worker | `2K` / `1K` |
 | `GEMINI_BATCH_HOUR` / `GEMINI_BATCH_POLL_MINUTES` / `GEMINI_BATCH_TIMEOUT_HOURS` | worker | `1` / `15` / `36` (lote nocturno) |
 | `GEMINI_ALIGN_MIN` / `GEMINI_PRICES` | worker | `0.6` / (vacía: JSON para sustituir los precios) |
+| `GEMINI_TEXT_MODEL` | worker | `gemini-3.1-flash-lite` (pregunta del juego de las [anécdotas](anecdote-voice-and-question.md)) |
 | `HOST_MODELS_DIR` / `REMOTE_MODELS_DIR` | models, worker, web | (obligatoria) / `/data/models` |
+| `STT_URL` / `STT_MAX_SECONDS` | web | `http://stt:8000` / `180` ([dictar anécdotas](anecdote-voice-and-question.md); vacía: sin «Dictar») |
+| `STT_MEM_LIMIT` / `STT_THREADS` | stt | `1500m` / `2` |
 | `WORKER_MEM_LIMIT` | worker (`mem_limit`) | `4g` (si algo se dispara, Docker detiene el `worker` y no el NAS) |
 | `TZ` | todos | `Europe/Madrid` |
 | `PUID` / `PGID` | web, worker | `1000` / `100` (propietario de las carpetas del NAS) |
@@ -95,6 +98,7 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 - `docker-compose.yml` compatible con Portainer como stack desde repositorio Git: `web` construye la imagen en cada despliegue (`pull_policy: build`) y `worker` la reutiliza. Guía completa en `docs/deployment.md`.
 - Dockerfile multi-stage; usuario no root; sin modelos. Ningún modelo va en el repositorio ni en la imagen (`models/remote.json`): los descarga el servicio de un solo uso **`models`** (misma imagen, red `egress`, `restart: "no"`, `HOST_MODELS_DIR` en lectura y escritura) en cada despliegue, solo lo que falta o no coincide con su sha256. El `worker` espera a que termine (`service_completed_successfully`). Si una descarga falla, el servicio termina bien igualmente y ese motor o paso queda no disponible (Administración lo muestra); para reintentarlo basta con **volver a desplegar** ([restaurar con IA](restore-ai.md), [más motores de coloreado](colorize-engines.md#modelos-grandes)).
 - `worker` con límite de memoria (`mem_limit: ${WORKER_MEM_LIMIT:-4g}`).
+- Servicio opcional **`stt`** (perfil `stt` en `COMPOSE_PROFILES`) para [dictar anécdotas](anecdote-voice-and-question.md): misma imagen (`pull_policy: never`), `python scripts/stt_server.py`, solo en la red `internal` (sin puertos publicados ni salida a internet), modelos de `HOST_MODELS_DIR` en solo lectura, `mem_limit: ${STT_MEM_LIMIT:-1500m}`, `healthcheck` sobre `/health` y dependiente de que termine `models`.
 - `healthcheck` en `db` y `web`; `web` y `worker` dependen de `db` sano.
 - `web` ejecuta migraciones, `collectstatic` y la creación del superadmin al arrancar.
 - Copia de seguridad: `pg_dump` diario a `/data/backups` con retención de 14 días, programado en `worker`, y [copia externa](remote-backup.md) con rclone de las dos últimas (paquetes `rclone` y `rsync` en la imagen). Con el [archivo en Drive](drive-storage.md), servicio `storage` (imagen sobre `rclone/rclone`) y copia nocturna a los discos.

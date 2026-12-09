@@ -122,6 +122,10 @@ Reutiliza la cola nocturna de [restaurar con IA](restore-ai.md#cola-y-horario-de
 - `AuthError` → motor en pausa hasta que se cambie la clave y se reinicie; aviso «La clave de Gemini no es válida».
 - `Transient` → hasta 3 reintentos con espera creciente.
 
+### Operación de texto: preguntas de las anécdotas
+
+El proveedor tiene además `text(prompt) -> (texto, tokens de entrada, tokens de salida)`, con el razonamiento al mínimo y unos 60 tokens de salida, para la pregunta del juego de las anécdotas ([dictado y pregunta del juego](anecdote-voice-and-question.md)). Usa `GEMINI_TEXT_MODEL`, va en peticiones inmediatas desde el `worker` y cuenta en el mismo presupuesto con la operación `anecdote_question` («Preguntas de anécdotas» en Administración → «IA de pago»): se reserva antes, se cobra por los tokens reales y se libera si falla. Su precio por millón de tokens está en la tabla `PRICES` y se puede sustituir con `GEMINI_PRICES`.
+
 ### Disponibilidad sin exponer la clave
 
 La clave solo está en el `worker`. Al arrancar y cada hora, el `worker` escribe en la base de datos el estado del motor (`AiProviderStatus`: configurado, modelos, en pausa y por qué, última comprobación). `web` decide qué ofrecer leyendo ese estado, sin conocer la clave. «Comprobar conexión» en Administración pide al `worker` una llamada **gratuita** (listar modelos) y guarda el resultado.
@@ -200,6 +204,7 @@ Solo en el `worker`:
 | `GEMINI_BATCH_TIMEOUT_HOURS` | `36` | Tiempo máximo de un lote |
 | `GEMINI_ALIGN_MIN` | `0.6` | Correlación mínima para aceptar el encuadre devuelto |
 | `GEMINI_PRICES` | (vacía) | JSON para sustituir la tabla de precios |
+| `GEMINI_TEXT_MODEL` | `gemini-3.1-flash-lite` | Modelo de texto de la pregunta del juego de las [anécdotas](anecdote-voice-and-question.md) |
 
 El `worker` ya tiene salida a internet (red `egress`); no hay que abrir nada.
 

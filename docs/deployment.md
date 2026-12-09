@@ -317,6 +317,19 @@ Todos los modelos ONNX (detección y reconocimiento de caras, escenas, coloreado
 - La cara se reconstruye con CodeFormer (licencia no comercial S-Lab, válida para el uso familiar); `RESTORE_AI_FACE_ENGINE=gfpgan` usa GFPGAN (Apache-2.0).
 
 
+## 7i. Dictar anécdotas (servicio `stt`)
+
+[Dictar anécdotas](spec/anecdote-voice-and-question.md) pasa a texto lo que se graba en la hoja «Contar una anécdota» con un modelo que corre en el NAS (NVIDIA Parakeet, unos 670 MB en la carpeta de modelos). El audio no sale de casa ni se guarda. Es opcional:
+
+1. El servicio `models` descarga el modelo en `HOST_MODELS_DIR` en cada despliegue, como los demás (lo publica la Release `models-v3`; ver `scripts/agents/publish_models.md`).
+2. En Portainer, añade `stt` a `COMPOSE_PROFILES` (por ejemplo `COMPOSE_PROFILES=stt`, o `storage,stt` si ya usas el archivo en Drive) y vuelve a desplegar. Arranca `phototag-stt-1`; tarda unos segundos en cargar el modelo y queda sano (**healthy**).
+3. En un minuto aparece el botón **«Dictar»** junto al texto de la anécdota. Si el servicio no está o no responde, el botón no aparece.
+4. Mide cuánto tarda en el NAS con una grabación de 1 minuto: consola de `phototag-web-1` → `python manage.py stt_bench /ruta/a/grabacion.m4a` (copia antes el fichero dentro del contenedor, por ejemplo en `/data/scans/incoming`). El objetivo es menos de 15 s; si no se llega, prueba `STT_THREADS=4`.
+
+Variables: `STT_MEM_LIMIT` (1500m), `STT_THREADS` (2) y `STT_MAX_SECONDS` (180, la grabación más larga).
+
+La **pregunta del juego** de cada anécdota la propone la IA de Google (apartado siguiente) con `GEMINI_TEXT_MODEL` (`gemini-3.1-flash-lite`) dentro del mismo presupuesto: cuesta milésimas de céntimo por anécdota. Para las anécdotas que ya existían: consola de `phototag-worker-1` → `python manage.py anecdote_questions --dry-run` (cuántas faltan y cuánto costaría) y después sin `--dry-run`.
+
 ## 7h. IA de Google (Gemini): restaurar y colorear de pago
 
 [Restaurar y colorear con IA de Google](spec/ai-editing-gemini.md) usa los modelos de imagen de Gemini («Nano Banana») con saldo **prepagado**. Es opcional: sin clave, PhotoTag funciona igual y no muestra nada de esto.
