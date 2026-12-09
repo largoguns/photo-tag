@@ -4181,6 +4181,12 @@
   document.addEventListener("htmx:afterSettle", () => document.querySelectorAll("form").forEach((form) => { if (form.querySelector("[data-ai-edit]")) syncAiEdit(form); }));
   document.addEventListener("change", (event) => {
     if (event.target.matches && event.target.matches("[data-ai-quality], [data-ai-also]")) syncAiEdit(event.target.closest("form"));
+    // A batch with Google's AI: the total with or without «Restaurar y colorear a la vez».
+    if (event.target.matches && event.target.matches("[data-ai-batch-also]")) {
+      const scope = event.target.closest("form") || document;
+      const both = event.target.checked;
+      scope.querySelectorAll("[data-ai-batch-total]").forEach((node) => { node.hidden = (node.dataset.aiBatchTotal === "both") !== both; });
+    }
   });
 
   // --- Downloads and versions made outside (docs/spec/external-versions.md) -------------

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 17:06+0100\n"
+"POT-Creation-Date: 2026-12-09 17:29+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1009,11 +1009,11 @@ msgstr "This anecdote is back in the game."
 msgid "Catálogo"
 msgstr "Catalog"
 
-#: catalog/colorize_admin_views.py:46
+#: catalog/colorize_admin_views.py:47
 msgid "Sin clasificar"
 msgstr "Not classified"
 
-#: catalog/colorize_admin_views.py:123 catalog/presenters.py:670
+#: catalog/colorize_admin_views.py:124 catalog/presenters.py:670
 #: scanner/services/colorize.py:286
 #: templates/catalog/_colorize_batch_form.html:45
 #: templates/catalog/_colorize_sheet.html:77
@@ -1021,14 +1021,14 @@ msgstr "Not classified"
 msgid "IA de Google"
 msgstr "Google AI"
 
-#: catalog/colorize_admin_views.py:152
+#: catalog/colorize_admin_views.py:174
 #, python-format
 msgid "%(count)s foto · unos %(total)s"
 msgid_plural "%(count)s fotos · unos %(total)s"
 msgstr[0] "%(count)s photo · about %(total)s"
 msgstr[1] "%(count)s photos · about %(total)s"
 
-#: catalog/colorize_admin_views.py:158
+#: catalog/colorize_admin_views.py:179
 #, python-format
 msgid ""
 "%(count)s foto · unos %(total)s · este mes caben %(fit)s; el resto, en "
@@ -1043,46 +1043,46 @@ msgstr[1] ""
 "%(count)s photos · about %(total)s · %(fit)s fit this month; the rest in "
 "%(month)s"
 
-#: catalog/colorize_admin_views.py:187 catalog/colorize_admin_views.py:222
-#: catalog/colorize_admin_views.py:383 catalog/colorize_admin_views.py:418
+#: catalog/colorize_admin_views.py:200 catalog/colorize_admin_views.py:235
+#: catalog/colorize_admin_views.py:396 catalog/colorize_admin_views.py:431
 #, python-format
 msgid "Selección de %(count)s foto"
 msgid_plural "Selección de %(count)s fotos"
 msgstr[0] "Selection of %(count)s photo"
 msgstr[1] "Selection of %(count)s photos"
 
-#: catalog/colorize_admin_views.py:240
+#: catalog/colorize_admin_views.py:253
 #, python-format
 msgid "Lote creado: %(count)s foto."
 msgid_plural "Lote creado: %(count)s fotos."
 msgstr[0] "Batch created: %(count)s photo."
 msgstr[1] "Batch created: %(count)s photos."
 
-#: catalog/colorize_admin_views.py:251
+#: catalog/colorize_admin_views.py:264
 #, python-format
 msgid "Lote «%(label)s» cancelado."
 msgstr "Batch «%(label)s» cancelled."
 
-#: catalog/colorize_admin_views.py:293
+#: catalog/colorize_admin_views.py:306
 #, python-format
 msgid "%(count)s foto marcada para restaurar con IA de noche."
 msgid_plural "%(count)s fotos marcadas para restaurar con IA de noche."
 msgstr[0] "%(count)s photo marked to be restored with AI at night."
 msgstr[1] "%(count)s photos marked to be restored with AI at night."
 
-#: catalog/colorize_admin_views.py:326
+#: catalog/colorize_admin_views.py:339
 #, python-format
 msgid "%(count)s foto marcada para la IA de Google esta noche."
 msgid_plural "%(count)s fotos marcadas para la IA de Google esta noche."
 msgstr[0] "%(count)s photo marked for Google AI tonight."
 msgstr[1] "%(count)s photos marked for Google AI tonight."
 
-#: catalog/colorize_admin_views.py:404 catalog/services/gallery.py:104
+#: catalog/colorize_admin_views.py:417 catalog/services/gallery.py:104
 #: templates/catalog/admin/colorize.html:52
 msgid "Para restaurar"
 msgstr "To restore"
 
-#: catalog/colorize_admin_views.py:434
+#: catalog/colorize_admin_views.py:447
 #, python-format
 msgid "Restauración en lote: %(count)s foto."
 msgid_plural "Restauración en lote: %(count)s fotos."
@@ -2597,7 +2597,7 @@ msgid_plural "%(count)s lotes en curso"
 msgstr[0] "%(count)s batch in progress"
 msgstr[1] "%(count)s batches in progress"
 
-#: catalog/services/admin_home.py:388 catalog/services/ai_edit_jobs.py:1185
+#: catalog/services/admin_home.py:388 catalog/services/ai_edit_jobs.py:1188
 #: templates/catalog/admin/ai.html:2 templates/catalog/admin/ai.html:4
 msgid "IA de pago"
 msgstr "Paid AI"
@@ -2838,53 +2838,53 @@ msgstr "A batch cost more than twice the estimate. Check AI Studio."
 msgid "Solo se pueden colorear fotos en blanco y negro o monocromas."
 msgstr "Only black and white or monochrome photos can be colorized."
 
-#: catalog/services/ai_edit_jobs.py:504
-#: templates/catalog/_ai_edit_batch.html:20
+#: catalog/services/ai_edit_jobs.py:507
+#: templates/catalog/_ai_edit_batch.html:26
 msgid "Todas esas fotos ya tienen esa versión o están en la cola."
 msgstr "All those photos already have that version or are in the queue."
 
-#: catalog/services/ai_edit_jobs.py:547 catalog/services/ai_edit_jobs.py:1304
+#: catalog/services/ai_edit_jobs.py:550 catalog/services/ai_edit_jobs.py:1307
 #: catalog/services/colorize_jobs.py:379
 #: catalog/services/external_versions.py:246
 msgid "No se pudo leer la foto."
 msgstr "The photo could not be read."
 
-#: catalog/services/ai_edit_jobs.py:717
+#: catalog/services/ai_edit_jobs.py:720
 msgid "No se pudo restaurar la foto, así que no se ha coloreado."
 msgstr "The photo could not be restored, so it was not colorized."
 
-#: catalog/services/ai_edit_jobs.py:745 catalog/services/ai_edit_jobs.py:1333
+#: catalog/services/ai_edit_jobs.py:748 catalog/services/ai_edit_jobs.py:1336
 msgid "La IA cambió el encuadre."
 msgstr "The AI changed the framing."
 
-#: catalog/services/ai_edit_jobs.py:749
+#: catalog/services/ai_edit_jobs.py:752
 msgid "No se pudo guardar la versión."
 msgstr "The version could not be saved."
 
-#: catalog/services/ai_edit_jobs.py:865 catalog/services/ai_edit_jobs.py:1199
-#: catalog/services/ai_edit_jobs.py:1320
+#: catalog/services/ai_edit_jobs.py:868 catalog/services/ai_edit_jobs.py:1202
+#: catalog/services/ai_edit_jobs.py:1323
 msgid "Presupuesto de IA del mes agotado."
 msgstr "This month's AI budget is used up."
 
-#: catalog/services/ai_edit_jobs.py:890
+#: catalog/services/ai_edit_jobs.py:893
 msgid "No se pudo contactar con la IA de Google."
 msgstr "Google AI could not be reached."
 
-#: catalog/services/ai_edit_jobs.py:896
+#: catalog/services/ai_edit_jobs.py:899
 #, python-format
 msgid "Rechazada por el proveedor: %(why)s"
 msgstr "Refused by the provider: %(why)s"
 
-#: catalog/services/ai_edit_jobs.py:1092
+#: catalog/services/ai_edit_jobs.py:1095
 msgid "La IA de Google no devolvió respuesta."
 msgstr "Google AI gave no answer."
 
-#: catalog/services/ai_edit_jobs.py:1153 catalog/services/colorize_jobs.py:491
+#: catalog/services/ai_edit_jobs.py:1156 catalog/services/colorize_jobs.py:491
 #: catalog/services/family_sites.py:417 videos/services/queue.py:154
 msgid "Interrumpido al reiniciar el servicio."
 msgstr "Interrupted when the service restarted."
 
-#: catalog/services/ai_edit_jobs.py:1194
+#: catalog/services/ai_edit_jobs.py:1197
 #, python-format
 msgid "Presupuesto de IA del mes agotado: %(count)s foto espera a %(month)s."
 msgid_plural ""
@@ -2894,20 +2894,20 @@ msgstr[0] ""
 msgstr[1] ""
 "This month's AI budget is used up: %(count)s photos wait for %(month)s."
 
-#: catalog/services/ai_edit_jobs.py:1275
+#: catalog/services/ai_edit_jobs.py:1278
 msgid "La IA de pago no está configurada."
 msgstr "The paid AI is not set up."
 
-#: catalog/services/ai_edit_jobs.py:1277
+#: catalog/services/ai_edit_jobs.py:1280
 #, python-format
 msgid "Como mucho %(count)s fotos."
 msgstr "At most %(count)s photos."
 
-#: catalog/services/ai_edit_jobs.py:1279
+#: catalog/services/ai_edit_jobs.py:1282
 msgid "Operación no válida."
 msgstr "Invalid operation."
 
-#: catalog/services/ai_edit_jobs.py:1348 catalog/services/ai_edit_jobs.py:1351
+#: catalog/services/ai_edit_jobs.py:1351 catalog/services/ai_edit_jobs.py:1354
 msgid "Esa prueba no tiene imagen."
 msgstr "That trial has no image."
 
@@ -6644,7 +6644,7 @@ msgid "Descargar la restaurada que ya tiene"
 msgstr "Download the restored one it already has"
 
 #: templates/catalog/_ai_chat_panel.html:31
-#: templates/catalog/_ai_edit_batch.html:14
+#: templates/catalog/_ai_edit_batch.html:20
 #: templates/catalog/_ai_edit_options.html:22
 msgid "Pista de color (opcional)"
 msgstr "Colour hint (optional)"
@@ -6686,7 +6686,7 @@ msgstr ""
 msgid "Hacer ahora"
 msgstr "Do it now"
 
-#: templates/catalog/_ai_edit_batch.html:6
+#: templates/catalog/_ai_edit_batch.html:8
 msgid ""
 "Se envían juntas de madrugada, a mitad de precio. Por la mañana llega un "
 "resumen con lo gastado."
@@ -6694,7 +6694,7 @@ msgstr ""
 "They are sent together in the early hours, at half price. In the morning a "
 "summary says what was spent."
 
-#: templates/catalog/_ai_edit_batch.html:7
+#: templates/catalog/_ai_edit_batch.html:9
 #: templates/catalog/_ai_edit_options.html:6
 msgid ""
 "La IA de Google reconstruye la foto: puede cambiar detalles. El original no "
@@ -6703,19 +6703,31 @@ msgstr ""
 "Google AI rebuilds the photo: it may change details. The original is not "
 "touched."
 
-#: templates/catalog/_ai_edit_batch.html:9
+#: templates/catalog/_ai_edit_batch.html:11
 #: templates/catalog/_ai_edit_options.html:8
 #: templates/catalog/_ai_edit_options.html:9
 msgid "Calidad"
 msgstr "Quality"
 
-#: templates/catalog/_ai_edit_batch.html:17
-msgid "Marcar para esta noche"
-msgstr "Mark for tonight"
-
+#: templates/catalog/_ai_edit_batch.html:16
 #: templates/catalog/_ai_edit_options.html:18
 msgid "Restaurar y colorear a la vez"
 msgstr "Restore and colorize at once"
+
+#: templates/catalog/_ai_edit_batch.html:17
+#, python-format
+msgid ""
+"Se colorea %(count)s foto en blanco y negro o sepia, en la misma "
+"conversación y esa misma noche."
+msgid_plural ""
+"Se colorean las %(count)s fotos en blanco y negro o sepia, en la misma "
+"conversación y esa misma noche."
+msgstr[0] "%(count)s black and white or sepia photo is colorized, in the same conversation and that same night."
+msgstr[1] "The %(count)s black and white or sepia photos are colorized, in the same conversation and that same night."
+
+#: templates/catalog/_ai_edit_batch.html:23
+msgid "Marcar para esta noche"
+msgstr "Mark for tonight"
 
 #: templates/catalog/_ai_edit_options.html:26
 msgid "La IA de Google está en pausa: lo que marques se hará cuando vuelva."
@@ -9065,7 +9077,10 @@ msgid ""
 "Para comparar antes de lanzar lotes grandes: <code>python manage.py "
 "ai_edit_trial --photos 12,34,56</code> en la consola del <code>worker</"
 "code>. Se borran a los 7 días."
-msgstr "To compare before launching large batches: <code>python manage.py ai_edit_trial --photos 12,34,56</code> in the <code>worker</code> console. They are deleted after 7 days."
+msgstr ""
+"To compare before launching large batches: <code>python manage.py "
+"ai_edit_trial --photos 12,34,56</code> in the <code>worker</code> console. "
+"They are deleted after 7 days."
 
 #: templates/catalog/admin/ai.html:84
 msgid "Guardada como versión."

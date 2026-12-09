@@ -22,6 +22,7 @@ from catalog.services import (
     batch_tagging,
     colorize_batches,
     colorize_engines,
+    colorize_jobs,
     restore_ai_jobs,
     variant_storage,
 )
@@ -145,32 +146,44 @@ def paid_batch(photos, kind, user):
 
     if not ai_edit_jobs.can_use(user):
         return None
-    count = len(ai_edit_jobs.candidates(photos, kind))
-    estimate = ai_edit_jobs.batch_estimate(count, kind)
+    chosen = ai_edit_jobs.candidates(photos, kind)
+    count = len(chosen)
+    # «Restaurar y colorear a la vez»: only the black and white or sepia ones get colour.
+    mono = (
+        sum(1 for photo in chosen if colorize_jobs.is_monochrome(photo)) if kind == "restore" else 0
+    )
+    row = ai_edit_jobs.status()
+    return {
+        "count": count,
+        "text": _paid_batch_text(count, ai_edit_jobs.batch_estimate(count, kind)),
+        "mono": mono,
+        "both_text": _paid_batch_text(
+            count, ai_edit_jobs.batch_estimate(count, kind, coloured=mono)
+        )
+        if mono
+        else "",
+        "qualities": ai_edit_jobs.qualities(row),
+        "kind": kind,
+        "sheet": presenters.ai_edit_sheet_for_batch(kind),
+    }
+
+
+def _paid_batch_text(count, estimate):
     if estimate["fit"] >= count:
-        text = ngettext(
+        return ngettext(
             "%(count)s foto · unos %(total)s",
             "%(count)s fotos · unos %(total)s",
             count,
         ) % {"count": count, "total": estimate["total_text"]}
-    else:
-        text = ngettext(
-            "%(count)s foto · unos %(total)s · este mes caben %(fit)s; el resto, en %(month)s",
-            "%(count)s fotos · unos %(total)s · este mes caben %(fit)s; el resto, en %(month)s",
-            count,
-        ) % {
-            "count": count,
-            "total": estimate["total_text"],
-            "fit": estimate["fit"],
-            "month": estimate["month"],
-        }
-    row = ai_edit_jobs.status()
-    return {
+    return ngettext(
+        "%(count)s foto · unos %(total)s · este mes caben %(fit)s; el resto, en %(month)s",
+        "%(count)s fotos · unos %(total)s · este mes caben %(fit)s; el resto, en %(month)s",
+        count,
+    ) % {
         "count": count,
-        "text": text,
-        "qualities": ai_edit_jobs.qualities(row),
-        "kind": kind,
-        "sheet": presenters.ai_edit_sheet_for_batch(kind),
+        "total": estimate["total_text"],
+        "fit": estimate["fit"],
+        "month": estimate["month"],
     }
 
 

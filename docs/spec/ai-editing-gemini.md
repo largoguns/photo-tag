@@ -163,7 +163,7 @@ La clave solo está en el `worker`. Al arrancar y cada hora, el `worker` escribe
 ### Galería y lote
 
 - Filtros «Restauradas» y «Coloreadas» con la opción «IA de Google».
-- Lote (selección de la galería y página de evento): «Restaurar» y «Colorear» con IA de Google, **solo de noche**, con el coste total estimado y cuánto cabe en el presupuesto del mes («120 fotos · unos 6,10 $ · este mes caben 70; el resto, en enero»).
+- Lote (selección de la galería y página de evento): «Restaurar» y «Colorear» con IA de Google, **solo de noche**, con el coste total estimado y cuánto cabe en el presupuesto del mes («120 fotos · unos 6,10 $ · este mes caben 70; el resto, en enero»). «Restaurar» en lote ofrece también **«Restaurar y colorear a la vez»** si hay fotos en blanco y negro o sepia: solo esas se colorean, en la misma conversación y en el segundo lote de esa misma noche, y el total pasa a incluir las dos peticiones («Se colorean las 40 fotos en blanco y negro o sepia, en la misma conversación y esa misma noche»).
 
 ### Administración → «IA de pago»
 
@@ -215,6 +215,7 @@ Con un proveedor falso (sin llamadas reales):
 - **Sin retoques**: la restaurada y la coloreada son la respuesta de Google (con su detalle y su color), solo recolocada en el encuadre y el tamaño de la foto.
 - Restaurar y colorear a la vez es la conversación del chat: la segunda petición lleva la foto con las instrucciones de restaurar, la respuesta del modelo tal como llegó (con su firma) y solo el texto del paso 2; crea las dos variantes; de noche, la segunda va en otro lote esa noche (en línea y en fichero JSONL); se reservan las dos o ninguna. Colorear más tarde una restaurada de Google continúa su conversación; con otro modelo, o desde otra restaurada, es una petición aparte con «Colorea esta fotografía». La conversación se borra con la versión.
 - Instrucciones: las del chat palabra por palabra, las mismas que las del panel, y `prompt_version` 3 en la variante. `GEMINI_RESTORE_SIZE` es `1K` por defecto. Una imagen de «pensamiento» (`thought`) de la respuesta no se toma como resultado.
+- Lote con «Restaurar y colorear a la vez»: la hoja da el total de las dos peticiones; se crea el color solo de las monocromas o sepia, y va en el segundo lote de esa noche continuando cada conversación.
 - Lo que se envía: JPEG sin EXIF ni XMP y las instrucciones fijas (más la pista); nunca nombres ni datos de catalogación.
 - La clave no aparece en `web`, en los registros ni en los mensajes de error.
 - Generar una restaurada con Gemini sustituye a la clásica o a la de IA local; la coloreada de Gemini convive con los demás estilos.

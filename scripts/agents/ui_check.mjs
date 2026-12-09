@@ -1318,6 +1318,28 @@ async function paidAiFlows(page, variant, problems) {
         }
         await page.keyboard.press("Escape");
       } else fail("restore-sheet", "no «Restaurar»");
+      // «Restaurar en lote» from the gallery selection, with «Restaurar y colorear a la vez».
+      await page.goto(`${base}/gallery/?color=grayscale`, { waitUntil: "networkidle" });
+      await page.click('[data-selection="start"]');
+      const picks = page.locator(".jitem a");
+      for (let index = 0; index < Math.min(3, await picks.count()); index += 1) await picks.nth(index).click();
+      await page.click('[data-selection="restore"]');
+      await page.waitForSelector("#batch-sheet[open] .restore-batch-form", { timeout: 5000 }).catch(() => {});
+      const gemini = page.locator('#batch-sheet label:has([data-restore-mode][value="gemini"])');
+      if (await gemini.count()) {
+        await gemini.click();
+        await page.waitForTimeout(300);
+        const also = '#batch-sheet label:has([data-ai-batch-also])';
+        if (await page.locator(also).count()) {
+          await tap(also, "batch-also");
+          await page.click(also);
+          await page.waitForTimeout(200);
+          if (!(await page.locator('#batch-sheet p[data-ai-batch-total="both"]').first().isVisible())) fail("batch-also", "the total does not change with «Restaurar y colorear»");
+          await check("restore-batch-colorize");
+        } else fail("batch-also", "no «Restaurar y colorear a la vez» in the batch");
+      } else fail("batch-also", "no Google's AI in «Restaurar en lote»");
+      await page.keyboard.press("Escape");
+      await page.goto(`${base}${found.mono}?edit=1`, { waitUntil: "networkidle" });
       const colour = page.locator('.status-actions [data-open-sheet="colorize-sheet"]').first();
       if (!(await colour.count())) fail("colorize-sheet", "no photo to colorize");
       else {

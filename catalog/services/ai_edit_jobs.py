@@ -472,17 +472,20 @@ def candidates(photos, kind):
     ]
 
 
-def batch_estimate(count, kind, quality=NORMAL, now=None):
-    """For a batch: total cost at night and how many fit in this month's budget."""
+def batch_estimate(count, kind, quality=NORMAL, now=None, coloured=0):
+    """For a batch: total cost at night and how many fit in this month's budget.
+    `coloured`: of a restore batch, the photos also colorized (a second request each)."""
     operation = "restore" if kind == "restore" else "colorize"
     each = price(quality, operation, True)
+    total = each * count + price(quality, "colorize", True) * coloured
     queued = queued_night().count()
     left = max(0.0, ai_budget.remaining(now) - queued * each)
-    fit = count if not each else min(count, int((left + 1e-9) // each))
+    average = total / count if count else each
+    fit = count if not average else min(count, int((left + 1e-9) // average))
     return {
         "count": count,
-        "total": round(each * count, 2),
-        "total_text": money(each * count),
+        "total": round(total, 2),
+        "total_text": money(total),
         "each_text": money(each),
         "fit": fit,
         "month": _month_name(ai_budget.next_month(now)),

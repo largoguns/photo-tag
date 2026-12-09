@@ -727,6 +727,37 @@ def test_a_batch_marks_photos_for_the_night_only(fake, admin_user, client, mono)
     assert {job.options["quality"] for job in jobs} == {"max"}
 
 
+def test_a_batch_can_restore_and_colorize_the_black_and_white_ones_the_same_night(
+    fake, admin_user, client, mono
+):
+    other, colour = more_photos(mono, 2)
+    Photo.objects.filter(pk=colour.pk).update(color_mode=Photo.ColorMode.COLOR)
+    colour.refresh_from_db()
+    photos = [mono, other, colour]
+    ids = ",".join(str(p.pk) for p in photos)
+    client.force_login(admin_user)
+    sheet = client.get(reverse("admin_restore_batch_sheet"), {"ids": ids}).content.decode()
+    assert "Restaurar y colorear a la vez" in sheet
+    assert "3 fotos · unos 0,15 $" in sheet and "3 fotos · unos 0,25 $" in sheet
+    assert "Se colorean las 2 fotos en blanco y negro o sepia" in sheet
+
+    client.post(
+        reverse("admin_restore_batch"), {"ids": ids, "mode": "gemini", "also_colorize": "1"}
+    )
+
+    jobs = ColorizeJob.objects.filter(engine="gemini")
+    assert jobs.filter(operation="restore").count() == 3
+    assert jobs.filter(operation="colorize").count() == 2  # not the colour photo
+    ColorizeJob.objects.update(marked_at=AFTERNOON)
+    assert ai_edit_jobs.submit_night(NIGHT)[0].jobs == 3
+    ai_edit_jobs.poll_batches(NIGHT + datetime.timedelta(hours=1))
+    second = AiBatch.objects.order_by("pk").last()
+    assert second.jobs == 2  # the colour, that same night, in the same conversations
+    assert all(request.history for request in fake.batches[second.provider_batch])
+    ai_edit_jobs.poll_batches(NIGHT + datetime.timedelta(hours=2))
+    assert PhotoVariant.objects.filter(kind="colorized", engine="gemini").count() == 2
+
+
 def test_a_batch_says_how_many_fit_this_month(fake, admin_user, mono, settings):
     settings.GEMINI_MONTHLY_BUDGET_USD = 0.10
     ai_edit_jobs.refresh_status(force=True)
