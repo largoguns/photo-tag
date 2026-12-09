@@ -8,11 +8,18 @@ instructions (prompts.py), and gives back an image or a typed error.
 
 from dataclasses import dataclass, field
 
-# Operations: restore, colorize, or both in one request («Restaurar y colorear a la vez»).
+# Operations of one request. «Restaurar y colorear a la vez» (RESTORE_COLORIZE) is not one:
+# it is two requests, restore and then colorize the restored photo (ai_edit_jobs.py); the
+# name stays for its price and the interface.
 RESTORE = "restore"
 COLORIZE = "colorize"
 RESTORE_COLORIZE = "restore_colorize"
-OPERATIONS = (RESTORE, COLORIZE, RESTORE_COLORIZE)
+OPERATIONS = (RESTORE, COLORIZE)
+
+# How much of a restoration is taken (docs/spec/ai-editing-gemini.md, «Fiel» y «Reconstruir»).
+FAITHFUL = "faithful"  # tone, colour and repairs of the answer; the detail of the original
+REBUILD = "rebuild"  # the whole answer
+DETAILS = (FAITHFUL, REBUILD)
 
 
 class AiEditError(Exception):

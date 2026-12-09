@@ -9,6 +9,7 @@
   {% elif restore.is_paid %}
   {# docs/spec/ai-editing-gemini.md: every version made with Google's AI says so. #}
   <p class="color-notice muted ai-edit-notice" role="note">{% icon "sell" %}<span>{% translate "Hecha con IA de Google: puede no ser exacta." %}</span></p>
+  {% if restore.paid_heavy_damage %}<p class="color-notice" role="note">{% icon "healing" %}<span>{% translate "Esta foto tenía muchos daños: prueba «Reconstruir»." %}</span></p>{% endif %}
   {% elif restore.is_ai %}
   {# docs/spec/restore-ai.md: always said when a version made with AI is shown. #}
   <p class="color-notice muted" role="note">{% icon "wand_stars" %}<span>{% translate "Restaurada con IA: algunos detalles son reconstruidos. La original no cambia." %}</span></p>

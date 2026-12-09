@@ -6,6 +6,13 @@ Jobs are ColorizeJob rows with engine «gemini» (operation «restore» or «col
 do not use the worker's CPU (Google does the work), so they never wait for heavy jobs nor
 videos. Every request is reserved in the budget first (catalog/services/ai_budget.py).
 
+«Restaurar y colorear a la vez» is two jobs, as in Gemini's chat: the restore job and a
+colorize job of the restored version that waits for it (`options["after"]` = the restore
+job). Both requests are reserved before the first is sent; when the restoration is saved
+the colour job is released: «now», right after it; at night, in a second batch that same
+night. A restoration is «Fiel» by default (framing.faithful: only the tone, the colour and
+the repairs of the answer) or «Reconstruir» (the whole answer).
+
 `web` never sees the key: the worker writes what is offered in AiProviderStatus
 (refresh_status) and the pages read it from there.
 """
@@ -97,8 +104,11 @@ def qualities(row=None):
 
 
 def price(quality, operation, batch, row=None):
-    """USD of one photo, from the prices the worker wrote; 0 if unknown."""
+    """USD of one photo, from the prices the worker wrote; 0 if unknown. Restoring and
+    colorizing is the two requests."""
     row = row or status()
+    if operation == base.RESTORE_COLORIZE:
+        return price(quality, "restore", batch, row) + price(quality, "colorize", batch, row)
     table = (row.prices or {}).get(quality) or (row.prices or {}).get(NORMAL) or {}
     return float((table.get(operation) or {}).get("batch" if batch else "now", 0) or 0)
 
@@ -167,11 +177,7 @@ def refresh_status(now=None, force=False):
     models = provider.models()
     row.models_info = models
     row.budget = float(settings.GEMINI_MONTHLY_BUDGET_USD)
-    sizes = {
-        "restore": settings.GEMINI_RESTORE_SIZE,
-        "colorize": settings.GEMINI_COLORIZE_SIZE,
-        "restore_colorize": settings.GEMINI_RESTORE_SIZE,
-    }
+    sizes = {"restore": settings.GEMINI_RESTORE_SIZE, "colorize": settings.GEMINI_COLORIZE_SIZE}
     row.prices = {
         quality: {
             operation: {
@@ -265,29 +271,98 @@ def _admin(user):
 
 
 def operation_of(job):
-    return (job.options or {}).get("operation") or (
-        "restore" if job.operation == RESTORE else "colorize"
-    )
+    """The operation of the job's one request: «restore» or «colorize»."""
+    return "restore" if job.operation == RESTORE else "colorize"
+
+
+def priced_operation(options):
+    """What a request costs as asked: restoring and colorizing is both requests."""
+    if options.get("then_colorize"):
+        return base.RESTORE_COLORIZE
+    return options.get("operation") or "restore"
+
+
+def details():
+    """[(value, label)] of the restore modes (docs/spec/ai-editing-gemini.md)."""
+    return [(base.FAITHFUL, _("Fiel")), (base.REBUILD, _("Reconstruir"))]
 
 
 def options_from(data, photo, kind, row=None):
-    """The validated options of a request. `kind`: «restore» or «colorize»."""
+    """The validated options of a request. `kind`: «restore» or «colorize». Restoring and
+    colorizing a monochrome photo is a restoration with `then_colorize` (and the colour
+    options for the second request)."""
     row = row or status()
     data = data or {}
     quality = data.get("quality") if data.get("quality") in dict(qualities(row)) else NORMAL
     monochrome = colorize_jobs.is_monochrome(photo)
+    options = {"operation": kind, "quality": quality}
     if kind == "restore":
-        operation = "restore_colorize" if data.get("also_colorize") and monochrome else "restore"
-    else:
-        operation = "colorize"
-    options = {"operation": operation, "quality": quality}
-    if operation != "restore":
+        detail = data.get("detail")
+        options["detail"] = detail if detail in base.DETAILS else base.FAITHFUL
+        if data.get("also_colorize") and monochrome:
+            options["then_colorize"] = True
+    if kind == "colorize" or options.get("then_colorize"):
         options["hint"] = prompts.clean_hint(data.get("hint"))
         options["full_detail"] = bool(data.get("full_detail"))
     if kind == "colorize" and data.get("from_restored"):
         if colorize_jobs.restored_variant(photo) is not None:
             options["source"] = "restored"
     return options
+
+
+def _child_options(options, parent):
+    """The colour job that follows a restoration: from the restored version."""
+    return {
+        "operation": "colorize",
+        "quality": options.get("quality", NORMAL),
+        "hint": options.get("hint", ""),
+        "full_detail": bool(options.get("full_detail")),
+        "source": "restored",
+        "after": parent.pk,
+    }
+
+
+def child_of(job):
+    """The colour job waiting for this restoration, if any."""
+    if job.operation != RESTORE:
+        return None
+    return (
+        ColorizeJob.objects.filter(
+            photo_id=job.photo_id,
+            engine=ENGINE,
+            operation=COLORIZE,
+            status__in=ColorizeJob.ACTIVE_STATUSES,
+            options__after=job.pk,
+        )
+        .order_by("pk")
+        .first()
+    )
+
+
+def _sync_child(job, options, schedule, now=None):
+    """The colour job of a restoration asked with «Restaurar y colorear a la vez»."""
+    child = child_of(job)
+    if not options.get("then_colorize"):
+        if child is not None:
+            ai_budget.release_job(child, "not asked")
+            _finish(child, Status.CANCELLED)
+        return None
+    wanted = _child_options(options, job)
+    if child is not None:
+        child.options, child.schedule = wanted, schedule
+        child.save(update_fields=["options", "schedule"])
+        return child
+    if active(job.photo, COLORIZE) is not None:
+        return None  # a colour job of its own is already waiting
+    return ColorizeJob.objects.create(
+        photo=job.photo,
+        operation=COLORIZE,
+        engine=ENGINE,
+        options=wanted,
+        requested_by=job.requested_by,
+        schedule=schedule,
+        marked_at=job.marked_at or now or timezone.now(),
+    )
 
 
 def active(photo, operation=RESTORE):
@@ -309,7 +384,7 @@ def mark(user, photo, kind, data=None, *, schedule=Schedule.NIGHT, audit_it=True
     row = status()
     options = options_from(data, photo, kind, row)
     if schedule == Schedule.NOW:
-        state = now_state(options["quality"], options["operation"], row, now)
+        state = now_state(options["quality"], priced_operation(options), row, now)
         if not state["ok"]:
             raise ColorizeError(state["reason"])
     operation = RESTORE if kind == "restore" else COLORIZE
@@ -317,11 +392,13 @@ def mark(user, photo, kind, data=None, *, schedule=Schedule.NIGHT, audit_it=True
         Photo.objects.select_for_update().filter(pk=photo.pk).first()
         job = active(photo, operation)
         if job is not None:
-            if job.status == Status.QUEUED and not job.provider_batch:
+            if job.status == Status.QUEUED and not job.provider_batch and not _waiting(job):
                 job.options = options
                 if schedule == Schedule.NOW:
                     job.schedule = Schedule.NOW
                 job.save(update_fields=["options", "schedule"])
+                if operation == RESTORE:
+                    _sync_child(job, options, job.schedule, now)
             return job
         job = ColorizeJob.objects.create(
             photo=photo,
@@ -332,6 +409,8 @@ def mark(user, photo, kind, data=None, *, schedule=Schedule.NIGHT, audit_it=True
             schedule=schedule,
             marked_at=now or timezone.now(),
         )
+        if operation == RESTORE:
+            _sync_child(job, options, schedule, now)
     if audit_it:
         action = "restore.request" if kind == "restore" else "colorize.request"
         audit.log(user, action, photo, engine=ENGINE, schedule=schedule, **_audit(options))
@@ -340,19 +419,32 @@ def mark(user, photo, kind, data=None, *, schedule=Schedule.NIGHT, audit_it=True
 
 
 def _audit(options):
-    return {key: options[key] for key in ("operation", "quality") if key in options}
+    audit_options = {
+        key: options[key] for key in ("operation", "quality", "detail") if key in options
+    }
+    if options.get("then_colorize"):
+        audit_options["operation"] = base.RESTORE_COLORIZE
+    return audit_options
+
+
+def _waiting(job):
+    """A colour job still waiting for its restoration."""
+    return "after" in (job.options or {})
 
 
 def do_now(user, job, now=None):
     """«Hacer ahora» on a job of the night queue (not yet sent)."""
     if not can_use(user) or job.engine != ENGINE:
         raise PermissionDenied
-    state = now_state(job.options.get("quality", NORMAL), operation_of(job), now=now)
+    state = now_state(job.options.get("quality", NORMAL), priced_operation(job.options), now=now)
     if not state["ok"]:
         raise ColorizeError(state["reason"])
     ColorizeJob.objects.filter(pk=job.pk, status=Status.QUEUED, provider_batch="").update(
         schedule=Schedule.NOW
     )
+    child = child_of(job)
+    if child is not None:
+        ColorizeJob.objects.filter(pk=child.pk).update(schedule=Schedule.NOW)
     job.refresh_from_db()
     audit.log(user, "ai_edit.now", job.photo)
     return job
@@ -425,9 +517,11 @@ def mark_many(user, photos, kind, data=None, label=""):
 
 
 def queued_night():
+    """The night jobs that can go in a batch (a colour job waiting for its restoration
+    cannot yet)."""
     return ColorizeJob.objects.filter(
         engine=ENGINE, status=Status.QUEUED, schedule=Schedule.NIGHT, provider_batch=""
-    )
+    ).exclude(options__has_key="after")
 
 
 # ---------------------------------------------------------------------------
@@ -467,9 +561,7 @@ def _request(job, key, row=None):
     image, _origin, _restored = _source(job)
     operation = operation_of(job)
     framed = framing.prepare(image)
-    prompt = prompts.build(
-        operation, colorize_jobs.is_monochrome(job.photo), job.options.get("hint", "")
-    )
+    prompt = prompts.build(operation, job.options.get("hint", ""))
     request = base.Request(
         key=key,
         model=_model(job, row),
@@ -501,8 +593,33 @@ def _framed_from(options):
     )
 
 
+def damage_mask(image, photo):
+    """Dust and scratches of the original (the classic restoration's masks): where «Fiel»
+    takes the answer whole. Dark specks inside faces (pupils, moles) are not damage."""
+    from scanner.services import restore
+
+    faces = colorize_jobs._faces_of(photo)
+    return cv2.bitwise_or(restore.dust_mask(image, faces), restore.scratch_mask(image))
+
+
+def restored_image(source, aligned, photo, detail, monochrome):
+    """(restored image, extra options) of an aligned answer: «Fiel» keeps the original's
+    detail and takes the tone, the colour and the repairs; «Reconstruir», the answer."""
+    extra = {"mode_detail": detail}
+    if detail == base.FAITHFUL:
+        image, patched = framing.faithful(
+            source, aligned, damage_mask(source, photo), settings.GEMINI_FAITHFUL_SIGMA_PERCENT
+        )
+        extra["patched_percent"] = patched
+    else:
+        image = aligned
+    if monochrome:
+        image = framing.keep_tone(source, image)
+    return image, extra
+
+
 def versions_from(job, answer_bytes, framed, cost, batched):
-    """The versions of an answer: aligned with the start image and with its exact size.
+    """The version of an answer: aligned with the start image and with its exact size.
     AlignmentFailed if the model reframed the photo."""
     source, origin, restored = _source(job)
     answer = framing.back(framing.decode(answer_bytes), framed)
@@ -520,34 +637,22 @@ def versions_from(job, answer_bytes, framed, cost, batched):
         "correlation": round(correlation, 3),
         "cost": cost,
     }
-    results = []
-    if operation in ("restore", "restore_colorize"):
-        restored_image = framing.keep_tone(source, aligned) if monochrome else aligned
-        results.append((PhotoVariant.Kind.RESTORED, restored_image, {**common, "source": origin}))
-        if operation == "restore_colorize":
-            full = job.options.get("full_detail")
-            colored = aligned if full else framing.only_color(restored_image, aligned)
-            options = {
-                **common,
-                "hint": job.options.get("hint", ""),
-                "full_detail": bool(full),
-                "source": "restored",
-            }
-            results.append((PhotoVariant.Kind.COLORIZED, colored, options))
-    else:
-        full = job.options.get("full_detail")
-        colored = aligned if full else framing.only_color(source, aligned)
-        options = {
-            **common,
-            "hint": job.options.get("hint", ""),
-            "full_detail": bool(full),
-            "source": origin,
-        }
-        if restored is not None:
-            options["restored_at"] = restored.created_at.isoformat()
-            options["restored_variant"] = restored.pk
-        results.append((PhotoVariant.Kind.COLORIZED, colored, options))
-    return results
+    if operation == "restore":
+        detail = job.options.get("detail") or base.FAITHFUL
+        image, extra = restored_image(source, aligned, job.photo, detail, monochrome)
+        return [(PhotoVariant.Kind.RESTORED, image, {**common, **extra, "source": origin})]
+    full = job.options.get("full_detail")
+    colored = aligned if full else framing.only_color(source, aligned)
+    options = {
+        **common,
+        "hint": job.options.get("hint", ""),
+        "full_detail": bool(full),
+        "source": origin,
+    }
+    if restored is not None:
+        options["restored_at"] = restored.created_at.isoformat()
+        options["restored_variant"] = restored.pk
+    return [(PhotoVariant.Kind.COLORIZED, colored, options)]
 
 
 def save_versions(job, results):
@@ -572,6 +677,33 @@ def _finish(job, status_value, error="", variant=None):
         status=status_value, error=error, variant=variant, finished_at=timezone.now()
     )
     job.refresh_from_db()
+    if job.operation == RESTORE:
+        settle_children()
+
+
+def settle_children():
+    """The colour jobs waiting for a restoration: released when it is done (they can be
+    sent), dropped (with their reservation) when it failed or was cancelled."""
+    released = []
+    for child in ColorizeJob.objects.filter(
+        engine=ENGINE, status=Status.QUEUED, options__has_key="after"
+    ):
+        parent = ColorizeJob.objects.filter(pk=child.options["after"]).first()
+        if parent is not None and parent.status in ColorizeJob.ACTIVE_STATUSES:
+            continue
+        if parent is not None and parent.status == Status.DONE:
+            options = {key: value for key, value in child.options.items() if key != "after"}
+            options["after_job"] = parent.pk
+            ColorizeJob.objects.filter(pk=child.pk).update(options=options)
+            released.append(child.pk)
+            continue
+        ai_budget.release_job(child, "restoration not done")
+        ColorizeJob.objects.filter(pk=child.pk).update(
+            status=Status.FAILED,
+            error=_("No se pudo restaurar la foto, así que no se ha coloreado."),
+            finished_at=timezone.now(),
+        )
+    return released
 
 
 def _settle(usage, result_usage, model, batched, provider, error=""):
@@ -617,7 +749,8 @@ def claim_now():
     jobs = ColorizeJob.objects.filter(engine=ENGINE, schedule=Schedule.NOW, provider_batch="")
     if jobs.filter(status=Status.RUNNING).exists():
         return None
-    for job in jobs.filter(status=Status.QUEUED).order_by("marked_at", "created_at", "id")[:5]:
+    ready = jobs.filter(status=Status.QUEUED).exclude(options__has_key="after")
+    for job in ready.order_by("marked_at", "created_at", "id")[:5]:
         if ColorizeJob.objects.filter(pk=job.pk, status=Status.QUEUED).update(
             status=Status.RUNNING, started_at=timezone.now(), error=""
         ):
@@ -637,7 +770,64 @@ def run_now(now=None, sleep=clock.sleep):
     job = claim_now()
     if job is None:
         return None
-    return _run_immediate(job, provider, row, sleep)
+    job = _run_immediate(job, provider, row, sleep)
+    if job.status == Status.DONE and job.operation == RESTORE:
+        follow = ColorizeJob.objects.filter(
+            engine=ENGINE,
+            status=Status.QUEUED,
+            schedule=Schedule.NOW,
+            options__after_job=job.pk,
+        ).first()
+        if follow is not None and ColorizeJob.objects.filter(
+            pk=follow.pk, status=Status.QUEUED
+        ).update(status=Status.RUNNING, started_at=timezone.now(), error=""):
+            follow.refresh_from_db()
+            _run_immediate(follow, provider, status(), sleep)
+    return job
+
+
+def _reservation(job):
+    """A reservation made for this job when its restoration was sent, not used yet."""
+    return AiUsage.objects.filter(
+        job=job, status=AiUsage.Status.RESERVED, batch__isnull=True
+    ).first()
+
+
+def _reserve(job, model, size, batched, estimate, now=None):
+    """The reservation of a job's request, and of the colour request that follows a
+    restoration: both or none. (usage, child usage or None), or None if they do not fit."""
+    usage = _reservation(job)
+    if usage is None:
+        usage = ai_budget.reserve(
+            job=job,
+            model=model,
+            operation=operation_of(job),
+            size=size,
+            batched=batched,
+            estimate=estimate,
+            now=now,
+        )
+    if usage is None:
+        return None
+    child = child_of(job)
+    if child is None or _reservation(child) is not None:
+        return usage, None
+    child_model = _model(child)
+    child_size = _size("colorize")
+    provider = ai_edit.get_provider()
+    child_usage = ai_budget.reserve(
+        job=child,
+        model=child_model,
+        operation="colorize",
+        size=child_size,
+        batched=batched,
+        estimate=provider.price(child_model, child_size, batched),
+        now=now,
+    )
+    if child_usage is None:
+        ai_budget.release(usage, "the colour request does not fit")
+        return None
+    return usage, child_usage
 
 
 def _run_immediate(job, provider, row, sleep):
@@ -650,18 +840,12 @@ def _run_immediate(job, provider, row, sleep):
     ColorizeJob.objects.filter(pk=job.pk).update(options=job.options)
     estimate = provider.price(request.model, request.image_size, False)
     for attempt in range(RETRIES):
-        usage = ai_budget.reserve(
-            job=job,
-            model=request.model,
-            operation=operation_of(job),
-            size=request.image_size,
-            batched=False,
-            estimate=estimate,
-        )
-        if usage is None:
+        reserved = _reserve(job, request.model, request.image_size, False, estimate)
+        if reserved is None:
             _finish(job, Status.FAILED, _("Presupuesto de IA del mes agotado."))
             _warn_budget()
             return job
+        usage = reserved[0]
         try:
             result = provider.edit(request)
         except base.Transient as exc:
@@ -674,6 +858,9 @@ def _run_immediate(job, provider, row, sleep):
             _settle(usage, exc.usage, request.model, False, provider, str(exc))
             if exc.pause:
                 _pause(status(), exc)
+                child = child_of(job)
+                if child is not None:
+                    ai_budget.release_job(child, str(exc))
                 ColorizeJob.objects.filter(pk=job.pk).update(status=Status.QUEUED, started_at=None)
                 job.refresh_from_db()
                 return job
@@ -720,6 +907,11 @@ def submit_night(now=None):
     if paused(row, now)[0]:
         return []
     pending = list(queued_night().select_related("photo").order_by("marked_at", "created_at", "id"))
+    return _submit(provider, row, pending, now)
+
+
+def _submit(provider, row, pending, now):
+    """The jobs that fit in the budget, in one batch per model."""
     if not pending:
         return []
     groups, waiting = {}, 0
@@ -730,25 +922,33 @@ def submit_night(now=None):
             _finish(job, Status.FAILED, str(exc))
             continue
         estimate = provider.price(request.model, request.image_size, True)
-        usage = ai_budget.reserve(
-            job=job,
-            model=request.model,
-            operation=operation_of(job),
-            size=request.image_size,
-            batched=True,
-            estimate=estimate,
-            now=now,
-        )
-        if usage is None:
+        reserved = _reserve(job, request.model, request.image_size, True, estimate, now)
+        if reserved is None:
             waiting = len(pending) - sum(len(rows) for rows in groups.values())
             break
-        groups.setdefault(request.model, []).append((job, request, framed, usage))
+        groups.setdefault(request.model, []).append((job, request, framed, reserved[0]))
     if waiting:
         _warn_budget(waiting, now)
     batches = []
     for model, rows in groups.items():
         batches.append(_send(provider, model, rows, now))
     return [batch for batch in batches if batch is not None]
+
+
+def submit_follow_ups(provider, now=None):
+    """After importing a batch: the colour jobs of the restorations just saved go in a
+    second batch that same night (their reservation was made with the restoration)."""
+    now = now or timezone.now()
+    row = status()
+    if paused(row, now)[0]:
+        return []
+    jobs = list(
+        queued_night()
+        .filter(options__has_key="after_job")
+        .select_related("photo")
+        .order_by("marked_at", "created_at", "id")
+    )
+    return _submit(provider, row, jobs, now)
 
 
 def _send(provider, model, rows, now):
@@ -825,6 +1025,9 @@ def _back_to_queue(batch, now, state):
     """The batch did not finish: its jobs wait for the next night, nothing charged."""
     for job in _batch_jobs(batch):
         ai_budget.release_job(job, state)
+        child = child_of(job)
+        if child is not None:
+            ai_budget.release_job(child, state)  # reserved again with the restoration
         options = {key: value for key, value in job.options.items() if key != "frame"}
         if job.cancel_requested:
             ColorizeJob.objects.filter(pk=job.pk).update(
@@ -903,6 +1106,8 @@ def import_batch(provider, batch, now=None):
     if batch.estimated and real > ANOMALY_FACTOR * batch.estimated:
         _pause(status(), base.AiEditError("anomaly"), now)
     logger.info("event=ai_edit_batch_done batch=%s done=%s failed=%s", batch.pk, done, failed)
+    settle_children()
+    submit_follow_ups(provider, now)
     return batch
 
 
@@ -910,6 +1115,7 @@ def tick(now=None):
     """Worker job (every minute): the status for `web`, tonight's batch, the open ones and
     the old trials."""
     refresh_status(now)
+    settle_children()
     submit_night(now)
     poll_batches(now)
     purge_trials(now)
@@ -1041,9 +1247,16 @@ def summary(now=None):
 # ---------------------------------------------------------------------------
 
 
-def run_trial(photo_ids, operation="restore", models=None, sleep=clock.sleep):
+def trial_details(detail):
+    """The restore modes a trial keeps: «faithful», «rebuild» or both."""
+    return list(base.DETAILS) if detail in ("both", None, "") else [detail]
+
+
+def run_trial(photo_ids, operation="restore", models=None, detail="both", sleep=clock.sleep):
     """Immediate requests of a few photos to each configured model; the results go to the
-    cache (AiTrial), not to versions. Returns the trials."""
+    cache (AiTrial), not to versions. A restoration keeps one trial per mode (`detail`:
+    faithful, rebuild or both) from the same answer: «Fiel» is local post-processing and
+    costs nothing more. Returns the trials."""
     provider = ai_edit.get_provider()
     if provider is None:
         raise ColorizeError(_("La IA de pago no está configurada."))
@@ -1051,31 +1264,39 @@ def run_trial(photo_ids, operation="restore", models=None, sleep=clock.sleep):
         raise ColorizeError(_("Como mucho %(count)s fotos.") % {"count": TRIAL_MAX})
     if operation not in base.OPERATIONS:
         raise ColorizeError(_("Operación no válida."))
-    row = refresh_status(force=False)
+    if detail not in ("both", *base.DETAILS):
+        raise ColorizeError(_("Modo no válido."))
+    refresh_status(force=False)
     models = models or [model for model in provider.models().values() if model]
+    modes = trial_details(detail) if operation == "restore" else [None]
     trials = []
     for photo in Photo.objects.filter(pk__in=photo_ids).order_by("pk"):
         if operation != "restore" and not colorize_jobs.is_monochrome(photo):
             continue
         for model in models:
-            trials.append(_trial(provider, photo, operation, model, row, sleep))
+            trials.extend(_trial(provider, photo, operation, model, modes))
     return trials
 
 
-def _trial(provider, photo, operation, model, row, sleep):
+def _trial(provider, photo, operation, model, modes):
+    """One request; one AiTrial per restore mode (the first one carries the cost)."""
     image = cv2.imread(str(images.photo_path(photo.file_name)), cv2.IMREAD_COLOR)
-    trial = AiTrial.objects.create(photo=photo, provider=ENGINE, model=model, operation=operation)
+    first_options = {"mode_detail": modes[0]} if modes[0] else {}
+    trial = AiTrial.objects.create(
+        photo=photo, provider=ENGINE, model=model, operation=operation, options=first_options
+    )
     if image is None:
         AiTrial.objects.filter(pk=trial.pk).update(error=_("No se pudo leer la foto."))
-        return trial
+        trial.refresh_from_db()
+        return [trial]
     framed = framing.prepare(image)
-    size = _size("colorize" if operation == "colorize" else "restore")
+    size = _size(operation)
     monochrome = colorize_jobs.is_monochrome(photo)
     request = base.Request(
         key=f"trial-{trial.pk}",
         model=model,
         jpeg=framed.jpeg,
-        prompt=prompts.build(operation, monochrome),
+        prompt=prompts.build(operation),
         aspect_ratio=framed.aspect_ratio,
         image_size=size,
     )
@@ -1086,37 +1307,44 @@ def _trial(provider, photo, operation, model, row, sleep):
     if usage is None:
         AiTrial.objects.filter(pk=trial.pk).update(error=_("Presupuesto de IA del mes agotado."))
         trial.refresh_from_db()
-        return trial
+        return [trial]
     try:
         result = provider.edit(request)
     except base.AiEditError as exc:
         _settle(usage, exc.usage, model, False, provider, str(exc))
         AiTrial.objects.filter(pk=trial.pk).update(error=_refused_text(exc))
         trial.refresh_from_db()
-        return trial
+        return [trial]
     real = provider.cost(model, result.usage, False)
     ai_budget.charge(usage, real)
+    cost = real if real is not None else estimate
     try:
         answer = framing.back(framing.decode(result.image), framed)
         aligned, correlation = framing.align(image, answer, settings.GEMINI_ALIGN_MIN)
     except (framing.AlignmentFailed, ValueError):
-        AiTrial.objects.filter(pk=trial.pk).update(
-            error=_("La IA cambió el encuadre."), cost=real or estimate
-        )
+        AiTrial.objects.filter(pk=trial.pk).update(error=_("La IA cambió el encuadre."), cost=cost)
         trial.refresh_from_db()
-        return trial
-    if operation == "restore" and monochrome:
-        aligned = framing.keep_tone(image, aligned)
-    elif operation == "colorize":
-        aligned = framing.only_color(image, aligned)
-    key, _size_bytes = variant_storage.store(colorize.encode_jpeg(aligned), "trials")
-    AiTrial.objects.filter(pk=trial.pk).update(
-        image_key=key,
-        cost=real if real is not None else estimate,
-        options={"correlation": round(correlation, 3), "prompt_version": prompts.PROMPT_VERSION},
-    )
-    trial.refresh_from_db()
-    return trial
+        return [trial]
+    common = {"correlation": round(correlation, 3), "prompt_version": prompts.PROMPT_VERSION}
+    trials = []
+    for index, mode in enumerate(modes):
+        if operation == "colorize":
+            edited, extra = framing.only_color(image, aligned), {}
+        else:
+            edited, extra = restored_image(image, aligned, photo, mode, monochrome)
+        key, _size_bytes = variant_storage.store(colorize.encode_jpeg(edited), "trials")
+        if index:  # the same answer seen another way: no cost of its own
+            row = AiTrial.objects.create(
+                photo=photo, provider=ENGINE, model=model, operation=operation, cost=0
+            )
+        else:
+            row = trial
+        AiTrial.objects.filter(pk=row.pk).update(
+            image_key=key, cost=cost if not index else 0, options={**common, **extra}
+        )
+        row.refresh_from_db()
+        trials.append(row)
+    return trials
 
 
 def save_trial(user, trial):

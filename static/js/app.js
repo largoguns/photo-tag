@@ -4177,10 +4177,35 @@
     }
     if (button.dataset.confirmTemplate) button.dataset.confirm = button.dataset.confirmTemplate.replace("{price}", now);
   }
-  ready(() => document.querySelectorAll("form").forEach((form) => { if (form.querySelector("[data-ai-edit]")) syncAiEdit(form); }));
-  document.addEventListener("htmx:afterSettle", () => document.querySelectorAll("form").forEach((form) => { if (form.querySelector("[data-ai-edit]")) syncAiEdit(form); }));
+  // «Fiel» / «Reconstruir»: the note of the chosen mode, and the last choice remembered.
+  const AI_DETAIL_KEY = "phototag.aiDetail";
+  function syncAiDetail(scope, restore) {
+    const radios = scope.querySelectorAll("[data-ai-detail]");
+    if (!radios.length) return;
+    if (restore) {
+      let saved = "";
+      try { saved = localStorage.getItem(AI_DETAIL_KEY) || ""; } catch (error) { saved = ""; }
+      radios.forEach((radio) => { if (radio.value === saved) radio.checked = true; });
+    }
+    const chosen = scope.querySelector("[data-ai-detail]:checked");
+    scope.querySelectorAll("[data-ai-detail-note]").forEach((note) => {
+      note.hidden = !chosen || note.dataset.aiDetailNote !== chosen.value;
+    });
+  }
+  function syncAiForms() {
+    document.querySelectorAll("form").forEach((form) => {
+      if (form.querySelector("[data-ai-edit]")) syncAiEdit(form);
+      syncAiDetail(form, true);
+    });
+  }
+  ready(syncAiForms);
+  document.addEventListener("htmx:afterSettle", syncAiForms);
   document.addEventListener("change", (event) => {
     if (event.target.matches && event.target.matches("[data-ai-quality], [data-ai-also]")) syncAiEdit(event.target.closest("form"));
+    if (event.target.matches && event.target.matches("[data-ai-detail]")) {
+      try { localStorage.setItem(AI_DETAIL_KEY, event.target.value); } catch (error) { /* private mode */ }
+      syncAiDetail(event.target.closest("form") || document, false);
+    }
   });
 
   // --- Downloads and versions made outside (docs/spec/external-versions.md) -------------

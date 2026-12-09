@@ -42,7 +42,7 @@ Interfaz en `scanner/services/ai_edit/` (`base.py`), implementada por `gemini.py
   - `GEMINI_MODEL_PRO` (por defecto `gemini-3-pro-image`, «Nano Banana Pro»; opcional, para fotos especiales).
   - El agente comprueba en la documentación de Google los identificadores vigentes al implementarlo.
 - Petición: la imagen y las instrucciones; `response_modalities=["IMAGE"]` (sin texto), una sola imagen de salida, `image_config` con `aspect_ratio` e `image_size`.
-- **Tamaño de salida**: `GEMINI_RESTORE_SIZE` (por defecto `2K`, porque la restaurada sustituye al original en pantalla) y `GEMINI_COLORIZE_SIZE` (por defecto `1K`; ver «Solo color»).
+- **Tamaño de salida**: `GEMINI_RESTORE_SIZE` (por defecto `1K`: en «Fiel» el detalle es el del original, así que 2K no aporta; ver «Fiel y Reconstruir») y `GEMINI_COLORIZE_SIZE` (por defecto `1K`; ver «Solo color»).
 - **Precios** en una tabla del código (USD por imagen de salida, más la entrada), sobreescribible por `GEMINI_PRICES` (JSON) por si Google los cambia. Valores de partida, a verificar en la página de precios:
 
 | Modelo | Tamaño | Normal | Lote (50 %) |
@@ -65,12 +65,27 @@ Gemini trabaja con proporciones fijas (1:1, 2:3, 3:2, 3:4, 4:3, 4:5, 5:4, 9:16, 
 
 ### Instrucciones (prompts)
 
-Fijas, en inglés, en el código y versionadas (`prompt_version` en las opciones de la variante). Se ajustan tras probar con fotos reales. Puntos que deben incluir:
+Fijas, **en español** y las **mismas** que las del panel «Editar con IA» ([versiones externas](external-versions.md)): viven en `scanner/services/ai_edit/prompts.py` y `catalog/services/external_prompts.py` las reutiliza. Versionadas (`PROMPT_VERSION = 2`, guardado como `prompt_version` en las opciones de la variante). Son las que dieron buenos resultados probadas a mano en el chat de Gemini.
 
-- **Restaurar**: reparar arañazos, roturas, polvo, manchas y desvaído; recuperar nitidez y contraste; **no** cambiar caras, expresiones, peinados, ropa, posturas ni el encuadre; no añadir ni quitar personas ni objetos; mantener el aspecto de fotografía de la época; **conservar el blanco y negro o el sepia si la foto lo es** (restaurar no colorea).
-- **Colorear**: colores realistas y propios de la época de la foto; piel natural; **no** cambiar nada más que el color.
-- **Restaurar y colorear** (una sola petición, ver «Desde la hoja»): la suma de ambas.
-- **Pista opcional** del administrador, en español o inglés y hasta 200 caracteres («el vestido de la novia era marfil», «el coche era rojo»), añadida al final como dato de color. Se guarda en las opciones para regenerar.
+- **Restaurar**:
+
+  > Restaura esta fotografía antigua. Corrige solo sus defectos: arañazos, polvo, manchas, roturas, pliegues, zonas desvaídas y falta de nitidez. No cambies nada más. Mantén exactamente el mismo encuadre, la misma proporción y el mismo tamaño que la original, sin recortar, sin girar y sin añadir bordes. No inventes ni añadas detalles, personas ni objetos, y no modifiques caras, expresiones, peinados, ropa ni posturas. No aumentes la nitidez más allá de lo que tenía la foto, no retoques la piel ni embellezcas las caras, y conserva el grano y el desenfoque propios de la época. Si la foto es en blanco y negro o sepia, mantenla así. Devuélveme solo la imagen restaurada.
+
+- **Colorear** (desde el original; desde la restaurada, como en el paso 2 del panel, empieza por «Ahora colorea la imagen restaurada que acabas de generar»):
+
+  > Colorea esta fotografía. Usa colores realistas y propios de la época de la foto, con tonos de piel naturales. Cambia solo el color: mantén exactamente el mismo encuadre, la misma proporción y el mismo tamaño, y no modifiques ningún detalle, cara ni forma. No aumentes la nitidez ni retoques la piel. Devuélveme solo la imagen coloreada.
+
+- **Restaurar y colorear** son **dos peticiones**, como en el chat: primero se restaura y después se colorea la restaurada (ver «Desde la hoja»).
+- **Pista opcional** del administrador, hasta 200 caracteres («el vestido de la novia era marfil», «el coche era rojo»), añadida al final como «Datos de color: …». Se guarda en las opciones para regenerar.
+
+### Fiel y Reconstruir
+
+Los modelos de imagen tienden a «rehacer» la foto: más nitidez de la que tenía, piel retocada y caras embellecidas, con aspecto sintético. Al restaurar hay dos modos:
+
+- **«Fiel»** (por defecto): de la respuesta solo se toma **el tono y las reparaciones**. Tras alinear, en Lab: resultado = original + (paso bajo de la respuesta − paso bajo del original), con un desenfoque gaussiano de sigma `GEMINI_FAITHFUL_SIGMA_PERCENT` (1,5 %) del lado mayor. Así entra el contraste, el desvaído corregido y las dominantes, pero el detalle fino (caras, grano, bordes) es el del original. Dentro de la máscara de daños del original (polvo ∪ arañazos de la [restauración clásica](restore.md), ensanchada 3 px y con borde suavizado de 2 px) se toma la respuesta entera, para tapar los daños. En fotos monocromas, después se conserva el tono (gris o sepia). Se guarda el porcentaje de la foto parcheado (`patched_percent`); si pasa de `GEMINI_FAITHFUL_WARN_PERCENT` (25 %), la vista de la restaurada avisa: «Esta foto tenía muchos daños: prueba «Reconstruir»».
+- **«Reconstruir»**: la respuesta entera (alineada), para fotos muy destrozadas. Avisa: «La IA puede cambiar caras y detalles».
+
+El modo se guarda como `mode_detail` (`faithful`/`rebuild`) en las opciones de la variante.
 
 ### Solo color (coloreado fiel)
 
@@ -117,7 +132,7 @@ La clave solo está en el `worker`. Al arrancar y cada hora, el `worker` escribe
 - `PhotoVariant`:
   - restaurada: `kind=restored`, `engine=gemini`. Sigue habiendo **una restaurada por foto**: generarla sustituye a la clásica o a la de IA local, y al revés.
   - coloreada: `kind=colorized`, `engine=gemini`. Un estilo más; convive con los otros.
-  - `options`: modelo, tamaño, lote o no, `prompt_version`, pista, «solo color» o imagen entera, de qué versión partió, correlación de alineación, coste.
+  - `options`: modelo, tamaño, lote o no, `prompt_version`, modo (`mode_detail`: `faithful`/`rebuild`) y porcentaje parcheado (`patched_percent`, en «Fiel»), pista, «solo color» o imagen entera, de qué versión partió, correlación de alineación, coste.
 - `ColorizeJob`: las operaciones existentes (`restore`, `colorize`) con `engine=gemini`, la planificación `night`/`now` ya existente, y `provider_batch` (identificador del lote de Google) y `provider_request_key`.
 - `AiUsage` y `AiProviderStatus`, como arriba.
 
@@ -128,10 +143,11 @@ La clave solo está en el `worker`. Al arrancar y cada hora, el `worker` escribe
 - El selector de modo añade **«IA de Google»**: «Clásica · rápida» / «IA en el NAS · de noche» / **«IA de Google · de pago»**. Solo para administradores y si el motor está disponible.
 - En «IA de Google»:
   - calidad: **«Normal»** (Nano Banana 2, por defecto) / **«Máxima»** (Nano Banana Pro, si `GEMINI_MODEL_PRO` está configurado), con el precio de cada una;
-  - «Restaurar y colorear a la vez» (solo en fotos monocromas o sepia; crea las dos versiones con una sola petición: la restaurada es la respuesta pasada a gris con el tono original, y la coloreada se hace con «solo color» sobre ella);
+  - bajo «Calidad», el modo **«Fiel»** (por defecto) / **«Reconstruir»**, con una nota de qué hace cada uno («Reconstruir» avisa: «La IA puede cambiar caras y detalles»); la hoja recuerda la última elección;
+  - «Restaurar y colorear a la vez» (solo en fotos monocromas o sepia): **dos peticiones**, restaurar y después colorear la restaurada («solo color» sobre ella salvo «Usar también los detalles de la IA»). «Ahora», una tras otra; de noche, la de color va en un **segundo lote esa misma noche**, en cuanto se importa la restauración. Las dos se reservan del presupuesto antes de enviar la primera: si no caben ambas, no se envía ninguna. Si la restauración falla, la de color no se hace y se libera su reserva. La hoja muestra el precio de las dos;
   - campo de **pista** opcional (solo si colorea);
-  - texto fijo: «La IA de Google reconstruye la foto: puede cambiar detalles. El original no se toca.»;
-  - botones **«Restaurar esta noche · 0,05 $»** (principal) y **«Restaurar ahora · 0,10 $»**.
+  - en «Colorear», texto fijo: «La IA de Google reconstruye la foto: puede cambiar detalles. El original no se toca.»;
+  - botones **«Restaurar esta noche · 0,03 $»** (principal) y **«Restaurar ahora · 0,07 $»** (a 1K).
 - Sin vista previa: el resultado es la vista previa (se puede borrar o regenerar).
 
 ### Hoja «Colorear»
@@ -143,7 +159,7 @@ La clave solo está en el `worker`. Al arrancar y cada hora, el `worker` escribe
 
 - El selector sigue siendo **«Original · Restaurada · Color»**, con el mismo fundido. En color, el chip de estilo «IA de Google» convive con los demás.
 - Aviso discreto en las versiones de Gemini: «Hecha con IA de Google: puede no ser exacta».
-- Panel de la versión: modelo, fecha, quién la pidió, pista, coste y «Volver a generar» (con su precio).
+- Panel de la versión: modelo, fecha, quién la pidió, modo («Fiel»/«Reconstruir») y daños reparados, pista, coste y «Volver a generar» (con su precio).
 - Una foto con tarea pendiente muestra «Se hará esta noche con IA de Google», con «Hacer ahora» y «Quitar de la cola».
 
 ### Galería y lote
@@ -162,7 +178,7 @@ La clave solo está en el `worker`. Al arrancar y cada hora, el `worker` escribe
 
 ## Comparar antes de lanzar el lote
 
-Comando `python manage.py ai_edit_trial --photos 12,34,56 [--operation restore|colorize] [--model …]`: manda esas fotos (como mucho 10) en peticiones normales a cada modelo configurado, con su coste dentro del presupuesto, y guarda los resultados en la caché (no como variantes). Administración → «IA de pago» → **«Pruebas»** los muestra en el comparador antes/después, por foto y modelo, y permite **«Guardar como versión»** el que guste. Se borran a los 7 días.
+Comando `python manage.py ai_edit_trial --photos 12,34,56 [--operation restore|colorize] [--model …] [--detail faithful|rebuild|both]`: manda esas fotos (como mucho 10) en peticiones normales a cada modelo configurado, con su coste dentro del presupuesto, y guarda los resultados en la caché (no como variantes). Al restaurar, `--detail both` (por defecto) guarda los dos modos de la misma respuesta, para compararlos sin pagar dos veces. Administración → «IA de pago» → **«Pruebas»** los muestra en el comparador antes/después, por foto y modelo, y permite **«Guardar como versión»** el que guste. Se borran a los 7 días.
 
 ## Notificaciones
 
@@ -179,7 +195,9 @@ Solo en el `worker`:
 | `GEMINI_MODEL` | `gemini-3.1-flash-image` | Modelo de calidad «Normal» |
 | `GEMINI_MODEL_PRO` | `gemini-3-pro-image` | Modelo de calidad «Máxima» (vacía: no se ofrece) |
 | `GEMINI_MONTHLY_BUDGET_USD` | `5` | Presupuesto mensual de la aplicación |
-| `GEMINI_RESTORE_SIZE` | `2K` | Tamaño de salida al restaurar |
+| `GEMINI_RESTORE_SIZE` | `1K` | Tamaño de salida al restaurar |
+| `GEMINI_FAITHFUL_SIGMA_PERCENT` | `1.5` | «Fiel»: desenfoque que separa tono y detalle, en % del lado mayor |
+| `GEMINI_FAITHFUL_WARN_PERCENT` | `25` | «Fiel»: porcentaje parcheado a partir del que se sugiere «Reconstruir» |
 | `GEMINI_COLORIZE_SIZE` | `1K` | Tamaño de salida al colorear |
 | `GEMINI_BATCH_HOUR` | `1` | Hora de envío del lote nocturno |
 | `GEMINI_BATCH_POLL_MINUTES` | `15` | Cada cuánto se consulta un lote |
@@ -199,12 +217,14 @@ Con un proveedor falso (sin llamadas reales):
 - `QuotaExceeded`, `NoCredit` y `AuthError` pausan el motor y avisan una sola vez; `Transient` reintenta hasta 3 veces.
 - **Encuadre**: una foto 7:5 se rellena hasta la proporción más cercana y vuelve con sus dimensiones exactas; una respuesta desplazada unos píxeles se alinea; una respuesta reencuadrada falla con su mensaje.
 - **Solo color**: la luminancia de la coloreada es la de la foto de partida; solo cambian `a` y `b`.
-- Restaurar y colorear a la vez crea las dos variantes; la restaurada de una foto monocroma sigue siendo monocroma.
+- Restaurar y colorear a la vez hace dos peticiones (la segunda desde la restaurada) y crea las dos variantes; de noche, la segunda va en otro lote esa noche; se reservan las dos o ninguna; la restaurada de una foto monocroma sigue siendo monocroma.
+- Instrucciones: las mismas que las del panel, en español, y `prompt_version` 2 en la variante. `GEMINI_RESTORE_SIZE` es `1K` por defecto.
+- «Fiel» con imágenes sintéticas: un detalle añadido fuera de la máscara no entra (se mantienen las altas frecuencias del original); un cambio global de contraste o color sí; dentro de la máscara, la respuesta; en monocromo se conserva el tono; se guarda el porcentaje parcheado y se avisa por encima del 25 %. «Reconstruir» guarda la respuesta entera.
 - Lo que se envía: JPEG sin EXIF ni XMP y las instrucciones fijas (más la pista); nunca nombres ni datos de catalogación.
 - La clave no aparece en `web`, en los registros ni en los mensajes de error.
 - Generar una restaurada con Gemini sustituye a la clásica o a la de IA local; la coloreada de Gemini convive con los demás estilos.
 - Nunca se calculan caras, embeddings ni sugerencias a partir de una variante.
-- `ai_edit_trial`: respeta el máximo de 10 fotos y el presupuesto; «Guardar como versión» crea la variante.
+- `ai_edit_trial`: respeta el máximo de 10 fotos y el presupuesto; `--detail both` guarda dos resultados de una petición; «Guardar como versión» crea la variante.
 - Una prueba real opcional (marcada, solo si hay `GEMINI_API_KEY` en el entorno de pruebas) con una imagen sintética.
 - Revisión visual de las hojas, el panel de la versión y Administración → «IA de pago» en 390 px y 1440 px.
 

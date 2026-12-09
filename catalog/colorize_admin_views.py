@@ -171,6 +171,7 @@ def paid_batch(photos, kind, user):
         "qualities": ai_edit_jobs.qualities(row),
         "kind": kind,
         "sheet": presenters.ai_edit_sheet_for_batch(kind),
+        "details": ai_edit_jobs.details() if kind == "restore" else [],
     }
 
 

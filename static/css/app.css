@@ -2304,7 +2304,10 @@ body.now-page .banner { display: none !important; }
 [data-style-panel] { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .ai-edit-actions .button { white-space: normal; text-align: start; }
 .ai-edit-reason { margin: 0; font-size: .9rem; }
-.ai-edit-quality { max-width: 24rem; }
+.ai-edit-quality, .ai-edit-detail { max-width: 24rem; }
+.ai-edit-rebuild-note { display: flex; align-items: flex-start; gap: .5rem; color: var(--md-error); }
+.ai-edit-rebuild-note[hidden] { display: none; }
+.ai-edit-rebuild-note .icon { flex: none; width: 20px; height: 20px; }
 .ai-paused { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
 .ai-paused p { margin: 0; display: flex; align-items: center; gap: .4rem; }
 .ai-history .list-item, .ai-request { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; }

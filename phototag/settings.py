@@ -274,7 +274,11 @@ GEMINI_API_KEY = env("GEMINI_API_KEY", "")
 GEMINI_MODEL = env("GEMINI_MODEL", "gemini-3.1-flash-image")
 GEMINI_MODEL_PRO = env("GEMINI_MODEL_PRO", "gemini-3-pro-image")
 GEMINI_MONTHLY_BUDGET_USD = float(env("GEMINI_MONTHLY_BUDGET_USD", "5"))
-GEMINI_RESTORE_SIZE = env("GEMINI_RESTORE_SIZE", "2K")
+GEMINI_RESTORE_SIZE = env("GEMINI_RESTORE_SIZE", "1K")
+# «Fiel»: the answer's tone and colour are its blur of this % of the longest side; above
+# GEMINI_FAITHFUL_WARN_PERCENT of the photo patched, the version suggests «Reconstruir».
+GEMINI_FAITHFUL_SIGMA_PERCENT = float(env("GEMINI_FAITHFUL_SIGMA_PERCENT", "1.5"))
+GEMINI_FAITHFUL_WARN_PERCENT = float(env("GEMINI_FAITHFUL_WARN_PERCENT", "25"))
 GEMINI_COLORIZE_SIZE = env("GEMINI_COLORIZE_SIZE", "1K")
 GEMINI_BATCH_HOUR = int(env("GEMINI_BATCH_HOUR", "1"))
 GEMINI_BATCH_POLL_MINUTES = int(env("GEMINI_BATCH_POLL_MINUTES", "15"))

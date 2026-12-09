@@ -82,6 +82,7 @@ def paid_data(post):
     return {
         "quality": post.get("quality", "normal"),
         "also_colorize": bool(post.get("also_colorize")),
+        "detail": post.get("detail", ""),
         "hint": post.get("hint", ""),
         "full_detail": bool(post.get("full_detail")),
         "from_restored": bool(post.get("from_restored")),

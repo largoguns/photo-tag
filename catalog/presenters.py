@@ -620,6 +620,7 @@ def restore_context(photo, user, restored_view=False, in_view=False):
         "paid_job": paid_job,
         "is_paid": variant is not None and variant.engine == ai_edit_jobs.ENGINE,
         "paid_facts": paid_facts(variant) if variant is not None else [],
+        "paid_heavy_damage": paid_heavy_damage(variant),
         **external_context(variant),
         "can_delete": is_admin
         and variant is not None
@@ -663,6 +664,7 @@ def ai_edit_sheet(photo, kind):
         "now": now,
         "left": ai_budget_left(),
         "paused": ai_edit_jobs.paused(row)[0],
+        "details": ai_edit_jobs.details() if kind == "restore" else [],
     }
     if kind == "colorize":
         sheet["style"] = {
@@ -725,11 +727,26 @@ def paid_facts(variant):
     rows = [
         ("wand_stars", _("Modelo"), f"{options.get('model', '')} · {quality or ''}".strip(" ·"))
     ]
+    detail = dict(ai_edit_jobs.details()).get(options.get("mode_detail"))
+    if detail:
+        rows.append(("tune", _("Detalle"), detail))
+    if options.get("patched_percent") is not None:
+        rows.append(("healing", _("Daños reparados"), f"{float(options['patched_percent']):.0f} %"))
     if options.get("hint"):
         rows.append(("palette", _("Pista"), options["hint"]))
     if options.get("cost") is not None:
         rows.append(("sell", _("Coste"), ai_edit_jobs.money(float(options["cost"]))))
     return rows
+
+
+def paid_heavy_damage(variant):
+    """A «Fiel» version that had to patch much of the photo: «Reconstruir» may do better."""
+    from catalog.services import ai_edit_jobs
+
+    if variant is None or variant.engine != ai_edit_jobs.ENGINE:
+        return False
+    patched = (variant.options or {}).get("patched_percent")
+    return patched is not None and float(patched) > settings.GEMINI_FAITHFUL_WARN_PERCENT
 
 
 def _restore_ai_sheet(photo, offered):

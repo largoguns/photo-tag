@@ -75,10 +75,10 @@
   </section>
   <section class="card stack ai-trials" id="trials" aria-labelledby="ai-trials-title">
     <h2 id="ai-trials-title">{% translate "Pruebas" %}</h2>
-    <p class="muted">{% blocktranslate %}Para comparar antes de lanzar lotes grandes: <code>python manage.py ai_edit_trial --photos 12,34,56</code> en la consola del <code>worker</code>. Se borran a los 7 días.{% endblocktranslate %}</p>
+    <p class="muted">{% blocktranslate %}Para comparar antes de lanzar lotes grandes: <code>python manage.py ai_edit_trial --photos 12,34,56</code> en la consola del <code>worker</code>. Al restaurar se guardan los dos modos, «Fiel» y «Reconstruir», de la misma respuesta (<code>--detail</code> elige uno). Se borran a los 7 días.{% endblocktranslate %}</p>
     {% for trial in ai.trials %}
     <article class="ai-trial stack">
-      <h3><a href="{% url 'photo_detail' trial.photo_id %}">{% blocktranslate with id=trial.photo_id %}Foto {{ id }}{% endblocktranslate %}</a> · <code>{{ trial.model }}</code> · {{ trial.operation }}{% if trial.cost is not None %} · {{ trial.cost|usd }}{% endif %}</h3>
+      <h3><a href="{% url 'photo_detail' trial.photo_id %}">{% blocktranslate with id=trial.photo_id %}Foto {{ id }}{% endblocktranslate %}</a> · <code>{{ trial.model }}</code> · {{ trial.operation }}{% if trial.options.mode_detail == "faithful" %} · {% translate "Fiel" %}{% elif trial.options.mode_detail == "rebuild" %} · {% translate "Reconstruir" %}{% endif %}{% if trial.cost is not None %} · {{ trial.cost|usd }}{% endif %}</h3>
       {% if trial.image_key %}
       {% include "catalog/_comparator.html" with width=trial.width height=trial.height before_src=trial.before_src after_src=trial.after_src before_label=_("Original") after_label=_("IA de Google") comparator_id=trial.pk %}
       {% if trial.saved_variant_id %}<p class="muted">{% icon "check" %}{% translate "Guardada como versión." %}</p>

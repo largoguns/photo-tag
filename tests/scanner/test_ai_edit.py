@@ -104,19 +104,99 @@ def test_a_restored_monochrome_photo_keeps_its_tone():
 
 
 def test_the_instructions_are_fixed_and_say_what_must_not_change():
-    restore = prompts.build("restore", monochrome=True)
-    assert "black and white" in restore and "Do not change faces" in restore
-    assert "Colorize" not in restore
-    both = prompts.build("restore_colorize")
-    assert "Restore" in both and "Colorize" in both
+    restore = prompts.build("restore")
+    assert "blanco y negro" in restore and "No aumentes la nitidez" in restore
+    assert "conserva el grano" in restore and "Colorea" not in restore
+    colour = prompts.build("colorize")
+    assert colour.startswith("Colorea") and "No aumentes la nitidez ni retoques la piel" in colour
+    assert prompts.PROMPT_VERSION == 2
+    with pytest.raises(ValueError):
+        prompts.build("restore_colorize")  # always two requests now
+
+
+def test_the_panel_copies_the_same_instructions():
+    from catalog.services import external_prompts
+
+    assert external_prompts.RESTORE == prompts.RESTORE_TEXT
+    assert external_prompts.PROMPT_VERSION == prompts.PROMPT_VERSION
+    assert external_prompts.colorize("rojo").endswith("Datos de color: rojo")
+    assert "imagen restaurada" in external_prompts.COLORIZE
 
 
 def test_the_hint_only_goes_with_colour_in_one_short_line():
     hint = "el vestido   era\nmarfil " + "x" * 300
     assert "marfil" not in prompts.build("restore", hint=hint)
     text = prompts.build("colorize", hint=hint)
-    assert "el vestido era marfil" in text and "\n" not in text
+    assert "Datos de color: el vestido era marfil" in text and "\n" not in text
     assert len(prompts.clean_hint(hint)) == prompts.MAX_HINT
+
+
+# --- «Fiel»: the original's detail, the answer's tone and repairs ------------------------------
+
+
+def high(image):
+    """The fine detail (what a wide blur takes away), in lightness."""
+    light = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)[..., 0].astype(np.float32)
+    return light - cv2.GaussianBlur(light, (0, 0), 6)
+
+
+def no_damage(image):
+    return np.zeros(image.shape[:2], np.uint8)
+
+
+def test_faithful_keeps_the_original_detail_when_the_answer_adds_some():
+    original = cv2.GaussianBlur(photo(), (0, 0), 3)  # a soft photo
+    invented = original.copy()
+    rng = np.random.default_rng(9)
+    noise = rng.normal(0, 25, original.shape[:2]).astype(np.float32)
+    invented = np.clip(invented + noise[..., None], 0, 255).astype(np.uint8)  # «sharper»
+
+    result, patched = framing.faithful(original, invented, no_damage(original))
+
+    assert patched == 0.0
+    assert np.abs(high(result) - high(original)).mean() < 1.5
+    assert np.abs(high(invented) - high(original)).mean() > 10
+
+
+def test_faithful_takes_a_global_change_of_contrast_and_colour():
+    original = photo()
+    lab = cv2.cvtColor(original, cv2.COLOR_BGR2LAB).astype(np.float32)
+    lab[..., 0] = np.clip((lab[..., 0] - 128) * 1.3 + 138, 0, 255)  # brighter, more contrast
+    lab[..., 2] = np.clip(lab[..., 2] + 20, 0, 255)  # warmer
+    answer = cv2.cvtColor(lab.astype(np.uint8), cv2.COLOR_LAB2BGR)
+
+    result, _ = framing.faithful(original, answer, no_damage(original))
+
+    got = cv2.cvtColor(result, cv2.COLOR_BGR2LAB).astype(np.float32)
+    assert abs(got[..., 0].mean() - lab[..., 0].mean()) < 3
+    assert abs(got[..., 2].mean() - lab[..., 2].mean()) < 3
+
+
+def test_faithful_takes_the_whole_answer_inside_the_damage():
+    original = photo()
+    answer = np.full_like(original, 200)
+    mask = no_damage(original)
+    mask[100:140, 200:400] = 255  # a scratch
+
+    result, patched = framing.faithful(original, answer, mask)
+
+    assert np.abs(result[110:130, 220:380].astype(int) - 200).max() <= 2
+    far = result[300:, :].astype(int) - original[300:, :].astype(int)
+    assert np.abs(far).mean() > 5  # outside, only the tone moved (not the answer itself)
+    assert 2 < patched < 4  # the grown mask, as a share of the photo
+
+
+def test_faithful_on_a_grey_photo_stays_grey_with_keep_tone():
+    original = cv2.cvtColor(cv2.cvtColor(photo(), cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
+    lab = cv2.cvtColor(original, cv2.COLOR_BGR2LAB)
+    lab[..., 1], lab[..., 2] = 140, 150  # the answer came back tinted
+    answer = cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
+
+    result, _ = framing.faithful(original, answer, no_damage(original))
+    result = framing.keep_tone(original, result)
+
+    ab = cv2.cvtColor(result, cv2.COLOR_BGR2LAB)[..., 1:].astype(int)
+    assert np.abs(ab - 128).mean() < 3
 
 
 # --- Gemini: prices, answers and errors -------------------------------------------------------
