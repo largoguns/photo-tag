@@ -88,6 +88,7 @@ def home(request):
             "birthdays": birthdays,
             "step": home_service.next_step(user, home_service.skipped(request.session)),
             "votes_waiting": home_service.votes_waiting(user),
+            "usage": _usage_question(user),
             "together": shared,
             "milestone": presenters.family_milestone(shared["percent"]),
             "progress": home_service.progress(user),
@@ -101,6 +102,14 @@ def home(request):
             "greeting": _greeting(),
         },
     )
+
+
+def _usage_question(user):
+    """«¿Has probado …?» below «Tu siguiente paso» (docs/spec/feature-usage.md)."""
+    from catalog.services import feature_usage
+
+    question = feature_usage.question_for(user)
+    return feature_usage.card(question) if question else None
 
 
 def _greeting():
@@ -910,6 +919,7 @@ def set_color_mode(request, pk):
     return _after_action(request, photo)
 
 
+@admin_required
 @require_POST
 def rotate_photo(request, pk):
     from scanner.services.rotation import DIRECTION_DEGREES, request_rotation

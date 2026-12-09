@@ -44,6 +44,32 @@
     try { return JSON.parse(document.body.getAttribute("hx-headers"))["X-CSRFToken"]; } catch (error) { return ""; }
   }
 
+  // --- Feature usage (docs/spec/feature-usage.md) ------------------------------------
+  // What the server cannot see (full screen, the colour fade, swiping…): names declared in
+  // phototag/features.json, kept in memory and sent in a batch every 30 s and when the
+  // page is hidden. Never what photo or text.
+  const usageQueue = [];
+  function flushUsage() {
+    const url = document.body && document.body.dataset.usageUrl;
+    if (!url || !usageQueue.length) return;
+    const body = new FormData();
+    body.append("csrfmiddlewaretoken", csrfToken());
+    body.append("events", JSON.stringify(usageQueue.splice(0, 50)));
+    if (navigator.sendBeacon && navigator.sendBeacon(url, body)) return;
+    fetch(url, { method: "POST", credentials: "same-origin", body, keepalive: true }).catch(() => {});
+  }
+  window.PhotoTag = window.PhotoTag || {};
+  window.PhotoTag.track = (name) => { if (usageQueue.length < 200) usageQueue.push(name); };
+  const track = (name) => window.PhotoTag.track(name);
+  setInterval(flushUsage, 30000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushUsage(); });
+  window.addEventListener("pagehide", flushUsage);
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest) return;
+    if (event.target.closest(".memory-card")) track("home.memory");
+    else if (event.target.closest(".home-birthdays a")) track("home.birthday");
+  }, true);
+
   // Accent- and case-insensitive comparison key (mirrors catalog/services/names.py).
   function nameKey(value) {
     return String(value).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -138,7 +164,6 @@
     if (!action) return;
     if (action.dataset.action === "draw-face") toggleDrawMode();
     if (action.dataset.action === "cancel-draw") cancelDraw();
-    if (action.dataset.action === "open-viewer") openViewer();
   });
 
   // --- Photo page: drawing a new face, swipe and tap-to-zoom ---------------------
@@ -155,7 +180,11 @@
     if (button) button.setAttribute("aria-pressed", on ? "true" : "false");
     const hint = ws.querySelector(".draw-hint");
     if (hint) hint.hidden = !on;
-    if (!on) hideRect(frame);
+    if (!on) {
+      hideRect(frame);
+      const dialog = ws.querySelector("#add-face-dialog");
+      if (dialog && dialog.open) dialog.close();
+    }
   }
 
   function hideRect(frame) {
@@ -165,10 +194,63 @@
 
   function cancelDraw() {
     const ws = workspace();
-    const form = ws && ws.querySelector("#add-face-form");
-    if (form) form.hidden = true;
+    if (!ws) return;
     toggleDrawMode(false);
+    const button = ws.querySelector('[data-action="draw-face"]');
+    if (button) button.focus({ preventScroll: true });
   }
+
+  // The confirmation of a drawn face (#add-face-dialog): a bottom sheet on the phone (CSS)
+  // and, with room, a small panel beside the box that never covers it.
+  function placeDrawDialog(frame) {
+    const dialog = workspace().querySelector("#add-face-dialog");
+    const rect = frame.querySelector(".draw-rect");
+    if (!dialog || !dialog.open || !rect) return;
+    dialog.style.left = dialog.style.top = "";
+    if (!window.matchMedia("(min-width: 840px)").matches) return;
+    const box = rect.getBoundingClientRect();
+    const w = dialog.offsetWidth;
+    const h = dialog.offsetHeight;
+    const gap = 12;
+    const margin = 8;
+    let left = box.right + gap;
+    let top = box.top;
+    if (left + w > window.innerWidth - margin) {
+      left = box.left;
+      top = box.bottom + gap;
+      if (top + h > window.innerHeight - margin) top = box.top - h - gap;
+    }
+    left = Math.min(Math.max(left, margin), window.innerWidth - w - margin);
+    top = Math.min(Math.max(top, margin), window.innerHeight - h - margin);
+    dialog.style.left = left + "px";
+    dialog.style.top = top + "px";
+  }
+
+  function drawDialogOpen() {
+    const ws = workspace();
+    const dialog = ws && ws.querySelector("#add-face-dialog");
+    return dialog && dialog.open ? dialog : null;
+  }
+
+  ["scroll", "resize"].forEach((type) => window.addEventListener(type, () => {
+    const dialog = drawDialogOpen();
+    if (dialog) placeDrawDialog(workspace().querySelector(".photo-frame"));
+  }, { passive: true }));
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && drawDialogOpen()) {
+      event.preventDefault();
+      cancelDraw();
+    }
+  });
+
+  // A tap outside the dialog and the photo cancels; on the photo it adjusts the box.
+  document.addEventListener("pointerdown", (event) => {
+    const dialog = drawDialogOpen();
+    if (!dialog || dialog.contains(event.target) || event.target.closest(".photo-frame")) return;
+    if (event.target.closest('[data-action="draw-face"]')) return;
+    cancelDraw();
+  }, true);
 
   function localPoint(frame, event) {
     const r = frame.getBoundingClientRect();
@@ -193,11 +275,26 @@
     if (frame.classList.contains("drawing")) {
       event.preventDefault();
       frame.setPointerCapture(event.pointerId);
+      // A corner of the box: move it, the opposite one stays where it is.
+      const handle = event.target.closest(".draw-handle");
+      if (handle) {
+        const rect = frame.querySelector(".draw-rect");
+        const left = rect.offsetLeft;
+        const top = rect.offsetTop;
+        const corner = handle.dataset.corner;
+        const start = {
+          x: corner.includes("w") ? left + rect.offsetWidth : left,
+          y: corner.includes("n") ? top + rect.offsetHeight : top,
+        };
+        draw = { frame, start, pointerId: event.pointerId };
+        return;
+      }
       const p = localPoint(frame, event);
       draw = { frame, start: p, pointerId: event.pointerId };
       updateRect(frame, p, p);
       return;
     }
+    if (event.target.closest(".photo-nav")) return; // the arrows are links, not taps
     gesture = { frame, x: event.clientX, y: event.clientY, pointerId: event.pointerId };
   });
 
@@ -246,8 +343,12 @@
     form.elements.y.value = Math.round(Math.min(a.y, b.y) * sy);
     form.elements.w.value = Math.round(w * sx);
     form.elements.h.value = Math.round(h * sy);
-    form.hidden = false;
-    form.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    const dialog = form.closest("dialog");
+    const opening = !dialog.open;
+    // Not modal: the box stays reachable to adjust its corners while it is open.
+    if (opening) dialog.show();
+    placeDrawDialog(frame);
+    if (opening) dialog.querySelector("[data-draw-confirm]").focus({ preventScroll: true });
   }
 
   // --- Photo page: full-screen viewer with its own pinch/pan zoom -----------------
@@ -347,6 +448,7 @@
     const parts = partsOf(document.getElementById("photo-viewer"));
     const frame = document.getElementById("photo-frame");
     if (!parts || !frame || frame.classList.contains("drawing") || parts.el.open) return;
+    track("photo.fullscreen");
     const version = shownVersion(frame);
     const variant = version !== "original";
     parts.el.classList.toggle("color", variant); // no face boxes on a restored or colour version
@@ -623,6 +725,7 @@
     const dy = event.clientY - pointer.startY;
     const zoomed = viewer.scale > viewer.fit * 1.05;
     if (!zoomed && Math.abs(dx) >= SWIPE_MIN_X && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      track("immersive.swipe");
       immersiveGo(dx < 0 ? "next" : "prev");
       return;
     }
@@ -796,6 +899,7 @@
     event.preventDefault();
     const wanted = frame.dataset.wanted || shownVersion(frame);
     if (wanted === version) return;
+    track("photo.version");
     showVersion(scope, frame, version, control.closest(".color-switch") ? control : null);
   });
 
@@ -3731,6 +3835,9 @@
   document.addEventListener("input", (event) => {
     if (!event.target.matches || !event.target.matches("[data-comparator-range]")) return;
     syncComparator(event.target.closest("[data-comparator]"));
+  });
+  document.addEventListener("change", (event) => {
+    if (event.target.matches && event.target.matches("[data-comparator-range]") && event.target.closest(".now-main")) track("then_now.compare"); // only «Antes y ahora»
   });
   document.addEventListener("change", (event) => {
     if (!event.target.matches || !event.target.matches("[data-comparator-mode]")) return;

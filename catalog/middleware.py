@@ -50,3 +50,33 @@ def versions_for(face_ids, user):
         pk: image_cache.face_version(Box(x, y, w, h), image_version, key)
         for pk, x, y, w, h, image_version in rows
     }
+
+
+class FeatureUsageMiddleware:
+    """Note which feature a successful request used (docs/spec/feature-usage.md).
+
+    One statement for a view of the catalogue (phototag/features.json), none for any other;
+    HTMX requests count like full pages. A failure is logged and never reaches the user.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        from django.conf import settings
+
+        if not settings.USAGE_TRACKING or not 200 <= response.status_code < 300:
+            return response
+        user = getattr(request, "user", None)
+        match = getattr(request, "resolver_match", None)
+        if user is None or not user.is_authenticated or match is None or not match.url_name:
+            return response
+        from phototag import features
+
+        key = features.for_view(match.url_name)
+        if key:
+            from catalog.services import feature_usage
+
+            feature_usage.record_safely(user, key)
+        return response

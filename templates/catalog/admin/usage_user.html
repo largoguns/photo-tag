@@ -1,0 +1,31 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{{ person.get_display_name }}{% endblock %}
+{% block content %}
+{% translate "Volver a Uso de funcionalidades" as back_label %}{% url 'usage_panel' as panel_url %}
+{% with back_url=panel_url|add:"?period="|add:period title=person.get_display_name %}{% include "_page_title.html" with back_url=back_url back_label=back_label title=title %}{% endwith %}
+<div class="usage-page">
+{% include "catalog/admin/_usage_filters.html" with hide_everyone=True %}
+<ul class="usage-figures">
+  <li><strong>{{ days }}</strong><span>{% translate "días activos" %}</span></li>
+  <li><strong>{{ used|length }}</strong><span>{% translate "funcionalidades usadas" %}</span></li>
+  <li><strong>{% if last %}{{ last|date:"j M" }}{% else %}—{% endif %}</strong><span>{% translate "última actividad" %}</span></li>
+</ul>
+<div class="usage-columns">
+<section class="card" aria-labelledby="usage-most">
+  <h2 id="usage-most">{% translate "Lo que más usa" %}</h2>
+  <ul class="list compact">
+    {% for item in used %}<li class="list-item"><span class="usage-row-icon">{% icon item.entry.icon %}</span><a href="{% url 'usage_feature' item.entry.key %}?period={{ period }}">{{ item.name }}</a>
+      <span class="muted">{% blocktranslate count counter=item.uses %}{{ counter }} uso{% plural %}{{ counter }} usos{% endblocktranslate %}</span></li>
+    {% empty %}<li class="empty">{% translate "Nada en este periodo." %}</li>{% endfor %}
+  </ul>
+</section>
+<section class="card" aria-labelledby="usage-unused">
+  <h2 id="usage-unused">{% translate "No ha usado nunca" %}</h2>
+  <ul class="list compact">
+    {% for item in never %}<li class="list-item"><span class="usage-row-icon">{% icon item.entry.icon %}</span><a href="{% url 'usage_feature' item.entry.key %}?period={{ period }}">{{ item.name }}</a></li>
+    {% empty %}<li class="empty">{% translate "Las ha usado todas." %}</li>{% endfor %}
+  </ul>
+</section>
+</div>
+</div>
+{% endblock %}

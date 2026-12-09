@@ -75,6 +75,8 @@ MIDDLEWARE = [
     "gamification.middleware.CelebrationTriggerMiddleware",
     # Fills in the version of the face avatars of a page with one query.
     "catalog.middleware.FaceVersionMiddleware",
+    # Which feature each successful request used, once per user, feature and day.
+    "catalog.middleware.FeatureUsageMiddleware",
 ]
 
 ROOT_URLCONF = "phototag.urls"
@@ -433,6 +435,14 @@ QUIZ_ANECDOTES_MIN = int(env("QUIZ_ANECDOTES_MIN", "10"))
 
 # What's new in each release for the family (docs/spec/whats-new.md), in the repository.
 WHATS_NEW_FILE = BASE_DIR / "phototag" / "whats_new.json"
+# Which features are used and why not (docs/spec/feature-usage.md): the catalogue is in
+# the repository; the detail is kept USAGE_DETAIL_DAYS, then only monthly totals.
+FEATURES_FILE = BASE_DIR / "phototag" / "features.json"
+USAGE_TRACKING = env_bool("USAGE_TRACKING", True)
+USAGE_ASK = env_bool("USAGE_ASK", True)
+USAGE_ASK_AFTER_DAYS = int(env("USAGE_ASK_AFTER_DAYS", "21"))
+USAGE_ASK_INTERVAL_DAYS = int(env("USAGE_ASK_INTERVAL_DAYS", "7"))
+USAGE_DETAIL_DAYS = int(env("USAGE_DETAIL_DAYS", "180"))
 NOTIFY_POLL_MINUTES = int(env("NOTIFY_POLL_MINUTES", "10"))
 # Validity of the signed URLs of notification images (docs/spec/rich-notifications.md).
 NOTIFY_IMAGE_TTL_HOURS = int(env("NOTIFY_IMAGE_TTL_HOURS", "72"))

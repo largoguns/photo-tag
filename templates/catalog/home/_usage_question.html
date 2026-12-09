@@ -1,0 +1,39 @@
+{% load i18n catalog_tags %}{# «¿Has probado …?» (docs/spec/feature-usage.md): one tap, never a window. #}
+{% with question=usage.question %}
+{% if not answered or question.answer != "dismissed" %}
+<section class="usage-question card" id="usage-question" aria-labelledby="usage-question-title" aria-live="polite">
+  {% if not answered %}
+  <form method="post" action="{% url 'usage_answer' question.pk %}" hx-post="{% url 'usage_answer' question.pk %}" hx-target="#usage-question" hx-swap="outerHTML" class="usage-question-close">
+    {% csrf_token %}
+    <button type="submit" name="answer" value="dismissed" class="button text icon-only" aria-label="{% translate 'Cerrar sin responder' %}" title="{% translate 'Cerrar sin responder' %}">{% icon "close" %}</button>
+  </form>
+  <h2 id="usage-question-title"><span class="usage-question-icon">{% icon usage.icon %}</span>{% blocktranslate with name=usage.name %}¿Has probado {{ name }}?{% endblocktranslate %}</h2>
+  <p class="muted">{% translate "Vimos que todavía no la has usado. ¿Por qué?" %}</p>
+  <form method="post" action="{% url 'usage_answer' question.pk %}" hx-post="{% url 'usage_answer' question.pk %}" hx-target="#usage-question" hx-swap="outerHTML" class="usage-question-answers">
+    {% csrf_token %}
+    <button type="submit" name="answer" value="unknown" class="button tonal">{% translate "No sabía que existía" %}</button>
+    <button type="submit" name="answer" value="not_needed" class="button tonal">{% translate "No me hace falta" %}</button>
+    <button type="submit" name="answer" value="confusing" class="button tonal">{% translate "No entiendo cómo funciona" %}</button>
+  </form>
+  <details class="usage-question-other">
+    <summary class="button text">{% translate "Otra cosa…" %}</summary>
+    <form method="post" action="{% url 'usage_answer' question.pk %}" hx-post="{% url 'usage_answer' question.pk %}" hx-target="#usage-question" hx-swap="outerHTML" class="usage-question-text">
+      {% csrf_token %}<input type="hidden" name="answer" value="other">
+      <label class="visually-hidden" for="usage-other-{{ question.pk }}">{% translate "Cuéntanos por qué" %}</label>
+      <input type="text" id="usage-other-{{ question.pk }}" name="text" maxlength="200" required placeholder="{% translate 'Cuéntanos por qué' %}">
+      <button type="submit" class="button primary">{% translate "Enviar" %}</button>
+    </form>
+  </details>
+  {% elif question.answer == "unknown" and news %}
+  <h2 id="usage-question-title"><span class="usage-question-icon">{% icon news.icon %}</span>{{ news.title }}</h2>
+  <p>{{ news.body }}</p>
+  {% if news.link or usage.url %}<div class="actions"><a class="button primary" href="{% if news.link %}{{ news.link.url }}{% else %}{{ usage.url }}{% endif %}">{% translate "Probar" %}</a></div>{% endif %}
+  {% elif question.answer == "unknown" or question.answer == "confusing" %}
+  <h2 id="usage-question-title"><span class="usage-question-icon">{% icon usage.icon %}</span>{% if question.answer == "confusing" %}{% translate "Gracias, lo revisaremos" %}{% else %}{% translate "Gracias por contárnoslo" %}{% endif %}</h2>
+  {% if usage.url %}<div class="actions"><a class="button tonal" href="{{ usage.url }}">{% blocktranslate with name=usage.name %}Ir a {{ name }}{% endblocktranslate %}</a></div>{% endif %}
+  {% else %}
+  <h2 id="usage-question-title"><span class="usage-question-icon">{% icon "check" %}</span>{% translate "Gracias por contárnoslo" %}</h2>
+  {% endif %}
+</section>
+{% endif %}
+{% endwith %}

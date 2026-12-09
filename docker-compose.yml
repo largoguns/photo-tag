@@ -47,6 +47,11 @@ x-app: &app
     NOTIFY_IMAGE_TTL_HOURS: ${NOTIFY_IMAGE_TTL_HOURS:-72}
     # Anecdotes a user can play needed to offer that quiz kind (docs/spec/anecdotes.md).
     QUIZ_ANECDOTES_MIN: ${QUIZ_ANECDOTES_MIN:-10}
+    USAGE_TRACKING: ${USAGE_TRACKING:-true}
+    USAGE_ASK: ${USAGE_ASK:-true}
+    USAGE_ASK_AFTER_DAYS: ${USAGE_ASK_AFTER_DAYS:-21}
+    USAGE_ASK_INTERVAL_DAYS: ${USAGE_ASK_INTERVAL_DAYS:-7}
+    USAGE_DETAIL_DAYS: ${USAGE_DETAIL_DAYS:-180}
     # Folder of the big models inside the containers (docs/spec/restore-ai.md).
     REMOTE_MODELS_DIR: ${REMOTE_MODELS_DIR:-/data/models}
     # Archive in Google Drive (docs/spec/drive-storage.md): photos and original scans in the

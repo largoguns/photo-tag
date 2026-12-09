@@ -181,6 +181,8 @@
         <div class="actions"><button type="submit" name="change_password" class="button primary">{% translate "Cambiar contraseña" %}</button></div>
       </form>
     </details>
+    {# Transparency (docs/spec/feature-usage.md): what is noted and who sees it. #}
+    {% if nav_usage %}<p class="muted profile-usage-note">{% icon "monitoring" %} {% translate "Para mejorar PhotoTag se anota qué funcionalidades usas y cuántas veces (nunca qué fotos ni qué escribes). Lo ven los administradores." %}</p>{% endif %}
   </div>
   </div>
 </div>

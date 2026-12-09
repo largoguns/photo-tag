@@ -1,0 +1,58 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{{ name }}{% endblock %}
+{% block content %}
+{% translate "Volver a Uso de funcionalidades" as back_label %}{% url 'usage_panel' as panel_url %}
+{% with back_url=panel_url|add:"?period="|add:period %}{% include "_page_title.html" with back_url=back_url back_label=back_label title=name %}{% endwith %}
+<div class="usage-page">
+{% include "catalog/admin/_usage_filters.html" %}
+{% if news_url %}<p><a class="button small" href="{{ news_url }}">{% translate "Abrir la funcionalidad" %}</a> <a class="button small text" href="{% url 'whats_new' %}">{% translate "Ver en Novedades" %}</a></p>{% endif %}
+
+<div class="usage-columns">
+<section class="card usage-chart-card" aria-labelledby="usage-weeks">
+  <h2 id="usage-weeks">{% translate "Usos por semana" %} <span class="muted">· {% translate "últimos 12 meses" %}</span></h2>
+  <div class="usage-chart" role="img" aria-label="{% translate 'Gráfico de usos por semana; los datos están en la tabla de abajo' %}">
+    {% for week, uses in weeks %}<span class="usage-bar" style="--h: {% widthratio uses weeks_max 100 %}%" title="{% blocktranslate with day=week|date:'j M Y' count counter=uses %}Semana del {{ day }}: {{ counter }} uso{% plural %}Semana del {{ day }}: {{ counter }} usos{% endblocktranslate %}"></span>{% endfor %}
+  </div>
+  <div class="usage-chart-axis muted"><span>{{ weeks.0.0|date:"M Y" }}</span><span>{% translate "esta semana" %}</span></div>
+  <details class="usage-table">
+    <summary>{% translate "Ver como tabla" %}</summary>
+    <table><thead><tr><th scope="col">{% translate "Semana del" %}</th><th scope="col">{% translate "Usos" %}</th></tr></thead>
+      <tbody>{% for week, uses in weeks %}{% if uses %}<tr><td>{{ week|date:"SHORT_DATE_FORMAT" }}</td><td>{{ uses }}</td></tr>{% endif %}{% endfor %}</tbody></table>
+  </details>
+</section>
+
+<section class="card" aria-labelledby="usage-answers">
+  <h2 id="usage-answers">{% translate "Respuestas a «¿Has probado…?»" %}</h2>
+  {% if answered %}
+  <ul class="usage-answers">
+    {% for item in answers %}<li><span>{{ item.label }}</span><strong>{{ item.count }}</strong></li>{% endfor %}
+  </ul>
+  <p class="muted">{% blocktranslate count counter=used_after %}{{ counter }} persona la usó después de responder.{% plural %}{{ counter }} personas la usaron después de responder.{% endblocktranslate %}</p>
+  {% if others %}
+  <h3 class="small-title">{% translate "Otra cosa" %}</h3>
+  <ul class="list compact">{% for item in others %}<li class="list-item"><strong>{{ item.user.get_display_name }}</strong> «{{ item.text }}»</li>{% endfor %}</ul>
+  {% endif %}
+  {% else %}<p class="muted">{% translate "Nadie ha respondido todavía." %}</p>{% endif %}
+</section>
+</div>
+
+<div class="usage-columns">
+<section class="card" aria-labelledby="usage-users">
+  <h2 id="usage-users">{% translate "Quién la usa" %}</h2>
+  <ul class="list compact">
+    {% for item in users %}
+    <li class="list-item"><a href="{% url 'usage_user' item.user.pk %}?period={{ period }}">{{ item.user.get_display_name }}</a>
+      <span class="muted">{% blocktranslate count counter=item.uses %}{{ counter }} uso{% plural %}{{ counter }} usos{% endblocktranslate %}{% if item.last %} · {% blocktranslate with when=item.last|ago %}hace {{ when }}{% endblocktranslate %}{% endif %}</span></li>
+    {% empty %}<li class="empty">{% translate "Nadie en este periodo." %}</li>{% endfor %}
+  </ul>
+</section>
+<section class="card" aria-labelledby="usage-never">
+  <h2 id="usage-never">{% translate "No la han usado nunca" %}</h2>
+  <ul class="list compact">
+    {% for person in never %}<li class="list-item"><a href="{% url 'usage_user' person.pk %}?period={{ period }}">{{ person.get_display_name }}</a></li>
+    {% empty %}<li class="empty">{% translate "Todos la han usado alguna vez." %}</li>{% endfor %}
+  </ul>
+</section>
+</div>
+</div>
+{% endblock %}

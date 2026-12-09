@@ -1977,3 +1977,80 @@ class DeletedPerson(models.Model):
 
     def __str__(self):
         return self.name
+
+
+# ---------------------------------------------------------------------------
+# Feature usage (docs/spec/feature-usage.md)
+# ---------------------------------------------------------------------------
+
+
+class FeatureUsage(models.Model):
+    """One user's use of one feature on one day: the first and last time and how many
+    times. Never what photo, text or search; kept USAGE_DETAIL_DAYS."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    feature = models.CharField(max_length=40)
+    day = models.DateField()
+    count = models.PositiveIntegerField(default=1)
+    first_at = models.DateTimeField(default=timezone.now)
+    last_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "feature", "day"], name="feature_usage_once")
+        ]
+        indexes = [models.Index(fields=["feature", "day"]), models.Index(fields=["day"])]
+
+    def __str__(self):
+        return f"{self.feature} {self.day} ×{self.count}"
+
+
+class FeatureUsageMonthly(models.Model):
+    """Monthly totals of FeatureUsage once its detail is older than USAGE_DETAIL_DAYS."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    feature = models.CharField(max_length=40)
+    month = models.DateField()  # first day of the month
+    days = models.PositiveIntegerField(default=0)
+    uses = models.PositiveIntegerField(default=0)
+    last_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "feature", "month"], name="feature_usage_monthly_once"
+            )
+        ]
+        indexes = [models.Index(fields=["feature", "month"])]
+
+    def __str__(self):
+        return f"{self.feature} {self.month:%Y-%m}"
+
+
+class UsageQuestion(models.Model):
+    """«¿Has probado …?»: asked once per user and feature, to someone who never used it."""
+
+    class Answer(models.TextChoices):
+        PENDING = "", _("Sin responder todavía")
+        UNKNOWN = "unknown", _("No sabía que existía")
+        NOT_NEEDED = "not_needed", _("No me hace falta")
+        CONFUSING = "confusing", _("No entiendo cómo funciona")
+        OTHER = "other", _("Otra cosa")
+        DISMISSED = "dismissed", _("Sin respuesta")
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    feature = models.CharField(max_length=40)
+    asked_at = models.DateTimeField(default=timezone.now)
+    answer = models.CharField(max_length=12, choices=Answer.choices, default="", blank=True)
+    text = models.CharField(max_length=200, blank=True)
+    answered_at = models.DateTimeField(null=True, blank=True)
+    used_after = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-asked_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "feature"], name="usage_question_once")
+        ]
+
+    def __str__(self):
+        return f"{self.feature} → {self.answer or '…'}"

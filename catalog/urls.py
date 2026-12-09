@@ -17,6 +17,7 @@ from catalog import (
     restore_views,
     story_views,
     tree_views,
+    usage_views,
     views,
 )
 
@@ -287,4 +288,10 @@ urlpatterns = [
     path("anecdotes/<int:pk>/keep/", anecdote_views.anecdote_keep, name="anecdote_keep"),
     path("anecdotes/<int:pk>/hide/", anecdote_views.anecdote_hide, name="anecdote_hide"),
     path("admin/anecdotes/", anecdote_views.admin_anecdotes, name="admin_anecdotes"),
+    # Feature usage (docs/spec/feature-usage.md)
+    path("usage/", usage_views.usage_events, name="usage_events"),
+    path("usage/questions/<int:pk>/", usage_views.usage_answer, name="usage_answer"),
+    path("admin/usage/", usage_views.usage_panel, name="usage_panel"),
+    path("admin/usage/users/<int:pk>/", usage_views.usage_user, name="usage_user"),
+    path("admin/usage/<slug:key>/", usage_views.usage_feature, name="usage_feature"),
 ]

@@ -97,6 +97,8 @@ def navigation(request):
         "nav_initial": (user.get_display_name()[:1] or "?").upper(),
         "nav_push_key": push_key,
         "nav_scanner": bool(settings.SCANNER_URL),
+        # Browser events of the features (PhotoTag.track, docs/spec/feature-usage.md).
+        "nav_usage": settings.USAGE_TRACKING,
         "gallery_names": GALLERY_NAMES,
         **whats_new_context(request, user, not user.must_change_password),
         **celebration_context(request, user, not user.must_change_password),

@@ -24,7 +24,7 @@
   <script src="{% static 'js/app.js' %}" defer></script>
   {% block head %}{% endblock %}
 </head>
-<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' class="{% block shell_class %}{% if nav_shell %}has-nav{% endif %}{% endblock %}{% block body_class %}{% endblock %}"{% if nav_shell and nav_push_key %} data-push-key="{{ nav_push_key }}" data-subscribe-url="{% url 'push_subscribe' %}"{% endif %}>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' class="{% block shell_class %}{% if nav_shell %}has-nav{% endif %}{% endblock %}{% block body_class %}{% endblock %}"{% if nav_shell and nav_push_key %} data-push-key="{{ nav_push_key }}" data-subscribe-url="{% url 'push_subscribe' %}"{% endif %}{% if nav_usage %} data-usage-url="{% url 'usage_events' %}"{% endif %}>
   <a class="skip-link" href="#main">{% translate "Saltar al contenido" %}</a>
   {# Pages that take the whole screen (the immersive photo view) leave the shell out. #}
   {% block shell %}

@@ -1,0 +1,14 @@
+{% load i18n %}
+{# Period (and who counts) of the usage panel; the links keep the other choice. #}
+<nav class="usage-filters" aria-label="{% translate 'Periodo' %}">
+  <ul class="chips">
+    <li><a class="chip" href="?period=30{% if everyone %}&amp;everyone=1{% endif %}"{% if period == "30" %} aria-current="true"{% endif %}>{% translate "30 días" %}</a></li>
+    <li><a class="chip" href="?period=90{% if everyone %}&amp;everyone=1{% endif %}"{% if period == "90" %} aria-current="true"{% endif %}>{% translate "90 días" %}</a></li>
+    <li><a class="chip" href="?period=365{% if everyone %}&amp;everyone=1{% endif %}"{% if period == "365" %} aria-current="true"{% endif %}>{% translate "12 meses" %}</a></li>
+  </ul>
+  {% if not hide_everyone %}
+  <ul class="chips">
+    <li><a class="chip" href="?period={{ period }}{% if not everyone %}&amp;everyone=1{% endif %}" aria-pressed="{% if everyone %}true{% else %}false{% endif %}">{% translate "Incluir administradores" %}</a></li>
+  </ul>
+  {% endif %}
+</nav>

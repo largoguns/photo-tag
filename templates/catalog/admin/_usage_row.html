@@ -1,0 +1,18 @@
+{% load i18n catalog_tags %}
+<li>
+  <a class="usage-row" href="{% url 'usage_feature' row.key %}?period={{ period }}{% if everyone %}&amp;everyone=1{% endif %}">
+    <span class="usage-row-icon">{% icon row.icon %}</span>
+    <span class="usage-row-name"><strong>{{ row.name }}</strong>
+      {% if row.candidate %}<span class="admin-badge tone-work">{% translate "Candidata a retirar" %}</span>{% endif %}
+      {% if row.new %}<span class="admin-badge tone-info">{% translate "Nueva" %}</span>{% endif %}
+    </span>
+    <span class="usage-people">
+      <span class="usage-meter" aria-hidden="true"><span style="width: {{ row.percent }}%"></span></span>
+      <span>{% blocktranslate with people=row.people total=row.total %}{{ people }} de {{ total }}{% endblocktranslate %}</span>
+    </span>
+    <span class="usage-stat"><strong>{{ row.uses }}</strong> <span class="muted">{% blocktranslate count counter=row.uses %}uso{% plural %}usos{% endblocktranslate %}</span></span>
+    <span class="usage-stat"><strong>{{ row.days }}</strong> <span class="muted">{% blocktranslate count counter=row.days %}día{% plural %}días{% endblocktranslate %}</span></span>
+    {% with trend=row.trend %}<span class="usage-trend trend-{% if trend.0 == '↑' %}up{% elif trend.0 == '↓' %}down{% else %}same{% endif %}" title="{% translate 'Frente al periodo anterior' %}">{{ trend.0 }}{% if trend.1 %} {{ trend.1 }} %{% endif %}<span class="visually-hidden"> {% translate "frente al periodo anterior" %}</span></span>{% endwith %}
+    <span class="usage-last muted">{% if row.last %}{% blocktranslate with when=row.last|ago %}hace {{ when }}{% endblocktranslate %}{% else %}{% translate "nunca" %}{% endif %}</span>
+  </a>
+</li>

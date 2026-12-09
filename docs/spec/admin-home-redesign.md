@@ -64,7 +64,7 @@ Cada bloque es una tarjeta con:
 | **Imagen e IA** | `wand_stars` | `#d0bcff` / `#3e2a73` | «Restaurar, colorear y versiones» | Coloreado y restauración (`palette`), IA de pago (`star_shine`, si está configurada), Miniaturas (`image`) |
 | **Vídeos y música** | `movie` | `#ffb0c8` / `#5a1d36` | «Recuerdos en movimiento» | Vídeos (`movie`), Música (`music_note`) |
 | **Compartir** | `share` | `#a9d78f` / `#25461a` | «Fuera de PhotoTag» | Webs para la familia (`public`) |
-| **Sistema** (solo superadmin) | `admin_panel_settings` | `#adc6ff` / `#173a7a` | «Solo superadmin» | Archivo y copias (`cloud_sync`), Usuarios (`manage_accounts`), Auditoría (`history`) |
+| **Sistema** | `admin_panel_settings` | `#adc6ff` / `#173a7a` | «Copias, usuarios, auditoría y uso» (superadmin) · «Cómo se usa PhotoTag» (administradores) | Archivo y copias (`cloud_sync`), «Uso de funcionalidades» (`monitoring`; dato: «N candidatas a retirar», [uso de funcionalidades](feature-usage.md)), Usuarios (`manage_accounts`), Auditoría (`history`). Un administrador no superadmin solo ve «Uso de funcionalidades» |
 
 Datos de cada fila (lo que hoy muestra cada tarjeta, en una línea):
 
@@ -116,7 +116,7 @@ Como ahora, al final, con el mismo estilo de tarjeta que los bloques (lista dent
 ## Tests
 
 - Con avisos: la franja muestra un chip por aviso con su enlace; sin avisos: «Todo en orden».
-- Un administrador no superadmin no ve el bloque Sistema ni los chips del archivo.
+- Un administrador no superadmin ve el bloque Sistema solo con «Uso de funcionalidades», y nunca los chips del archivo.
 - «Escanear» solo con escáner configurado; «IA de pago» solo si está configurada.
 - Cada fila enlaza a su pantalla y muestra su insignia cuando corresponde.
 - La pantalla `/admin/archive/` solo para superadmin (403 o 404 para el resto) y con sus botones funcionando como antes.

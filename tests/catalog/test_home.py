@@ -277,7 +277,8 @@ def test_empty_sections_are_hidden(alice, client):
 def test_a_bounded_number_of_queries(album, alice, client, django_assert_max_num_queries):
     client.force_login(alice)
     client.get(reverse("home"))  # fills the caches and today's memory
-    with django_assert_max_num_queries(20):  # session, menu and avatars included
+    # Session, menu and avatars included, and the feature usage's single upsert.
+    with django_assert_max_num_queries(21):
         client.get(reverse("home"))
 
 

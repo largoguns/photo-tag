@@ -485,7 +485,28 @@ def build(user):
         )
     )
 
-    # --- Sistema (superadmin) -----------------------------------------------------------
+    # --- Sistema: feature usage for administrators; archive, users and audit for the
+    # superadmin --------------------------------------------------------------------------
+    from catalog.services import feature_usage
+
+    candidates = feature_usage.candidates_count()
+    row = Row(
+        _("Uso de funcionalidades"),
+        "monitoring",
+        _("Qué se usa, quién y por qué no"),
+        reverse("usage_panel"),
+    )
+    if candidates:
+        row.badges.append(
+            Badge(
+                ngettext(
+                    "%(count)s candidata a retirar", "%(count)s candidatas a retirar", candidates
+                )
+                % {"count": candidates},
+                INFO,
+            )
+        )
+    usage_row = row
     if user.is_superadmin:
         archive_alerts = archive_alert_texts()
         row = Row(
@@ -505,6 +526,7 @@ def build(user):
             alert("system", text, row.url, INFO)
         rows = [
             row,
+            usage_row,
             Row(
                 _("Usuarios"),
                 "manage_accounts",
@@ -519,7 +541,23 @@ def build(user):
             ),
         ]
         blocks.append(
-            Block("system", _("Sistema"), "admin_panel_settings", _("Solo superadmin"), rows)
+            Block(
+                "system",
+                _("Sistema"),
+                "admin_panel_settings",
+                _("Copias, usuarios, auditoría y uso"),
+                rows,
+            )
+        )
+    else:
+        blocks.append(
+            Block(
+                "system",
+                _("Sistema"),
+                "admin_panel_settings",
+                _("Cómo se usa PhotoTag"),
+                [usage_row],
+            )
         )
 
     return alerts, [block for block in blocks if block.rows]

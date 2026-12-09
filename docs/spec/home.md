@@ -40,6 +40,7 @@ Una sola tarjeta con **la acción que más ayuda ahora**, siempre con una imagen
 - **Cara que se repite**: entre las caras sin persona ni propuesta de identidad abierta (y no **descartadas**, [eliminar personas](delete-persons.md#caras-descartadas)), las que tienen más caras sin nombre parecidas (vectores SFace, similitud coseno ≥ `FACE_MATCH_THRESHOLD`, contando fotos distintas). Lo calcula el `worker` cada noche y cuando hay huellas de caras nuevas (tras un escaneo), y guarda las 30 primeras en `UnnamedFaceGroup`; Inicio solo lee esa tabla. El texto dice «parece salir», porque es una estimación.
 - «Otra foto» / «Otra» pasa a la siguiente candidata sin recargar la página (HTMX, `home_next_step`) y no vuelve a ofrecer la descartada ese día (se recuerda en la sesión).
 - Debajo, **una línea** con las propuestas que esperan el voto del usuario: «3 propuestas esperan tu voto · Votar» (galería con «Pendientes de mi voto»). Si no hay, no aparece.
+- Debajo de «Tu siguiente paso», como mucho una vez a la semana, la tarjeta pequeña **«¿Has probado …?»** por una funcionalidad que el colaborador nunca ha usado ([uso de funcionalidades](feature-usage.md#preguntas-a-quien-no-la-usa)).
 
 ### 4. «Entre todos»
 

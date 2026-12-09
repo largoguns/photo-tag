@@ -39,17 +39,18 @@ def test_each_alert_is_a_chip_with_its_link(client, admin_user, photo):
     assert 'aria-label="Cola de revisión, 1 pendiente"' in content
 
 
-def test_the_system_block_is_for_the_superadmin(client, admin_user, superadmin):
+def test_the_system_block_shows_administrators_only_feature_usage(client, admin_user, superadmin):
     storage_alerts.raise_alert(storage_alerts.UPLOAD_ERRORS)
     client.force_login(admin_user)
     content = home(client)
-    assert "Sistema" not in content and "Archivo y copias" not in content
+    assert "Sistema" in content and reverse("usage_panel") in content  # feature-usage.md
+    assert "Archivo y copias" not in content
     assert storage_alerts.text(storage_alerts.UPLOAD_ERRORS) not in content
     assert reverse("user_list") not in content
 
     client.force_login(superadmin)
     content = home(client)
-    assert "Solo superadmin" in content and reverse("admin_archive") in content
+    assert reverse("admin_archive") in content and reverse("usage_panel") in content
     assert content.count(storage_alerts.text(storage_alerts.UPLOAD_ERRORS)) == 2  # chip + row
     assert "Archivo en Drive" not in content  # the details live on their own page
 

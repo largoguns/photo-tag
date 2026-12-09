@@ -181,3 +181,11 @@ def usd(amount):
 def has_paid(styles):
     """Whether «IA de Google» is among the styles of a sheet."""
     return any(style.get("paid") for style in styles or [])
+
+
+@register.filter
+def ago(value):
+    """«3 días» / «18 horas»: the time since `value` in its largest unit only."""
+    from django.utils.timesince import timesince
+
+    return timesince(value, depth=1) if value else ""

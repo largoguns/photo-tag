@@ -261,6 +261,7 @@ def main():
     seed_locations(maria, demo)
     seed_family(maria)
     seed_players(maria)
+    seed_usage()
     seed_questions(maria, demo)
     rosa = seed_person_video(demo)
     seed_event_video(demo)
@@ -1182,6 +1183,64 @@ def seed_players(maria):
     scoring.rebuild()
 
 
+def seed_usage():
+    """Feature usage of the last 120 days (docs/spec/feature-usage.md): the panel has
+    something to show, and Pablo gets «¿Has probado …?» in Inicio."""
+    import random
+
+    from django.utils import timezone
+
+    from catalog.models import FeatureUsage, UsageQuestion
+    from phototag import features, whats_new
+
+    rng = random.Random(7)
+    today = timezone.localdate()
+    people = list(User.objects.filter(role=Role.COLLABORATOR, is_active=True))
+    popular = ["gallery", "photo_cataloging", "home", "people", "quiz", "photo_view", "versions"]
+    some = ["family_tree", "map", "anecdotes", "videos", "then_now", "share_download"]
+    FeatureUsage.objects.all().delete()
+    UsageQuestion.objects.all().delete()
+    rows = []
+    for person in people:
+        pablo = person.username == "pablo"
+        mine = popular + ([] if pablo else rng.sample(some, 3))
+        for back in range(120):
+            if rng.random() > (0.35 if pablo else 0.5):
+                continue
+            day = today - datetime.timedelta(days=back)
+            for key in rng.sample(mine, min(len(mine), rng.randint(1, 4))):
+                moment = timezone.make_aware(datetime.datetime.combine(day, datetime.time(19)))
+                count = rng.randint(1, 12)
+                rows.append(
+                    FeatureUsage(
+                        user=person,
+                        feature=key,
+                        day=day,
+                        count=count,
+                        first_at=moment,
+                        last_at=moment,
+                    )
+                )
+    FeatureUsage.objects.bulk_create(rows, ignore_conflicts=True)
+    User.objects.filter(role=Role.COLLABORATOR).update(
+        date_joined=timezone.now() - datetime.timedelta(days=150)
+    )
+    User.objects.filter(username="pablo").update(whats_new_seen=whats_new.latest_seq())
+    lucia = User.objects.filter(username="lucia").first()
+    if lucia:
+        UsageQuestion.objects.create(
+            user=lucia,
+            feature="map",
+            answer="other",
+            text="No sabía qué buscar en el mapa",
+            answered_at=timezone.now(),
+        )
+    print(
+        f"Feature usage: {len(rows)} rows, {len(people)} collaborators, "
+        f"{len(features.entries())} features."
+    )
+
+
 def seed_many(count):
     """Extra photo rows reusing the demo files, spread over 60 years (gallery at scale)."""
     import random
@@ -1212,7 +1271,9 @@ def seed_many(count):
 
 
 if __name__ == "__main__":
-    if "--many" in sys.argv:
+    if "--usage" in sys.argv:
+        seed_usage()
+    elif "--many" in sys.argv:
         seed_many(int(sys.argv[sys.argv.index("--many") + 1]))
     else:
         main()

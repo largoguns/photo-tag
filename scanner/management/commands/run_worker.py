@@ -17,6 +17,7 @@ from catalog.services import (
     colorize_jobs,
     external_versions,
     family_sites,
+    feature_usage,
     home,
     image_cache,
     person_deletion,
@@ -183,6 +184,15 @@ def build_scheduler():
         hour=4,
         minute=40,
         id="unnamed_face_groups",
+        **common,
+    )
+    # Feature usage older than USAGE_DETAIL_DAYS becomes monthly totals (feature-usage.md).
+    scheduler.add_job(
+        job(feature_usage.fold_old_detail),
+        "cron",
+        hour=4,
+        minute=50,
+        id="feature_usage_fold",
         **common,
     )
     # Deleted people leave the bin for good after DELETED_PERSON_KEEP_DAYS.

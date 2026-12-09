@@ -1,0 +1,34 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "Uso de funcionalidades" %}{% endblock %}
+{% block content %}
+{# docs/spec/feature-usage.md: what the family uses and what could go. #}
+{% translate "Uso de funcionalidades" as page_title %}{% translate "Volver a Administración" as back_label %}{% url 'admin_home' as back_url %}
+{% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
+<div class="usage-page">
+{% include "catalog/admin/_usage_filters.html" %}
+
+<ul class="usage-figures">
+  <li><strong>{{ panel.by_all }}</strong><span>{% translate "usadas por todos" %}</span></li>
+  <li><strong>{{ panel.by_half }}</strong><span>{% translate "por la mitad o más" %}</span></li>
+  <li class="{% if panel.candidates %}tone-work{% endif %}"><strong>{{ panel.candidates }}</strong><span>{% translate "candidatas a retirar" %}</span></li>
+</ul>
+<p class="muted usage-who">{% if everyone %}{% blocktranslate count counter=panel.total %}{{ counter }} persona activa, administradores incluidos.{% plural %}{{ counter }} personas activas, administradores incluidos.{% endblocktranslate %}{% else %}{% blocktranslate count counter=panel.total %}{{ counter }} colaborador activo.{% plural %}{{ counter }} colaboradores activos.{% endblocktranslate %}{% endif %}</p>
+
+{% for area, rows in panel.areas %}
+<section class="usage-area" aria-labelledby="usage-area-{{ forloop.counter }}">
+  <h2 id="usage-area-{{ forloop.counter }}">{{ area }}</h2>
+  <ul class="usage-rows">
+    {% for row in rows %}{% include "catalog/admin/_usage_row.html" %}{% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% if panel.retired %}
+<section class="usage-area" aria-labelledby="usage-retired">
+  <h2 id="usage-retired">{% translate "Retiradas" %}</h2>
+  <ul class="usage-rows">
+    {% for row in panel.retired %}{% include "catalog/admin/_usage_row.html" %}{% endfor %}
+  </ul>
+</section>
+{% endif %}
+</div>
+{% endblock %}

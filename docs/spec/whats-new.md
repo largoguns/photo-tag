@@ -52,6 +52,8 @@ Ejemplo:
 
 ### Validación
 
+El catálogo de funcionalidades (`phototag/features.json`, [uso de funcionalidades](feature-usage.md)) enlaza cada funcionalidad con su entrada por `seq` (`whats_new`): al añadir una funcionalidad nueva, se añade también allí.
+
 Un test (`tests/test_whats_new.py`, con `phototag.whats_new.validate`) comprueba el fichero: JSON válido, `seq` e `id` únicos, `seq` creciente, fechas válidas, los dos idiomas en todos los textos, iconos existentes en el sprite, imágenes existentes y rutas de `link` que resuelven.
 
 ## Qué ha visto cada usuario

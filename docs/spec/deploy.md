@@ -72,6 +72,8 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `VAPID_SUBJECT` | web, worker | `mailto:admin@midominio.com` |
 | `NOTIFY_POLL_MINUTES` / `NOTIFY_MIN_INTERVAL_MINUTES` / `NOTIFY_QUIET_HOURS` | worker | `10` / `60` / `22-9` |
 | `NOTIFY_CHALLENGE_DAYS` | worker | `3` (días mínimos entre retos para subir de nivel) |
+| `USAGE_TRACKING` / `USAGE_ASK` | web, worker | `true` / `true` (registrar el uso y hacer preguntas, [uso de funcionalidades](feature-usage.md)) |
+| `USAGE_ASK_AFTER_DAYS` / `USAGE_ASK_INTERVAL_DAYS` / `USAGE_DETAIL_DAYS` | web, worker | `21` / `7` / `180` |
 | `JAMENDO_CLIENT_ID` | web, worker | Client ID de la API de Jamendo (**secreto**; vacío = sin importador, [música etiquetada](music-tags.md)) |
 | `MUSIC_IMPORT_MAX_BYTES` / `MUSIC_IMPORT_LICENSES` | web, worker | `5368709120` / `cc0,by,by-sa,by-nc,by-nc-sa` (nunca ND) |
 | `MUSIC_IMPORT_DELAY_SECONDS` / `NAVIDROME_SCAN_WAIT_HOURS` | worker | `2` / `24` |
