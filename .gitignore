@@ -29,8 +29,10 @@ staticfiles/
 # Icons of the push notifications (scripts/agents/notification_icons.mjs).
 !static/notifications/*.png
 
-# Visual check screenshots (scripts/agents/ui_check.mjs)
+# Visual check screenshots and Playwright (scripts/agents/setup_ui.sh)
 .ui-shots/
+.cache/
+scripts/agents/node_modules/
 
 # Python
 __pycache__/

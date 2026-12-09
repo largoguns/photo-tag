@@ -12,6 +12,7 @@ Utilidades de desarrollo que usan los agentes (y cualquiera) para tareas repetit
 | `convert_ddcolor.py` | Regenera `models/colorization_ddcolor_tiny.onnx` (motor opcional `ddcolor`, precisión mixta) desde el código y los pesos de los autores, en un contenedor desechable con PyTorch (ver su cabecera). |
 | `convert_zhang2016.py` | Regenera `models/colorization_zhang2016.onnx` desde los pesos de los autores, en un contenedor desechable con PyTorch (ver su cabecera). |
 | `add_icons.py` | Añade iconos de Material Symbols (Rounded 400) al sprite `static/img/icons.svg` que usa `{% icon %}` (ver su cabecera). |
+| `setup_ui.sh` | Prepara una vez Playwright (paquete fijado en `package.json`, navegador en `.cache/ms-playwright`) para `ui_check.mjs` y `notification_icons.mjs`. No hace nada si ya está. |
 | `ui_check.mjs` | Recorre las pantallas con Playwright a 320–1440 px, en claro/oscuro y es/en: hace capturas y detecta scroll horizontal y textos cortados. `UI_PAGES`, `UI_FLOWS`, `UI_WIDTHS` y `UI_VARIANTS` lo limitan a lo tocado. |
 | `test_plan.py` | Dice qué niveles de tests ejecutar según los ficheros cambiados (`--run` los ejecuta). Ver «Tests» en `AGENTS.md`. |
 
@@ -33,23 +34,14 @@ docker run --rm -v "$PWD":/app -w /app/locale/en/LC_MESSAGES phototag:test \
 export DJANGO_DEBUG=1 DATA_DIR=/tmp/phototag-demo DATABASE_URL=sqlite:////tmp/phototag-demo/db.sqlite3
 python manage.py migrate && python scripts/agents/seed_demo.py
 python manage.py runserver 127.0.0.1:8765 &
-NODE_PATH=/tmp/pw/node_modules node scripts/agents/ui_check.mjs http://127.0.0.1:8765 /tmp/ui-shots
+node scripts/agents/ui_check.mjs http://127.0.0.1:8765 /tmp/ui-shots
 ```
 
 Para un cambio que toca pocas pantallas basta con esas, a 390 y 1440 px y en una variante (segundos en lugar de minutos):
 
 ```bash
 UI_WIDTHS=390,1440 UI_VARIANTS=light-es UI_PAGES=/admin/,/admin/people/cleanup/ UI_FLOWS=adminHome \
-  NODE_PATH=/tmp/pw/node_modules node scripts/agents/ui_check.mjs http://127.0.0.1:8765 /tmp/ui-shots
+  node scripts/agents/ui_check.mjs http://127.0.0.1:8765 /tmp/ui-shots
 ```
 
-Playwright no es dependencia del proyecto: instálalo en una carpeta temporal (ver la cabecera de `ui_check.mjs`).
-
-Si la descarga de Chromium de `npx playwright install` falla o va lenta, usa la imagen oficial, que ya trae los navegadores (solo hace falta el paquete npm `playwright` de la misma versión):
-
-```bash
-mkdir -p /tmp/pw && (cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.49.1)
-docker run --rm --network host -v "$PWD":/work -v /tmp/pw:/pw -w /work \
-  -e NODE_PATH=/pw/node_modules mcr.microsoft.com/playwright:v1.49.1-noble \
-  node scripts/agents/ui_check.mjs http://127.0.0.1:8765 /work/.ui-shots
-```
+Playwright se prepara una sola vez con `scripts/agents/setup_ui.sh`: el paquete queda en `scripts/agents/node_modules` y el navegador en `.cache/ms-playwright` (ambos ignorados por git). Ahí no se borran al reiniciar, como en `/tmp`, ni los elimina otro `playwright install` de la máquina. Para cambiar de versión, edita `package.json` y vuelve a ejecutar el script.

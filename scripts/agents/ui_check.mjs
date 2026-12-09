@@ -1,21 +1,18 @@
 // Visual/responsive check with Playwright: screenshots and overflow detection.
 //
-// Playwright is not a project dependency; install it in a throw-away folder:
-//   mkdir -p /tmp/pw && cd /tmp/pw && npm init -y && npm i playwright@1.49.1 && npx playwright install chromium
-// Then, with the dev server running on seeded data (scripts/agents/seed_demo.py):
-//   NODE_PATH=/tmp/pw/node_modules node scripts/agents/ui_check.mjs http://127.0.0.1:8765 /tmp/ui-shots
+// Playwright is set up once with scripts/agents/setup_ui.sh (see browser.mjs). Then, with
+// the dev server running on seeded data (scripts/agents/seed_demo.py):
+//   node scripts/agents/ui_check.mjs http://127.0.0.1:8765 /tmp/ui-shots
 //
 // Reports pages with horizontal scroll and elements that overflow the viewport or whose
 // text is cut without an ellipsis. Exits with status 1 when problems are found.
 // UI_FLOWS=immersive,colorize runs only those flows (names without «Flows»), not the pages.
 // UI_PAGES=/admin/,/gallery/ runs only those pages (plus UI_FLOWS); UI_WIDTHS=390,1440 and
 // UI_VARIANTS=light-es narrow the widths and variants.
-import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
 
-const require = createRequire(import.meta.url);
-const { chromium } = require("playwright");
+import { chromium } from "./browser.mjs";
 
 const base = process.argv[2] || "http://127.0.0.1:8765";
 const outDir = process.argv[3] || "/tmp/ui-shots";

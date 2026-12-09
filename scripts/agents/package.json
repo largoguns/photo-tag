@@ -1,0 +1,8 @@
+{
+  "name": "phototag-agent-scripts",
+  "private": true,
+  "description": "Development tools for scripts/agents (visual check, notification icons). Not used in production.",
+  "devDependencies": {
+    "playwright": "1.49.1"
+  }
+}

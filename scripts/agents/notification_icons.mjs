@@ -5,18 +5,12 @@
 //                                             status bar: only the alpha counts)
 // The symbols are those of notifications/services/payloads.py (KINDS[*].icon).
 //
-//   mkdir -p /tmp/pw && cd /tmp/pw && npm init -y && npm i playwright@1.49.1 && npx playwright install chromium
-//   NODE_PATH=/tmp/pw/node_modules node scripts/agents/notification_icons.mjs
-// or with the official image, as your user so the files are yours:
-//   docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work -v /tmp/pw:/pw -w /work \
-//     -e NODE_PATH=/pw/node_modules -e HOME=/tmp mcr.microsoft.com/playwright:v1.49.1-noble \
-//     node scripts/agents/notification_icons.mjs
-import { createRequire } from "node:module";
+//   scripts/agents/setup_ui.sh        # once (see browser.mjs)
+//   node scripts/agents/notification_icons.mjs
 import fs from "node:fs";
 import path from "node:path";
 
-const require = createRequire(import.meta.url);
-const { chromium } = require("playwright");
+import { chromium } from "./browser.mjs";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..", "..");
 const sprite = fs.readFileSync(path.join(root, "static/img/icons.svg"), "utf8");

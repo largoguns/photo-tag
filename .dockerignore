@@ -30,3 +30,7 @@ docs/
 # Downloaded by the «models» service into the NAS folder of models (models/remote.json).
 models/colorization_deoldify.onnx
 models/colorization_ddcolor_large.onnx
+
+# Playwright for scripts/agents (setup_ui.sh)
+.cache/
+scripts/agents/node_modules/

@@ -19,6 +19,7 @@ docker compose exec web python manage.py process_scans     # procesa escaneos pe
 pytest                                                     # smoke + unitarios (sin los pesados)
 python scripts/agents/test_plan.py                         # qué ejecutar según lo cambiado
 ruff check . && ruff format --check .                      # linting y formato
+scripts/agents/setup_ui.sh                                 # una vez: Playwright para ui_check.mjs
 ```
 
 ## Tests
