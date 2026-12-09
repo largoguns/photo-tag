@@ -196,5 +196,17 @@
       "es": "Al abrir una foto para catalogarla, «Dibujar cara» está ahora en la fila de iconos de arriba, junto a Compartir y Descargar, y al soltar el recuadro te pregunta sin mover la página. Toca la foto para verla a pantalla completa. En el ordenador, pasa el ratón por la foto para ver las flechas de anterior y siguiente.",
       "en": "When you open a photo to catalogue it, «Draw face» is now in the row of icons at the top, next to Share and Download, and when you let go of the box it asks you without moving the page. Tap the photo to see it full screen. On a computer, move the mouse over the photo to see the previous and next arrows."
     }
+  },
+  {
+    "seq": 16,
+    "id": "uploads-reviewed-first",
+    "date": "2026-12-09",
+    "icon": "fact_check",
+    "title": {"es": "Las fotos nuevas se revisan antes", "en": "New photos are checked first"},
+    "body": {
+      "es": "Cuando subes o escaneas fotos, un administrador comprueba primero que estén bien recortadas. Hasta entonces, en «Mis subidas» pone «Pendiente de revisión»; después ya aparecen en la Galería para catalogarlas.",
+      "en": "When you upload or scan photos, an administrator first checks they are cropped properly. Until then, «My uploads» says «Pending review»; after that they show up in the Gallery, ready to catalogue."
+    },
+    "link": {"url": "/upload/", "label": {"es": "Ir a Subir", "en": "Go to Upload"}}
   }
 ]

@@ -128,7 +128,7 @@ def rsync(monkeypatch):
 
 def photo_with_file(name="p1.jpg", scan_name="scan1.png"):
     sha = (name.encode().hex() * 64)[:64]
-    scan = Scan.objects.create(sha256=sha, file_name=scan_name)
+    scan = Scan.objects.create(reviewed=True, sha256=sha, file_name=scan_name)
     photo = Photo.objects.create(scan=scan, file_name=name, index=0, width=80, height=60)
     image = np.full((60, 80, 3), 128, np.uint8)
     images.save_photo(image, name)

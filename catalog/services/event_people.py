@@ -103,7 +103,9 @@ def existing(event_type, description):
 def events_of(person):
     """[(event_type, description)] of the events where `person` is a protagonist."""
     rows = (
-        PhotoEvent.objects.filter(photo__discarded=False, people__person=person)
+        PhotoEvent.objects.filter(
+            photo__discarded=False, photo__scan__reviewed=True, people__person=person
+        )
         .order_by("event_type__order", "description")
         .values_list("event_type", "description")
         .distinct()
@@ -297,7 +299,10 @@ def _unlinked_rows():
     """PhotoEvents of visible photos, of types with protagonists and a description, that
     have no protagonists."""
     return PhotoEvent.objects.filter(
-        photo__discarded=False, event_type__subjects__gt=0, people__isnull=True
+        photo__discarded=False,
+        photo__scan__reviewed=True,
+        event_type__subjects__gt=0,
+        people__isnull=True,
     ).exclude(description_key="")
 
 

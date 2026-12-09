@@ -96,7 +96,7 @@ def make_face(person, year=None, precision="year", h=120, turn=0.0, sharpness=50
     from catalog.models import Face, Photo, Scan
 
     n = next(_scan_counter)
-    scan = Scan.objects.create(sha256=f"{n:064d}", file_name=f"scan{n}.jpg")
+    scan = Scan.objects.create(reviewed=True, sha256=f"{n:064d}", file_name=f"scan{n}.jpg")
     event_type = photo.pop("event_type", None)
     description = photo.pop("event_description", "")
     picture = Photo.objects.create(
@@ -149,7 +149,7 @@ def make_photo(
 
     if scan is None:
         n = next(_scan_counter)
-        scan = Scan.objects.create(sha256=f"{n:064d}", file_name=f"scan{n}.jpg")
+        scan = Scan.objects.create(reviewed=True, sha256=f"{n:064d}", file_name=f"scan{n}.jpg")
     if date is None and year:
         date = datetime.date(year, 1, 1)
     photo = Photo.objects.create(

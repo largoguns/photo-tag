@@ -44,7 +44,7 @@ def find_duplicate(variants, exclude_pk=None, candidates=None):
         return None
     if candidates is None:
         candidates = (
-            Photo.objects.visible()
+            Photo.objects.active()
             .exclude(phash="")
             .exclude(pk=exclude_pk)
             .order_by("pk")

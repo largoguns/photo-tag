@@ -38,7 +38,7 @@ Marcar el `Scan` con `needs_review = True` cuando:
 - Una página de álbum del móvil sin fotos detectadas («No se han podido separar las fotos de la página»), o una foto del móvil con brillo sin resolver en más del 10 % ([escanear con el móvil](mobile-scan.md#errores-y-avisos)).
 - Alguna foto sea un posible duplicado (6c). En la cola se ven las dos fotos juntas y se puede descartar la copia o marcar «No es duplicado».
 
-Los escaneos marcados se procesan igualmente y aparecen en la cola de revisión del administrador (ver [cola de revisión](administration.md#cola-de-revisión)).
+Los escaneos marcados se procesan igualmente. Todos los escaneos, dudosos o no, esperan en la cola de revisión del administrador y sus fotos no se pueden catalogar hasta que se marcan como correctos (ver [cola de revisión](administration.md#cola-de-revisión)).
 
 ## Ejecución
 

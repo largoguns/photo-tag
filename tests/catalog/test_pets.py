@@ -188,7 +188,7 @@ def test_quiz_asks_about_pets_among_pets(alice):
     from gamification.services import quiz
 
     scan = Photo.objects.model.scan.field.related_model.objects.create(
-        sha256="p" * 64, file_name="pets.jpg"
+        sha256="p" * 64, file_name="pets.jpg", reviewed=True
     )
     names = [f"Persona {i}" for i in range(10)] + ["Curro", "Lula", "Toby", "Nala"]
     for index, name in enumerate(names):

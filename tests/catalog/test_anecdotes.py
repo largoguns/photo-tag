@@ -319,7 +319,7 @@ def test_form_errors_come_back_in_the_form(client, family, alice):
 
 def test_photos_of_the_protagonists(client, family, alice, data_dirs):
     pepa, rosa, luis = family
-    scan = Scan.objects.create(sha256="z" * 64, file_name="z.jpg")
+    scan = Scan.objects.create(reviewed=True, sha256="z" * 64, file_name="z.jpg")
     hers = Photo.objects.create(scan=scan, file_name="z0.jpg", index=0, width=80, height=60)
     other = Photo.objects.create(scan=scan, file_name="z1.jpg", index=1, width=80, height=60)
     Face.objects.create(photo=hers, x=1, y=1, w=10, h=10, person=pepa)

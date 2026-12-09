@@ -16,7 +16,12 @@ BASE_DIR = Path(settings.BASE_DIR)
 
 
 def make_photo(index, date=None, precision="", scan=None):
-    scan = scan or Scan.objects.get_or_create(sha256="e" * 64, defaults={"file_name": "s.jpg"})[0]
+    scan = (
+        scan
+        or Scan.objects.get_or_create(
+            sha256="e" * 64, defaults={"file_name": "s.jpg", "reviewed": True}
+        )[0]
+    )
     return Photo.objects.create(
         scan=scan,
         file_name=f"p{index}.jpg",

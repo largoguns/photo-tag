@@ -49,7 +49,7 @@ def album(alice):
     """12 identified people (one face each, photos from 1960 to 1993, the last one dated
     by decade, taken in 5 places), a nickname with an emoji for 10 of them and a
     three-generation family."""
-    scan = Scan.objects.create(sha256="q" * 64, file_name="quiz.jpg")
+    scan = Scan.objects.create(reviewed=True, sha256="q" * 64, file_name="quiz.jpg")
     places = [place(*spec) for spec in PLACES]
     people = []
     for index, name in enumerate(NAMES):

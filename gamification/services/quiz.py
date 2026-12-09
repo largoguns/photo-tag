@@ -169,7 +169,10 @@ def _accepted_faces():
     from catalog.models import Face
 
     return Face.objects.filter(
-        status=Face.Status.ACTIVE, person__in=_people(), photo__discarded=False
+        status=Face.Status.ACTIVE,
+        person__in=_people(),
+        photo__discarded=False,
+        photo__scan__reviewed=True,
     )
 
 
@@ -238,6 +241,7 @@ def _ages_pool():
                 LifePrecision.YEAR,
             ],
             photo__discarded=False,
+            photo__scan__reviewed=True,
             photo__date_precision__in=[Photo.DatePrecision.EXACT, Photo.DatePrecision.YEAR],
         )
         .select_related("person", "photo")

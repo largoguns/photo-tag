@@ -13,7 +13,9 @@ pytestmark = pytest.mark.django_db
 
 
 def make_photos(count, event_type=None, description="", **accepted):
-    scan = Scan.objects.create(sha256=f"{Scan.objects.count() + 1:064d}", file_name="s.png")
+    scan = Scan.objects.create(
+        reviewed=True, sha256=f"{Scan.objects.count() + 1:064d}", file_name="s.png"
+    )
     photos = [
         Photo.objects.create(scan=scan, file_name=f"b{i}.jpg", index=i, width=800, height=600)
         for i in range(count)

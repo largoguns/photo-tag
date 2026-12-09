@@ -16,7 +16,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         hashed = 0
         variants = {}
-        for photo in Photo.objects.visible().order_by("pk"):
+        for photo in Photo.objects.active().order_by("pk"):
             image = cv2.imread(str(images.photo_path(photo.file_name)))
             if image is None:
                 continue

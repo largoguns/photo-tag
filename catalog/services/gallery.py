@@ -58,7 +58,11 @@ def location_options():
     """Locations with visible photos, with how many each one has."""
     return list(
         Location.objects.filter(merged_into__isnull=True, is_provisional=False)
-        .annotate(photo_count=Count("photos", filter=Q(photos__discarded=False)))
+        .annotate(
+            photo_count=Count(
+                "photos", filter=Q(photos__discarded=False, photos__scan__reviewed=True)
+            )
+        )
         .filter(photo_count__gt=0)
         .order_by("name")
     )

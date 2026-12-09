@@ -16,7 +16,7 @@ def unit(*components):
 
 
 def make_photo(name):
-    scan = Scan.objects.create(sha256=name.ljust(64, "0"), file_name=f"{name}.jpg")
+    scan = Scan.objects.create(reviewed=True, sha256=name.ljust(64, "0"), file_name=f"{name}.jpg")
     return Photo.objects.create(scan=scan, file_name=f"{name}.jpg", index=0, width=800, height=600)
 
 

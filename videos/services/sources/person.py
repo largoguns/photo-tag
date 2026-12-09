@@ -198,7 +198,12 @@ def select(person, options=None, manual=False):
     canvas = canvases.for_format(options.get("format", canvases.SQUARE))
 
     rows = (
-        Face.objects.filter(person=person, status=Face.Status.ACTIVE, photo__discarded=False)
+        Face.objects.filter(
+            person=person,
+            status=Face.Status.ACTIVE,
+            photo__discarded=False,
+            photo__scan__reviewed=True,
+        )
         .select_related("photo")
         .order_by("photo__date_value", "photo_id", "id")
     )

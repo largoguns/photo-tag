@@ -23,7 +23,9 @@ def vec(*components):
 
 
 def new_scan():
-    return Scan.objects.create(sha256=f"{Scan.objects.count() + 1:064d}", file_name="s.png")
+    return Scan.objects.create(
+        reviewed=True, sha256=f"{Scan.objects.count() + 1:064d}", file_name="s.png"
+    )
 
 
 def make_photo(scan=None, embedding=None, features=None, **accepted):

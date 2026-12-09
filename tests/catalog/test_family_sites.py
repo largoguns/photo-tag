@@ -201,7 +201,7 @@ def make_photo(scan, *persons, date=None, index=0, color=(120, 120, 120)):
 def scan(db, data_dirs, settings):
     from catalog.models import Scan
 
-    return Scan.objects.create(sha256="f" * 64, file_name="family.jpg")
+    return Scan.objects.create(reviewed=True, sha256="f" * 64, file_name="family.jpg")
 
 
 @pytest.fixture

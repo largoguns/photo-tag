@@ -287,7 +287,11 @@ def persons(request):
         .annotate(
             photo_count=Count(
                 "faces__photo",
-                filter=Q(faces__status=Face.Status.ACTIVE, faces__photo__discarded=False),
+                filter=Q(
+                    faces__status=Face.Status.ACTIVE,
+                    faces__photo__discarded=False,
+                    faces__photo__scan__reviewed=True,
+                ),
                 distinct=True,
             )
         )
@@ -579,7 +583,11 @@ def _render_photo(request, photo, status=200):
 
 
 def photo_detail(request, pk):
-    return _render_photo(request, get_object_or_404(Photo, pk=pk))
+    photo = get_object_or_404(Photo.objects.select_related("scan"), pk=pk)
+    # Until its scan is accepted in the review queue, only administrators see the photo.
+    if not photo.scan.reviewed and not request.user.is_catalog_admin:
+        raise Http404
+    return _render_photo(request, photo)
 
 
 def next_uncataloged(request):

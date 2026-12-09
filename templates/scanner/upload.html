@@ -62,7 +62,8 @@
           <span class="badge {% if item.status == 'processed' %}ok{% elif item.status == 'failed' %}off{% elif item.status == 'duplicate' %}warn{% endif %}">{{ item.get_status_display }}</span>
           {% endif %}
           <span class="muted">{% if batch %}{% blocktranslate count counter=batch.shots_received %}{{ counter }} toma{% plural %}{{ counter }} tomas{% endblocktranslate %}{% else %}{{ item.get_kind_display }}{% endif %} · {{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</span>
-          {% if photo %}<a href="{% url 'photo_detail' photo.pk %}">{% translate "Ver fotos" %}</a>{% endif %}
+          {% if photo and not item.scan.reviewed %}<span class="muted">{% translate "Pendiente de revisión" %}</span>{% endif %}
+          {% if photo %}{% if item.scan.reviewed or user.is_catalog_admin %}<a href="{% url 'photo_detail' photo.pk %}">{% translate "Ver fotos" %}</a>{% endif %}{% endif %}
         </div>
         {% for text in item.mobile_messages %}<p class="hint {% if batch.status == 'failed' %}upload-error{% else %}muted{% endif %}">{{ text }}</p>{% endfor %}
       </div>

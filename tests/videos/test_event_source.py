@@ -54,7 +54,10 @@ def test_order_by_exact_dates_or_by_album(boda):
 
     # One photo dated only by year: album order (scan processing time, then position).
     old_scan = Scan.objects.create(
-        sha256="c" * 64, file_name="a.jpg", processed_at=timezone.now() - datetime.timedelta(days=1)
+        reviewed=True,
+        sha256="c" * 64,
+        file_name="a.jpg",
+        processed_at=timezone.now() - datetime.timedelta(days=1),
     )
     first = make_photo(boda, WEDDING, year=1985, scan=old_scan, index=1)
     zeroth = make_photo(boda, WEDDING, year=1985, scan=old_scan, index=0)

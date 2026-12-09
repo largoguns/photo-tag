@@ -51,10 +51,12 @@ def test_processed_scan_notifies_the_requester(ready, monkeypatch, admin_user):
 
     (payload,) = ready
     assert payload["tag"] == "phototag-scan"
-    assert payload["body"].startswith("4 fotos listas del escaneo de las")
+    assert payload["body"].startswith("4 fotos por revisar del escaneo de las")
     job.upload.refresh_from_db()  # the pipeline linked the scan after the job finished
-    first = job.upload.scan.photos.order_by("index").first()
-    assert payload["url"] == reverse("photo_detail", args=[first.pk])
+    # The photos wait in the review queue: the notice opens that scan there.
+    queue = reverse("admin_review_queue")
+    assert payload["url"] == f"{queue}#review-scan-{job.upload.scan_id}"
+    assert payload["image"]
 
 
 def test_failed_scan_notifies_with_the_reason(ready, monkeypatch, admin_user):

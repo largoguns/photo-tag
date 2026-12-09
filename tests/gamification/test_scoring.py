@@ -103,7 +103,7 @@ def test_superadmin_and_admin_do_not_play(superadmin, admin_user, bob, photo):
 
 
 def test_photos_score_their_uploader_and_discarding_takes_it_back(alice, data_dirs):
-    scan = Scan.objects.create(sha256="b" * 64, file_name="s.png", uploaded_by=alice)
+    scan = Scan.objects.create(reviewed=True, sha256="b" * 64, file_name="s.png", uploaded_by=alice)
     photo = Photo.objects.create(scan=scan, file_name="p.jpg", index=0, width=10, height=10)
     scoring.photo_added(photo)
     scoring.photo_added(photo)  # never twice

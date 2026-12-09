@@ -198,7 +198,7 @@ def _candidate(source_type, found, jobs, **target):
 
 def _event_candidates():
     rows = (
-        PhotoEvent.objects.filter(photo__discarded=False)
+        PhotoEvent.objects.filter(photo__discarded=False, photo__scan__reviewed=True)
         .exclude(description_key="")
         .values("event_type", "description_key")
         .annotate(photos=Count("photo", distinct=True))
@@ -218,7 +218,9 @@ def _event_candidates():
 
 def _theme_candidates():
     rows = (
-        PhotoEvent.objects.filter(photo__discarded=False, photo__date_value__isnull=False)
+        PhotoEvent.objects.filter(
+            photo__discarded=False, photo__scan__reviewed=True, photo__date_value__isnull=False
+        )
         .values("event_type")
         .annotate(years=Count(ExtractYear("photo__date_value"), distinct=True))
         .filter(years__gte=settings.VIDEO_THEME_MIN_YEARS)
@@ -239,6 +241,7 @@ def _person_candidates():
             person__isnull=False,
             person__merged_into__isnull=True,
             photo__discarded=False,
+            photo__scan__reviewed=True,
             photo__date_value__isnull=False,
         )
         .values("person")

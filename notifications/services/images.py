@@ -142,7 +142,9 @@ def _faces_center(photo):
 def _render_photos(ids, user):
     from catalog.models import Photo
 
-    photos = Photo.objects.visible().in_bulk(ids)
+    # Administrators also get the photos still waiting in the review queue (scan notices).
+    photos = Photo.objects.active() if user.is_catalog_admin else Photo.objects.visible()
+    photos = photos.in_bulk(ids)
     chosen = [photos[pk] for pk in ids if pk in photos][:MOSAIC]
     if not chosen:
         raise ValueError("no photos")

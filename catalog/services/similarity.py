@@ -53,6 +53,7 @@ def _identified_faces():
         person__is_pet=False,
         embedding__isnull=False,
         photo__discarded=False,
+        photo__scan__reviewed=True,
     )
 
 
@@ -114,6 +115,7 @@ def _unknown_faces():
         person__isnull=True,
         embedding__isnull=False,
         photo__discarded=False,
+        photo__scan__reviewed=True,
     )
 
 

@@ -200,7 +200,7 @@ def test_reprocessing_reclassifies_but_keeps_manual_corrections(scanned, setting
 
 def make_photo(image, mode=Mode.UNKNOWN, metrics=None, manual=False):
     index = Photo.objects.count()
-    scan = Scan.objects.create(sha256=f"{index:064d}", file_name=f"scan{index}.png")
+    scan = Scan.objects.create(reviewed=True, sha256=f"{index:064d}", file_name=f"scan{index}.png")
     name = f"photo{index}.jpg"
     images.save_photo(image, name)
     return Photo.objects.create(

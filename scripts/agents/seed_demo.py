@@ -118,7 +118,9 @@ def seed_person_video(demo):
     rosa = Person.objects.create(display_name="Rosa", honorific="Abuela", created_by=demo)
     for index, year in enumerate((1956, 1968, 1975, 1983, 1994, 2006)):
         image, landmarks, (x, y, w, h) = drawn_face_photo(100 + index)
-        scan = Scan.objects.create(sha256=f"{9000 + index:064d}", file_name=f"rosa-{year}.png")
+        scan = Scan.objects.create(
+            reviewed=True, sha256=f"{9000 + index:064d}", file_name=f"rosa-{year}.png"
+        )
         file_name = f"rosa{year}_00.jpg"
         images.save_photo(image, file_name)
         images.make_thumbnails(file_name)
@@ -151,7 +153,7 @@ def seed_event_video(demo):
     from scanner.services import dedupe, images, scene
 
     boda = EventType.objects.get(name="Boda")
-    scan = Scan.objects.create(sha256=f"{9100:064d}", file_name="boda-rosa.png")
+    scan = Scan.objects.create(reviewed=True, sha256=f"{9100:064d}", file_name="boda-rosa.png")
     for index in range(11):
         seed = 200 + min(index, 9)  # the last one repeats the previous photo
         image, landmarks, (x, y, w, h) = drawn_face_photo(seed, (720, 1080), (0.35, 0.6), True)
@@ -183,7 +185,9 @@ def seed_theme_videos(rosa):
     navidad = EventType.objects.get(name="Navidad")
     years = [(1968, "year"), (1970, "decade"), (1975, "year"), (1982, "year"), (1990, "year")]
     for number, (year, precision) in enumerate(years):
-        scan = Scan.objects.create(sha256=f"{9200 + number:064d}", file_name=f"navidad-{year}.png")
+        scan = Scan.objects.create(
+            reviewed=True, sha256=f"{9200 + number:064d}", file_name=f"navidad-{year}.png"
+        )
         for index in range(3 if number == 2 else 2):  # 1975 has a copy of its first photo
             seed = 300 + number * 2 + min(index, 1)
             image, landmarks, (x, y, w, h) = drawn_face_photo(seed, (720, 1080), (0.4, 0.7), True)
@@ -1248,7 +1252,7 @@ def seed_many(count):
     from catalog.models import Scan
 
     sources = list(Photo.objects.order_by("pk")[:16])
-    scan = Scan.objects.create(sha256=f"{count:064d}", file_name=f"many-{count}.png")
+    scan = Scan.objects.create(reviewed=True, sha256=f"{count:064d}", file_name=f"many-{count}.png")
     rng = random.Random(count)
     batch = []
     for index in range(count):

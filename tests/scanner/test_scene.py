@@ -44,6 +44,7 @@ def test_same_picture_resized_is_closer_than_another_picture():
 
 def make_photo(width=800, height=600, single=False, scan_size=(2480, 3508)):
     scan = Scan.objects.create(
+        reviewed=True,
         sha256=f"{Scan.objects.count():064d}",
         file_name="scan.png",
         width=scan_size[0],

@@ -630,7 +630,7 @@ def pending_for_user(user):
 
     pending = (
         Proposal.objects.filter(status=Status.OPEN)
-        .filter(Q(photo__isnull=True) | Q(photo__discarded=False))
+        .filter(Q(photo__isnull=True) | Q(photo__discarded=False, photo__scan__reviewed=True))
         .exclude(kind=Kind.EVENT, event_type__is_provisional=True)  # in review: not voted
         .exclude(kind=Kind.LOCATION, location__is_provisional=True)
         .exclude(votes__user=user)

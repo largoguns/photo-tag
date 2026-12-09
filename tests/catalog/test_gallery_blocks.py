@@ -16,7 +16,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def scan(db):
-    return Scan.objects.create(sha256="c" * 64, file_name="s.jpg")
+    return Scan.objects.create(reviewed=True, sha256="c" * 64, file_name="s.jpg")
 
 
 def make(scan, index, date=None, precision="", width=800, height=600):

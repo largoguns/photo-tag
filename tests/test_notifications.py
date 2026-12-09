@@ -65,7 +65,7 @@ def prefs_since(user, when=LONG_AGO, **flags):
 
 
 def make_photos(count, created_at=NOON):
-    scan = Scan.objects.create(sha256=f"{count}".ljust(64, "c"), file_name="s.jpg")
+    scan = Scan.objects.create(reviewed=True, sha256=f"{count}".ljust(64, "c"), file_name="s.jpg")
     for index in range(count):
         photo = Photo.objects.create(
             scan=scan, file_name=f"p{index}.jpg", index=index, width=800, height=600

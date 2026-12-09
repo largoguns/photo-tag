@@ -27,6 +27,10 @@
       {% elif job.upload %}
       <p class="muted">{{ job.upload.get_status_display }}</p>
       {% endif %}
+      {% if not processing and job.upload.scan_id and not job.upload.scan.reviewed %}
+      <p class="muted">{% translate "Las fotos no se pueden catalogar hasta que marques el escaneo como correcto en la cola de revisión." %}</p>
+      <a class="button primary" href="{% url 'admin_review_queue' %}#review-scan-{{ job.upload.scan_id }}">{% icon "fact_check" %}{% translate "Revisar el escaneo" %}</a>
+      {% endif %}
       {% if not processing and job.upload.scan_id and user.is_catalog_admin %}
       {# The detection is a help: a photo it missed is added by hand (docs/spec/scanner.md). #}
       <div class="scan-missing">

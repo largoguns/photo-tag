@@ -148,7 +148,12 @@ def profile_faces(user):
     if person is None:
         return Face.objects.none()
     return (
-        Face.objects.filter(person=person, status=Face.Status.ACTIVE, photo__discarded=False)
+        Face.objects.filter(
+            person=person,
+            status=Face.Status.ACTIVE,
+            photo__discarded=False,
+            photo__scan__reviewed=True,
+        )
         .select_related("photo")
         .order_by("-w", "pk")
     )
@@ -190,6 +195,7 @@ def avatar_ids(users):
             status=Face.Status.ACTIVE,
             person_id__in=people.values(),
             photo__discarded=False,
+            photo__scan__reviewed=True,
         ).values_list("pk", "person_id")
     )
     result = {}

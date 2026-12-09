@@ -94,7 +94,7 @@ def build(user):
     alerts = []
     blocks = []
     counts = _counts(
-        review=Scan.objects.filter(needs_review=True, reviewed=False),
+        review=Scan.objects.filter(reviewed=False),
         anecdotes=anecdotes.for_administrators(),
         event_types=EventType.objects.filter(is_provisional=True),
         locations=Location.objects.filter(is_provisional=True, merged_into__isnull=True),

@@ -49,7 +49,9 @@ def test_flat_images_have_no_hash():
 
 
 def make_photo(index, image, scan=None):
-    scan = scan or Scan.objects.create(sha256=f"{index}".ljust(64, "d"), file_name=f"s{index}.jpg")
+    scan = scan or Scan.objects.create(
+        reviewed=True, sha256=f"{index}".ljust(64, "d"), file_name=f"s{index}.jpg"
+    )
     name = f"dup-{index}.jpg"
     images.save_photo(image, name)
     return Photo.objects.create(
@@ -62,7 +64,7 @@ def test_pipeline_flags_a_rescan_for_review(data_dirs, settings):
     first = make_photo(1, original)
     Photo.objects.filter(pk=first.pk).update(phash=dedupe.dhash(original))
 
-    scan = Scan.objects.create(sha256="f" * 64, file_name="rescan.jpg")
+    scan = Scan.objects.create(reviewed=True, sha256="f" * 64, file_name="rescan.jpg")
     copy = make_photo(2, recompress(original), scan=scan)
     duplicate = pipeline._fingerprint(copy, recompress(original))
     pipeline._flag_duplicates(scan, [duplicate])
@@ -79,7 +81,7 @@ def test_review_queue_shows_pair_and_not_duplicate_clears_it(client, admin_user,
     first = make_photo(1, original)
     copy = make_photo(2, recompress(original))
     Photo.objects.filter(pk=copy.pk).update(duplicate_of=first)
-    Scan.objects.filter(pk=copy.scan_id).update(needs_review=True)
+    Scan.objects.filter(pk=copy.scan_id).update(needs_review=True, reviewed=False)
     client.force_login(admin_user)
 
     content = client.get(reverse("admin_review_queue")).content.decode()

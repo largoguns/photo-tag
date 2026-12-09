@@ -114,7 +114,7 @@ def test_processing_leaves_a_preview_and_the_scan_size(scanned):
 def test_previews_are_made_for_older_scans(scanned):
     Scan.objects.filter(pk=scanned.scan_id).update(width=None, height=None)
     images.preview_path(scanned.scan.sha256).unlink()
-    orphan = Scan.objects.create(sha256="f" * 64, file_name="gone.png")
+    orphan = Scan.objects.create(reviewed=True, sha256="f" * 64, file_name="gone.png")
 
     assert recrop.make_missing_previews() == 1
 

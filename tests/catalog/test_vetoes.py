@@ -49,7 +49,7 @@ def textured(data_dirs, family):
     file_name = "bbbbbbbbbbbb_00.jpg"
     images.save_photo(image, file_name)
     images.make_thumbnails(file_name)
-    scan = Scan.objects.create(sha256="b" * 64, file_name="scan.jpg")
+    scan = Scan.objects.create(reviewed=True, sha256="b" * 64, file_name="scan.jpg")
     photo = Photo.objects.create(scan=scan, file_name=file_name, index=0, width=800, height=600)
     Face.objects.create(photo=photo, x=100, y=100, w=80, h=100, score=0.9, person=marta)
     Face.objects.create(photo=photo, x=560, y=300, w=80, h=100, score=0.9, person=pablo)

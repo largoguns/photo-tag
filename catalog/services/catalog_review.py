@@ -20,7 +20,11 @@ OPEN = Proposal.Status.OPEN
 
 def _counts(queryset, photos="photos"):
     return queryset.select_related("created_by").annotate(
-        photo_count=Count(photos, filter=Q(**{f"{photos}__discarded": False}), distinct=True),
+        photo_count=Count(
+            photos,
+            filter=Q(**{f"{photos}__discarded": False, f"{photos}__scan__reviewed": True}),
+            distinct=True,
+        ),
         open_count=Count("proposals", filter=Q(proposals__status=OPEN), distinct=True),
     )
 

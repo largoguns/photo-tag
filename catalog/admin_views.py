@@ -243,7 +243,9 @@ def event_type_edit(request, pk):
 
 
 def _with_photo_count(queryset):
-    return queryset.annotate(photo_count=Count("photos", filter=Q(photos__discarded=False)))
+    return queryset.annotate(
+        photo_count=Count("photos", filter=Q(photos__discarded=False, photos__scan__reviewed=True))
+    )
 
 
 @admin_required
@@ -339,9 +341,7 @@ def thresholds(request):
 
 @admin_required
 def review_queue(request):
-    scans = Scan.objects.filter(needs_review=True, reviewed=False).prefetch_related(
-        "photos__duplicate_of"
-    )
+    scans = Scan.objects.filter(reviewed=False).prefetch_related("photos__duplicate_of")
     return render(request, "catalog/admin/review_queue.html", {"scans": scans})
 
 
@@ -353,7 +353,9 @@ def review_mark_ok(request, pk):
     scan.save(update_fields=["reviewed"])
     audit.log(request.user, "scan.reviewed", scan)
     messages.success(
-        request, _("Escaneo «%(name)s» marcado como revisado.") % {"name": scan.file_name}
+        request,
+        _("Escaneo «%(name)s» marcado como correcto: sus fotos ya se pueden catalogar.")
+        % {"name": scan.file_name},
     )
     return redirect("admin_review_queue")
 

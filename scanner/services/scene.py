@@ -158,7 +158,7 @@ def _read(photo):
 def compute_missing(limit=200):
     """Worker job: fill the missing fingerprints (new, rotated, recropped). Returns how many."""
     pending = (
-        Photo.objects.visible()
+        Photo.objects.active()
         .filter(Q(scene_embedding__isnull=True) | Q(sharpness__isnull=True))
         .filter(pending_crop__isnull=True, pending_rotation=0)
         .select_related("scan")

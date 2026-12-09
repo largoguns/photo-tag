@@ -69,8 +69,15 @@ def review_reason_label(reason):
 
 
 class PhotoQuerySet(models.QuerySet):
-    def visible(self):
+    def active(self):
+        """Not discarded, whether or not its scan has been reviewed: for the worker and
+        the administration, which also handle the photos waiting in the review queue."""
         return self.filter(discarded=False)
+
+    def visible(self):
+        """Photos in the catalogue: not discarded and from a scan an administrator has
+        accepted in the review queue (docs/spec/administration.md)."""
+        return self.filter(discarded=False, scan__reviewed=True)
 
     # Accepted events (PhotoEvent): through a subquery, so a photo never comes twice.
     def with_event(self, event_type, description):
@@ -203,6 +210,11 @@ class Photo(models.Model):
 
     def __str__(self):
         return gettext("Foto %(id)s") % {"id": self.pk}
+
+    @property
+    def in_catalog(self):
+        """Like `Photo.objects.visible()`: not discarded and its scan accepted."""
+        return not self.discarded and self.scan.reviewed
 
     @property
     def decade(self):

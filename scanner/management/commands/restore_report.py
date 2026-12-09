@@ -40,7 +40,7 @@ class Command(BaseCommand):
         except OSError as exc:
             raise CommandError(f"Cannot write {options['csv']}: {exc}") from exc
         written = measured = marked = skipped = 0
-        photos = Photo.objects.visible().order_by("pk")
+        photos = Photo.objects.active().order_by("pk")
         with handle:
             writer = csv.DictWriter(handle, fieldnames=FIELDS)
             writer.writeheader()

@@ -24,7 +24,9 @@ def map_locations(key=""):
         Location.objects.filter(
             merged_into__isnull=True, latitude__isnull=False, longitude__isnull=False
         )
-        .annotate(count=Count("photos", filter=Q(photos__discarded=False)))
+        .annotate(
+            count=Count("photos", filter=Q(photos__discarded=False, photos__scan__reviewed=True))
+        )
         .filter(count__gt=0)
         .order_by("-count", "name")
     )
@@ -51,7 +53,10 @@ def map_locations(key=""):
     then_now = {}
     for now in (
         NowPhoto.objects.filter(
-            status=NowPhoto.Status.READY, photo__location__in=locations, photo__discarded=False
+            status=NowPhoto.Status.READY,
+            photo__location__in=locations,
+            photo__discarded=False,
+            photo__scan__reviewed=True,
         )
         .select_related("photo")
         .order_by("-created_at")

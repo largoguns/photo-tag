@@ -439,6 +439,7 @@ def incoherent_photos():
         Face.objects.filter(
             status=Face.Status.ACTIVE,
             photo__discarded=False,
+            photo__scan__reviewed=True,
             photo__date_value__isnull=False,
         )
         .filter(Q(person__birth_date__isnull=False) | Q(person__death_date__isnull=False))
@@ -477,6 +478,7 @@ def possible_in_decade(decade, user=None):
         Face.objects.filter(
             status=Face.Status.ACTIVE,
             photo__discarded=False,
+            photo__scan__reviewed=True,
             photo__date_value__isnull=True,
             person__isnull=False,
         )

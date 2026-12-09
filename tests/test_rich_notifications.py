@@ -52,7 +52,7 @@ def subscribe(user, language="es"):
 @pytest.fixture
 def family(data_dirs):
     """Two textured photos: Carmen alone; Carmen with Pedro."""
-    scan = Scan.objects.create(sha256="r" * 64, file_name="r.jpg")
+    scan = Scan.objects.create(reviewed=True, sha256="r" * 64, file_name="r.jpg")
     rng = np.random.default_rng(4)
     carmen = Person.objects.create(display_name="Carmen")
     pedro = Person.objects.create(display_name="Pedro")

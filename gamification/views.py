@@ -190,7 +190,7 @@ def _reveal(question):
         return None
     anecdote = (
         Anecdote.objects.filter(pk=question["anecdote_id"])
-        .select_related("told_by", "author", "photo")
+        .select_related("told_by", "author", "photo__scan")
         .prefetch_related("protagonists")
         .first()
     )
@@ -200,7 +200,7 @@ def _reveal(question):
         "text": anecdote.text,
         "told_by": anecdote.told_by,
         "author": anecdote.author,
-        "photo": anecdote.photo if anecdote.photo and not anecdote.photo.discarded else None,
+        "photo": anecdote.photo if anecdote.photo and anecdote.photo.in_catalog else None,
         "protagonists": list(anecdote.protagonists.all()),
     }
 

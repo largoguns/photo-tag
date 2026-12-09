@@ -144,7 +144,7 @@ class Selection:
 
 def processed(photos):
     """Photos that are done: not discarded and not waiting to be turned or cropped again."""
-    return photos.filter(discarded=False, pending_rotation=0, pending_crop__isnull=True)
+    return photos.visible().filter(pending_rotation=0, pending_crop__isnull=True)
 
 
 def select(site, graph=None):
@@ -156,7 +156,10 @@ def select(site, graph=None):
     for kind, key in site.exclusions.values_list("kind", "object_key"):
         excluded[kind].add(key)
     faces = Face.objects.filter(
-        status=Face.Status.ACTIVE, person__isnull=False, photo__discarded=False
+        status=Face.Status.ACTIVE,
+        person__isnull=False,
+        photo__discarded=False,
+        photo__scan__reviewed=True,
     ).values_list("photo_id", "person_id")
     people = defaultdict(list)
     for photo_id, person_id in faces:

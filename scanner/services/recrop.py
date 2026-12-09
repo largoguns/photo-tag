@@ -256,7 +256,7 @@ def covered_photo(photo, threshold=COVERED_SHARE):
     if mine is None:
         return None
     best, best_share = None, threshold
-    for other in Photo.objects.visible().filter(scan_id=photo.scan_id).exclude(pk=photo.pk):
+    for other in Photo.objects.active().filter(scan_id=photo.scan_id).exclude(pk=photo.pk):
         theirs = _polygon(other)
         area = cv2.contourArea(theirs) if theirs is not None else 0
         if area <= 0:
@@ -511,7 +511,7 @@ def scan_polygons(scan, exclude=None):
     from catalog.models import PhotoAddition
 
     rows = []
-    for photo in Photo.objects.visible().filter(scan=scan).order_by("index", "pk"):
+    for photo in Photo.objects.active().filter(scan=scan).order_by("index", "pk"):
         polygon = None if photo.pk == exclude else _polygon(photo)
         if polygon is not None:
             rows.append(

@@ -60,7 +60,7 @@ _key = event_key
 def _photos():
     """One row per accepted event of a visible photo."""
     return (
-        PhotoEvent.objects.filter(photo__discarded=False)
+        PhotoEvent.objects.filter(photo__discarded=False, photo__scan__reviewed=True)
         .values_list(
             "photo_id",
             "event_type_id",
@@ -224,6 +224,7 @@ def rename(user, event_type, description, new_type, new_description, new_persons
     old_events = list(
         PhotoEvent.objects.filter(
             photo__discarded=False,
+            photo__scan__reviewed=True,
             event_type=event_type,
             description_key=_key(description),
         ).select_related("photo")
@@ -235,7 +236,10 @@ def rename(user, event_type, description, new_type, new_description, new_persons
         0
         if same_event
         else PhotoEvent.objects.filter(
-            photo__discarded=False, event_type=new_type, description_key=_key(new_description)
+            photo__discarded=False,
+            photo__scan__reviewed=True,
+            event_type=new_type,
+            description_key=_key(new_description),
         )
         .exclude(photo_id__in=[old.photo_id for old in old_events])
         .count()

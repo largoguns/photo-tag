@@ -150,7 +150,7 @@ def boda(db):
 @pytest.fixture
 def photo(db, data_dirs):
     """A stored 800x600 photo with two automatically detected faces."""
-    scan = Scan.objects.create(sha256="a" * 64, file_name="scan.jpg")
+    scan = Scan.objects.create(reviewed=True, sha256="a" * 64, file_name="scan.jpg")
     image = np.full((600, 800, 3), 128, np.uint8)
     file_name = "aaaaaaaaaaaa_00.jpg"
     from scanner.services import images

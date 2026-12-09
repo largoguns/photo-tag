@@ -14,7 +14,7 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture
 def striped(data_dirs):
     """A 1000x500 photo of thin vertical stripes (only a sharp image keeps them)."""
-    scan = Scan.objects.create(sha256="p" * 64, file_name="pix.jpg")
+    scan = Scan.objects.create(reviewed=True, sha256="p" * 64, file_name="pix.jpg")
     row = bytes(0 if x % 8 < 4 else 255 for x in range(1000))
     image = Image.frombytes("L", (1000, 500), row * 500).convert("RGB")
     (data_dirs / "photos").mkdir(exist_ok=True)
@@ -48,6 +48,6 @@ def test_blocks_are_flat(striped):
 
 
 def test_missing_file_gives_none(db):
-    scan = Scan.objects.create(sha256="m" * 64, file_name="none.jpg")
+    scan = Scan.objects.create(reviewed=True, sha256="m" * 64, file_name="none.jpg")
     photo = Photo.objects.create(scan=scan, file_name="none_00.jpg", index=0, width=10, height=10)
     assert pixelate.render(photo) is None

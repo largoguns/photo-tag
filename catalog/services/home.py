@@ -109,7 +109,10 @@ def _new_then_and_now(user, today):
     shown = HomeMemory.objects.filter(user=user, now_photo__isnull=False).values("now_photo_id")
     return (
         NowPhoto.objects.filter(
-            status=NowPhoto.Status.READY, photo__discarded=False, created_at__gte=since
+            status=NowPhoto.Status.READY,
+            photo__discarded=False,
+            photo__scan__reviewed=True,
+            created_at__gte=since,
         )
         .exclude(pk__in=shown)
         .exclude(photo_id__in=_hidden_photos(user))
@@ -133,10 +136,10 @@ def memory_for(user, today=None):
     today = today or _today()
     found = (
         HomeMemory.objects.filter(user=user, shown_on=today)
-        .select_related("photo", "now_photo")
+        .select_related("photo__scan", "now_photo")
         .first()
     )
-    if found is None or found.photo.discarded:
+    if found is None or not found.photo.in_catalog:
         if found is not None:
             found.delete()
         now = _new_then_and_now(user, today)
@@ -274,9 +277,11 @@ def next_step(user, skipped_items=()):
     from catalog.services import questions
 
     skipped_items = set(skipped_items)
-    asked = questions._for_me(user).select_related("photo", "face").order_by("-created_at", "-pk")
+    asked = (
+        questions._for_me(user).select_related("photo__scan", "face").order_by("-created_at", "-pk")
+    )
     for question in asked[:10]:
-        if f"q{question.pk}" not in skipped_items and not question.photo.discarded:
+        if f"q{question.pk}" not in skipped_items and question.photo.in_catalog:
             return {"kind": "question", "key": f"q{question.pk}", "question": question}
 
     open_identity = Proposal.objects.filter(
@@ -291,6 +296,7 @@ def next_step(user, skipped_items=()):
             face__ignored=False,
             face__status=Face.Status.ACTIVE,
             face__photo__discarded=False,
+            face__photo__scan__reviewed=True,
         )
         .exclude(Exists(open_identity))
         .exclude(face__photo_id__in=hidden_photos)

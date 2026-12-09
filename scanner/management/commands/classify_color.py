@@ -37,7 +37,7 @@ class Command(BaseCommand):
         parser.add_argument("--report", metavar="CSV", help="Write a report instead of saving.")
 
     def handle(self, *args, **options):
-        photos = Photo.objects.visible().order_by("pk")
+        photos = Photo.objects.active().order_by("pk")
         if options["only_unknown"]:
             photos = photos.filter(color_mode=Photo.ColorMode.UNKNOWN)
         elif not (options["all"] or options["report"]):

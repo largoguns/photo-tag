@@ -7,7 +7,12 @@ from catalog.models import Face
 def selectable_faces(person):
     """Faces that can be chosen as the main photo of `person`."""
     return (
-        Face.objects.filter(person=person, status=Face.Status.ACTIVE, photo__discarded=False)
+        Face.objects.filter(
+            person=person,
+            status=Face.Status.ACTIVE,
+            photo__discarded=False,
+            photo__scan__reviewed=True,
+        )
         .select_related("photo")
         .order_by("-w", "pk")
     )
@@ -19,7 +24,10 @@ def avatar_faces(person_ids):
     avatars = {}
     faces = (
         Face.objects.filter(
-            person_id__in=person_ids, status=Face.Status.ACTIVE, photo__discarded=False
+            person_id__in=person_ids,
+            status=Face.Status.ACTIVE,
+            photo__discarded=False,
+            photo__scan__reviewed=True,
         )
         .order_by("person_id", "-w", "pk")
         .values_list("person_id", "pk", "person__avatar_face_id")

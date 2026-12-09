@@ -273,7 +273,11 @@ def people_json(exclude=None, user=None):
         .annotate(
             photo_count=Count(
                 "faces__photo",
-                filter=Q(faces__status=Face.Status.ACTIVE, faces__photo__discarded=False),
+                filter=Q(
+                    faces__status=Face.Status.ACTIVE,
+                    faces__photo__discarded=False,
+                    faces__photo__scan__reviewed=True,
+                ),
                 distinct=True,
             )
         )

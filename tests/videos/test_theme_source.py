@@ -51,7 +51,7 @@ def test_minimum_years(navidad):
 
 @override_settings(VIDEO_THEME_MAX_PER_CHAPTER=2)
 def test_best_photos_per_chapter_varied_and_no_repeats(navidad):
-    scan = Scan.objects.create(sha256="d" * 64, file_name="album.jpg")
+    scan = Scan.objects.create(reviewed=True, sha256="d" * 64, file_name="album.jpg")
     best = make_photo(navidad, year=1980, scan=scan, index=0, sharpness=100, phash="1" * 16)
     same_scan = make_photo(navidad, year=1980, scan=scan, index=1, sharpness=90, phash="2" * 16)
     other_scan = make_photo(navidad, year=1980, sharpness=20, phash="3" * 16)

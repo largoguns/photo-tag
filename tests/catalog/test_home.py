@@ -30,7 +30,7 @@ TODAY = datetime.date(2026, 12, 7)
 def album(db):
     """Six catalogued photos with a known face each: two on 7 December (1979, 1990), one
     in December 1985, three in other months; and one pending photo."""
-    scan = Scan.objects.create(sha256="h" * 64, file_name="h.jpg")
+    scan = Scan.objects.create(reviewed=True, sha256="h" * 64, file_name="h.jpg")
     people = [Person.objects.create(display_name=n) for n in ("Sonia", "Carmen", "Pedro")]
     dates = [
         datetime.date(1979, 12, 7),

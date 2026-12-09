@@ -168,7 +168,7 @@ def test_discarded_photos_are_hidden(client, photo, alice, admin_user):
 
 def test_review_queue(client, admin_user, photo):
     Scan.objects.filter(pk=photo.scan_id).update(
-        needs_review=True, review_reasons=["Recortes solapados"]
+        needs_review=True, reviewed=False, review_reasons=["Recortes solapados"]
     )
     client.force_login(admin_user)
 

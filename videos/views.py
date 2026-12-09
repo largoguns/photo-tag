@@ -148,7 +148,9 @@ ALL_PHOTOS = "all"  # «Combinar con» → «Todas sus fotos»
 
 def _combine_context(person):
     """«Combinar con»: every photo of the person, then each event type they appear in."""
-    faces = Face.objects.filter(person=person, status=Face.Status.ACTIVE, photo__discarded=False)
+    faces = Face.objects.filter(
+        person=person, status=Face.Status.ACTIVE, photo__discarded=False, photo__scan__reviewed=True
+    )
     rows = (
         faces.filter(photo__events__isnull=False)
         .values("photo__events__event_type")

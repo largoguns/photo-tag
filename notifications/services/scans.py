@@ -28,12 +28,14 @@ def _payload(job, outcome, image=None):
         photos = list(job.upload.scan.photos.filter(discarded=False).order_by("index"))
         count = len(photos)
         body = ngettext(
-            "%(count)s foto lista del escaneo de las %(time)s",
-            "%(count)s fotos listas del escaneo de las %(time)s",
+            "%(count)s foto por revisar del escaneo de las %(time)s",
+            "%(count)s fotos por revisar del escaneo de las %(time)s",
             count,
         ) % {"count": count, "time": when}
-        url = reverse("photo_detail", args=[photos[0].pk]) if photos else reverse("scan")
-        actions = [payloads.action("photos", gettext("Ver fotos"), url)] if photos else []
+        # The photos wait in the review queue until the scan is marked as correct.
+        queue = f"{reverse('admin_review_queue')}#review-scan-{job.upload.scan_id}"
+        url = queue if photos else reverse("scan")
+        actions = [payloads.action("photos", gettext("Revisar"), url)] if photos else []
         return payloads.build("scan", body, url, TAG, actions=actions, image=image)
     elif outcome == "duplicate":
         body = gettext("El escaneo de las %(time)s ya estaba en PhotoTag.") % {"time": when}

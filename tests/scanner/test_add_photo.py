@@ -144,7 +144,7 @@ def test_a_missed_photo_is_added(client, missed, admin_user):
     assert (photo.width, photo.height) == pytest.approx((rect["w"], rect["h"]), abs=2)
     assert images.photo_path(photo.file_name).exists()
     assert photo.phash and photo.color_mode
-    assert Photo.objects.visible().filter(pk=photo.pk).exists()
+    assert Photo.objects.active().filter(pk=photo.pk).exists()  # its scan still in review
 
 
 def test_a_box_outside_the_scan_is_refused(client, missed, admin_user):

@@ -49,7 +49,7 @@ def test_best_in_order_keeps_the_order():
 
 
 def test_pick_varied_avoids_consecutive_photos_of_the_same_scan():
-    scan = Scan.objects.create(sha256="b" * 64, file_name="album.jpg")
+    scan = Scan.objects.create(reviewed=True, sha256="b" * 64, file_name="album.jpg")
     same_a = make_photo(scan=scan, index=0, sharpness=100)
     same_b = make_photo(scan=scan, index=1, sharpness=90)
     other = make_photo(sharpness=10)
