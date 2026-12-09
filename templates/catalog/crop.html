@@ -2,6 +2,8 @@
 {% block title %}{{ page_title }}{% endblock %}
 {# An editor: on a phone the navigation bar gives its room to the scan and the controls. #}
 {% block body_class %} editor-page{% endblock %}
+{# The whole width: the scan is what matters, and fine adjustments need it big. #}
+{% block main_class %}container full crop-page{% endblock %}
 {% block content %}
 {# Also «Añadir foto del escaneo» (docs/spec/scanner.md): the same editor over the whole scan. #}
 {% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}

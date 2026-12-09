@@ -1,6 +1,6 @@
 {% load catalog_tags i18n %}
 {# docs/spec/external-versions.md: «Descargar» any version the photo has (everyone), and for #}
-{# administrators «Editar con IA» and «Subir versiones hechas fuera». Opened from ⋮ or by #}
+{# administrators «Editar con IA», «Modo de color» and «Subir versiones hechas fuera». Opened from ⋮ or by #}
 {# holding «Descargar». The AI chat and upload sheets load their content when opened. #}
 <dialog class="sheet photo-more-sheet" id="photo-more-sheet" aria-labelledby="photo-more-title">
   <div class="sheet-handle" aria-hidden="true"></div>
@@ -16,6 +16,7 @@
     <hr>
     <ul class="list compact photo-downloads">
       <li><button type="button" class="list-item" data-open-sheet="ai-chat-sheet" aria-haspopup="dialog" hx-get="{% url 'ai_chat_panel' photo.pk %}" hx-target="#ai-chat-sheet-body" hx-swap="innerHTML">{% icon "wand_stars" %}<span>{% translate "Editar con IA" %}</span></button></li>
+      <li><button type="button" class="list-item" data-open-sheet="color-mode-sheet" aria-haspopup="dialog">{% icon "palette" %}<span>{% translate "Modo de color" %}</span></button></li>
       <li><button type="button" class="list-item" data-open-sheet="external-sheet" aria-haspopup="dialog" hx-get="{% url 'external_upload' photo.pk %}" hx-target="#external-sheet-body" hx-swap="innerHTML">{% icon "upload" %}<span>{% translate "Subir versiones hechas fuera" %}</span></button></li>
     </ul>
     {% endif %}

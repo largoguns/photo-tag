@@ -57,8 +57,8 @@ def box(content):
 # --- The «Generar» button -------------------------------------------------------------
 
 
-def test_monochrome_photos_offer_a_colour_version(client, mono, alice):
-    client.force_login(alice)
+def test_monochrome_photos_offer_a_colour_version(client, mono, alice, admin_user):
+    client.force_login(admin_user)
 
     found = box(page(client, mono))
 
@@ -69,9 +69,9 @@ def test_monochrome_photos_offer_a_colour_version(client, mono, alice):
     assert 'name="clean" value="1" checked' in found and 'name="skin" value="1" checked' in found
 
 
-def test_the_button_is_in_view_mode_too(client, complete, alice):  # noqa: F811
+def test_the_button_is_in_view_mode_too(client, complete, alice, admin_user):  # noqa: F811
     Photo.objects.filter(pk=complete.pk).update(color_mode=Mode.GRAYSCALE)
-    client.force_login(alice)
+    client.force_login(admin_user)
     content = page(client, complete)
 
     assert is_view_mode(content) and "Generar versión en color" in content
@@ -92,13 +92,15 @@ def test_no_button_without_an_engine(client, mono, alice, monkeypatch):
     assert box(page(client, mono)) is None
 
 
-def test_the_engine_is_chosen_when_there_are_several(client, mono, alice, monkeypatch, settings):
+def test_the_engine_is_chosen_when_there_are_several(
+    client, mono, alice, monkeypatch, settings, admin_user
+):
     class Other(FakeEngine):
         name = "other"
 
     monkeypatch.setattr(colorize, "ENGINES", {"fake": FakeEngine, "other": Other})
     settings.COLORIZE_ENGINES = ["fake", "other"]
-    client.force_login(alice)
+    client.force_login(admin_user)
 
     found = box(page(client, mono))
 
@@ -113,13 +115,13 @@ def request_colour(client, photo, **data):
     return client.post(url, {"saturation": "1.2", **data}, HTTP_HX_REQUEST="true")
 
 
-def test_requesting_queues_a_job_and_shows_its_progress(client, mono, alice):
-    client.force_login(alice)
+def test_requesting_queues_a_job_and_shows_its_progress(client, mono, alice, admin_user):
+    client.force_login(admin_user)
 
     content = request_colour(client, mono).content.decode()
 
     job = ColorizeJob.objects.get()
-    assert job.requested_by == alice and job.options == {
+    assert job.requested_by == admin_user and job.options == {
         "saturation": 1.2,
         "clean": True,
         "skin": True,
@@ -128,18 +130,18 @@ def test_requesting_queues_a_job_and_shows_its_progress(client, mono, alice):
     assert 'hx-trigger="every 3s"' in content and "Cancelar" in content
 
 
-def test_a_bad_request_shows_the_error_and_queues_nothing(client, mono, alice):
-    client.force_login(alice)
+def test_a_bad_request_shows_the_error_and_queues_nothing(client, mono, alice, admin_user):
+    client.force_login(admin_user)
 
     content = request_colour(client, mono, saturation="7").content.decode()
 
     assert "entre 0,5 y 1,5" in content and not ColorizeJob.objects.exists()
 
 
-def test_the_sixth_request_is_refused(client, mono, alice):
+def test_the_sixth_request_is_refused(client, mono, alice, admin_user):
     for index in range(1, 6):
-        colorize_jobs.enqueue(alice, another_photo(mono, index))
-    client.force_login(alice)
+        colorize_jobs.enqueue(admin_user, another_photo(mono, index))
+    client.force_login(admin_user)
 
     content = request_colour(client, mono).content.decode()
 
@@ -147,29 +149,31 @@ def test_the_sixth_request_is_refused(client, mono, alice):
     assert not ColorizeJob.objects.filter(photo=mono).exists()
 
 
-def test_without_htmx_the_request_goes_back_to_the_photo(client, mono, alice):
-    client.force_login(alice)
+def test_without_htmx_the_request_goes_back_to_the_photo(client, mono, alice, admin_user):
+    client.force_login(admin_user)
 
     response = client.post(reverse("colorize_box", args=[mono.pk]), {"saturation": "1"})
 
     assert response.status_code == 302 and ColorizeJob.objects.count() == 1
 
 
-def test_running_jobs_say_so(client, mono, alice, bob):
+def test_running_jobs_say_so(client, mono, alice, bob, admin_user):
     job = colorize_jobs.enqueue(alice, mono)
     colorize_jobs.claim_next()
-    client.force_login(bob)
+    client.force_login(admin_user)
 
     found = box(page(client, mono))
 
     assert "Coloreando la foto" in found and f"?job={job.pk}" in found
-    assert reverse("colorize_cancel", args=[job.pk]) not in found  # bob did not ask for it
-    assert "Generar versión en color" not in found
+    assert 'data-open-sheet="colorize-sheet"' not in page(client, mono)  # one job at a time
+
+    client.force_login(bob)  # colorizing is the administrators' work (fix-photo-view-ui)
+    assert box(page(client, mono)) is None
 
 
-def test_polling_moves_to_the_colour_version_when_done(client, mono, alice):
+def test_polling_moves_to_the_colour_version_when_done(client, mono, alice, admin_user):
     job = colorize_jobs.enqueue(alice, mono)
-    client.force_login(alice)
+    client.force_login(admin_user)
     url = reverse("colorize_box", args=[mono.pk])
 
     waiting = client.get(url, {"job": job.pk}, HTTP_HX_REQUEST="true")
@@ -181,27 +185,28 @@ def test_polling_moves_to_the_colour_version_when_done(client, mono, alice):
     assert done["HX-Redirect"] == f"{url}?v=color&engine=fake"  # the style just made
 
 
-def test_a_failed_job_shows_its_error_and_lets_retry(client, mono, alice):
+def test_a_failed_job_shows_its_error_and_lets_retry(client, mono, alice, admin_user):
     job = colorize_jobs.enqueue(alice, mono)
     ColorizeJob.objects.filter(pk=job.pk).update(status=Status.FAILED, error="Tardó demasiado.")
-    client.force_login(alice)
+    client.force_login(admin_user)
 
     found = box(page(client, mono))
 
     assert "Tardó demasiado." in found and "Generar versión en color" in found
 
 
-def test_cancelling_from_the_page(client, mono, alice, bob):
+def test_cancelling_from_the_page(client, mono, alice, bob, admin_user):
     job = colorize_jobs.enqueue(alice, mono)
     url = reverse("colorize_cancel", args=[job.pk])
 
-    client.force_login(bob)
-    assert client.post(url, HTTP_HX_REQUEST="true").status_code == 403
-    client.force_login(alice)
+    for collaborator in (bob, alice):  # even who asked for it: administrators only
+        client.force_login(collaborator)
+        assert client.post(url, HTTP_HX_REQUEST="true").status_code == 403
+    client.force_login(admin_user)
     content = client.post(url, HTTP_HX_REQUEST="true").content.decode()
 
     job.refresh_from_db()
-    assert job.status == Status.CANCELLED and "Generar versión en color" in content
+    assert job.status == Status.CANCELLED and 'id="colorize-box"' in content
 
 
 # --- Viewing the colour version ---------------------------------------------------------
@@ -296,14 +301,15 @@ def test_downloading_the_colour_version(client, mono, colorized, alice):
     assert entry.details["color"] is True and entry.details["ids"] == [mono.pk]
 
 
-def test_deleting_is_for_its_creator_or_an_administrator(client, mono, colorized, bob, alice):
+def test_deleting_is_for_administrators(client, mono, colorized, bob, alice, admin_user):
     url = reverse("color_delete", args=[mono.pk])
 
-    client.force_login(bob)
-    assert client.post(url).status_code == 403
+    for collaborator in (bob, alice):  # alice made it, but she is not an administrator
+        client.force_login(collaborator)
+        assert client.post(url).status_code == 403
     assert PhotoVariant.objects.exists()
 
-    client.force_login(alice)
+    client.force_login(admin_user)
     response = client.post(url)
 
     assert response.status_code == 302 and response["Location"] == reverse(
@@ -336,13 +342,13 @@ def test_gallery_filters_colorized_photos_and_marks_them(client, mono, colorized
 
 
 def test_both_real_engines_are_offered_with_their_labels(
-    client, mono, alice, monkeypatch, settings
+    client, mono, alice, monkeypatch, settings, admin_user
 ):
     zhang = type("Z", (FakeEngine,), {"name": "zhang2016", "label": "Natural"})
     ddcolor = type("D", (FakeEngine,), {"name": "ddcolor", "label": "Más vivo"})
     monkeypatch.setattr(colorize, "ENGINES", {"zhang2016": zhang, "ddcolor": ddcolor})
     settings.COLORIZE_ENGINE, settings.COLORIZE_ENGINES = "zhang2016", ["zhang2016", "ddcolor"]
-    client.force_login(alice)
+    client.force_login(admin_user)
 
     found = box(page(client, mono))
 

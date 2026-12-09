@@ -138,7 +138,7 @@ def test_photo_page_has_viewer_toolbar_and_combobox(client, alice, photo):
     assert 'id="photo-viewer"' in content
     assert reverse("photo_image", args=[photo.pk, "full"]) in content
     assert 'data-viewer="faces"' in content and 'data-viewer="zoom-in"' in content
-    assert 'data-action="open-viewer"' in content
+    assert 'data-action="open-viewer"' not in content  # a tap on the photo opens it
     assert "data-person-combobox" in content and 'role="combobox"' in content
     assert 'id="people-data"' in content
     assert 'list="person-names"' not in content

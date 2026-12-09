@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from accounts.permissions import admin_required
 from catalog import presenters
 from catalog.colorize_views import variant_image
 from catalog.models import ColorizeJob, Photo
@@ -61,6 +62,7 @@ def _box(request, photo, error=""):
     )
 
 
+@admin_required
 def restore_box(request, pk):
     """The restore box, polled while a job is queued or running; when the job being
     followed has finished, the page moves to the restored version."""
@@ -139,6 +141,7 @@ def _request_paid(request, photo):
     return _box(request, photo)
 
 
+@admin_required
 @require_POST
 def restore_now(request, pk):
     """«Restaurar ahora» on a photo of the night queue."""
@@ -156,6 +159,7 @@ def restore_now(request, pk):
     return _box(request, job.photo)
 
 
+@admin_required
 def restore_preview(request, pk):
     """The preview of the sheet: POST asks for one with the options of the form; GET (with
     ?job=) polls it until the worker has made it, then shows the comparator."""
@@ -194,6 +198,7 @@ def restore_preview(request, pk):
     return render(request, "catalog/_restore_preview.html", context)
 
 
+@admin_required
 def restore_preview_image(request, pk, side):
     job = get_object_or_404(
         ColorizeJob,
@@ -244,6 +249,7 @@ def restored_download(request, pk):
     return download_response(request, photo, variant_storage.path(variant.image_key), "restored")
 
 
+@admin_required
 @require_POST
 def restored_delete(request, pk):
     photo = get_object_or_404(Photo, pk=pk)
@@ -253,6 +259,7 @@ def restored_delete(request, pk):
     return redirect("photo_detail", pk=photo.pk)
 
 
+@admin_required
 @require_POST
 def restore_cancel(request, pk):
     job = get_object_or_404(

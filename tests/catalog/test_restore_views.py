@@ -131,8 +131,8 @@ def test_turning_the_photo_discards_the_restored_version(restored, alice):
 # --- The sheet: preview -------------------------------------------------------------------
 
 
-def test_the_preview_in_the_comparator(client, dusty, alice):
-    client.force_login(alice)
+def test_the_preview_in_the_comparator(client, dusty, alice, admin_user):
+    client.force_login(admin_user)
     url = reverse("restore_preview", args=[dusty.pk])
 
     waiting = client.post(url, {"preset": "custom", "dust": "on"}).content.decode()
@@ -152,8 +152,8 @@ def test_the_preview_in_the_comparator(client, dusty, alice):
     assert max(image.shape[:2]) <= 1000
 
 
-def test_a_new_preview_replaces_the_previous_one(client, dusty, alice, bob):
-    client.force_login(alice)
+def test_a_new_preview_replaces_the_previous_one(client, dusty, superadmin, admin_user):
+    client.force_login(admin_user)
     url = reverse("restore_preview", args=[dusty.pk])
     client.post(url, {"preset": "auto"})
     colorize_jobs.run_next_restore()
@@ -162,8 +162,8 @@ def test_a_new_preview_replaces_the_previous_one(client, dusty, alice, bob):
 
     assert ColorizeJob.objects.get().pk != first.pk
     assert FileCleanup.objects.filter(name=first.options["after"]).exists()
-    # Previews are personal.
-    client.force_login(bob)
+    # Previews are personal, also between administrators.
+    client.force_login(superadmin)
     second = ColorizeJob.objects.get()
     assert client.get(url, {"job": second.pk}).status_code == 404
 
@@ -182,19 +182,22 @@ def test_old_previews_are_purged(dusty, alice):
 # --- The photo page -----------------------------------------------------------------------
 
 
-def test_restaurar_and_the_suggestion(client, dusty, alice):
-    client.force_login(alice)
+def test_restaurar_is_in_the_actions_bar_without_a_suggestion(client, dusty, alice, admin_user):
+    client.force_login(admin_user)
     content = page(client, dusty, edit="1")
 
     assert 'id="restore-box"' in content and 'data-open-sheet="restore-sheet"' in content
-    assert "Esta foto tiene muchas motas de polvo. ¿Restaurarla?" in content
     assert "Automático" in content and "Ajustar" in content and "data-restore-preview" in content
-    Photo.objects.filter(pk=dusty.pk).update(needs_restore=False)
-    assert "¿Restaurarla?" not in page(client, dusty, edit="1")
+    assert "¿Restaurarla?" not in content  # no suggestion (fix-photo-view-ui)
+    assert "Para restaurar" in client.get(reverse("gallery")).content.decode()  # its filter stays
+
+    client.force_login(alice)  # restoring is the administrators' work
+    content = page(client, dusty, edit="1")
+    assert 'id="restore-box"' not in content and 'data-open-sheet="restore-sheet"' not in content
 
 
-def test_saving_follows_the_job_to_the_restored_version(client, dusty, alice):
-    client.force_login(alice)
+def test_saving_follows_the_job_to_the_restored_version(client, dusty, alice, admin_user):
+    client.force_login(admin_user)
     url = reverse("restore_box", args=[dusty.pk])
     box = client.post(url, {"preset": "auto"}, HTTP_HX_REQUEST="true").content.decode()
     job = ColorizeJob.objects.get(operation=Operation.RESTORE)
@@ -243,14 +246,16 @@ def test_the_immersive_view_holds_the_restored_version(client, complete, restore
     assert 'data-notice="restored"' in bar
 
 
-def test_download_and_delete(client, restored, alice, bob, settings):
+def test_download_and_delete(client, restored, alice, bob, settings, admin_user):
     photo = restored.photo
     client.force_login(bob)
     response = client.get(reverse("restored_download", args=[photo.pk]))
     assert response.status_code == 200 and "restaurada" in response["Content-Disposition"]
     assert client.post(reverse("restored_delete", args=[photo.pk])).status_code == 403
+    client.force_login(alice)  # who restored it, but not an administrator
+    assert client.post(reverse("restored_delete", args=[photo.pk])).status_code == 403
 
-    client.force_login(alice)
+    client.force_login(admin_user)
     client.post(reverse("restored_delete", args=[photo.pk]))
 
     assert not PhotoVariant.objects.exists()
@@ -263,10 +268,12 @@ def test_images_need_a_session(client, restored):
 # --- Colorizing from the restored version -------------------------------------------------
 
 
-def test_colorizing_from_the_restored_version_and_the_stale_notice(client, restored, alice):
+def test_colorizing_from_the_restored_version_and_the_stale_notice(
+    client, restored, alice, admin_user
+):
     photo = restored.photo
     Photo.objects.filter(pk=photo.pk).update(color_mode=Mode.SEPIA)
-    client.force_login(alice)
+    client.force_login(admin_user)
     sheet = page(client, photo, edit="1")
     assert 'name="from_restored"' in sheet and "Usar la versión restaurada" in sheet
 

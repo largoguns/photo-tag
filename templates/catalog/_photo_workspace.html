@@ -71,7 +71,11 @@
         <span class="face-num">{{ face.number }}</span>
       </button>
       {% endfor %}
-      <div class="draw-rect" hidden></div>
+      <div class="draw-rect" hidden aria-hidden="true"><span class="draw-handle" data-corner="nw"></span><span class="draw-handle" data-corner="ne"></span><span class="draw-handle" data-corner="sw"></span><span class="draw-handle" data-corner="se"></span></div>
+      <p class="draw-hint" hidden>{% translate "Arrastra sobre la foto para dibujar el recuadro de la cara." %}</p>
+      {# Previous / next with a mouse (the phone swipes); the keyboard arrows also work. #}
+      {% if prev_photo %}<a class="photo-nav photo-nav-prev" href="{{ prev_url }}" rel="prev" aria-label="{% translate 'Foto anterior' %}" title="{% translate 'Foto anterior' %}">{% icon "chevron_left" %}</a>{% endif %}
+      {% if next_photo %}<a class="photo-nav photo-nav-next" href="{{ next_url }}" rel="next" aria-label="{% translate 'Foto siguiente' %}" title="{% translate 'Foto siguiente' %}">{% icon "chevron_right" %}</a>{% endif %}
     </div>
 
     <dialog class="viewer{% if variant_view %} color{% endif %}" id="photo-viewer" aria-label="{% translate 'Foto a pantalla completa' %}" data-width="{{ photo.width }}" data-height="{{ photo.height }}">
@@ -101,42 +105,34 @@
     </dialog>
 
     {% if versions.count > 1 %}{% include "catalog/_color_switch.html" %}{% endif %}
+    {# Restoring and colorizing are administrators' work: progress and their sheets. #}
+    {% if user.is_catalog_admin %}
     <div class="version-boxes">
       {% include "catalog/_colorize_box.html" %}
       {% include "catalog/_restore_box.html" %}
     </div>
+    {% endif %}
 
     {% if variant_view %}
     {# Restored or colour version (colorize.md 4.1, restore.md): to look at it; cataloging is #}
     {# on the original. #}
-    <div class="photo-toolbar photo-actions">
-      {% if prev_photo %}<a class="button icon-only" href="{{ prev_url }}" rel="prev" aria-label="{% translate 'Foto anterior' %}" title="{% translate 'Foto anterior' %}">{% icon "chevron_left" %}</a>{% else %}<span class="button icon-only disabled" aria-hidden="true">{% icon "chevron_left" %}</span>{% endif %}
-      <button type="button" class="button grow" data-action="open-viewer" aria-label="{% translate 'Pantalla completa' %}" title="{% translate 'Pantalla completa' %}">{% icon "fullscreen" %}<span class="label">{% translate "Ampliar" %}</span></button>
-      <a class="button primary grow" href="{% url 'photo_detail' photo.pk %}" data-color-version="original" title="{% translate 'Volver a la foto original para catalogarla' %}">{% icon "photo_library" %}<span class="label">{% translate "Ver original" %}</span></a>
-      {% if next_photo %}<a class="button icon-only" href="{{ next_url }}" rel="next" aria-label="{% translate 'Foto siguiente' %}" title="{% translate 'Foto siguiente' %}">{% icon "chevron_right" %}</a>{% else %}<span class="button icon-only disabled" aria-hidden="true">{% icon "chevron_right" %}</span>{% endif %}
-    </div>
   </section>
   {% if color_view %}{% include "catalog/_colorized_panel.html" %}{% else %}{% include "catalog/_restored_panel.html" %}{% endif %}
   {% else %}
-    <form id="add-face-form" class="draw-form card" method="post" action="{% url 'propose_add_face' photo.pk %}" hx-post="{% url 'propose_add_face' photo.pk %}" hidden>
+  </section>
+  {# Confirm a drawn face: always in sight, and the box can still be adjusted meanwhile. #}
+  {# Outside .photo-stage: its container query would anchor position: fixed to it. #}
+  <dialog class="draw-dialog" id="add-face-dialog" aria-labelledby="add-face-title">
+    <form id="add-face-form" class="draw-form" method="post" action="{% url 'propose_add_face' photo.pk %}" hx-post="{% url 'propose_add_face' photo.pk %}">
       {% csrf_token %}
       <input type="hidden" name="x"><input type="hidden" name="y"><input type="hidden" name="w"><input type="hidden" name="h">
-      <p>{% if user.is_catalog_admin %}{% translate "¿Añadir este recuadro como una cara nueva?" %}{% else %}{% translate "¿Proponer este recuadro como una cara nueva?" %}{% endif %}</p>
+      <p id="add-face-title">{% if user.is_catalog_admin %}{% translate "¿Añadir este recuadro como una cara nueva?" %}{% else %}{% translate "¿Proponer este recuadro como una cara nueva?" %}{% endif %}</p>
       <div class="actions">
-        <button type="submit" class="button primary">{% if user.is_catalog_admin %}{% translate "Añadir cara" %}{% else %}{% translate "Proponer cara" %}{% endif %}</button>
+        <button type="submit" class="button primary" data-draw-confirm>{% if user.is_catalog_admin %}{% translate "Añadir cara" %}{% else %}{% translate "Proponer cara" %}{% endif %}</button>
         <button type="button" class="button" data-action="cancel-draw">{% translate "Cancelar" %}</button>
       </div>
     </form>
-
-    <div class="photo-toolbar">
-      {% if prev_photo %}<a class="button icon-only" href="{{ prev_url }}" rel="prev" aria-label="{% translate 'Foto anterior' %}" title="{% translate 'Foto anterior' %}">{% icon "chevron_left" %}</a>{% else %}<span class="button icon-only disabled" aria-hidden="true">{% icon "chevron_left" %}</span>{% endif %}
-      <button type="button" class="button grow" data-action="draw-face" aria-pressed="false" aria-label="{% translate 'Dibujar cara' %}" title="{% translate 'Dibujar cara' %}">{% icon "draw" %}<span class="label">{% translate "Dibujar cara" %}</span></button>
-      <button type="button" class="button grow" data-action="open-viewer" aria-label="{% translate 'Pantalla completa' %}" title="{% translate 'Pantalla completa' %}">{% icon "fullscreen" %}<span class="label">{% translate "Ampliar" %}</span></button>
-      <a class="button primary grow" href="{% url 'next_uncataloged' %}?after={{ photo.pk }}" aria-label="{% translate 'Siguiente sin catalogar' %}" title="{% translate 'Siguiente sin catalogar' %}">{% icon "skip_next" %}<span class="label">{% translate "Sin catalogar" %}</span></a>
-      {% if next_photo %}<a class="button icon-only" href="{{ next_url }}" rel="next" aria-label="{% translate 'Foto siguiente' %}" title="{% translate 'Foto siguiente' %}">{% icon "chevron_right" %}</a>{% else %}<span class="button icon-only disabled" aria-hidden="true">{% icon "chevron_right" %}</span>{% endif %}
-    </div>
-    <p class="draw-hint muted" hidden>{% translate "Arrastra sobre la foto para dibujar el recuadro de la cara." %}</p>
-  </section>
+  </dialog>
 
   <aside class="photo-panels" aria-label="{% translate 'Catalogación' %}">
     <div class="photo-status">
@@ -149,14 +145,17 @@
                 data-download-url="{% url 'download_photos' %}?ids={{ photo.pk }}" data-log-url="{% url 'log_share' %}" data-ready-text="{% translate 'Compartir ahora' %}"
                 aria-label="{% translate 'Compartir o descargar la foto' %}" title="{% translate 'Compartir o descargar la foto' %}">{% icon "share" %}</button>
         {% include "catalog/_download_button.html" with class="button text icon-only" more_class="button text icon-only" icon_only=True %}
-        {% if user.is_catalog_admin %}<button type="button" class="button text icon-only wide-only" data-open-sheet="ai-chat-sheet" aria-haspopup="dialog" hx-get="{% url 'ai_chat_panel' photo.pk %}" hx-target="#ai-chat-sheet-body" hx-swap="innerHTML" aria-label="{% translate 'Editar con IA' %}" title="{% translate 'Editar con IA' %}">{% icon "wand_stars" %}</button>{% endif %}
+        <button type="button" class="button text icon-only" data-action="draw-face" aria-pressed="false" aria-label="{% translate 'Dibujar cara' %}" title="{% translate 'Dibujar cara' %}">{% icon "draw" %}</button>
+        {% if user.is_catalog_admin %}
+        {% if restore.can_generate %}<button type="button" class="button text icon-only" data-open-sheet="restore-sheet" aria-haspopup="dialog" aria-label="{% translate 'Restaurar' %}" title="{% translate 'Restaurar' %}">{% icon "wand_stars" %}</button>{% endif %}
+        {% if colorize.visible and colorize.can_generate %}<button type="button" class="button text icon-only" data-open-sheet="colorize-sheet" aria-haspopup="dialog" aria-label="{% translate 'Colorear' %}" title="{% translate 'Colorear' %}">{% icon "palette" %}</button>{% endif %}
         <form method="post" action="{% url 'rotate_photo' photo.pk %}" hx-post="{% url 'rotate_photo' photo.pk %}" class="rotate-actions">
           {% csrf_token %}
           <button type="submit" name="direction" value="left" class="button text icon-only" aria-label="{% translate 'Girar 90° a la izquierda' %}" title="{% translate 'Girar 90° a la izquierda' %}">{% icon "rotate_left" %}</button>
           <button type="submit" name="direction" value="right" class="button text icon-only" aria-label="{% translate 'Girar 90° a la derecha' %}" title="{% translate 'Girar 90° a la derecha' %}">{% icon "rotate_right" %}</button>
         </form>
+        {% endif %}
         {% if user.is_catalog_admin %}<a class="button text icon-only" href="{% url 'crop_photo' photo.pk %}" aria-label="{% translate 'Recortar' %}" title="{% translate 'Recortar' %}">{% icon "crop" %}</a>{% endif %}
-        {% if user.is_catalog_admin %}<button type="button" class="button text icon-only" data-open-sheet="color-mode-sheet" aria-haspopup="dialog" aria-label="{% translate 'Modo de color' %}" title="{% translate 'Modo de color' %}">{% icon "palette" %}</button>{% endif %}
         {% if user.is_catalog_admin %}
         <form method="post" action="{% url 'admin_photo_delete' photo.pk %}"
               data-confirm="{% translate '¿Borrar esta foto? Se eliminan sus caras, propuestas y votos. No se puede deshacer.' %}"

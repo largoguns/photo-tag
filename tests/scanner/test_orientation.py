@@ -90,12 +90,12 @@ def test_single_upload_placed_sideways_is_fixed(fake_detector, alice, data_dirs,
 # --- Manual rotation -------------------------------------------------------------------
 
 
-def test_rotate_button_queues_and_worker_applies(client, photo, alice, monkeypatch):
+def test_rotate_button_queues_and_worker_applies(client, photo, alice, monkeypatch, admin_user):
     voting.create_proposal(
         alice, photo, Proposal.Kind.ADD_FACE, value={"x": 600, "y": 400, "w": 50, "h": 60}
     )
     face = photo.faces.order_by("pk").first()  # (100, 100, 80, 100) on 800x600
-    client.force_login(alice)
+    client.force_login(admin_user)
 
     client.post(reverse("rotate_photo", args=[photo.pk]))
     client.post(reverse("rotate_photo", args=[photo.pk]), HTTP_HX_REQUEST="true")
@@ -148,15 +148,15 @@ def rotate(client, photo, **data):
 
 
 @pytest.mark.parametrize(("data", "pending"), [({"direction": "left"}, 270), ({}, 90)])
-def test_rotate_direction(client, photo, alice, data, pending):
-    client.force_login(alice)
+def test_rotate_direction(client, photo, alice, data, pending, admin_user):
+    client.force_login(admin_user)
     assert rotate(client, photo, **data).status_code == 200
     photo.refresh_from_db()
     assert photo.pending_rotation == pending
 
 
-def test_rotate_left_and_right_cancel_out(client, photo, alice):
-    client.force_login(alice)
+def test_rotate_left_and_right_cancel_out(client, photo, alice, admin_user):
+    client.force_login(admin_user)
     rotate(client, photo, direction="left")
     content = rotate(client, photo, direction="right").content.decode()
     photo.refresh_from_db()
@@ -166,27 +166,38 @@ def test_rotate_left_and_right_cancel_out(client, photo, alice):
     assert apply_pending_rotations() == 0
 
 
-def test_pending_left_turn_shows_its_icon(client, photo, alice):
-    client.force_login(alice)
+def test_pending_left_turn_shows_its_icon(client, photo, alice, admin_user):
+    client.force_login(admin_user)
     content = rotate(client, photo, direction="left").content.decode()
     notice = content.split("Aplicando el giro")[0].rsplit('<p class="message"', 1)[1]
     assert "#i-rotate_left" in notice
 
 
-def test_rotate_rejects_an_unknown_direction(client, photo, alice):
-    client.force_login(alice)
+def test_rotate_rejects_an_unknown_direction(client, photo, alice, admin_user):
+    client.force_login(admin_user)
     assert rotate(client, photo, direction="up").status_code == 400
     assert Photo.objects.get(pk=photo.pk).pending_rotation == 0
     assert not AuditLog.objects.filter(action="photo.rotate").exists()
 
 
-def test_photo_toolbar_has_both_rotate_buttons(client, photo, alice):
-    client.force_login(alice)
+def test_actions_bar_has_both_rotate_buttons(client, photo, alice, admin_user):
+    client.force_login(admin_user)
     content = client.get(reverse("photo_detail", args=[photo.pk]), {"edit": 1}).content.decode()
     left = content.index('name="direction" value="left"')
     right = content.index('name="direction" value="right"')
     assert left < right
     assert "Girar 90° a la izquierda" in content and "#i-rotate_left" in content
+
+
+def test_rotating_is_for_administrators(client, photo, alice):
+    client.force_login(alice)
+    content = client.get(reverse("photo_detail", args=[photo.pk]), {"edit": 1}).content.decode()
+    assert 'name="direction"' not in content
+
+    response = client.post(reverse("rotate_photo", args=[photo.pk]), {"direction": "left"})
+
+    photo.refresh_from_db()
+    assert response.status_code == 403 and not photo.pending_rotation
 
 
 def test_left_turn_rotates_file_and_faces_counterclockwise(photo, alice):
@@ -210,8 +221,8 @@ def test_left_turn_rotates_file_and_faces_counterclockwise(photo, alice):
     assert stored[10, 10][2] < 200
 
 
-def test_rotate_audit_records_the_direction(client, photo, alice, superadmin):
-    client.force_login(alice)
+def test_rotate_audit_records_the_direction(client, photo, alice, superadmin, admin_user):
+    client.force_login(admin_user)
     rotate(client, photo, direction="left")
     entry = AuditLog.objects.get(action="photo.rotate")
     assert entry.details == {"degrees": 270, "direction": "left"}

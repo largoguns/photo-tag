@@ -95,15 +95,15 @@ def test_too_much_memory_is_not_offered(alice):
 def test_the_sheet_shows_each_style_with_its_time(client, mono, alice, admin_user):
     measured("light", seconds=2)
     measured("guided", seconds=42)
-    client.force_login(alice)
+    client.force_login(admin_user)
 
     content = page(client, mono, edit="1")
 
     assert '<span class="colorize-style-name">Natural</span>' in content
     assert "unos 2 s" in content and "unos 42 s" in content
-    assert 'value="heavy"' not in content
-    client.force_login(admin_user)
-    assert 'value="heavy"' in page(client, mono, edit="1")  # with its warning
+    assert 'value="heavy"' in content  # not measured yet: with its warning
+    client.force_login(alice)  # colorizing is the administrators' work (fix-photo-view-ui)
+    assert 'id="colorize-sheet"' not in page(client, mono, edit="1")
 
 
 def test_an_unconfigured_engine_is_never_offered(settings, alice, admin_user):

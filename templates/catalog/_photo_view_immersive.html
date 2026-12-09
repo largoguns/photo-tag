@@ -91,8 +91,17 @@
         {% include "catalog/_colorize_style_chips.html" %}
       </section>
       {% endif %}
+      {# Restoring and colorizing: administrators only (their progress, sheets and buttons). #}
+      {% if user.is_catalog_admin %}
+      {% if restore.can_generate and not restore.variant or colorize.visible and colorize.can_generate and not colorize.variant %}
+      <div class="actions">
+        {% if restore.can_generate and not restore.variant %}<button type="button" class="button tonal" data-open-sheet="restore-sheet" aria-haspopup="dialog">{% icon "wand_stars" %}<span>{% translate "Restaurar" %}</span></button>{% endif %}
+        {% if colorize.visible and colorize.can_generate and not colorize.variant %}<button type="button" class="button tonal" data-open-sheet="colorize-sheet" aria-haspopup="dialog">{% icon "palette" %}<span>{% translate "Colorear" %}</span></button>{% endif %}
+      </div>
+      {% endif %}
       {% include "catalog/_colorize_box.html" %}
       {% include "catalog/_restore_box.html" %}
+      {% endif %}
       {% if restore.variant %}{% include "catalog/_restored_panel.html" %}{% endif %}
     </div>
   </div>

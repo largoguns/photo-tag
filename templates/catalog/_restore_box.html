@@ -1,5 +1,6 @@
 {% load catalog_tags i18n %}
-{# Restored version of a photo (docs/spec/restore.md): the suggestion, progress or «Restaurar». #}
+{# Restored version of a photo (docs/spec/restore.md): its progress and its sheet, opened from #}
+{# the wand of the actions bar (administrators). #}
 {% with r=restore %}
 <div id="restore-box" class="colorize-box restore-box" hx-target="this" hx-swap="outerHTML">
   {% if restore_error %}<p class="message message-error" role="alert">{{ restore_error }}</p>{% endif %}
@@ -44,10 +45,8 @@
     <div class="scan-progress" aria-hidden="true"></div>
     <div hidden hx-get="{% url 'restore_box' photo.pk %}?job={{ r.job.pk }}{% if r.params %}&amp;{{ r.params }}{% endif %}" hx-trigger="every 3s"></div>
   </div>
-  {% elif not r.variant %}
-  {% if r.failed %}<p class="message message-error">{% blocktranslate with error=r.failed %}No se pudo restaurar la foto: {{ error }}{% endblocktranslate %}</p>{% endif %}
-  {% if r.suggestion %}<p class="restore-suggestion muted">{% icon "healing" %}<span>{{ r.suggestion }}</span></p>{% endif %}
-  <button type="button" class="button {% if r.suggestion %}tonal{% else %}text{% endif %} colorize-start" data-open-sheet="restore-sheet" aria-haspopup="dialog">{% icon "wand_stars" %}{% translate "Restaurar" %}</button>
+  {% elif not r.variant and r.failed %}
+  <p class="message message-error">{% blocktranslate with error=r.failed %}No se pudo restaurar la foto: {{ error }}{% endblocktranslate %}</p>
   {% endif %}
   {% if r.can_generate %}{% include "catalog/_restore_sheet.html" %}{% endif %}
 </div>

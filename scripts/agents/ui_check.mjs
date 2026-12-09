@@ -566,10 +566,9 @@ async function colorizeFlows(page, variant, problems) {
     };
     if (found.tinted) {
       await page.goto(`${base}${found.tinted}?edit=1`, { waitUntil: "networkidle" });
-      await page.locator("#colorize-box").scrollIntoViewIfNeeded();
-      await tap(".colorize-start", "button");
+      await tap('.status-actions [data-open-sheet="colorize-sheet"]', "button");
       await check("button");
-      await page.click(".colorize-start");
+      await page.click('.status-actions [data-open-sheet="colorize-sheet"]');
       await page.waitForTimeout(200);
       await check("sheet");
       // «Guiado» (colorize-engines.md): the photo to tap and the palette.
@@ -594,7 +593,6 @@ async function colorizeFlows(page, variant, problems) {
     }
     if (found.queued) {
       await page.goto(`${base}${found.queued}?edit=1`, { waitUntil: "networkidle" });
-      await page.locator("#colorize-box").scrollIntoViewIfNeeded();
       await check("progress");
     }
     if (found.colorized) {
@@ -1277,14 +1275,14 @@ async function thenNowFlows(page, variant, problems) {
 async function paidAiFlows(page, variant, problems) {
   const found = await page.evaluate(async () => {
     const first = async (query) => (await (await fetch(`/gallery/?${query}`)).text()).match(/href="(\/photos\/\d+\/)[?"]/)?.[1];
-    // A black and white photo that can still be colorized (its box shows «Generar…»).
+    // A black and white photo that can still be colorized («Colorear» in the actions bar).
     let mono = null;
     for (let id = 1; id <= 80 && !mono; id += 1) {
       const url = `/photos/${id}/`;
       const response = await fetch(`${url}?edit=1`);
       if (!response.ok) continue;
       const photo = await response.text();
-      if (photo.includes('class="button tonal colorize-start" data-open-sheet="colorize-sheet"')) { mono = url; break; }
+      if (photo.includes('class="button text icon-only" data-open-sheet="colorize-sheet"')) { mono = url; break; }
     }
     return { mono: mono || (await first("color=grayscale")), made: await first("color=colorized_gemini") };
   });
@@ -1307,7 +1305,7 @@ async function paidAiFlows(page, variant, problems) {
     if (!found.mono) fail("data", "no black and white photo in the demo data");
     else {
       await page.goto(`${base}${found.mono}?edit=1`, { waitUntil: "networkidle" });
-      const restore = page.locator('#restore-box .colorize-start, .restored-panel [data-open-sheet="restore-sheet"]').first();
+      const restore = page.locator('.status-actions [data-open-sheet="restore-sheet"], .restored-panel [data-open-sheet="restore-sheet"]').first();
       if (await restore.count()) {
         await restore.click();
         await page.click('#restore-sheet label:has([data-restore-mode][value="gemini"])');
@@ -1323,7 +1321,7 @@ async function paidAiFlows(page, variant, problems) {
         }
         await page.keyboard.press("Escape");
       } else fail("restore-sheet", "no «Restaurar»");
-      const colour = page.locator('#colorize-box .colorize-start').first();
+      const colour = page.locator('.status-actions [data-open-sheet="colorize-sheet"]').first();
       if (!(await colour.count())) fail("colorize-sheet", "no photo to colorize");
       else {
         await colour.click();
@@ -1655,6 +1653,85 @@ async function mobileScanFlows(page, variant, problems) {
   }
 }
 
+// Photo view (docs/spec/screens.md): one page scroll on desktop, the actions bar for the
+// role (UI_USER), the arrows over the photo with a mouse, and drawing a face: the
+// confirmation stays in sight next to the box (desktop) or above the nav (phone), the box
+// keeps its corners, and Esc cancels and returns the focus to «Dibujar cara».
+async function photoViewFlows(page, variant, problems) {
+  const photo = await page.evaluate(async () => {
+    const html = await (await fetch("/gallery/")).text();
+    return [...html.matchAll(/href="(\/photos\/\d+\/)[?"]/g)].map((m) => m[1]).find((url, i, all) => i === Math.min(2, all.length - 1));
+  });
+  if (!photo) {
+    problems.push({ variant: variant.name, url: "photo-view", issues: ["no photo in the demo data"] });
+    return;
+  }
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (issue) => problems.push({ variant: variant.name, width, url: "photo-view", issues: [issue] });
+    const shot = (name) => page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-photo-view-${name}.png`) });
+    await page.goto(`${base}${photo}?edit=1`, { waitUntil: "networkidle" });
+    const issues = await findIssues(page);
+    if (issues.length) problems.push({ variant: variant.name, width, url: "photo-view", issues });
+    for (const box of await page.locator(".status-actions .button").evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).filter((r) => r.width))) {
+      if (box.height < 44 || box.width < 44) fail(`touch target ${Math.round(box.width)}x${Math.round(box.height)}`);
+    }
+    if (await page.locator(".photo-toolbar").count()) fail("the old photo toolbar is still there");
+    const panels = await page.locator(".photo-panels").evaluate((el) => getComputedStyle(el).overflowY);
+    if (panels !== "visible") fail(`the side panel scrolls on its own (${panels})`);
+    await shot("bar");
+    if (width >= 840) {
+      // Headless Chromium has no mouse (hover: none): apply the desktop-with-mouse rules.
+      await page.evaluate(() => {
+        for (const sheet of document.styleSheets) {
+          for (const rule of sheet.cssRules) if (rule.media && /hover: hover/.test(rule.media.mediaText)) rule.media.mediaText = "all";
+        }
+      });
+      await page.hover("#photo-frame");
+      await page.waitForTimeout(250);
+      const next = page.locator(".photo-nav").first();
+      if (!(await next.count())) fail("no arrows over the photo");
+      else if (!(await next.isVisible()) || Number(await next.evaluate((el) => getComputedStyle(el).opacity)) < 1) fail("the arrows do not show on hover");
+      await shot("arrows");
+    }
+    const draw = page.locator('[data-action="draw-face"]');
+    if (!(await draw.count())) { fail("no «Dibujar cara» in the bar"); continue; }
+    await draw.click();
+    if ((await draw.getAttribute("aria-pressed")) !== "true") fail("«Dibujar cara» is not pressed");
+    if (await page.locator(".photo-nav:visible").count()) fail("the arrows show while drawing");
+    const frame = await page.locator("#photo-frame").boundingBox();
+    await page.mouse.move(frame.x + frame.width * 0.3, frame.y + frame.height * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(frame.x + frame.width * 0.5, frame.y + frame.height * 0.55, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+    const dialog = page.locator("#add-face-dialog");
+    if (!(await dialog.isVisible())) { fail("the confirmation did not open"); continue; }
+    const d = await dialog.boundingBox();
+    const r = await page.locator(".draw-rect").boundingBox();
+    if (d.y < 0 || d.y + d.height > (width < 600 ? 844 : 900) || d.x < 0 || d.x + d.width > width) fail("the confirmation is off screen");
+    const overlaps = d.x < r.x + r.width && r.x < d.x + d.width && d.y < r.y + r.height && r.y < d.y + d.height;
+    if (width >= 840 && overlaps) fail("the confirmation covers the box");
+    if (!(await page.evaluate(() => document.activeElement?.matches("[data-draw-confirm]")))) fail("the focus is not on the confirm button");
+    await shot("draw");
+    // Drag the bottom-right corner: the box grows and the confirmation stays open.
+    const handle = await page.locator('.draw-handle[data-corner="se"]').boundingBox();
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + 30, handle.y + 20, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(150);
+    const grown = await page.locator(".draw-rect").boundingBox();
+    if (!(grown.width > r.width + 10)) fail("dragging a corner does not resize the box");
+    if (!(await dialog.isVisible())) fail("the confirmation closed while adjusting the box");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(150);
+    if (await dialog.isVisible()) fail("Esc does not cancel");
+    if (await page.locator(".draw-rect").isVisible()) fail("the box stays after cancelling");
+    if (!(await page.evaluate(() => document.activeElement?.matches('[data-action="draw-face"]')))) fail("the focus does not return to «Dibujar cara»");
+  }
+}
+
 async function restoreFlows(page, variant, problems) {
   const found = await page.evaluate(async () => {
     const first = async (query) => (await (await fetch(`/gallery/?${query}`)).text()).match(/href="(\/photos\/\d+\/)[?"]/)?.[1];
@@ -1684,11 +1761,9 @@ async function restoreFlows(page, variant, problems) {
     if (!found.toRestore) fail("data", "no photo «Para restaurar» in the demo data");
     else {
       await page.goto(`${base}${found.toRestore}?edit=1`, { waitUntil: "networkidle" });
-      await page.locator("#restore-box").scrollIntoViewIfNeeded();
-      if (!(await page.locator(".restore-suggestion").count())) fail("suggestion", "no suggestion");
-      await tap("#restore-box .colorize-start", "button");
+      await tap('.status-actions [data-open-sheet="restore-sheet"]', "button");
       await check("box");
-      await page.click("#restore-box .colorize-start");
+      await page.click('.status-actions [data-open-sheet="restore-sheet"]');
       try {
         await page.locator("#restore-sheet [data-comparator]").waitFor({ timeout: 20000 });
       } catch (error) {
@@ -1777,6 +1852,7 @@ for (const variant of variants) {
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
     thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
+    photoView: photoViewFlows,
   };
   if (onlyPages.length) {
     // Only these pages (and the flows in UI_FLOWS, if any): a change that touches a few screens.
@@ -1907,7 +1983,7 @@ for (const variant of variants) {
     if (photoLink) {
       // The full-screen viewer is the editor's (complete photos zoom in the immersive view).
       await page.goto(`${base}${photoLink}?edit=1`, { waitUntil: "networkidle" });
-      await page.click('[data-action="open-viewer"]');
+      await page.click("#photo-frame", { position: { x: 12, y: 12 } }); // a tap on the photo, off any face
       await page.waitForTimeout(300);
       await shot("viewer");
       if (await page.locator('[data-viewer="faces"]').count()) await page.click('[data-viewer="faces"]'); // only photos with faces

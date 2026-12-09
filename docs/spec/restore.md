@@ -91,7 +91,8 @@ Se ofrecen como un preajuste **«Automático»** (los valores por defecto) y una
 
 ### Vista de foto
 
-- Botón **«Restaurar»** (icono de varita) junto al de coloreado, en cualquier foto. En las marcadas como desvaídas o con muchas motas, una sugerencia discreta: «Esta foto parece desvaída. ¿Restaurarla?».
+- Botón **«Restaurar»** (icono de varita) en la barra de acciones de la foto, **solo para administradores**, en cualquier foto. No hay sugerencia en la vista de foto: las desvaídas o con muchas motas se encuentran con el filtro «Para restaurar» de la galería (`needs_restore`).
+- Restaurar, sus vistas previas, cancelar y borrar la versión restaurada son **solo de administradores**, también en el servidor (403). Los demás ven y descargan la versión restaurada.
 - Hoja con el preajuste «Automático», la sección «Ajustar» y **vista previa**: el `worker` genera en segundos una vista previa a 1000 px de una zona (o de la foto entera reducida), mostrada en el **comparador antes/después** con deslizador ([antes y ahora](then-and-now.md#ver)). Cambiar una opción vuelve a pedir la vista previa.
 - «Guardar versión restaurada» lanza la tarea a resolución completa.
 - **Selector de versión**: el selector «Original / Color» pasa a mostrar las versiones que existan: **«Original · Restaurada · Color»**, con el mismo fundido entre ellas ([vista inmersiva y fundido](immersive-view-and-color-fade.md)). La URL lo conserva (`?v=restored`).
@@ -170,7 +171,7 @@ Algunos puntos se han concretado al implementarla:
 - **Colorear a partir de la restaurada**: la tarea de coloreado guarda en sus opciones `source = "restored"`. La variante coloreada guarda `restored_at`, la fecha de la versión restaurada de la que partió. Si la restaurada se regenera, la fecha ya no coincide y el panel de la versión en color muestra el aviso.
 - **Vista de foto**:
   - El selector de versión es uno solo, con las versiones que existan («Original · Restaurada · Color»), encima de los recuadros de coloreado y restauración (o en la barra superior en el modo vista). La marca se desliza con `--count` y `--index`.
-  - El botón «Restaurar» va en su propio recuadro junto al de coloreado: tonal cuando hay sugerencia y de texto cuando no. La sugerencia dice «Esta foto parece desvaída» o, si solo tiene motas, «Esta foto tiene muchas motas de polvo».
+  - El botón «Restaurar» (varita) va en la barra de acciones y abre la hoja; el recuadro bajo la foto (solo administradores) muestra el progreso y los fallos. En el modo vista, «Restaurar» va en la información de la foto.
   - La hoja muestra la vista previa en el comparador de [antes y ahora](then-and-now.md). En escritorio, la vista previa va a la izquierda y las opciones a la derecha.
   - «Automático» deja las opciones plegadas y envía los valores por defecto; «Ajustar» las despliega.
   - En el modo vista, el panel de la versión restaurada va en la información de la foto.

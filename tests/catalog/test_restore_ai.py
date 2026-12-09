@@ -349,7 +349,8 @@ def test_only_administrators_mark_and_ask_now(ai_ready, alice, admin_user, clien
     assert client.post(reverse("restore_cancel", args=[job.pk])).status_code == 403
 
     page = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
-    assert "IA en el NAS · de noche" not in page and "Se restaurará esta noche." in page
+    # Restoring is the administrators' work: not even its progress (fix-photo-view-ui).
+    assert "IA en el NAS · de noche" not in page and "Se restaurará esta noche." not in page
     assert "Restaurar ahora" not in page
 
 

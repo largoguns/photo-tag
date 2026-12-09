@@ -95,9 +95,9 @@ def test_the_photo_page_carries_the_gallery_filters(client, photos, alice):
     )
 
 
-def test_actions_go_back_with_the_filters(client, photos, alice):
+def test_actions_go_back_with_the_filters(client, photos, admin_user):
     a = photos[0]
-    client.force_login(alice)
+    client.force_login(admin_user)
     client.get(*url(a, g="status=pending"))
 
     response = client.post(reverse("rotate_photo", args=[a.pk]), {"direction": "left"})

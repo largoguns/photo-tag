@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from accounts.permissions import admin_required
 from catalog import presenters
 from catalog.http import photo_image_response
 from catalog.models import ColorizeJob, Photo
@@ -38,6 +39,7 @@ def _back(request, photo):
     return redirect("photo_detail", pk=photo.pk)
 
 
+@admin_required
 def colorize_box(request, pk):
     """The colorize box, polled while a job is queued or running.
 
@@ -137,6 +139,7 @@ def _colorize_paid(request, photo):
     return _box(request, photo)
 
 
+@admin_required
 @require_POST
 def ai_edit_now(request, pk):
     """«Hacer ahora» on a photo waiting for tonight's batch of Google's AI."""
@@ -160,6 +163,7 @@ def ai_edit_now(request, pk):
     return _box(request, job.photo, error=error)
 
 
+@admin_required
 @require_POST
 def colorize_cancel(request, pk):
     job = get_object_or_404(ColorizeJob.objects.select_related("photo"), pk=pk)
@@ -215,6 +219,7 @@ def color_download(request, pk):
     return download_response(request, photo, variant_storage.path(variant.image_key), "color")
 
 
+@admin_required
 @require_POST
 def color_delete(request, pk):
     photo = get_object_or_404(Photo, pk=pk)

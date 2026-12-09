@@ -392,6 +392,7 @@ def colorize_context(photo, user, color_view=False, in_view=False, engine=None):
     from catalog.services import colorize_engines, colorize_jobs
     from scanner.services import colorize
 
+    is_admin = bool(user and user.is_authenticated and user.is_catalog_admin)
     variants = color_variants(photo)
     variant = color_variant(photo, engine)
     job, position, failed = _job_state(
@@ -440,13 +441,15 @@ def colorize_context(photo, user, color_view=False, in_view=False, engine=None):
         "engine_label": colorize.engine_label(variant.engine) if variant else "",
         "paid": paid,
         "paid_job": paid_job,
-        "paid_admin": bool(user and user.is_authenticated and user.is_catalog_admin),
+        "paid_admin": is_admin,
         "is_paid": variant is not None and variant.engine == ai_edit_jobs.ENGINE,
         "paid_facts": paid_facts(variant) if variant is not None else [],
         **external_context(variant),
-        "can_generate": bool(engines) and job is None and paid_job is None,
-        "can_cancel": job is not None and colorize_jobs.can_cancel(user, job),
-        "can_delete": variant is not None and colorize_jobs.can_delete_variant(user, variant),
+        "can_generate": is_admin and bool(engines) and job is None and paid_job is None,
+        "can_cancel": is_admin and job is not None and colorize_jobs.can_cancel(user, job),
+        "can_delete": is_admin
+        and variant is not None
+        and colorize_jobs.can_delete_variant(user, variant),
         "color_view": color_view and variant is not None,
         "visible": bool(variant or job or engines or paid_job),
         "in_view": in_view,
@@ -588,32 +591,19 @@ def restore_context(photo, user, restored_view=False, in_view=False):
     is_admin = bool(user and user.is_authenticated and user.is_catalog_admin)
     ai_offered = restore_ai_steps.offered() if is_admin else []
     ai_options = (variant.options or {}) if variant is not None and variant.engine == "ai" else {}
-    metrics = (photo.color_metrics or {}).get("restore") or {}
     color_photo = not colorize_jobs.is_monochrome(photo)
-    suggestion = ""
-    if photo.needs_restore and variant is None and job is None and ai_job is None and not paid_job:
-        many_specks = metrics.get("dust_per_mp", 0) > restore.DUST_MANY
-        faded = color_photo and (
-            metrics.get("cast", 0) > restore.CAST_MAX
-            or metrics.get("chroma", 99) < restore.LOW_CHROMA
-        )
-        suggestion = (
-            _("Esta foto parece desvaída. ¿Restaurarla?")
-            if faded or not many_specks
-            else _("Esta foto tiene muchas motas de polvo. ¿Restaurarla?")
-        )
     return {
         "variant": variant,
         "job": job,
         "position": position,
         "failed": failed,
-        "suggestion": suggestion,
         "color_photo": color_photo,
         "options": restore.options_from((variant.options if variant else None) or {}),
         "steps": restore_options(variant.options) if variant else "",
         "strengths": DUST_STRENGTHS(),
-        "can_generate": job is None and ai_job is None and paid_job is None,
-        "can_cancel": job is not None and colorize_jobs.can_cancel(user, job),
+        # Restoring, colorizing and their deletions are administrators' work.
+        "can_generate": is_admin and job is None and ai_job is None and paid_job is None,
+        "can_cancel": is_admin and job is not None and colorize_jobs.can_cancel(user, job),
         # Restoring with AI (docs/spec/restore-ai.md): administrators, if a step is offered.
         "ai_job": ai_job,
         "ai_admin": is_admin,
@@ -627,7 +617,9 @@ def restore_context(photo, user, restored_view=False, in_view=False):
         "is_paid": variant is not None and variant.engine == ai_edit_jobs.ENGINE,
         "paid_facts": paid_facts(variant) if variant is not None else [],
         **external_context(variant),
-        "can_delete": variant is not None and colorize_jobs.can_delete_variant(user, variant),
+        "can_delete": is_admin
+        and variant is not None
+        and colorize_jobs.can_delete_variant(user, variant),
         "restored_view": restored_view and variant is not None,
         "in_view": in_view,
         "params": urlencode(
