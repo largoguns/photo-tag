@@ -8,6 +8,8 @@
 // Reports pages with horizontal scroll and elements that overflow the viewport or whose
 // text is cut without an ellipsis. Exits with status 1 when problems are found.
 // UI_FLOWS=immersive,colorize runs only those flows (names without «Flows»), not the pages.
+// UI_PAGES=/admin/,/gallery/ runs only those pages (plus UI_FLOWS); UI_WIDTHS=390,1440 and
+// UI_VARIANTS=light-es narrow the widths and variants.
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
@@ -19,13 +21,17 @@ const base = process.argv[2] || "http://127.0.0.1:8765";
 const outDir = process.argv[3] || "/tmp/ui-shots";
 const user = process.env.UI_USER || "demo";
 const password = process.env.UI_PASSWORD || "Demo-Password-1";
-const onlyFlows = (process.env.UI_FLOWS || "").split(",").map((name) => name.trim()).filter(Boolean);
-const widths = [320, 360, 390, 768, 1024, 1440];
-const variants = [
+// Quick runs (AGENTS.md, «Tests»): UI_WIDTHS=390,1440 UI_VARIANTS=light-es UI_PAGES=/admin/,/gallery/
+const listEnv = (name) => (process.env[name] || "").split(",").map((value) => value.trim()).filter(Boolean);
+const widths = listEnv("UI_WIDTHS").map(Number).length ? listEnv("UI_WIDTHS").map(Number) : [320, 360, 390, 768, 1024, 1440];
+const onlyPages = listEnv("UI_PAGES");
+const onlyFlows = listEnv("UI_FLOWS");
+const allVariants = [
   { name: "light-es", scheme: "light", locale: "es-ES" },
   { name: "dark-en", scheme: "dark", locale: "en-GB" },
 ];
-const pages = ["/", "/gallery/", "/persons/", "/accounts/profile/", "/upload/", "/admin/", "/admin/scan/", "/accounts/users/", "/accounts/audit/", "/ranking/", "/ranking/quiz/", "/questions/", "/questions/?box=all", "/admin/honorifics/", "/map/", "/admin/locations/", "/admin/locations/1/", "/admin/export/", "/tree/", "/tree/?mode=social&depth=2", "/tree/?view=list", "/videos/", "/videos/?source=event&origin=auto", "/videos/admin/", "/events/", "/events/?q=boda", "/events/?q=zzz", "/whats-new/", "/anecdotes/"];
+const variants = listEnv("UI_VARIANTS").length ? allVariants.filter((v) => listEnv("UI_VARIANTS").includes(v.name)) : allVariants;
+const pages = ["/", "/gallery/", "/persons/", "/accounts/profile/", "/upload/", "/admin/", "/admin/archive/", "/admin/people/cleanup/", "/admin/people/cleanup/?tab=bin", "/admin/scan/", "/accounts/users/", "/accounts/audit/", "/ranking/", "/ranking/quiz/", "/questions/", "/questions/?box=all", "/admin/honorifics/", "/map/", "/admin/locations/", "/admin/locations/1/", "/tree/", "/tree/?mode=social&depth=2", "/tree/?view=list", "/videos/", "/videos/?source=event&origin=auto", "/videos/admin/", "/events/", "/events/?q=boda", "/events/?q=zzz", "/whats-new/", "/anecdotes/"];
 
 async function findIssues(page) {
   return page.evaluate(() => {
@@ -900,7 +906,15 @@ async function anecdotesFlows(page, variant, problems) {
     await Promise.all([pablo.waitForNavigation(), pablo.click('button[type="submit"]')]);
     await pablo.goto(`${base}/ranking/quiz/`, { waitUntil: "networkidle" });
     // What's new may greet him first (docs/spec/whats-new.md): close it.
+    // It opens a moment after the page loads, so wait for it a little.
+    await pablo.locator("#whats-new[open]").waitFor({ timeout: 1500 }).catch(() => {});
     if (await pablo.locator("#whats-new[open]").count()) await pablo.click("#whats-new .sheet-actions button");
+    // So may a celebration earned in an earlier flow (docs/spec/celebrations.md): go through it.
+    await pablo.locator("dialog[data-celebration][open]").waitFor({ timeout: 1500 }).catch(() => {});
+    for (let step = 0; step < 10 && await pablo.locator("dialog[data-celebration][open]").count(); step += 1) {
+      await pablo.locator("dialog[data-celebration][open] section:not([hidden]) [data-celebration-next]").click();
+      await pablo.waitForTimeout(300);
+    }
     const start = pablo.locator('form:has(input[name="kind"][value="anecdotes"]) button');
     if (!(await start.count())) { fail("the «Anécdotas» quiz is not available (seed_demo.py)"); await context.close(); continue; }
     await Promise.all([pablo.waitForNavigation(), start.click()]);
@@ -1504,12 +1518,12 @@ async function galleryPrefsFlows(page, variant, problems) {
   }
 }
 
-// «Archivo y copias» in Administration (docs/spec/drive-storage.md): the whole card on the
+// «Archivo y copias», its own page (docs/spec/drive-storage.md): the whole card on the
 // phone (parts one under the other, full-width buttons) and the computer (three columns).
 async function archiveCardFlows(page, variant, problems) {
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
-    await page.goto(`${base}/admin/`, { waitUntil: "networkidle" });
+    await page.goto(`${base}/admin/archive/`, { waitUntil: "networkidle" });
     const card = page.locator("#backup-card");
     await card.scrollIntoViewIfNeeded();
     await card.screenshot({ path: path.join(outDir, `${variant.name}-${width}-archive-card.png`) });
@@ -1522,6 +1536,51 @@ async function archiveCardFlows(page, variant, problems) {
     const columns = await card.locator(".archive-sections").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
     if (width >= 900 && columns !== 3) issues.push(`archive sections in ${columns} columns`);
     if (issues.length) problems.push({ variant: variant.name, width, url: "archive-card", issues });
+  }
+}
+
+// Administration home by areas (docs/spec/admin-home-redesign.md): rows of 64 px or more,
+// alert chips with a 44 px touch zone, three columns of blocks at 1440 px. Then deleting
+// people (docs/spec/delete-persons.md): «Limpiar personas» and the confirmation sheet.
+async function adminHomeFlows(page, variant, problems) {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    await page.goto(`${base}/admin/`, { waitUntil: "networkidle" });
+    await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-admin-home.png`), fullPage: true });
+    const issues = await findIssues(page);
+    const rows = page.locator(".admin-row");
+    for (let index = 0; index < await rows.count(); index += 1) {
+      const box = await rows.nth(index).boundingBox();
+      if (!box || box.height < 64) issues.push(`admin row ${index} ${box ? Math.round(box.height) : "missing"}`);
+    }
+    const chips = page.locator("a.admin-alert");
+    for (let index = 0; index < await chips.count(); index += 1) {
+      const box = await chips.nth(index).boundingBox();
+      if (!box || box.height < 36) issues.push(`alert chip ${index} ${box ? Math.round(box.height) : "missing"}`);
+    }
+    const columns = await page.locator(".admin-blocks").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+    if (width >= 1440 && columns !== 3) issues.push(`admin blocks in ${columns} columns`);
+    if (width < 600 && columns !== 1) issues.push(`admin blocks in ${columns} columns on the phone`);
+
+    await page.goto(`${base}/admin/people/cleanup/`, { waitUntil: "networkidle" });
+    await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-people-cleanup.png`), fullPage: true });
+    issues.push(...await findIssues(page));
+    const person = page.locator(".cleanup-item a[href*='/persons/']").first();
+    if (await person.count()) {
+      await page.goto(`${base}${await person.getAttribute("href")}`, { waitUntil: "networkidle" });
+      const menu = page.locator('[data-open-sheet="sheet-delete"], [hx-target="#sheet-delete-body"]').first();
+      if (await menu.count()) {
+        await page.evaluate(() => document.querySelector("#sheet-delete")?.showModal());
+        await page.locator("#sheet-delete-body").evaluate(async (el) => {
+          const url = document.querySelector('[hx-target="#sheet-delete-body"]').getAttribute("hx-get");
+          el.innerHTML = await (await fetch(url)).text();
+        });
+        await page.waitForTimeout(200);
+        await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-person-delete-sheet.png`) });
+        issues.push(...await findIssues(page));
+      } else issues.push("no «Eliminar persona» in the person menu");
+    }
+    if (issues.length) problems.push({ variant: variant.name, width, url: "admin-home", issues });
   }
 }
 
@@ -1717,9 +1776,22 @@ for (const variant of variants) {
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
-    thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
+    thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
   };
-  if (onlyFlows.length) {
+  if (onlyPages.length) {
+    // Only these pages (and the flows in UI_FLOWS, if any): a change that touches a few screens.
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: width < 600 ? 800 : 900 });
+      for (const url of onlyPages) {
+        await page.goto(base + url, { waitUntil: "networkidle" });
+        const issues = await findIssues(page);
+        const name = `${variant.name}-${width}-${url.replace(/\W+/g, "_") || "home"}.png`;
+        await page.screenshot({ path: path.join(outDir, name), fullPage: false });
+        if (issues.length) problems.push({ variant: variant.name, width, url, issues });
+      }
+    }
+  }
+  if (onlyFlows.length || onlyPages.length) {
     for (const name of onlyFlows) await flows[name](page, variant, problems);
     await context.close();
     continue;

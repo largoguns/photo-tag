@@ -16,11 +16,30 @@ Este fichero define **cómo trabajar** en el proyecto. **Qué** construir está 
 docker compose up --build                                  # levanta web, worker y db
 docker compose exec web python manage.py migrate
 docker compose exec web python manage.py process_scans     # procesa escaneos pendientes
-pytest                                                     # tests
+pytest                                                     # smoke + unitarios (sin los pesados)
+python scripts/agents/test_plan.py                         # qué ejecutar según lo cambiado
 ruff check . && ruff format --check .                      # linting y formato
 ```
 
-Una tarea no está terminada hasta que los tests pasan, `ruff` no da errores y, si toca la interfaz, se ha revisado en **móvil (390 px) y escritorio (1440 px)** con Playwright o `scripts/agents/ui_check.mjs`.
+## Tests
+
+Hay niveles, y cada cambio ejecuta solo los que le tocan:
+
+| Nivel | Qué cubre | Cuándo |
+|---|---|---|
+| **smoke** (`-m smoke`) | Ajustes de seguridad, estáticos, PWA, traducciones completas, el worker arranca | Siempre (va dentro de `pytest`) |
+| **unitarios** (`pytest`) | Servicios y vistas sin procesado real de imagen ni vídeo | Siempre |
+| **funcionalidad** (`pytest tests/…/test_x.py`) | Los ficheros de tests de lo que se está haciendo | Mientras se desarrolla y al terminar |
+| **image** (`-m image`) | Recortes, color, caras, escaneo con el móvil, coloreado con modelos | Solo si cambian `scanner/services/`, motores de imagen, `models/`… |
+| **video** (`-m video`) | Vídeos renderizados de verdad con ffmpeg | Solo si cambian `videos/services/` |
+| **migration** (`-m migration`) | Migraciones de datos hacia delante y atrás | Solo si cambia una migración |
+
+- `pytest` sin argumentos deja fuera `image`, `video`, `migration` y `slow`; nombrar un fichero los incluye, y `pytest --heavy` lo ejecuta todo (la imagen de test lo hace así).
+- `scripts/agents/test_plan.py` mira los ficheros cambiados y dice qué niveles ejecutar (`--run` los ejecuta).
+- Un test nuevo que procese imágenes o vídeo de verdad (más de ~1 s) lleva su marca `image` o `video`.
+- La suite completa (`--heavy`) se pasa antes de desplegar o tras cambios amplios (dependencias, `Dockerfile`, ajustes), no en cada cambio.
+
+Una tarea no está terminada hasta que pasan los niveles que le tocan, `ruff` no da errores y, si toca la interfaz, se han revisado **las pantallas tocadas** en **móvil (390 px) y escritorio (1440 px)** con `scripts/agents/ui_check.mjs` (`UI_PAGES`, `UI_FLOWS`, `UI_WIDTHS=390,1440`). El recorrido completo (todas las pantallas, seis anchos, claro/oscuro) queda para cambios de estilo generales.
 
 Los scripts auxiliares (traducciones, datos de demo, revisión visual) están en `scripts/agents/`; úsalos y amplíalos ahí en lugar de crear scripts temporales fuera del repositorio.
 

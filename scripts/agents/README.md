@@ -11,7 +11,9 @@ Utilidades de desarrollo que usan los agentes (y cualquiera) para tareas repetit
 | `colorize_file.py` | Colorea un fichero con el motor de coloreado (`--saturation`, `--engine`) para probarlo con fotos reales. |
 | `convert_ddcolor.py` | Regenera `models/colorization_ddcolor_tiny.onnx` (motor opcional `ddcolor`, precisión mixta) desde el código y los pesos de los autores, en un contenedor desechable con PyTorch (ver su cabecera). |
 | `convert_zhang2016.py` | Regenera `models/colorization_zhang2016.onnx` desde los pesos de los autores, en un contenedor desechable con PyTorch (ver su cabecera). |
-| `ui_check.mjs` | Recorre las pantallas con Playwright a 320–1440 px, en claro/oscuro y es/en: hace capturas y detecta scroll horizontal y textos cortados. |
+| `add_icons.py` | Añade iconos de Material Symbols (Rounded 400) al sprite `static/img/icons.svg` que usa `{% icon %}` (ver su cabecera). |
+| `ui_check.mjs` | Recorre las pantallas con Playwright a 320–1440 px, en claro/oscuro y es/en: hace capturas y detecta scroll horizontal y textos cortados. `UI_PAGES`, `UI_FLOWS`, `UI_WIDTHS` y `UI_VARIANTS` lo limitan a lo tocado. |
+| `test_plan.py` | Dice qué niveles de tests ejecutar según los ficheros cambiados (`--run` los ejecuta). Ver «Tests» en `AGENTS.md`. |
 
 ## Flujo de traducciones
 
@@ -32,6 +34,13 @@ export DJANGO_DEBUG=1 DATA_DIR=/tmp/phototag-demo DATABASE_URL=sqlite:////tmp/ph
 python manage.py migrate && python scripts/agents/seed_demo.py
 python manage.py runserver 127.0.0.1:8765 &
 NODE_PATH=/tmp/pw/node_modules node scripts/agents/ui_check.mjs http://127.0.0.1:8765 /tmp/ui-shots
+```
+
+Para un cambio que toca pocas pantallas basta con esas, a 390 y 1440 px y en una variante (segundos en lugar de minutos):
+
+```bash
+UI_WIDTHS=390,1440 UI_VARIANTS=light-es UI_PAGES=/admin/,/admin/people/cleanup/ UI_FLOWS=adminHome \
+  NODE_PATH=/tmp/pw/node_modules node scripts/agents/ui_check.mjs http://127.0.0.1:8765 /tmp/ui-shots
 ```
 
 Playwright no es dependencia del proyecto: instálalo en una carpeta temporal (ver la cabecera de `ui_check.mjs`).

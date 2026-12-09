@@ -1,9 +1,41 @@
+from pathlib import Path
+
 import cv2
 import numpy as np
 import pytest
 
 from accounts.models import Role, User
 from catalog.models import EventType, Face, Photo, Scan
+
+# Test levels (AGENTS.md, «Tests»): smoke and unit run on every change; these heavy ones only
+# when their area changes, when their file is named, with --heavy or with -m.
+HEAVY = ("image", "video", "migration", "slow")
+
+
+def pytest_addoption(parser):
+    parser.addoption(
+        "--heavy",
+        action="store_true",
+        help="Also run the image, video, migration and slow tests.",
+    )
+
+
+def pytest_collection_modifyitems(config, items):
+    if config.getoption("--heavy") or config.getoption("markexpr"):
+        return
+    base = Path(config.invocation_params.dir)
+    named = set()
+    for arg in config.args:
+        path = (base / arg.split("::")[0]).resolve()
+        if path.is_file():
+            named.add(path)
+    keep, heavy = [], []
+    for item in items:
+        is_heavy = any(item.get_closest_marker(name) for name in HEAVY)
+        (heavy if is_heavy and item.path.resolve() not in named else keep).append(item)
+    if heavy:
+        config.hook.pytest_deselected(items=heavy)
+        items[:] = keep
 
 
 @pytest.fixture(autouse=True)

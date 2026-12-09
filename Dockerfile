@@ -24,7 +24,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        libimage-exiftool-perl postgresql-client tzdata libgl1 libglib2.0-0 \
+        postgresql-client tzdata libgl1 libglib2.0-0 \
         sane-utils sane-airscan \
         ffmpeg fonts-roboto rclone rsync \
     && rm -rf /var/lib/apt/lists/*
@@ -61,4 +61,4 @@ RUN apt-get update && apt-get install -y --no-install-recommends gettext \
 RUN pip install --no-cache-dir "pytest>=8.3" "pytest-django>=4.9" "ruff>=0.7"
 USER phototag
 ENTRYPOINT []
-CMD ["pytest", "-q", "-p", "no:cacheprovider"]
+CMD ["pytest", "-q", "-p", "no:cacheprovider", "--heavy"]

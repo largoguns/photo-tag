@@ -5,7 +5,6 @@ Catalogación colaborativa de fotos familiares escaneadas. PhotoTag:
 1. Separa cada escaneo A4 en fotos individuales y detecta las caras (OpenCV + YuNet).
    Además sugiere quién puede ser cada cara comparándola con las ya identificadas (OpenCV SFace); las sugerencias siempre se confirman por votación.
 2. Ofrece una web multiusuario donde la familia propone y vota **quién sale** y **de qué evento es** cada foto.
-3. Exporta las fotos catalogadas con metadatos XMP para que **Immich** las importe con las caras ya etiquetadas.
 
 La especificación completa está en [docs/spec/](docs/spec/README.md), dividida por capacidad, y la forma de trabajar en [AGENTS.md](AGENTS.md).
 
@@ -14,7 +13,7 @@ La especificación completa está en [docs/spec/](docs/spec/README.md), dividida
 | Servicio | Función |
 |---|---|
 | `web` | Django + Gunicorn. Aplica migraciones y crea el superadmin al arrancar. |
-| `worker` | Misma imagen. Vigila `/data/scans/inbox`, ejecuta exportaciones, genera los vídeos de recuerdos con ffmpeg (uno a la vez, en `/data/videos`; ver `docs/spec/videos.md`) y la copia diaria de la BD (APScheduler). |
+| `worker` | Misma imagen. Vigila `/data/scans/inbox`, genera los vídeos de recuerdos con ffmpeg (uno a la vez, en `/data/videos`; ver `docs/spec/videos.md`) y la copia diaria de la BD (APScheduler). |
 | `db` | PostgreSQL 16. |
 | `tailscale` | Publica `web` en internet por HTTPS con Tailscale Funnel. |
 
@@ -25,11 +24,12 @@ Ningún servicio publica puertos en el host. `db` y `worker` están en una red i
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
-.venv/bin/pytest                                  # SQLite, sin variables de entorno
+.venv/bin/pytest                                  # SQLite, sin variables de entorno; sin los tests pesados
+.venv/bin/pytest --heavy                          # también imagen, vídeo y migraciones (ver AGENTS.md)
 .venv/bin/ruff check . && .venv/bin/ruff format --check .
 ```
 
-Los tests de exportación que validan el XMP necesitan `exiftool`; si no está instalado se omiten. Para ejecutar la suite completa dentro de la imagen (con `exiftool`):
+Para ejecutar la suite completa (con los tests pesados) dentro de la imagen:
 
 ```bash
 docker build --target test -t phototag:test . && docker run --rm phototag:test
@@ -43,7 +43,7 @@ docker compose up --build
 
 ## Despliegue
 
-La guía paso a paso para instalarla en un NAS con **OpenMediaVault + Portainer** (imagen construida desde este repositorio) y publicarla por **HTTPS con Tailscale Funnel** (sin dominio propio ni puertos abiertos), incluida la conexión con Immich, está en [docs/deployment.md](docs/deployment.md).
+La guía paso a paso para instalarla en un NAS con **OpenMediaVault + Portainer** (imagen construida desde este repositorio) y publicarla por **HTTPS con Tailscale Funnel** (sin dominio propio ni puertos abiertos) está en [docs/deployment.md](docs/deployment.md).
 
 Resumen: carpetas de datos propiedad de `PUID:PGID` → cuenta de Tailscale con HTTPS y Funnel permitidos y una clave en `TS_AUTHKEY` → stack de Portainer «Repository» con las variables de [.env.example](.env.example) → `tailscale funnel --bg http://web:8000` una sola vez.
 
@@ -60,7 +60,7 @@ Cada usuario puede activar avisos push en «Mi perfil»: fotos nuevas para catal
 ## Uso
 
 - **Escanear**: deja los escaneos (JPG, PNG o TIFF) en `scans/inbox`. El worker los procesa en menos de un minuto y mueve el original a `scans/processed` (nunca se borra).
-- **Escanear desde la app** (administradores): con una impresora de red eSCL/AirScan configurada en `SCANNER_URL`, **Administración → Escanear** escanea y envía al procesado; ver [docs/deployment.md](docs/deployment.md), sección 7b.
+- **Escanear desde la app** (administradores): con una impresora de red eSCL/AirScan configurada en `SCANNER_URL`, **Administración → Escanear** escanea y envía al procesado; ver [docs/deployment.md](docs/deployment.md), sección 7.
 - **Subir desde la app**: cualquier usuario puede pulsar **Subir** (botón flotante en Inicio y Galería) y elegir «Escaneo con varias fotos» o «Foto suelta». Los ficheros van a `scans/inbox` y el worker los procesa igual que los escaneos de la carpeta.
 - **Escanear con el móvil**: en **Subir → Escanear con el móvil**, cualquier usuario hace 5 tomas guiadas de una foto en papel (o de una página de álbum) y sigue con la siguiente mientras se suben; el worker las une en una imagen recta y sin brillos que entra en el procesado normal. Las tomas se guardan 30 días en `scans/mobile` (`MOBILE_SCAN_KEEP_SHOTS_DAYS`); ver [docs/spec/mobile-scan.md](docs/spec/mobile-scan.md).
 - **Fotos de lado o boca abajo**: el procesado las endereza solo cuando tienen caras. Si no, pulsa **Girar** en la vista de la foto.
@@ -73,16 +73,6 @@ Cada usuario puede activar avisos push en «Mi perfil»: fotos nuevas para catal
 - **Evento, año y ubicación sugeridos**: los paneles de Evento, Fecha y Ubicación de una foto sin ese dato proponen los valores de las fotos más parecidas (misma página del escaneo, mismas personas, misma escena o mismo tipo de copia), con la miniatura de la foto en que se basan. Pulsar una sugerencia crea una propuesta con tu voto. Para ajustar `SCENE_MATCH_THRESHOLD` y `SCENE_MATCH_STRONG`, usa `evaluate_suggestions` cuando haya fotos catalogadas.
 - **Etiquetar en lote** (administradores): en la galería, **Seleccionar** varias fotos y pulsar el icono de etiqueta para guardar a la vez evento, fecha y ubicación, con sugerencias para la selección.
 - **Votación**: una propuesta se acepta con al menos 2 votos a favor y un 66 % de apoyo (configurable en *Administración → Umbrales*). Una foto queda catalogada cuando todas sus caras tienen persona y tiene evento.
-- **Exportar**: *Administración → Exportación a Immich → Exportar ahora*. Se exportan solo las fotos catalogadas que han cambiado desde la última exportación, en `export/<año>/` (o `export/sin-fecha/`) junto a su sidecar `.jpg.xmp`.
-
-### Criterios de exportación de fechas
-
-| Fecha aceptada | Carpeta | `exif:DateTimeOriginal` | Etiquetas |
-|---|---|---|---|
-| Fecha exacta | año | la fecha | — |
-| Año | año | 1 de enero de ese año | `Fecha/aproximada` |
-| Década | `sin-fecha` | — | `Fecha/aproximada`, `Fecha/Década de 19X0` |
-| Sin fecha | `sin-fecha` | — | — |
 
 ## Operación
 
@@ -105,9 +95,6 @@ docker compose exec worker python manage.py classify_color --report /data/export
 
 # Medir el acierto de las sugerencias de evento, año y ubicación (y de cada señal por separado)
 docker compose exec web python manage.py evaluate_suggestions --signals
-
-# Exportar sin pasar por la web
-docker compose exec worker python manage.py export_photos
 
 # Copia de seguridad inmediata (la automática es diaria a las 03:00, con 14 días de retención)
 docker compose exec worker python manage.py backup_db
