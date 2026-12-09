@@ -444,7 +444,9 @@ def _accept(proposal):
     if proposal.kind == Kind.FACE_IDENTITY:
         person = proposal.person.resolved()
         face.person = person
-        face.save(update_fields=["person"])
+        # A name for a face nobody was going to catalogue: it is no longer ignored.
+        face.ignored, face.ignored_by, face.ignored_at = False, None, None
+        face.save(update_fields=["person", "ignored", "ignored_by", "ignored_at"])
         if person.is_provisional:
             person.is_provisional = False
             person.save(update_fields=["is_provisional"])
@@ -601,7 +603,8 @@ def is_cataloged(photo):
     if not photo.events.exists():  # at least one accepted event
         return False
     faces = photo.faces.filter(status=Face.Status.ACTIVE)
-    return not faces.filter(person__isnull=True).exists()
+    # An ignored face counts as resolved (docs/spec/delete-persons.md).
+    return not faces.filter(person__isnull=True, ignored=False).exists()
 
 
 def refresh_photo_status(photo, extra_fields=()):

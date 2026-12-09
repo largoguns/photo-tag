@@ -6,7 +6,6 @@ from django.urls import reverse
 
 from catalog.models import EventType, Person, Photo, PhotoEvent, Proposal, Vote
 from catalog.services import batch_tagging, events, photo_events, voting
-from exporter.services import xmp
 from gamification.models import ScoreEvent
 from tests.helpers import add_event
 from tests.helpers import events as events_of
@@ -317,20 +316,6 @@ def test_renaming_skips_a_photo_with_another_event_of_that_type(types, admin_use
     )
     assert (renamed.photos, renamed.skipped) == (0, 1)
     assert events_of(photo) == [(types["Navidad"], "Nochebuena"), (types["Vacaciones"], "Benidorm")]
-
-
-def test_xmp_has_every_event(photo, types):
-    add_event(photo, types["Vacaciones"], "Vacaciones en Benidorm")
-    add_event(photo, types["Navidad"], "Nochebuena")
-    tags = xmp.tags(photo)
-    assert {"Eventos/Vacaciones", "Eventos/Vacaciones/Vacaciones en Benidorm"} <= set(tags)
-    assert {"Eventos/Navidad", "Eventos/Navidad/Nochebuena"} <= set(tags)
-    args = xmp.exiftool_args(photo, "out.xmp")
-    descriptions = [a for a in args if a.startswith("-XMP-dc:Description=")]
-    assert descriptions in (
-        ["-XMP-dc:Description=Vacaciones en Benidorm · Nochebuena"],
-        ["-XMP-dc:Description=Nochebuena · Vacaciones en Benidorm"],
-    )
 
 
 def test_changing_an_event_counts_as_a_catalog_change(photo, types, admin_user):

@@ -150,6 +150,7 @@ def test_a_big_turn_is_not_the_same_spot():
     assert then_now.reasonable(homography(800, 600))
 
 
+@pytest.mark.image
 def test_the_worker_aligns_strips_the_exif_and_shares(client, old, alice):
     client.force_login(alice)
     upload(client, old, jpeg(today_of(scene(), homography(800, 600)), gps_exif()))
@@ -169,6 +170,7 @@ def test_the_worker_aligns_strips_the_exif_and_shares(client, old, alice):
     assert ScoreEvent.objects.filter(user=alice, reason="then_now").exists()
 
 
+@pytest.mark.image
 def test_without_alignment_it_is_ready_scaled_and_centred(client, old, alice):
     client.force_login(alice)
     upload(client, old, jpeg(scene(seed=9)))
@@ -182,6 +184,7 @@ def test_without_alignment_it_is_ready_scaled_and_centred(client, old, alice):
     assert "No se ha podido alinear automáticamente" in content
 
 
+@pytest.mark.image
 def test_manual_alignment_with_four_points(client, old, alice):
     client.force_login(alice)
     upload(client, old, jpeg(scene(seed=9)))
@@ -206,6 +209,7 @@ def test_manual_alignment_with_four_points(client, old, alice):
 
 
 @needs_ffmpeg
+@pytest.mark.image
 def test_the_short_video_to_share(client, old, alice):
     client.force_login(alice)
     upload(client, old, jpeg(today_of(scene(), homography(800, 600))))

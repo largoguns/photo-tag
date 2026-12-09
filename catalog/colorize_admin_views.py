@@ -31,16 +31,6 @@ from scanner.services import colorize
 RECENT_BATCHES = 10
 
 
-def summary():
-    """For the Administration home card."""
-    return {
-        "variants": PhotoVariant.objects.filter(kind=PhotoVariant.Kind.COLORIZED).count(),
-        "restored": PhotoVariant.objects.filter(kind=PhotoVariant.Kind.RESTORED).count(),
-        "bytes": variant_storage.used_bytes(),
-        "active_batches": ColorizeBatch.objects.filter(status=ColorizeBatch.Status.ACTIVE).count(),
-    }
-
-
 def _mode_counts():
     """[(label, count, gallery filter or "")] of the visible photos by colour mode."""
     visible = Photo.objects.visible()

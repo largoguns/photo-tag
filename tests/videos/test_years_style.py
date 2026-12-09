@@ -94,6 +94,7 @@ def test_deleted_faces_fail_with_a_clear_error(carmen, three_faces):
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not installed")
+@pytest.mark.video
 def test_full_years_video(alice, carmen, three_faces, videos_dir):
     selection = person_source.select(carmen).selection()
     job = make_job(
@@ -205,6 +206,7 @@ def test_fit_to_music_with_morph(carmen, three_faces):
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not installed")
+@pytest.mark.video
 def test_full_morph_video(alice, carmen, three_faces, videos_dir, monkeypatch):
     from videos.services import mesh
 

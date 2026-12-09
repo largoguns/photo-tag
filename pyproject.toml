@@ -13,7 +13,6 @@ dependencies = [
     "pillow>=10.4",
     "opencv-python-headless>=4.10",
     "numpy>=1.26",
-    "pyexiftool>=0.5.6",
     "apscheduler>=3.10,<4",
     "pywebpush>=2.0",
     # Only for the models OpenCV cannot run well (docs/spec/restore-ai.md, models/NOTICE.md).
@@ -40,7 +39,13 @@ include = ["phototag*", "accounts*", "catalog*", "scanner*", "exporter*"]
 DJANGO_SETTINGS_MODULE = "phototag.settings_test"
 testpaths = ["tests"]
 addopts = "-ra"
-markers = ["slow: runs a real model (seconds); skipped when the model file is missing"]
+markers = [
+    "smoke: quick checks that the app holds together (settings, static files, translations)",
+    "image: real image processing (scans, crops, colour, faces); run with --heavy or -m image",
+    "video: renders real videos with ffmpeg; run with --heavy or -m video",
+    "migration: runs migrations back and forth; run with --heavy or -m migration",
+    "slow: runs a real model (seconds); skipped when the model file is missing",
+]
 
 [tool.ruff]
 line-length = 100

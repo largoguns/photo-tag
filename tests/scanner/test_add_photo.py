@@ -13,6 +13,8 @@ from scanner.models import ScanJob
 from scanner.services import images, pipeline, recrop
 from tests.scanner.test_pipeline import put_scan
 
+pytestmark = pytest.mark.image
+
 TWO_PHOTOS = [((400, 450), (500, 350), 0), ((820, 1300), (500, 350), 0)]
 
 

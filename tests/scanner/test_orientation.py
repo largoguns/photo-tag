@@ -220,6 +220,7 @@ def test_rotate_audit_records_the_direction(client, photo, alice, superadmin):
     assert "<dt>direction</dt><dd>a la izquierda</dd>" in content
 
 
+@pytest.mark.image
 def test_reprocess_keeps_manual_rotation(data_dirs, settings, alice):
     from tests.scanner.test_pipeline import put_scan
 

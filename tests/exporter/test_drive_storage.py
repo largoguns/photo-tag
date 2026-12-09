@@ -167,6 +167,7 @@ def test_without_the_marker_nothing_is_written_and_scans_wait(mounted, settings)
     assert alerts.count() == 1  # told once, however many writes are refused
 
 
+@pytest.mark.image
 def test_scans_are_processed_again_when_the_archive_is_back(mounted, settings):
     marker = Path(settings.ARCHIVE_DIR) / settings.ARCHIVE_MARKER
     content = marker.read_text()
@@ -692,10 +693,12 @@ def test_secrets_never_reach_messages_logs_or_the_card(
     storage_checks.restore_test()
     ok, message = remote_backup.check_connection()
     client.force_login(superadmin)
-    content = client.get(reverse("admin_home")).content.decode()
+    content = client.get(reverse("admin_archive")).content.decode()
+    home = client.get(reverse("admin_home")).content.decode()
     texts = [
         message,
         content,
+        home,
         caplog.text,
         json.dumps(list(StorageCheckRun.objects.values()), default=str),
     ]
@@ -727,7 +730,7 @@ def test_card_shows_the_archive_and_the_copies(mounted, client, superadmin, sett
     StorageCheckRun.objects.create(kind=StorageCheckRun.Kind.CRYPTCHECK, ok=True, checked=40)
     storage_alerts.raise_alert(storage_alerts.ACCOUNT_80)
     client.force_login(superadmin)
-    content = client.get(reverse("admin_home")).content.decode()
+    content = client.get(reverse("admin_archive")).content.decode()
     for text in (
         "Archivo y copias",
         "Archivo en Drive",
@@ -752,7 +755,7 @@ def test_card_says_when_there_is_no_folder_for_the_copy(client, superadmin, sett
     settings.STORAGE_ENABLED = False
     StorageStatus.objects.create(pk=1, checked_at=timezone.now(), local_copy_enabled=False)
     client.force_login(superadmin)
-    content = client.get(reverse("admin_home")).content.decode()
+    content = client.get(reverse("admin_archive")).content.decode()
     assert "Desactivado: las fotos y los escaneos están en los discos del NAS" in content
     assert "Sin carpeta para la copia (HOST_LOCAL_COPY_DIR)" in content
     assert "Copiar a los discos ahora" not in content

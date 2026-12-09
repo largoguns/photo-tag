@@ -13,7 +13,6 @@ from django.utils import translation
 from accounts.models import AuditLog
 from catalog.models import ColorizeBatch, ColorizeJob, FileCleanup, Photo, PhotoVariant
 from catalog.services import colorize_batches, colorize_jobs, variant_storage
-from exporter.services import export
 from scanner.services import colorize, images, rotation
 from tests.catalog.test_colorize_jobs import FakeEngine
 from tests.catalog.test_photo_view import complete, is_view_mode, page  # noqa: F401
@@ -251,13 +250,10 @@ def test_download_and_delete(client, restored, alice, bob, settings):
     assert response.status_code == 200 and "restaurada" in response["Content-Disposition"]
     assert client.post(reverse("restored_delete", args=[photo.pk])).status_code == 403
 
-    settings.RESTORE_EXPORT = True
     client.force_login(alice)
     client.post(reverse("restored_delete", args=[photo.pk]))
 
     assert not PhotoVariant.objects.exists()
-    photo.refresh_from_db()
-    assert photo.catalog_changed_at is not None  # exported again, now the original
 
 
 def test_images_need_a_session(client, restored):
@@ -395,21 +391,7 @@ def test_the_gallery_selection_offers_restoring(client, dusty, admin_user):
     assert 'data-selection="restore"' in content
 
 
-# --- Export and report --------------------------------------------------------------------
-
-
-def test_the_export_carries_the_restored_version_only_when_asked(restored, settings):
-    photo = restored.photo
-    assert export.source_path(photo) == images.photo_path(photo.file_name)
-    settings.RESTORE_EXPORT = True
-    assert export.source_path(photo) == variant_storage.path(restored.image_key)
-
-
-def test_restoring_marks_the_photo_for_export_when_exported(dusty, alice, settings):
-    settings.RESTORE_EXPORT = True
-    restore_now(alice, dusty)
-    dusty.refresh_from_db()
-    assert dusty.catalog_changed_at is not None
+# --- Report --------------------------------------------------------------------
 
 
 def test_the_report_and_marking_old_photos(dusty, tmp_path):

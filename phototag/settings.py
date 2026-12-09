@@ -202,7 +202,7 @@ PHOTOS_DIR = Path(env("PHOTOS_DIR", str(_ARCHIVE_ROOT / "photos")))
 LOCAL_DIR = DATA_DIR / "local"
 THUMBS_DIR = Path(env("THUMBS_DIR", str(LOCAL_DIR / "thumbs")))
 PREVIEWS_DIR = Path(env("PREVIEWS_DIR", str(LOCAL_DIR / "previews")))
-EXPORT_DIR = DATA_DIR / "export"
+EXPORT_DIR = DATA_DIR / "export"  # the family websites, in EXPORT_DIR/webs (family-sites.md)
 BACKUPS_DIR = DATA_DIR / "backups"
 VIDEOS_DIR = DATA_DIR / "videos"  # memory videos and their thumbnails (docs/spec/videos.md)
 # Images that can be made again at any time: face avatars, veto-blurred photos.
@@ -246,7 +246,6 @@ INCOMING_DIR = DATA_DIR / "scans" / "incoming"
 STORIES_INCOMING_DIR = INCOMING_DIR / "stories"
 STORY_MAX_SECONDS = int(env("STORY_MAX_SECONDS", "600"))
 STORY_MAX_UPLOAD_MB = int(env("STORY_MAX_UPLOAD_MB", "30"))
-STORY_EXPORT_TEXT = env_bool("STORY_EXPORT_TEXT", True)
 # Then and now (docs/spec/then-and-now.md): photos taken today from the same spot.
 NOW_INCOMING_DIR = INCOMING_DIR / "now"
 THEN_NOW_MIN_INLIERS = int(env("THEN_NOW_MIN_INLIERS", "25"))
@@ -254,7 +253,6 @@ THEN_NOW_MAX_UPLOAD_MB = int(env("THEN_NOW_MAX_UPLOAD_MB", "25"))
 # Restoring photos (docs/spec/restore.md): classic image processing, no AI.
 RESTORE_MAX_CHROMA_GAIN = float(env("RESTORE_MAX_CHROMA_GAIN", "1.3"))
 RESTORE_DUST_MAX_AREA = float(env("RESTORE_DUST_MAX_AREA", "0.0002"))
-RESTORE_EXPORT = env_bool("RESTORE_EXPORT", False)
 # Restoring with AI (docs/spec/restore-ai.md): local ONNX models in the worker, at night.
 RESTORE_AI_ENABLED = env_bool("RESTORE_AI_ENABLED", True)
 RESTORE_AI_FACE_ENGINE = env("RESTORE_AI_FACE_ENGINE", "codeformer")
@@ -306,6 +304,8 @@ SFACE_MODEL_PATH = Path(
     env("SFACE_MODEL_PATH", str(BASE_DIR / "models" / "face_recognition_sface_2021dec.onnx"))
 )
 FACE_MATCH_THRESHOLD = float(env("FACE_MATCH_THRESHOLD", "0.363"))
+# Deleted people stay in the bin this many days (docs/spec/delete-persons.md).
+DELETED_PERSON_KEEP_DAYS = int(env("DELETED_PERSON_KEEP_DAYS", "30"))
 FACE_MATCH_STRONG = float(env("FACE_MATCH_STRONG", "0.5"))
 EMBEDDING_POLL_SECONDS = int(env("EMBEDDING_POLL_SECONDS", "60"))
 
@@ -357,12 +357,6 @@ DEFAULT_USER_PASSWORD = env("DEFAULT_USER_PASSWORD")
 # Voting defaults (can be overridden from the administration screen)
 VOTE_MIN_APPROVALS = int(env("VOTE_MIN_APPROVALS", "2"))
 VOTE_APPROVAL_RATIO = float(env("VOTE_APPROVAL_RATIO", "0.66"))
-
-# Export and background jobs
-EXIFTOOL_PATH = env("EXIFTOOL_PATH", "exiftool")
-# Periodic automatic export every N hours (0 disables it; the admin button always works).
-EXPORT_INTERVAL_HOURS = int(env("EXPORT_INTERVAL_HOURS", "0"))
-EXPORT_REQUEST_POLL_SECONDS = int(env("EXPORT_REQUEST_POLL_SECONDS", "15"))
 
 # Memory videos (docs/spec/videos.md). One job at a time, rendered by the worker with ffmpeg.
 FFMPEG_PATH = env("FFMPEG_PATH", "ffmpeg")

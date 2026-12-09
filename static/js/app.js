@@ -15,6 +15,16 @@
     else fn();
   }
 
+  // The sticky section titles of the gallery go right under the filter bar, which may take
+  // one line or several (wrapped chips with a mouse): keep --filter-bar-h up to date.
+  ready(() => {
+    const bar = document.querySelector(".filter-bar");
+    if (!bar || !window.ResizeObserver) return;
+    const update = () => document.documentElement.style.setProperty("--filter-bar-h", `${bar.offsetHeight}px`);
+    new ResizeObserver(update).observe(bar);
+    update();
+  });
+
   function storageGet(key) {
     try { return window.localStorage.getItem(key); } catch (error) { return null; }
   }

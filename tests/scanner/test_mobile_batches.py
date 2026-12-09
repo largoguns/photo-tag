@@ -18,7 +18,7 @@ from gamification.models import ScoreEvent
 from scanner.services import faces, mobile_batches, mobile_scan, pipeline
 from tests.scanner import mobile_synthetic as ms
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.image]
 
 
 @pytest.fixture(autouse=True)

@@ -4,7 +4,7 @@
 {% block content %}
 {% translate "Tratamientos en el nombre" as page_title %}{% translate "Volver a Administración" as back_label %}{% url 'admin_home' as back_url %}
 {% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
-<p class="muted">{% translate "Personas con «Abuela», «Tito»… escrito en el nombre. Al separarlo pasa a su tratamiento y se sigue viendo igual («Abuela Ana»), pero el nombre queda limpio. Las fotos se reexportan y queda en la auditoría." %}</p>
+<p class="muted">{% translate "Personas con «Abuela», «Tito»… escrito en el nombre. Al separarlo pasa a su tratamiento y se sigue viendo igual («Abuela Ana»), pero el nombre queda limpio. Queda en la auditoría." %}</p>
 {% if pending %}
 <form method="post" class="actions"
       data-confirm="{% blocktranslate count counter=pending|length %}¿Separar el tratamiento de {{ counter }} persona?{% plural %}¿Separar el tratamiento de las {{ counter }} personas?{% endblocktranslate %}"

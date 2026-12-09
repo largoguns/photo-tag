@@ -10,9 +10,8 @@ from django.utils import translation
 
 from catalog.models import EventType, Photo, Proposal, Scan
 from catalog.services import voting
-from exporter.services import xmp
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.smoke]
 
 TEMPLATES = Path(settings.BASE_DIR) / "templates"
 PO_FILE = Path(settings.BASE_DIR) / "locale" / "en" / "LC_MESSAGES" / "django.po"
@@ -138,14 +137,6 @@ def test_event_type_english_name_falls_back_to_spanish():
         assert str(custom) == "Romería"
     with translation.override("es"):
         assert str(EventType.objects.get(name="Boda")) == "Boda"
-
-
-def test_xmp_export_stays_in_spanish(photo, boda):
-    from tests.helpers import add_event
-
-    add_event(photo, boda)
-    with translation.override("en"):
-        assert xmp.tags(photo)[0] == "Eventos/Boda"
 
 
 def test_review_reasons_are_translated():

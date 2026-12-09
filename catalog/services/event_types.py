@@ -12,7 +12,7 @@ from catalog.services import voting
 
 
 def _finish(event_type, photo_ids):
-    """Photos re-exported and their status refreshed; the reviewed type goes."""
+    """Photos marked as changed and their status refreshed; the reviewed type goes."""
     Photo.objects.filter(pk__in=photo_ids).update(catalog_changed_at=timezone.now())
     for photo in Photo.objects.filter(pk__in=photo_ids):
         voting.refresh_photo_status(photo)

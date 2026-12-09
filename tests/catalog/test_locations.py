@@ -6,10 +6,8 @@ from django.utils import translation
 from accounts.models import AuditLog
 from catalog.models import Location, Photo, Proposal, Vote
 from catalog.services import catalog_review, locations, voting
-from exporter.services import xmp
 from gamification.models import ScoreEvent
 from scanner.services import deletion
-from tests.helpers import add_event
 
 pytestmark = pytest.mark.django_db
 
@@ -182,17 +180,6 @@ def test_admin_screens(client, admin_user, alice):
     client.post(url, {"action": "deactivate"})
     location.refresh_from_db()
     assert location.name == "Cádiz capital" and not location.active
-
-
-def test_export_writes_the_location(photo, boda):
-    photo.location = Location.objects.create(name="Casa / campo", name_key="casa / campo")
-    photo.save()
-    add_event(photo, boda)
-
-    assert "Ubicaciones/Casa - campo" in xmp.tags(photo)
-    args = xmp.exiftool_args(photo, "out.xmp")
-    assert "-XMP-iptcCore:Location=Casa / campo" in args
-    assert "-XMP-dc:Subject=Ubicaciones/Casa - campo" in args
 
 
 def test_accepted_location_scores_ten_points(photo, alice, admin_user):

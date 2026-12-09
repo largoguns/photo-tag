@@ -419,7 +419,7 @@ def _push_to_superadmins():
                 payload = payloads.build(
                     "backup",
                     gettext("La copia de seguridad externa ha fallado"),
-                    reverse("admin_home"),
+                    reverse("admin_archive"),
                     "backup",
                 )
             sent += push.send(subscription, payload)

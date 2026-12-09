@@ -64,10 +64,10 @@
       {% endfor %}
       {# In the colour version the boxes fade out with the original (no cataloging there). #}
       {% for face in faces %}
-      <button type="button" class="face-box status-{{ face.status }}{% if face.person %} known{% endif %}{% if selected_face == face.pk|stringformat:'s' %} selected{% endif %}"
+      <button type="button" class="face-box status-{{ face.status }}{% if face.person %} known{% elif face.ignored %} ignored{% endif %}{% if selected_face == face.pk|stringformat:'s' %} selected{% endif %}"
               data-face="{{ face.pk }}"
               style="left: {{ face.box.left|css_num }}%; top: {{ face.box.top|css_num }}%; width: {{ face.box.width|css_num }}%; height: {{ face.box.height|css_num }}%;"
-              aria-label="{% blocktranslate with number=face.number %}Cara {{ number }}{% endblocktranslate %}{% if face.person %}: {{ face.person }}{% endif %}">
+              aria-label="{% blocktranslate with number=face.number %}Cara {{ number }}{% endblocktranslate %}{% if face.person %}: {{ face.person }}{% elif face.ignored %}: {% translate 'Sin identificar' %}{% endif %}">
         <span class="face-num">{{ face.number }}</span>
       </button>
       {% endfor %}
@@ -80,10 +80,10 @@
           <img src="{% if color_view %}{{ color_stage.1600 }}{% elif restored_view %}{{ restored_stage.1600 }}{% else %}{{ stage.1600 }}{% endif %}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false">
           <div class="viewer-faces">
             {% for face in faces %}
-            <button type="button" class="viewer-face{% if face.person %} known{% endif %}" data-face="{{ face.pk }}"
+            <button type="button" class="viewer-face{% if face.person %} known{% elif face.ignored %} ignored{% endif %}" data-face="{{ face.pk }}"
                     style="left: {{ face.box.left|css_num }}%; top: {{ face.box.top|css_num }}%; width: {{ face.box.width|css_num }}%; height: {{ face.box.height|css_num }}%;"
                     aria-label="{% blocktranslate with number=face.number %}Cara {{ number }}{% endblocktranslate %}{% if face.person %}: {{ face.person }}{% endif %}">
-              <span>{{ face.number }}{% if face.person %} · {{ face.person }}{% endif %}</span>
+              <span>{{ face.number }}{% if face.person %} · {{ face.person }}{% elif face.ignored %} · {% translate "Sin identificar" %}{% endif %}</span>
             </button>
             {% endfor %}
           </div>
@@ -229,6 +229,16 @@
           {% csrf_token %}<input type="hidden" name="selected_face" value="{{ face.pk }}">
           <button type="submit" class="button small">{% translate "No es una cara" %}</button>
         </form>
+        {% endif %}
+        {% if not face.person and face.status == 'active' %}
+        {# Ignored faces are never suggested (docs/spec/delete-persons.md); a name still can be proposed. #}
+        {% if face.ignored %}<p class="muted">{% translate "No se sugiere: se marcó como una cara que nadie va a catalogar." %}</p>{% endif %}
+        {% if user.is_catalog_admin %}
+        <form method="post" action="{% url 'face_ignore' face.pk %}" hx-post="{% url 'face_ignore' face.pk %}">
+          {% csrf_token %}<input type="hidden" name="selected_face" value="{{ face.pk }}"><input type="hidden" name="ignored" value="{% if face.ignored %}0{% else %}1{% endif %}">
+          <button type="submit" class="button small">{% if face.ignored %}{% translate "Volver a sugerirla" %}{% else %}{% translate "No sugerir esta cara" %}{% endif %}</button>
+        </form>
+        {% endif %}
         {% endif %}
         {# Not sure who it is: ask the family about this face (spec 5.17). #}
         <a class="button small text" href="{% url 'photo_detail' photo.pk %}?face={{ face.pk }}&amp;ask_face={{ face.pk }}#questions-panel" hx-boost="false">{% icon "help" %}{% translate "Preguntar sobre esta cara" %}</a>

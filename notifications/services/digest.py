@@ -148,6 +148,16 @@ class Digest:
                 )
                 % {"count": n}
             )
+        if self.counts.get("cancelled"):
+            n = self.counts["cancelled"]
+            parts.append(
+                ngettext(
+                    "%(count)s propuesta tuya anulada: se eliminó la persona",
+                    "%(count)s propuestas tuyas anuladas: se eliminó la persona",
+                    n,
+                )
+                % {"count": n}
+            )
         return " · ".join(parts)
 
     @property
@@ -384,8 +394,15 @@ def collect(user, prefs, now=None):
         decided = Proposal.objects.filter(author=user, decided_at__gt=prefs.resolved_sent_at)
         accepted = decided.filter(status=Proposal.Status.ACCEPTED).count()
         rejected = decided.filter(status=Proposal.Status.REJECTED).count()
-        if accepted or rejected:
-            digests.append(Digest("resolved", {"accepted": accepted, "rejected": rejected}))
+        # Cancelled because their person was deleted (docs/spec/delete-persons.md).
+        cancelled = decided.filter(status=Proposal.Status.CANCELLED).count()
+        if accepted or rejected or cancelled:
+            digests.append(
+                Digest(
+                    "resolved",
+                    {"accepted": accepted, "rejected": rejected, "cancelled": cancelled},
+                )
+            )
     return digests
 
 

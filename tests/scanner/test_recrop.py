@@ -301,6 +301,7 @@ def phone_upload(alice, settings):
     return Photo.objects.get(), image, CORNERS
 
 
+@pytest.mark.image
 def test_perspective_crop_flattens_the_print(db, data_dirs, settings, alice, admin_user):
     photo, original, corners = phone_upload(alice, settings)
     maria = Person.objects.create(display_name="María")
@@ -323,6 +324,7 @@ def test_perspective_crop_flattens_the_print(db, data_dirs, settings, alice, adm
     assert (sx, sy) == pytest.approx((810, 590), abs=12)
 
 
+@pytest.mark.image
 def test_reprocessing_keeps_a_perspective_crop(db, data_dirs, settings, alice, admin_user):
     photo, _original, corners = phone_upload(alice, settings)
     recrop.request_quad(admin_user, photo, corners)
@@ -337,6 +339,7 @@ def test_reprocessing_keeps_a_perspective_crop(db, data_dirs, settings, alice, a
     assert (photo.width, photo.height) == pytest.approx(size, abs=1)
 
 
+@pytest.mark.image
 def test_a_rectangle_after_a_perspective_clears_it(db, data_dirs, settings, alice, admin_user):
     photo, _original, corners = phone_upload(alice, settings)
     recrop.request_quad(admin_user, photo, corners)
@@ -440,6 +443,7 @@ def test_a_crop_outside_the_scan_is_still_refused(client, halves, admin_user):
     assert left.pending_crop is None
 
 
+@pytest.mark.image
 def test_the_photo_view_suggests_deleting_the_covered_half(client, halves, admin_user, alice):
     left, right = halves
     client.force_login(admin_user)

@@ -205,7 +205,7 @@ def rename(user, event_type, description, new_type, new_description, new_persons
 
     Only that event of each photo changes, the photo's other events stay
     (docs/spec/multiple-events.md). Each photo gets a proposal decided by the
-    administrator, so the change is accepted at once and the photos are exported again.
+    administrator, so the change is accepted at once.
     The event's videos move with it. A photo that already had the new name keeps that
     event (and its protagonists) and loses the old one: both become one (`merged`).
     A type with protagonists takes them in `new_persons` and makes the name from them.

@@ -358,10 +358,15 @@ progress { width: 100%; height: .5rem; accent-color: var(--md-primary); border-r
 }
 .filter-bar::-webkit-scrollbar { display: none; }
 .filter-bar .chip { flex: none; }
+/* With a mouse there is no swipe: the chips wrap onto more lines so every filter can be
+   reached. By pointer, not width: a big touch tablet keeps swiping. */
+@media (hover: hover) and (pointer: fine) {
+  .filter-bar { flex-wrap: wrap; overflow-x: visible; }
+}
 .gallery-count { margin: .25rem 0 .75rem; }
 .gallery-section { margin-bottom: .75rem; }
 .gallery-section-title {
-  position: sticky; top: calc(var(--top-bar-h) + 52px); z-index: 10;
+  position: sticky; top: calc(var(--top-bar-h) + var(--filter-bar-h, 52px)); z-index: 10;
   padding: .5rem 0; background: var(--md-surface); font-size: 1rem; font-weight: 500;
 }
 /* Pinch to resize the gallery (JS sets --row-h); vertical scrolling stays native. */
@@ -459,6 +464,82 @@ button.option { width: 100%; border: 0; background: none; font: inherit; text-al
 /* «Archivo y copias» (docs/spec/drive-storage.md): the whole row of the grid, its three
    parts one under the other on the phone and side by side when there is width. */
 .admin-wide { grid-column: 1 / -1; }
+/* Administration home (docs/spec/admin-home-redesign.md): «Requiere atención», then a
+   block per area with its accent colour, one column on the phone and a grid on desktop. */
+:root {
+  --admin-review: #8b5000; --admin-review-bg: #ffdcc2;
+  --admin-catalog: #006a60; --admin-catalog-bg: #b2ece3;
+  --admin-image: #6750a4; --admin-image-bg: #e9ddff;
+  --admin-media: #984061; --admin-media-bg: #ffd9e2;
+  --admin-share: #3b6a1c; --admin-share-bg: #c8eeb0;
+  --admin-system: #005ac1; --admin-system-bg: #d8e2ff;
+  --admin-warn: #5c2f00; --admin-warn-bg: #ffdcc2;
+  --admin-info: #00296b; --admin-info-bg: #d8e2ff;
+  --admin-attention-bg: #fff1e6; --admin-attention-border: #f0b27a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --admin-review: #ffb77c; --admin-review-bg: #4a2c10;
+    --admin-catalog: #83d5c6; --admin-catalog-bg: #0e4740;
+    --admin-image: #d0bcff; --admin-image-bg: #3e2a73;
+    --admin-media: #ffb0c8; --admin-media-bg: #5a1d36;
+    --admin-share: #a9d78f; --admin-share-bg: #25461a;
+    --admin-system: #adc6ff; --admin-system-bg: #173a7a;
+    --admin-warn: #ffcf9e; --admin-warn-bg: #4d2d0b;
+    --admin-info: #d8e2ff; --admin-info-bg: #1f3a6e;
+    --admin-attention-bg: #2a1c0d; --admin-attention-border: #7a4b1c;
+  }
+}
+:root[data-theme="dark"] {
+  --admin-review: #ffb77c; --admin-review-bg: #4a2c10;
+  --admin-catalog: #83d5c6; --admin-catalog-bg: #0e4740;
+  --admin-image: #d0bcff; --admin-image-bg: #3e2a73;
+  --admin-media: #ffb0c8; --admin-media-bg: #5a1d36;
+  --admin-share: #a9d78f; --admin-share-bg: #25461a;
+  --admin-system: #adc6ff; --admin-system-bg: #173a7a;
+  --admin-warn: #ffcf9e; --admin-warn-bg: #4d2d0b;
+  --admin-info: #d8e2ff; --admin-info-bg: #1f3a6e;
+  --admin-attention-bg: #2a1c0d; --admin-attention-border: #7a4b1c;
+}
+.admin-home { max-width: 1280px; margin-inline: auto; display: flex; flex-direction: column; gap: 1rem; }
+.admin-home h1 { margin: 0; }
+.admin-attention { border: 1px solid var(--admin-attention-border); background: var(--admin-attention-bg); border-radius: var(--radius); padding: var(--space); }
+.admin-attention h2 { display: flex; align-items: center; gap: .5rem; font-size: 1.05rem; margin: 0 0 .5rem; color: var(--admin-review); }
+.admin-alerts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .25rem .5rem; }
+.admin-alert { display: inline-flex; align-items: center; min-height: 36px; margin-block: 4px; padding: .25rem .85rem; border-radius: 999px; font-size: .875rem; font-weight: 500; text-decoration: none; }
+a.admin-alert { position: relative; }
+a.admin-alert::after { content: ""; position: absolute; inset: -4px 0; }
+.admin-alert.tone-work, .admin-badge.tone-work { background: var(--admin-warn-bg); color: var(--admin-warn); }
+.admin-alert.tone-info, .admin-badge.tone-info { background: var(--admin-info-bg); color: var(--admin-info); }
+a.admin-alert:hover { filter: brightness(1.1); }
+.admin-all-good { display: flex; align-items: center; gap: .5rem; margin: 0; color: var(--md-success); font-weight: 500; }
+.admin-blocks { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 840px) { .admin-blocks { gap: 20px; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); } }
+.admin-block { background: var(--md-surface-container-low); border: 1px solid var(--md-outline-variant); border-radius: var(--radius); padding: .25rem 0; min-width: 0; overflow: hidden; }
+.admin-block-head { display: flex; align-items: center; gap: .75rem; padding: .75rem var(--space); }
+.admin-block-head h2 { font-size: 1.1rem; margin: 0; }
+.admin-block-head p { margin: 0; font-size: .85rem; }
+.admin-block-icon { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--accent-bg); color: var(--accent); }
+.admin-block-icon .icon { width: 26px; height: 26px; }
+.block-review { --accent: var(--admin-review); --accent-bg: var(--admin-review-bg); }
+.block-catalog { --accent: var(--admin-catalog); --accent-bg: var(--admin-catalog-bg); }
+.block-image { --accent: var(--admin-image); --accent-bg: var(--admin-image-bg); }
+.block-media { --accent: var(--admin-media); --accent-bg: var(--admin-media-bg); }
+.block-share { --accent: var(--admin-share); --accent-bg: var(--admin-share-bg); }
+.block-system { --accent: var(--admin-system); --accent-bg: var(--admin-system-bg); }
+.admin-rows { list-style: none; margin: 0; padding: 0; }
+.admin-rows li + li { border-top: 1px solid var(--md-outline-variant); }
+.admin-row { display: flex; align-items: center; gap: .75rem; min-height: 64px; padding: .5rem var(--space); color: var(--md-on-surface); text-decoration: none; }
+a.admin-row:hover { background: var(--md-surface-container); }
+a.admin-row:focus-visible { background: var(--md-surface-container); outline: 2px solid var(--md-primary); outline-offset: -2px; }
+.admin-row-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--md-surface-container-high); color: var(--accent); }
+.admin-row-icon .icon { width: 22px; height: 22px; }
+.admin-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.admin-row-text .muted { font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-row-badges { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.admin-badge { padding: .15rem .55rem; border-radius: 8px; font-size: .75rem; font-weight: 500; white-space: nowrap; }
+.admin-row-arrow { flex: none; display: flex; color: var(--md-on-surface-variant); }
+.admin-activity { padding: var(--space); }
 .archive-sections { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); margin-top: .25rem; }
 .archive-sections section { display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
 .archive-sections h3 { font-size: 1rem; margin: 0 0 .25rem; }
@@ -494,6 +575,8 @@ button.option { width: 100%; border: 0; background: none; font: inherit; text-al
 .face-box::before { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--tap)); height: max(100%, var(--tap)); transform: translate(-50%, -50%); }
 .face-box.known { border-color: #5fd17a; }
 .face-box.status-proposed { border-style: dashed; border-color: #8ab4ff; }
+/* A face nobody will catalogue (delete-persons.md): dashed and quiet. */
+.face-box.ignored { border-style: dashed; border-color: rgb(255 255 255 / .6); }
 .face-box.selected { border-width: 2px; border-color: #fff; box-shadow: 0 0 0 2px var(--md-primary); }
 .face-num {
   display: inline-grid; place-items: center; min-width: 1.5rem; height: 1.5rem; padding: 0 .3rem;
@@ -616,6 +699,7 @@ button.vote { padding: 0 .9rem; color: var(--md-on-surface); }
 .viewer.show-faces .viewer-faces { display: block; }
 .viewer-face { position: absolute; border: 1px solid rgb(255 213 74 / .9); border-radius: 2px; background: none; padding: 0; cursor: pointer; }
 .viewer-face.known { border-color: rgb(95 209 122 / .9); }
+.viewer-face.ignored { border-style: dashed; border-color: rgb(255 255 255 / .6); }
 .viewer-face span { position: absolute; left: 0; bottom: 100%; font-size: 10px; line-height: 1.2; padding: 0 3px; border-radius: 3px; background: rgb(0 0 0 / .6); color: #fff; white-space: nowrap; pointer-events: none; }
 .viewer-toolbar {
   position: absolute; left: 0; right: 0; top: 0; z-index: 2; display: flex; align-items: center; gap: .25rem;
@@ -2664,3 +2748,25 @@ dialog.celebration::backdrop { background: #111318; }
   .celebration-medal, .filled .celebration-stars.is-new { animation: none; }
   .celebration-stars.is-new { opacity: 1; }
 }
+
+/* ------------------------------------------- Delete people (delete-persons.md) -- */
+.menu-item.danger, .menu-item.danger .icon { color: var(--md-error); }
+.delete-impact { margin: 0; font-weight: 500; }
+.blocker-list { margin: 0; padding-left: 1.25rem; }
+.blocker-list a { color: inherit; }
+.lookalike { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0; }
+.cleanup-item { display: flex; align-items: center; gap: .75rem; }
+.cleanup-select { display: grid; place-items: center; min-width: 44px; min-height: 44px; margin: -.25rem 0 -.25rem -.5rem; cursor: pointer; }
+.cleanup-select input { width: 20px; height: 20px; }
+.cleanup-avatar { flex: none; width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+.cleanup-avatar.avatar-placeholder { display: grid; place-items: center; font-size: 1.1rem; }
+.cleanup-item .list-main { flex: 1; min-width: 0; }
+.cleanup-actions { display: flex; flex-wrap: wrap; gap: .25rem; justify-content: flex-end; }
+.cleanup-bulk { justify-content: flex-end; }
+@media (min-width: 1024px) { .cleanup-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: .5rem; } }
+@media (max-width: 599px) {
+  .cleanup-item { flex-wrap: wrap; }
+  .cleanup-actions { width: 100%; padding-left: calc(44px + 48px + 1rem); }
+  .cleanup-bulk .button { width: 100%; justify-content: center; }
+}
+

@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "Eliminar personas" %}{% endblock %}
+{% block main_class %}container narrow{% endblock %}
+{% block content %}
+{% translate "Eliminar personas" as page_title %}{% translate "Volver a Limpiar personas" as back_label %}{% url 'admin_people_cleanup' as back_url %}
+{% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
+{% if people %}
+<form method="post" class="stack">
+  {% csrf_token %}<input type="hidden" name="confirm" value="1">
+  <p><strong>{% blocktranslate count counter=people|length %}Se eliminará {{ counter }} persona:{% plural %}Se eliminarán {{ counter }} personas:{% endblocktranslate %}</strong> {% for person in people %}<input type="hidden" name="ids" value="{{ person.pk }}"><a href="{% url 'person_detail' person.pk %}">{{ person }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+  {% if impact %}<p class="delete-impact">{{ impact|join:" · " }}</p>{% endif %}
+  <label class="checkbox"><input type="checkbox" name="ignore_faces" value="1" checked><span>{% translate "No volver a sugerir sus caras" %}</span></label>
+  <div class="actions"><button type="submit" class="button danger-fill">{% icon "person_remove" %}<span>{% blocktranslate count counter=people|length %}Eliminar {{ counter }} persona{% plural %}Eliminar {{ counter }} personas{% endblocktranslate %}</span></button></div>
+  <p class="helptext">{% blocktranslate count counter=keep_days %}Podrás recuperarlas durante {{ counter }} día desde la papelera.{% plural %}Podrás recuperarlas durante {{ counter }} días desde la papelera.{% endblocktranslate %}</p>
+</form>
+{% endif %}
+{% if skipped %}
+<section class="stack">
+  <h2>{% translate "Se saltan (hay que resolverlo antes)" %}</h2>
+  <ul class="list">
+    {% for person, found in skipped %}
+    <li class="list-item"><div class="list-main"><a href="{% url 'person_detail' person.pk %}"><strong>{{ person }}</strong></a>
+      <ul class="meta">{% for blocker in found %}<li>{% if blocker.url %}<a href="{{ blocker.url }}">{{ blocker.text }}</a>{% else %}{{ blocker.text }}{% endif %}</li>{% endfor %}</ul></div></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

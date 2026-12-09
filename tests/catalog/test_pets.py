@@ -11,7 +11,6 @@ from django.utils import translation
 from accounts.models import AuditLog
 from catalog.models import Face, Person, Photo, Relationship
 from catalog.services import person_details, relationships, similarity
-from exporter.services import xmp
 
 pytestmark = pytest.mark.django_db
 K = Relationship.Kind
@@ -50,7 +49,7 @@ def test_mark_and_unmark_a_pet(curro, alice, photo):
     person_details.set_pet(alice, curro, True)
     curro.refresh_from_db()
     photo.refresh_from_db()
-    assert curro.is_pet and photo.catalog_changed_at  # its photos are exported again
+    assert curro.is_pet and photo.catalog_changed_at
     assert AuditLog.objects.filter(action="person.pet").exists()
     person_details.set_pet(alice, curro, False)
     curro.refresh_from_db()
@@ -182,17 +181,7 @@ def test_people_json_marks_pets(client, photo, curro, alice):
     assert next(e for e in entries if e["name"] == "Curro")["pet"] is True
 
 
-# --- Export and quiz ------------------------------------------------------------------------
-
-
-def test_pet_regions_are_exported_as_pet(photo, curro, adrian, alice):
-    pet_face, human_face = photo.faces.all()[:2]
-    Face.objects.filter(pk=pet_face.pk).update(person=curro)
-    Face.objects.filter(pk=human_face.pk).update(person=adrian)
-    person_details.set_pet(alice, curro, True)
-    types = {r["name"]: r["type"] for r in xmp.face_regions(photo)}
-    assert types == {"Curro": "Pet", "Adrián": "Face"}
-    assert "Name=Curro,Type=Pet" in xmp.region_info_value(photo, xmp.face_regions(photo))
+# --- Quiz ------------------------------------------------------------------------
 
 
 def test_quiz_asks_about_pets_among_pets(alice):

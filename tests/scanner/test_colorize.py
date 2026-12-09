@@ -173,6 +173,7 @@ def test_zhang2016_colorizes_a_black_and_white_photo():
 
 @pytest.mark.slow
 @needs_model
+@pytest.mark.image
 def test_zhang2016_gives_the_same_colours_to_a_sepia_and_its_grey_version():
     base = gray(picture(size=(240, 320)))
     engine = colorize.get_engine("zhang2016")
@@ -240,6 +241,7 @@ needs_ddcolor = pytest.mark.skipif(
 
 @pytest.mark.slow
 @needs_ddcolor
+@pytest.mark.image
 def test_ddcolor_colorizes_a_black_and_white_photo():
     image = gray(picture(size=(480, 640)))
 
@@ -254,6 +256,7 @@ def test_ddcolor_colorizes_a_black_and_white_photo():
 
 @pytest.mark.slow
 @needs_ddcolor
+@pytest.mark.image
 def test_ddcolor_gives_the_same_colours_to_a_sepia_and_its_grey_version():
     base = gray(picture(size=(240, 320)))
     engine = colorize.get_engine("ddcolor")

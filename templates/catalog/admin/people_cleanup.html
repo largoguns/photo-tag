@@ -1,0 +1,59 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "Limpiar personas" %}{% endblock %}
+{% block main_class %}container{% endblock %}
+{% block content %}
+{% translate "Limpiar personas" as page_title %}{% translate "Volver a Administración" as back_label %}{% url 'admin_home' as back_url %}
+{% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
+<nav class="segmented audit-tabs" aria-label="{% translate 'Secciones' %}">
+  <a href="?tab=candidates" {% if tab == "candidates" %}aria-current="page"{% endif %}><span><span>{% translate "Candidatas" %}{% if candidate_count %} ({{ candidate_count }}){% endif %}</span></span></a>
+  <a href="?tab=provisional" {% if tab == "provisional" %}aria-current="page"{% endif %}><span><span>{% translate "Provisionales" %}</span></span></a>
+  <a href="?tab=bin" {% if tab == "bin" %}aria-current="page"{% endif %}><span><span>{% translate "Papelera" %}{% if bin_count %} ({{ bin_count }}){% endif %}</span></span></a>
+</nav>
+
+{% if tab == "bin" %}
+<p class="muted">{% blocktranslate count counter=keep_days %}Las personas eliminadas se pueden recuperar durante {{ counter }} día; después se borran del todo.{% plural %}Las personas eliminadas se pueden recuperar durante {{ counter }} días; después se borran del todo.{% endblocktranslate %}</p>
+<ul class="list cleanup-list">
+  {% for entry in entries %}
+  <li class="list-item">
+    <div class="list-main">
+      <strong>{{ entry.name }}</strong>
+      <div class="meta muted">{% blocktranslate with when=entry.deleted_at|date:"j M Y, H:i" who=entry.deleted_by|default:"—" %}Eliminada el {{ when }} por {{ who }}{% endblocktranslate %}{% if entry.snapshot.faces %} · {% blocktranslate count counter=entry.snapshot.faces|length %}{{ counter }} cara{% plural %}{{ counter }} caras{% endblocktranslate %}{% endif %}{% if entry.snapshot.relations %} · {% blocktranslate count counter=entry.snapshot.relations|length %}{{ counter }} relación{% plural %}{{ counter }} relaciones{% endblocktranslate %}{% endif %}</div>
+    </div>
+    <form method="post" action="{% url 'admin_person_restore' entry.pk %}">
+      {% csrf_token %}<button type="submit" class="button small">{% icon "restore_from_trash" %}<span>{% translate "Recuperar" %}</span></button>
+    </form>
+  </li>
+  {% empty %}
+  <li class="empty">{% translate "La papelera está vacía." %}</li>
+  {% endfor %}
+</ul>
+<p class="hint muted">{% translate "Las propuestas anuladas y los vídeos borrados no se recuperan; los vídeos se vuelven a hacer solos cuando toca." %}</p>
+
+{% else %}
+<p class="muted">{% if tab == "provisional" %}{% translate "Personas provisionales dadas de alta hace más de 90 días: a menudo son altas erróneas." %}{% else %}{% translate "Personas con 1 o 2 fotos, sin relaciones, sin usuario, sin fechas de vida y sin anécdotas ni historias. «Mantener» la quita de esta lista para siempre." %}{% endif %}</p>
+{% if people %}
+<form method="post" action="{% url 'admin_people_bulk_delete' %}" class="stack">
+  <ul class="list cleanup-list">
+    {% for person in people %}
+    <li class="list-item cleanup-item">
+      <label class="cleanup-select" aria-label="{% blocktranslate with name=person %}Elegir a {{ name }}{% endblocktranslate %}"><input type="checkbox" name="ids" value="{{ person.pk }}"></label>
+      {% if person.avatar_id %}<img class="cleanup-avatar" src="{% face_url person.avatar_id %}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="cleanup-avatar avatar-placeholder" aria-hidden="true">{{ person.display_name|first|upper }}</span>{% endif %}
+      <div class="list-main">
+        <a href="{% url 'person_detail' person.pk %}"><strong>{{ person }}</strong></a>
+        <div class="meta muted"><span>{% if person.photo_count is not None %}<a href="{% url 'gallery' %}?person={{ person.pk }}">{% blocktranslate count counter=person.photo_count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</a> · {% endif %}{% blocktranslate with when=person.created_at|date:"j M Y" %}alta el {{ when }}{% endblocktranslate %}{% if person.created_by %} · {{ person.created_by }}{% endif %}</span></div>
+      </div>
+      <div class="cleanup-actions">
+        {% if tab == "candidates" %}<button type="submit" class="button small text" formmethod="post" formaction="{% url 'person_keep' person.pk %}">{% translate "Mantener" %}</button>{% endif %}
+        <a class="button small danger" href="{% url 'admin_people_bulk_delete' %}?ids={{ person.pk }}">{% translate "Eliminar" %}</a>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% csrf_token %}
+  <div class="actions cleanup-bulk"><button type="submit" class="button danger-fill">{% icon "person_remove" %}<span>{% translate "Eliminar las elegidas" %}</span></button></div>
+</form>
+{% else %}
+<p class="empty">{% if tab == "provisional" %}{% translate "No hay personas provisionales antiguas." %}{% else %}{% translate "No hay candidatas: no sobra nadie." %}{% endif %}</p>
+{% endif %}
+{% endif %}
+{% endblock %}

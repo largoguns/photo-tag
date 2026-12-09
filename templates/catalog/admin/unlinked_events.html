@@ -3,7 +3,7 @@
 {% block content %}
 {% translate "Eventos sin protagonistas" as page_title %}{% translate "Volver a Administración" as back_label %}{% url 'admin_home' as back_url %}
 {% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
-<p class="muted">{% translate "Cumpleaños, bodas, bautizos y comuniones catalogados con la descripción escrita a mano, sin enlazar a sus personas. Al enlazarlos, sus fotos guardan quiénes son y el nombre del evento se forma con sus nombres. Se aplica a todas las fotos del evento que aún no los tienen; se reexportan y queda en la auditoría." %}</p>
+<p class="muted">{% translate "Cumpleaños, bodas, bautizos y comuniones catalogados con la descripción escrita a mano, sin enlazar a sus personas. Al enlazarlos, sus fotos guardan quiénes son y el nombre del evento se forma con sus nombres. Se aplica a todas las fotos del evento que aún no los tienen y queda en la auditoría." %}</p>
 
 {% if suggested_events %}
 <form method="post" class="actions"

@@ -564,11 +564,6 @@ def save_versions(job, results):
         saved = colorize_jobs._save_variant(job, colorize.encode_jpeg(image), kind)
         variant = variant or saved
     job.options = original_options
-    if (
-        any(kind == PhotoVariant.Kind.RESTORED for kind, *_rest in results)
-        and settings.RESTORE_EXPORT
-    ):
-        Photo.objects.filter(pk=job.photo_id).update(catalog_changed_at=timezone.now())
     return variant
 
 

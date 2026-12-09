@@ -75,11 +75,10 @@ x-app: &app
     COLORIZE_THREADS: ${COLORIZE_THREADS:-3}
     COLORIZE_DEOLDIFY_RENDER_FACTOR: ${COLORIZE_DEOLDIFY_RENDER_FACTOR:-35}
     COLORIZE_BLEND_WEIGHT: ${COLORIZE_BLEND_WEIGHT:-0.5}
-    # Restored versions (docs/spec/restore.md): largest chroma gain, largest speck (fraction
-    # of the photo) and whether the export carries the restored version instead.
+    # Restored versions (docs/spec/restore.md): largest chroma gain and largest speck
+    # (fraction of the photo).
     RESTORE_MAX_CHROMA_GAIN: ${RESTORE_MAX_CHROMA_GAIN:-1.3}
     RESTORE_DUST_MAX_AREA: ${RESTORE_DUST_MAX_AREA:-0.0002}
-    RESTORE_EXPORT: ${RESTORE_EXPORT:-false}
     # Restoring with AI (docs/spec/restore-ai.md): local ONNX models in HOST_MODELS_DIR, at
     # night (RESTORE_AI_HOURS, at most RESTORE_AI_NIGHTLY_MAX photos) unless asked «now».
     RESTORE_AI_ENABLED: ${RESTORE_AI_ENABLED:-true}
@@ -89,11 +88,9 @@ x-app: &app
     RESTORE_AI_MAX_SECONDS: ${RESTORE_AI_MAX_SECONDS:-1200}
     RESTORE_AI_HOURS: ${RESTORE_AI_HOURS:-1-7}
     RESTORE_AI_NIGHTLY_MAX: ${RESTORE_AI_NIGHTLY_MAX:-60}
-    # Voice stories (docs/spec/voice-stories.md): longest recording, largest upload, and
-    # whether their text goes to the export for Immich.
+    # Voice stories (docs/spec/voice-stories.md): longest recording and largest upload.
     STORY_MAX_SECONDS: ${STORY_MAX_SECONDS:-600}
     STORY_MAX_UPLOAD_MB: ${STORY_MAX_UPLOAD_MB:-30}
-    STORY_EXPORT_TEXT: ${STORY_EXPORT_TEXT:-true}
     # Versions made outside (docs/spec/external-versions.md): largest upload, most pixels
     # and the correlation under which saving asks for confirmation.
     EXTERNAL_VERSION_MAX_UPLOAD_MB: ${EXTERNAL_VERSION_MAX_UPLOAD_MB:-25}
@@ -190,7 +187,7 @@ services:
       - ${HOST_SCANS_DIR}/incoming:/data/scans/incoming
       # Memory videos are written by the worker; the web only serves them.
       - ${HOST_VIDEOS_DIR:?HOST_VIDEOS_DIR is required}:/data/videos:ro
-      # The export, read-only: the web serves the ZIP of the websites for the family
+      # The websites for the family, read-only: the web serves their ZIP
       # (docs/spec/family-sites.md); the worker writes them in /data/export/webs.
       - ${HOST_EXPORT_DIR:?HOST_EXPORT_DIR is required}:/data/export:ro
       # The big models, read-only: the web only checks which ones are there to decide what
@@ -229,7 +226,6 @@ services:
       MIN_PHOTO_AREA_RATIO: ${MIN_PHOTO_AREA_RATIO:-0.03}
       FACE_SCORE_THRESHOLD: ${FACE_SCORE_THRESHOLD:-0.7}
       EMBEDDING_POLL_SECONDS: ${EMBEDDING_POLL_SECONDS:-60}
-      EXPORT_INTERVAL_HOURS: ${EXPORT_INTERVAL_HOURS:-0}
       NOTIFY_POLL_MINUTES: ${NOTIFY_POLL_MINUTES:-10}
       NOTIFY_MIN_INTERVAL_MINUTES: ${NOTIFY_MIN_INTERVAL_MINUTES:-60}
       NOTIFY_QUIET_HOURS: ${NOTIFY_QUIET_HOURS:-22-9}
@@ -275,6 +271,7 @@ services:
     volumes:
       - ${HOST_SCANS_DIR:?HOST_SCANS_DIR is required}:/data/scans
       - ${HOST_PHOTOS_DIR}:/data/photos
+      # The websites for the family (docs/spec/family-sites.md), in /data/export/webs.
       - ${HOST_EXPORT_DIR:?HOST_EXPORT_DIR is required}:/data/export
       - ${HOST_BACKUPS_DIR:?HOST_BACKUPS_DIR is required}:/data/backups
       - ${HOST_VIDEOS_DIR}:/data/videos

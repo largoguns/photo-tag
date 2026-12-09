@@ -4,6 +4,8 @@ import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
+pytestmark = pytest.mark.migration
+
 BEFORE = [("catalog", "0031_photo_crop_covers")]
 AFTER = [("catalog", "0034_remove_photo_event_fields")]
 

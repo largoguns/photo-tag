@@ -132,6 +132,7 @@ def scene():
 
 @pytest.mark.slow
 @real(colorize.Zhang2017)
+@pytest.mark.image
 def test_guided_paints_the_dress_blue_and_works_without_hints():
     blue = colorize.hint_from_hex(190 / 400, 170 / 300, "#1565c0")
     engine = colorize.Zhang2017()

@@ -11,6 +11,7 @@ from catalog import (
     family_site_views,
     map_views,
     now_views,
+    person_admin_views,
     person_views,
     question_views,
     restore_views,
@@ -96,6 +97,7 @@ urlpatterns = [
         "faces/<int:face_pk>/propose/remove/", views.propose_remove_face, name="propose_remove_face"
     ),
     path("faces/<int:pk>/image/", views.face_image, name="face_image"),
+    path("faces/<int:face_pk>/ignore/", person_admin_views.face_ignore, name="face_ignore"),
     path("proposals/<int:pk>/vote/", views.vote, name="vote"),
     path("proposals/<int:pk>/decide/", views.decide, name="decide"),
     path("events/", event_views.events, name="events"),
@@ -106,6 +108,8 @@ urlpatterns = [
     path("persons/<int:pk>/", views.person_detail, name="person_detail"),
     path("persons/<int:pk>/avatar/", views.person_avatar, name="person_avatar"),
     path("persons/<int:pk>/rename/", views.person_rename, name="person_rename"),
+    path("persons/<int:pk>/delete/", person_admin_views.person_delete, name="person_delete"),
+    path("persons/<int:pk>/keep/", person_admin_views.person_keep, name="person_keep"),
     path("persons/<int:pk>/veto/", person_views.person_veto, name="person_veto"),
     path("persons/<int:pk>/unveto/", person_views.person_unveto, name="person_unveto"),
     path("persons/<int:pk>/claim/", views.person_claim, name="person_claim"),
@@ -256,6 +260,18 @@ urlpatterns = [
         "admin/scans/<int:pk>/reprocess/", admin_views.scan_reprocess, name="admin_scan_reprocess"
     ),
     path("admin/merge/", admin_views.merge, name="admin_merge"),
+    # Deleting people (docs/spec/delete-persons.md).
+    path("admin/people/cleanup/", person_admin_views.people_cleanup, name="admin_people_cleanup"),
+    path(
+        "admin/people/delete/",
+        person_admin_views.people_bulk_delete,
+        name="admin_people_bulk_delete",
+    ),
+    path(
+        "admin/people/bin/<int:pk>/restore/",
+        person_admin_views.person_restore,
+        name="admin_person_restore",
+    ),
     path("admin/honorifics/", admin_views.honorifics, name="admin_honorifics"),
     path("admin/life-dates/", admin_views.incoherent_dates, name="admin_incoherent_dates"),
     path("admin/unlinked-events/", admin_views.unlinked_events, name="admin_unlinked_events"),

@@ -72,8 +72,7 @@ def _locked_person(person):
 @transaction.atomic
 def set_pet(user, person, is_pet):
     """Mark a person of the album as a pet, or back as a person (spec 5.16). Direct and
-    audited. A pet has no family, no linked user and no face suggestions; its photos are
-    exported again (its regions become Type=Pet)."""
+    audited. A pet has no family, no linked user and no face suggestions."""
     from catalog.models import Face, Photo, Relationship
 
     person = _locked_person(person)
@@ -197,7 +196,7 @@ def honorifics_in_names():
 @transaction.atomic
 def separate_honorific(admin, person):
     """'Abuela Ana' → honorific 'Abuela' + name 'Ana' (or only the name, when the
-    honorific was already set: 'Abuela Abuela Ana'). Audited and photos re-exported."""
+    honorific was already set: 'Abuela Abuela Ana'). Audited."""
     from catalog.services.persons import rename_person
 
     person = Person.objects.get(pk=person.pk)

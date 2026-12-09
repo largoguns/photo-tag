@@ -58,6 +58,10 @@
         {% csrf_token %}<button type="submit" class="menu-item">{% icon "visibility_off" %}<span>{% translate "Vetar" %}</span></button>
       </form>
       {% endif %}
+      {% if user.is_catalog_admin %}
+      <button type="button" class="menu-item danger" data-open-sheet="sheet-delete" aria-haspopup="dialog"
+              hx-get="{% url 'person_delete' person.pk %}" hx-target="#sheet-delete-body">{% icon "person_remove" %}<span>{% translate "Eliminar persona" %}</span></button>
+      {% endif %}
     </div>
   </details>
 </div>
@@ -127,6 +131,18 @@
 <a class="button person-all-photos" href="{% url 'gallery' %}?person={{ person.pk }}">{% icon "photo_library" %}{% blocktranslate with total=photo_count %}Ver todas las fotos ({{ total }}){% endblocktranslate %}</a>
 {% endif %}
 {% include "catalog/_person_sheets.html" %}
+{% if user.is_catalog_admin %}
+<dialog class="sheet" id="sheet-delete" aria-labelledby="sheet-delete-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="sheet-delete-title">{% blocktranslate with name=person %}Eliminar a {{ name }}{% endblocktranslate %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <div class="sheet-body sheet-form" id="sheet-delete-body">
+    <p class="muted" role="status">{% translate "Cargando…" %}</p>
+  </div>
+</dialog>
+{% endif %}
 {% if avatar_id %}
 <dialog class="sheet" id="sheet-avatar" aria-labelledby="sheet-avatar-title">
   <div class="sheet-handle" aria-hidden="true"></div>

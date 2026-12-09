@@ -109,6 +109,7 @@ def test_clips_aim_at_the_focus_face_and_render():
 
 @pytest.mark.django_db
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not installed")
+@pytest.mark.video
 def test_full_ken_burns_video(alice, videos_dir):
     boda = EventType.objects.get(name="Boda")
     rows = [make_photo(boda, "Boda", year=1985, faces=[(100, 100, 80, 80, None)]) for _ in range(3)]
@@ -142,6 +143,7 @@ def test_pace_goes_from_three_to_two_seconds_then_gives_up():
 
 @pytest.mark.django_db
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not installed")
+@pytest.mark.video
 def test_full_vertical_video_with_its_pace(alice, videos_dir):
     rosa = Person.objects.create(display_name="Rosa")
     rows = [make_photo(year=1985, faces=[(100, 100, 80, 80, rosa)]) for _ in range(2)]

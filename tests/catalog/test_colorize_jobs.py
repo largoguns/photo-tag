@@ -324,6 +324,7 @@ def test_reprocessing_the_scan_discards_its_variants(scanned, admin_user):  # no
 
 @pytest.mark.slow
 @pytest.mark.skipif(not colorize.Zhang2016.available(), reason="model file missing")
+@pytest.mark.image
 def test_zhang2016_job_colorizes_a_grey_photo(mono, alice, settings, monkeypatch):
     monkeypatch.setattr(colorize, "ENGINES", {"zhang2016": colorize.Zhang2016})
     settings.COLORIZE_ENGINE = "zhang2016"

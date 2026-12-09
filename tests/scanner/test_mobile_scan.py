@@ -10,6 +10,8 @@ import pytest
 from scanner.services import cropping, mobile_scan
 from tests.scanner import mobile_synthetic as ms
 
+pytestmark = pytest.mark.image
+
 
 def _fit(result, print_img):
     """The fused image, the size of the test photo, without the thin edge the quadrilateral

@@ -77,7 +77,7 @@ def photo_count(person):
 
 @transaction.atomic
 def rename_person(admin, person, name):
-    """Give `person` a new display name (normalized). Photos are re-exported with it."""
+    """Give `person` a new display name (normalized)."""
     from catalog.services.names import normalize_name
 
     new = normalize_name(name)
@@ -90,7 +90,7 @@ def rename_person(admin, person, name):
     # allowed, and the view only warns (voting.people_named).
     person.display_name = new
     person.save(update_fields=["display_name"])
-    # The person's name travels in the XMP of every photo where they appear.
+    # A catalog change of every photo where they appear.
     photo_ids = Face.objects.filter(person=person).values_list("photo_id", flat=True)
     Photo.objects.filter(pk__in=set(photo_ids)).update(catalog_changed_at=timezone.now())
     # «Boda de Luis y Ana» follows the new name (docs/spec/events.md).

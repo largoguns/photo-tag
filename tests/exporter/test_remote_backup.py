@@ -265,7 +265,7 @@ def test_a_failure_alerts_the_superadmins_after_the_quiet_hours_once_a_day(
             "kind": "backup",
             "title": "🛟 Copia de seguridad",
             "body": "La copia de seguridad externa ha fallado",
-            "url": reverse("admin_home"),
+            "url": reverse("admin_archive"),
             "tag": "backup",
         }
     ]
@@ -341,11 +341,11 @@ def test_backup_db_makes_and_uploads_a_dump(dump, rclone, waits, capsys):
     assert "subida a gdrive:PhotoTag/backups" in capsys.readouterr().out
 
 
-# --- Administration card ----------------------------------------------------------------
+# --- «Archivo y copias» page ------------------------------------------------------------
 
 
 def home(client):
-    return client.get(reverse("admin_home")).content.decode()
+    return client.get(reverse("admin_archive")).content.decode()
 
 
 def test_card_shows_the_last_copies(client, superadmin):
@@ -368,7 +368,8 @@ def test_card_shows_the_last_copies(client, superadmin):
 
 def test_only_the_superadmin_sees_the_card(client, admin_user):
     client.force_login(admin_user)
-    assert "Archivo y copias" not in home(client)
+    assert "Archivo y copias" not in client.get(reverse("admin_home")).content.decode()
+    assert client.get(reverse("admin_archive")).status_code == 403
     assert client.get(reverse("backup_card")).status_code == 403
     assert client.post(reverse("backup_check")).status_code == 403
 

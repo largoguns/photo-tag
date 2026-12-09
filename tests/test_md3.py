@@ -159,6 +159,14 @@ def test_people_json_includes_avatars(client, alice, photo):
     assert 'id="combobox-texts"' in response.content.decode()
 
 
+def test_filter_chips_wrap_with_a_mouse():
+    # With a mouse the bar cannot be swiped: it wraps so every filter can be reached.
+    css = (BASE_DIR / "static" / "css" / "app.css").read_text()
+    rule = css.split("@media (hover: hover) and (pointer: fine) {\n  .filter-bar {", 1)[1]
+    assert rule.split("}", 1)[0].strip() == "flex-wrap: wrap; overflow-x: visible;"
+    assert "var(--filter-bar-h, 52px)" in css  # sticky titles follow its real height
+
+
 def test_hidden_attribute_always_wins():
     # Regression: .draw-form { display: flex } made the hidden "new face" form visible.
     css = (BASE_DIR / "static" / "css" / "app.css").read_text()
@@ -179,7 +187,6 @@ def test_languages_are_named_in_their_own_language(client, alice):
         ("admin_locations", "admin_home"),
         ("admin_review_queue", "admin_home"),
         ("admin_merge", "admin_home"),
-        ("export_home", "admin_home"),
         ("scan", "admin_home"),
         ("user_list", "admin_home"),
         ("user_create", "user_list"),

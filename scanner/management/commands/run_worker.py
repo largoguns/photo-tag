@@ -19,6 +19,7 @@ from catalog.services import (
     family_sites,
     home,
     image_cache,
+    person_deletion,
     restore_ai_jobs,
     stories,
     then_now,
@@ -26,7 +27,6 @@ from catalog.services import (
 )
 from exporter.services import (
     backup,
-    export,
     local_copy,
     remote_backup,
     storage,
@@ -87,24 +87,13 @@ def monthly_restore_test():
         storage_checks.restore_test()
 
 
+# How often the buttons of Administration (backup, check, copy) are picked up.
+REQUEST_POLL_SECONDS = 15
+
+
 def build_scheduler():
     scheduler = BackgroundScheduler(timezone=settings.TIME_ZONE)
     common = {"max_instances": 1, "coalesce": True}
-    scheduler.add_job(
-        job(export.run_pending_requests, needs_archive=True),
-        "interval",
-        seconds=settings.EXPORT_REQUEST_POLL_SECONDS,
-        id="export_requests",
-        **common,
-    )
-    if settings.EXPORT_INTERVAL_HOURS:
-        scheduler.add_job(
-            job(export.export_pending, needs_archive=True),
-            "interval",
-            hours=settings.EXPORT_INTERVAL_HOURS,
-            id="periodic_export",
-            **common,
-        )
     if settings.SCANNER_URL:
         scheduler.add_job(
             job(scanning.run_pending_scan),
@@ -196,6 +185,15 @@ def build_scheduler():
         id="unnamed_face_groups",
         **common,
     )
+    # Deleted people leave the bin for good after DELETED_PERSON_KEEP_DAYS.
+    scheduler.add_job(
+        job(person_deletion.purge),
+        "cron",
+        hour=4,
+        minute=45,
+        id="deleted_persons_purge",
+        **common,
+    )
     scheduler.add_job(
         job(image_cache.cleanup),
         "cron",
@@ -275,7 +273,7 @@ def build_scheduler():
     scheduler.add_job(
         job(remote_backup.run_pending_requests),
         "interval",
-        seconds=settings.EXPORT_REQUEST_POLL_SECONDS,
+        seconds=REQUEST_POLL_SECONDS,
         id="backup_requests",
         **common,
     )

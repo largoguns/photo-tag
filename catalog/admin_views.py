@@ -13,22 +13,19 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required
 from accounts.services import audit, audit_catalog
-from catalog import colorize_admin_views, presenters
+from catalog import presenters
 from catalog.forms import EventTypeForm, MergePersonsForm, ThresholdsForm
 from catalog.models import CatalogSettings, EventType, Location, Person, Photo, Scan
-from catalog.services import anecdotes as anecdote_service
+from catalog.services import admin_home as admin_home_service
 from catalog.services import (
     catalog_review,
     event_people,
     geo,
     life_dates,
     person_details,
-    thumbnails,
 )
 from catalog.services import locations as location_service
 from catalog.services.persons import merge_persons
-from exporter import views as exporter_views
-from videos.music_views import music_counts
 
 
 @admin_required
@@ -151,30 +148,11 @@ def incoherent_dates(request):
 
 @admin_required
 def admin_home(request):
+    alerts, blocks = admin_home_service.build(request.user)
     return render(
         request,
         "catalog/admin/home.html",
-        {
-            "review_count": Scan.objects.filter(needs_review=True, reviewed=False).count(),
-            "events_to_review": EventType.objects.filter(is_provisional=True).count(),
-            "locations_to_review": Location.objects.filter(
-                is_provisional=True, merged_into__isnull=True
-            ).count(),
-            "honorifics_in_names": len(person_details.honorifics_in_names()),
-            "unlinked_events": event_people.unlinked_count(),
-            "incoherent_dates": len(life_dates.incoherent_photos()),
-            "music": music_counts(),
-            "locations_unplaced": geo.unplaced_count(),
-            "settings": CatalogSettings.load(),
-            "recent_audit": audit_catalog.recent(15),
-            "scanner_configured": bool(settings.SCANNER_URL),
-            "videos_suspended": _videos_suspended(),
-            "colorize": colorize_admin_views.summary(),
-            "ai_paid": ai_paid_card(),
-            **(exporter_views.card_context() if request.user.is_superadmin else {}),
-            "missing_thumbnails": thumbnails.pending_count(),
-            "anecdotes_to_decide": anecdote_service.for_administrators().count(),
-        },
+        {"alerts": alerts, "blocks": blocks, "recent_audit": audit_catalog.recent(15)},
     )
 
 
@@ -463,7 +441,10 @@ def photo_not_duplicate(request, pk):
 
 @admin_required
 def merge(request):
-    form = MergePersonsForm(request.POST or None, initial={"source": request.GET.get("source")})
+    form = MergePersonsForm(
+        request.POST or None,
+        initial={"source": request.GET.get("source"), "target": request.GET.get("target")},
+    )
     if request.method == "POST" and form.is_valid():
         try:
             target = merge_persons(

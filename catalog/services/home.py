@@ -252,7 +252,9 @@ def _missing(photo):
         parts.append(_("la fecha"))
     if not photo.location_id:
         parts.append(_("la ubicación"))
-    unnamed = photo.faces.filter(status=Face.Status.ACTIVE, person__isnull=True).count()
+    unnamed = photo.faces.filter(
+        status=Face.Status.ACTIVE, person__isnull=True, ignored=False
+    ).count()
     if unnamed:
         parts.append(
             ngettext("el nombre de %(count)d cara", "el nombre de %(count)d caras", unnamed)
@@ -286,6 +288,7 @@ def next_step(user, skipped_items=()):
     groups = (
         UnnamedFaceGroup.objects.filter(
             face__person__isnull=True,
+            face__ignored=False,
             face__status=Face.Status.ACTIVE,
             face__photo__discarded=False,
         )
@@ -340,7 +343,10 @@ def refresh_unnamed_groups(now=None):
         face=OuterRef("pk"), kind=Proposal.Kind.FACE_IDENTITY, status=Proposal.Status.OPEN
     )
     rows = list(
-        _unknown_faces().exclude(Exists(open_identity)).values_list("pk", "photo_id", "embedding")
+        _unknown_faces()
+        .filter(ignored=False)  # never suggested (docs/spec/delete-persons.md)
+        .exclude(Exists(open_identity))
+        .values_list("pk", "photo_id", "embedding")
     )
     if len(rows) < 2:
         UnnamedFaceGroup.objects.all().delete()

@@ -97,6 +97,12 @@ EVENTS = {
     "person.merge": ("persons", _("Personas fusionadas")),
     "person.avatar": ("persons", _("Foto principal cambiada")),
     "person.rename": ("persons", _("Persona renombrada")),
+    # Deleting people (docs/spec/delete-persons.md).
+    "person.delete": ("persons", _("Persona eliminada")),
+    "person.restore": ("persons", _("Persona recuperada de la papelera")),
+    "person.keep": ("persons", _("Persona marcada para mantener")),
+    "face.ignore": ("persons", _("Cara marcada para no sugerirla")),
+    "face.unignore": ("persons", _("Cara vuelta a sugerir")),
     "person.veto": ("persons", _("Persona vetada (solo deja de verla quien la veta)")),
     "person.unveto": ("persons", _("Veto de una persona quitado")),
     "relationship.add": ("persons", _("Relación añadida")),

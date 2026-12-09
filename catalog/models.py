@@ -192,8 +192,6 @@ class Photo(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
     catalog_changed_at = models.DateTimeField(null=True, blank=True)
-    exported_at = models.DateTimeField(_("exportada en"), null=True, blank=True)
-    export_path = models.CharField(max_length=255, blank=True)
 
     objects = PhotoManager()
 
@@ -402,7 +400,7 @@ class Person(models.Model):
     # Goes before the name: "Tito" (services.person_details).
     honorific = models.CharField(_("honorífico"), max_length=50, blank=True)
     # A pet (spec 5.16): no face suggestions (the model is for human faces), no family
-    # tree, only «Mascota de» relationships, exported as Type=Pet.
+    # tree, only «Mascota de» relationships.
     is_pet = models.BooleanField(_("mascota"), default=False)
     notes = models.TextField(_("notas"), blank=True)
     created_by = models.ForeignKey(
@@ -435,6 +433,12 @@ class Person(models.Model):
     birth_precision = models.CharField(max_length=10, choices=LifePrecision.choices, blank=True)
     death_date = models.DateField(_("fallecimiento"), null=True, blank=True)
     death_precision = models.CharField(max_length=10, choices=LifePrecision.choices, blank=True)
+    # «Mantener» in «Limpiar personas» (docs/spec/delete-persons.md): never a candidate again.
+    keep = models.BooleanField(_("mantener"), default=False)
+    keep_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    keep_at = models.DateTimeField(null=True, blank=True)
 
     objects = PersonQuerySet.as_manager()
 
@@ -448,7 +452,7 @@ class Person(models.Model):
     def shown_name(self):
         """Name shown everywhere in the interface: honorific + name ("Tito Paco").
 
-        The export (XMP) and name matching use `display_name` alone.
+        Name matching uses `display_name` alone.
         """
         return f"{self.honorific} {self.display_name}" if self.honorific else self.display_name
 
@@ -523,6 +527,13 @@ class Face(models.Model):
     landmarks = models.JSONField(null=True, blank=True, editable=False)
     # Variance of the Laplacian of the aligned 112x112 face (higher = sharper).
     sharpness = models.FloatField(null=True, blank=True, editable=False)
+    # A face without a name nobody will catalogue (docs/spec/delete-persons.md): never
+    # suggested, counts as resolved. A name accepted for it clears the flag.
+    ignored = models.BooleanField(default=False, db_index=True)
+    ignored_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    ignored_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["photo", "x", "id"]
@@ -552,7 +563,7 @@ class EventTypeQuerySet(models.QuerySet):
 
 class EventType(models.Model):
     name = models.CharField(_("nombre"), max_length=100, unique=True)
-    # Optional English name for the interface; XMP export always uses `name`.
+    # Optional English name for the interface.
     name_en = models.CharField(_("nombre en inglés"), max_length=100, blank=True)
     # Created by a user's "Other…" proposal; permanent once that proposal is accepted.
     is_provisional = models.BooleanField(_("pendiente de votación"), default=False)
@@ -748,6 +759,8 @@ class Proposal(models.Model):
         ACCEPTED = "accepted", _("Aceptada")
         REJECTED = "rejected", _("Rechazada")
         SUPERSEDED = "superseded", _("Sustituida")
+        # Its person was deleted (docs/spec/delete-persons.md); its votes stay as history.
+        CANCELLED = "cancelled", _("Anulada")
 
     class EventAction(models.TextChoices):
         ADD = "add", _("Añadir")
@@ -963,13 +976,12 @@ class Upload(models.Model):
 class FileCleanup(models.Model):
     """Files to remove (or move) after a deletion in the web.
 
-    The web container cannot write photos, exports or scans: it deletes the database rows
+    The web container cannot write photos or scans: it deletes the database rows
     and leaves these tasks for the worker.
     """
 
     class Kind(models.TextChoices):
         PHOTO = "photo", "photo"  # photo JPG and its thumbnails, by file name
-        EXPORT = "export", "export"  # exported JPG and .xmp, path relative to EXPORT_DIR
         PREVIEW = "preview", "preview"  # scan preview, by sha256
         ORIGINAL = "original", "original"  # scans/processed/<name> → scans/deleted/
         VIDEO = "video", "video"  # memory video or thumbnail, by storage key
@@ -1942,3 +1954,26 @@ class MobileScanBatch(models.Model):
 
     def __str__(self):
         return f"mobile batch {self.pk} ({self.status})"
+
+
+class DeletedPerson(models.Model):
+    """A deleted person, kept DELETED_PERSON_KEEP_DAYS to be recovered from the bin
+    (docs/spec/delete-persons.md). The person is really gone: `snapshot` keeps what is
+    needed to create it again and link back whatever still exists."""
+
+    name = models.CharField(max_length=210)
+    snapshot = models.JSONField(default=dict)
+    deleted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    deleted_at = models.DateTimeField(default=timezone.now)
+    restored_at = models.DateTimeField(null=True, blank=True)
+    restored_person = models.ForeignKey(
+        Person, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    class Meta:
+        ordering = ["-deleted_at", "-pk"]
+
+    def __str__(self):
+        return self.name

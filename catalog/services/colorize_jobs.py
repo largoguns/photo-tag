@@ -324,10 +324,7 @@ def _restore(job, image, watch):
         return None
     data = colorize.encode_jpeg(restore.restore(image, job.options, faces, color_photo))
     watch.check()
-    variant = _save_variant(job, data, PhotoVariant.Kind.RESTORED)
-    if settings.RESTORE_EXPORT:  # the export carries the restored version (restore.md)
-        Photo.objects.filter(pk=job.photo_id).update(catalog_changed_at=timezone.now())
-    return variant
+    return _save_variant(job, data, PhotoVariant.Kind.RESTORED)
 
 
 def _restore_ai(job, image, faces, color_photo, watch):
@@ -366,10 +363,7 @@ def _restore_ai(job, image, faces, color_photo, watch):
     result, info = restore_ai.restore_ai(image, job.options, faces, color_photo, check=watch.check)
     watch.check()
     job.options = {**job.options, **info, "mode": AI_ENGINE}
-    variant = _save_variant(job, colorize.encode_jpeg(result), PhotoVariant.Kind.RESTORED)
-    if settings.RESTORE_EXPORT:
-        Photo.objects.filter(pk=job.photo_id).update(catalog_changed_at=timezone.now())
-    return variant
+    return _save_variant(job, colorize.encode_jpeg(result), PhotoVariant.Kind.RESTORED)
 
 
 def run(job):
@@ -514,8 +508,6 @@ def delete_variant(variant, user):
         raise PermissionDenied
     audit.log(user, "variant.delete", variant.photo, kind=variant.kind, engine=variant.engine)
     variant.delete()  # the worker removes the files (catalog/signals.py)
-    if variant.kind == PhotoVariant.Kind.RESTORED and settings.RESTORE_EXPORT:
-        Photo.objects.filter(pk=variant.photo_id).update(catalog_changed_at=timezone.now())
 
 
 def discard_variants(photo):

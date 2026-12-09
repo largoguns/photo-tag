@@ -162,5 +162,28 @@
       "en": "If you like, photos that already have a colour version are shown that way in the gallery. Turn it on in My profile → Gallery."
     },
     "link": {"url": "/accounts/profile/", "label": {"es": "Ver Mi perfil", "en": "See My profile"}}
+  },
+  {
+    "seq": 13,
+    "id": "gallery-filters-desktop",
+    "date": "2026-12-09",
+    "icon": "filter_list",
+    "title": {"es": "Todos los filtros a la vista en el ordenador", "en": "Every filter in sight on the computer"},
+    "body": {
+      "es": "En el ordenador, los filtros de la Galería ya no se esconden por la derecha: bajan a una segunda línea y se pueden pulsar todos.",
+      "en": "On the computer, the Gallery filters no longer hide off to the right: they move to a second line and you can click every one."
+    },
+    "link": {"url": "/gallery/", "label": {"es": "Ir a la Galería", "en": "Go to the Gallery"}}
+  },
+  {
+    "seq": 14,
+    "id": "unidentified-faces",
+    "date": "2026-12-09",
+    "icon": "face",
+    "title": {"es": "Caras sin identificar", "en": "Unidentified faces"},
+    "body": {
+      "es": "Las caras de desconocidos (un camarero, alguien de fondo) ya no te salen en «¿Sabes quién es?». En la foto, al mostrar las caras, se ven con el borde a rayas y «Sin identificar»; si sabes quién es, puedes ponerle nombre igualmente.",
+      "en": "Faces of strangers (a waiter, someone in the background) no longer come up in «Do you know who this is?». In the photo, when you show the faces, they have a dashed border and «Unidentified»; if you know who it is, you can still name them."
+    }
   }
 ]

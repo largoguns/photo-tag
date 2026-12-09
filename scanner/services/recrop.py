@@ -384,7 +384,7 @@ def _apply(photo, scan_image):
     photo.image_version += 1
     photo.phash = dedupe.dhash(image)
     photo.scene_embedding = photo.print_features = photo.sharpness = None  # worker
-    photo.catalog_changed_at = timezone.now()  # re-export the new crop
+    photo.catalog_changed_at = timezone.now()
     color_fields = color.assign(photo, color.classify(image))
     photo.save(
         update_fields=[

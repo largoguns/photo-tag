@@ -4,6 +4,8 @@ from django.core.management import call_command
 
 from scanner.management.commands.run_worker import build_scheduler
 
+pytestmark = pytest.mark.smoke
+
 
 def test_security_settings():
     assert settings.SECURE_PROXY_SSL_HEADER == ("HTTP_X_FORWARDED_PROTO", "https")
@@ -39,7 +41,6 @@ def test_migrations_are_complete():
 def test_worker_schedules_jobs():
     scheduler = build_scheduler()
     assert {job.id for job in scheduler.get_jobs()} >= {
-        "export_requests",
         "daily_backup",
         "backup_requests",
         "backup_alerts",

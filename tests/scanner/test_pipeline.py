@@ -10,7 +10,7 @@ from catalog.services import voting
 from scanner.services import faces, pipeline
 from tests.conftest import FOUR_PHOTOS, synthetic_scan
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.image]
 
 
 def put_scan(directory, name="scan01.png", specs=FOUR_PHOTOS, seed=0):

@@ -1,0 +1,25 @@
+{% load i18n catalog_tags %}{# Body of the «Eliminar a…» sheet (docs/spec/delete-persons.md), loaded with HTMX. #}
+<div class="stack person-delete">
+  {% if impact %}<p class="delete-impact">{{ impact|join:" · " }}</p>{% else %}<p class="muted">{% translate "No sale en ninguna foto ni tiene nada enlazado." %}</p>{% endif %}
+  {% if has_relations %}<p class="message message-warning">{% icon "warning" %} <span>{% translate "Tiene relaciones en el árbol: probablemente no es alguien prescindible." %}</span></p>{% endif %}
+  {% if blockers %}
+  <div class="message message-error stack">
+    <p><strong>{% translate "Antes hay que resolver esto:" %}</strong></p>
+    <ul class="blocker-list">
+      {% for blocker in blockers %}<li>{% if blocker.url %}<a href="{{ blocker.url }}">{{ blocker.text }}</a>{% else %}{{ blocker.text }}{% endif %}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  {% for other in lookalikes %}
+  <p class="lookalike">{% blocktranslate with name=other %}¿Es la misma que <strong>{{ name }}</strong>?{% endblocktranslate %}
+    <a class="button small tonal" href="{% url 'admin_merge' %}?source={{ person.pk }}&amp;target={{ other.pk }}">{% icon "merge" %}<span>{% translate "Fusionar" %}</span></a></p>
+  {% endfor %}
+  <form method="post" action="{% url 'person_delete' person.pk %}" class="stack">
+    {% csrf_token %}{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <label class="checkbox"><input type="checkbox" name="ignore_faces" value="1" checked><span>{% translate "No volver a sugerir sus caras" %}</span></label>
+    <div class="actions">
+      <button type="submit" class="button danger-fill"{% if blockers %} disabled{% endif %}>{% icon "person_remove" %}<span>{% translate "Eliminar" %}</span></button>
+    </div>
+    <p class="helptext">{% blocktranslate count counter=keep_days %}Podrás recuperarla durante {{ counter }} día desde la papelera.{% plural %}Podrás recuperarla durante {{ counter }} días desde la papelera.{% endblocktranslate %}</p>
+  </form>
+</div>

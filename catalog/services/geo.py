@@ -80,8 +80,12 @@ def map_locations(key=""):
     ]
 
 
-def unplaced_count():
+def unplaced():
     """Accepted locations still missing from the map (administration hint)."""
     return Location.objects.filter(
         merged_into__isnull=True, is_provisional=False, latitude__isnull=True
-    ).count()
+    )
+
+
+def unplaced_count():
+    return unplaced().count()

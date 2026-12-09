@@ -25,8 +25,6 @@ def _queue_photo_files(photo):
     from catalog.services import story_storage
 
     tasks = [FileCleanup(kind=FileCleanup.Kind.PHOTO, name=photo.file_name)]
-    if photo.export_path:
-        tasks.append(FileCleanup(kind=FileCleanup.Kind.EXPORT, name=photo.export_path))
     # Its voice stories go with it (docs/spec/voice-stories.md).
     for key, incoming in PhotoStory.objects.filter(photo=photo).values_list(
         "audio_key", "incoming_name"
@@ -107,10 +105,6 @@ def request_reprocess(user, scan):
 def _run(task):
     if task.kind == FileCleanup.Kind.PHOTO:
         images.delete_photo_files(task.name)
-    elif task.kind == FileCleanup.Kind.EXPORT:
-        exported = Path(settings.EXPORT_DIR) / task.name
-        exported.unlink(missing_ok=True)
-        Path(f"{exported}.xmp").unlink(missing_ok=True)
     elif task.kind == FileCleanup.Kind.PREVIEW:
         images.preview_path(task.name).unlink(missing_ok=True)
     elif task.kind == FileCleanup.Kind.ORIGINAL:

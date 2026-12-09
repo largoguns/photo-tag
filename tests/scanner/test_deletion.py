@@ -16,7 +16,7 @@ from tests.conftest import synthetic_scan
 from tests.scanner.test_cropping import _textured
 from tests.scanner.test_pipeline import put_scan
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.image]
 
 
 @pytest.fixture
@@ -34,12 +34,6 @@ def test_deleting_a_photo_removes_it_with_its_votes_and_files(scan, alice, setti
     )
     provisional = Person.objects.get(display_name="Nadie Más")
     assert provisional.is_provisional and Vote.objects.filter(proposal=proposal).exists()
-    exported = settings.EXPORT_DIR / "1985" / photo.file_name
-    exported.parent.mkdir(parents=True)
-    exported.write_bytes(b"jpg")
-    exported.with_name(f"{photo.file_name}.xmp").write_bytes(b"xmp")
-    Photo.objects.filter(pk=photo.pk).update(export_path=f"1985/{photo.file_name}")
-    photo.refresh_from_db()
 
     deletion.delete_photo(alice, photo)
 
@@ -47,13 +41,12 @@ def test_deleting_a_photo_removes_it_with_its_votes_and_files(scan, alice, setti
     assert not Proposal.objects.exists() and not Vote.objects.exists()
     assert not Person.objects.filter(pk=provisional.pk).exists()
     assert AuditLog.objects.filter(action="photo.delete").exists()
-    assert set(FileCleanup.objects.values_list("kind", flat=True)) == {"photo", "export"}
+    assert set(FileCleanup.objects.values_list("kind", flat=True)) == {"photo"}
     assert images.photo_path(photo.file_name).exists()  # files go with the worker
 
-    assert deletion.run_cleanups() == 2
+    assert deletion.run_cleanups() == 1
     assert not images.photo_path(photo.file_name).exists()
     assert not images.thumb_path(photo.file_name, 400).exists()
-    assert not exported.exists() and not exported.with_name(f"{photo.file_name}.xmp").exists()
     assert not FileCleanup.objects.exists()
     assert scan.photos.count() == 3
 

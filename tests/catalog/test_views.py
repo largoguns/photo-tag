@@ -21,7 +21,6 @@ def all_page_urls(photo):
         reverse("face_image", args=[face.pk]),
         reverse("admin_home"),
         reverse("user_list"),
-        reverse("export_home"),
     ]
 
 
@@ -57,7 +56,6 @@ def test_admin_pages_forbidden_for_collaborators(client, alice, photo):
         "admin_thresholds",
         "admin_review_queue",
         "admin_merge",
-        "export_home",
     ]:
         assert client.get(reverse(name)).status_code == 403, name
 

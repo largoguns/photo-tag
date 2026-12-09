@@ -47,8 +47,7 @@ def clean_locality(text):
 def place_location(admin, location, latitude, longitude, locality=None):
     """Put `location` on the map (spec 5.15), or take it off with latitude=None.
 
-    The point only feeds the map: the exported XMP carries the name, so nothing is
-    exported again.
+    The point only feeds the map: the photos do not change.
     """
     location = Location.objects.select_for_update().get(pk=location.pk)
     fields = ["latitude", "longitude"]

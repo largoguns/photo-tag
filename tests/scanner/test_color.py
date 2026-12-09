@@ -130,6 +130,7 @@ def put_gray_scan(directory, specs, name="gray.png"):
 
 
 @pytest.mark.django_db
+@pytest.mark.image
 def test_processing_a_scan_classifies_every_photo(data_dirs, settings):
     put_gray_scan(settings.SCANS_INBOX_DIR, FOUR_PHOTOS)
 
@@ -152,6 +153,7 @@ def _colour_the_scan(scan, settings):
     cv2.imwrite(str(settings.SCANS_PROCESSED_DIR / scan.file_name), synthetic_scan(ONE_PHOTO))
 
 
+@pytest.mark.image
 def test_applying_a_new_crop_reclassifies(scanned, admin_user, settings):
     _colour_the_scan(scanned.scan, settings)
     recrop.request_crop(
@@ -165,6 +167,7 @@ def test_applying_a_new_crop_reclassifies(scanned, admin_user, settings):
     assert scanned.color_metrics["chroma_p90"] > 6
 
 
+@pytest.mark.image
 def test_a_new_crop_keeps_a_manual_correction(scanned, admin_user, settings):
     Photo.objects.filter(pk=scanned.pk).update(color_mode=Mode.SEPIA, color_mode_manual=True)
     scanned.refresh_from_db()
@@ -179,6 +182,7 @@ def test_a_new_crop_keeps_a_manual_correction(scanned, admin_user, settings):
     assert scanned.color_metrics["chroma_p90"] > 6  # metrics still refreshed
 
 
+@pytest.mark.image
 def test_reprocessing_reclassifies_but_keeps_manual_corrections(scanned, settings):
     _colour_the_scan(scanned.scan, settings)
     pipeline.reprocess(scanned.scan)

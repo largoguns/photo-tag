@@ -104,7 +104,7 @@ def _push(alert):
                 payload = payloads.build(
                     "backup",
                     text(alert.key),
-                    reverse("admin_home"),
+                    reverse("admin_archive"),
                     f"storage-{alert.key}",
                 )
             sent += push.send(subscription, payload)

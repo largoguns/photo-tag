@@ -84,7 +84,7 @@ def test_nav_avatar_uses_the_chosen_face(client, alice, maria):
 # --- Renaming ---------------------------------------------------------------------------
 
 
-def test_admin_renames_a_person_and_photos_are_re_exported(client, admin_user, maria):
+def test_admin_renames_a_person(client, admin_user, maria):
     person, small, big = maria
     client.force_login(admin_user)
     content = client.get(reverse("person_detail", args=[person.pk])).content.decode()
@@ -94,7 +94,6 @@ def test_admin_renames_a_person_and_photos_are_re_exported(client, admin_user, m
 
     person.refresh_from_db()
     assert person.display_name == "María de la Luz"  # normalized like any new name
-    assert small.photo.__class__.objects.get(pk=small.photo_id).catalog_changed_at
     from accounts.models import AuditLog
 
     entry = AuditLog.objects.get(action="person.rename")

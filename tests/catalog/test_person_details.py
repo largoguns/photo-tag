@@ -7,7 +7,6 @@ from accounts.models import AuditLog
 from catalog.models import Person, PersonNickname
 from catalog.services import person_details
 from catalog.services.persons import merge_persons
-from exporter.services import xmp
 
 pytestmark = pytest.mark.django_db
 
@@ -125,14 +124,6 @@ def test_gallery_person_sheet_searches_nicknames(client, paco, alice):
     client.force_login(alice)
     content = client.get(reverse("gallery")).content.decode()
     assert 'data-option-label="Paco Pico pata"' in content
-
-
-def test_export_keeps_the_plain_name(photo, paco, alice):
-    person_details.set_honorific(alice, paco, "Tito")
-    face = photo.faces.first()
-    face.person = paco
-    face.save()
-    assert [r["name"] for r in xmp.face_regions(photo)] == ["Paco"]
 
 
 def test_photo_autocomplete_sends_the_plain_name(client, photo, paco, alice):

@@ -12,6 +12,7 @@ from videos.models import VideoJob
 from videos.services import encoder, queue, runner, storage
 
 pytestmark = [
+    pytest.mark.video,
     pytest.mark.django_db,
     pytest.mark.skipif(
         not (shutil.which("ffmpeg") and shutil.which("ffprobe")), reason="ffmpeg not installed"

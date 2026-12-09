@@ -43,7 +43,7 @@
       </div>
       {% endif %}
       <form method="post" action="{% url 'admin_photo_toggle_discard' photo.pk %}"
-            {% if not photo.discarded %}data-confirm="{% translate '¿Descartar este recorte? Dejará de aparecer en la galería y no se exportará. Se puede restaurar después.' %}" data-confirm-ok="{% translate 'Descartar' %}" data-confirm-variant="danger"{% endif %}>
+            {% if not photo.discarded %}data-confirm="{% translate '¿Descartar este recorte? Dejará de aparecer en la galería. Se puede restaurar después.' %}" data-confirm-ok="{% translate 'Descartar' %}" data-confirm-variant="danger"{% endif %}>
         {% csrf_token %}<button type="submit" class="button small {% if not photo.discarded %}danger{% endif %}">{% if photo.discarded %}{% translate "Restaurar" %}{% else %}{% translate "Descartar" %}{% endif %}</button>
       </form>
       <form method="post" action="{% url 'admin_photo_delete' photo.pk %}"

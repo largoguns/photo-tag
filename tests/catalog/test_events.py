@@ -229,16 +229,3 @@ def test_rename_from_the_event_page(client, types, alice, admin_user):
     response = client.post(_rename_url(boda), {**data, "d": "Bodorrio", "description": ""})
     assert response.url == reverse("event_detail", args=[boda.pk]) + "?d=Bodorrio"
     assert "Escribe el nombre del evento." in client.get(response.url).content.decode()
-
-
-def test_renamed_photos_are_exported_again(types, admin_user):
-    from django.utils import timezone
-
-    from catalog.models import Photo
-
-    boda, _ = types
-    photo = make_photo(boda, OLD, year=1962)
-    Photo.objects.filter(pk=photo.pk).update(exported_at=timezone.now(), catalog_changed_at=None)
-    events.rename(admin_user, boda, OLD, boda, "Bodorrio")
-    photo.refresh_from_db()
-    assert photo.catalog_changed_at and photo.catalog_changed_at >= photo.exported_at

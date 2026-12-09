@@ -54,6 +54,7 @@ def fake_faces(monkeypatch):
     )
 
 
+@pytest.mark.image
 def test_scanning_stores_embeddings(data_dirs, settings, fake_faces):
     put_scan(settings.SCANS_INBOX_DIR)
     pipeline.process_inbox()
@@ -62,6 +63,7 @@ def test_scanning_stores_embeddings(data_dirs, settings, fake_faces):
     assert not Face.objects.filter(embedding__isnull=True).exists()
 
 
+@pytest.mark.image
 def test_reprocessing_recomputes_kept_face_embeddings(data_dirs, settings, fake_faces):
     put_scan(settings.SCANS_INBOX_DIR)
     scan = pipeline.process_inbox()[0]

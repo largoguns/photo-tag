@@ -19,7 +19,7 @@ urlpatterns = [
     path("whats-new/seen/", views.whats_new_seen, name="whats_new_seen"),
     path("i18n/setlang/", login_not_required(set_language), name="set_language"),
     path("accounts/", include("accounts.urls")),
-    path("admin/export/", include("exporter.urls")),
+    path("admin/archive/", include("exporter.urls")),
     path("notifications/", include("notifications.urls")),
     path("upload/", include("scanner.urls")),
     path("ranking/", include("gamification.urls")),

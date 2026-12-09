@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 
 from accounts.models import AuditLog
-from catalog.models import Face, FileCleanup, Person, Photo, PhotoStory
+from catalog.models import Face, FileCleanup, Person, PhotoStory
 from catalog.services import persons as person_service
 from catalog.services import stories, story_storage
 from gamification.models import ScoreEvent
@@ -340,15 +340,3 @@ def test_grouped_notification_never_to_the_author(photo, carmen, alice, bob, set
     payload = sent[0][1]
     assert payload["body"] == "Carmen ha contado 2 historias nuevas"
     assert payload["url"] == reverse("photo_detail", args=[photo.pk]) + "#stories"
-
-
-def test_story_text_goes_to_the_export(photo, carmen, alice, settings):
-    from exporter.services import xmp
-
-    stories.create(alice, photo, text="Ese  día\nllovió.", told_by=carmen)
-    photo = Photo.objects.prefetch_related("events").get(pk=photo.pk)
-
-    args = xmp.exiftool_args(photo, "out.xmp")
-    assert "-XMP-dc:Description=Historia de Carmen: Ese día llovió." in args
-    settings.STORY_EXPORT_TEXT = False
-    assert not any(a.startswith("-XMP-dc:Description") for a in xmp.exiftool_args(photo, "o.xmp"))

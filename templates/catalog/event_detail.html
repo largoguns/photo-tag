@@ -52,7 +52,7 @@
         <input type="text" id="rename-description" name="description" value="{{ description }}" maxlength="255" required autocomplete="off">
       </div>
       {% include "catalog/_event_subjects.html" with id="rename" subjects=subjects %}
-      <p class="helptext">{% blocktranslate count counter=photos|length %}Se cambia en su foto, que se volverá a exportar, y sus vídeos pasan al nombre nuevo. Si ya hay un evento con ese nombre, los dos se unen.{% plural %}Se cambia en sus {{ counter }} fotos, que se volverán a exportar, y sus vídeos pasan al nombre nuevo. Si ya hay un evento con ese nombre, los dos se unen.{% endblocktranslate %}</p>
+      <p class="helptext">{% blocktranslate count counter=photos|length %}Se cambia en su foto y sus vídeos pasan al nombre nuevo. Si ya hay un evento con ese nombre, los dos se unen.{% plural %}Se cambia en sus {{ counter }} fotos y sus vídeos pasan al nombre nuevo. Si ya hay un evento con ese nombre, los dos se unen.{% endblocktranslate %}</p>
       <div class="actions"><button type="submit" class="button primary">{% translate "Guardar" %}</button></div>
     </form>
   </div>

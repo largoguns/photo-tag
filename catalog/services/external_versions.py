@@ -28,7 +28,7 @@ from django.utils.translation import gettext as _
 from PIL import Image
 
 from accounts.services import audit
-from catalog.models import ColorizeJob, ExternalUpload, FileCleanup, Photo, PhotoVariant
+from catalog.models import ColorizeJob, ExternalUpload, FileCleanup, PhotoVariant
 from catalog.services import colorize_jobs, external_prompts, variant_storage, vetoes
 from scanner.services import colorize, external_fit, images
 from scanner.services.ai_edit import framing
@@ -395,8 +395,6 @@ def save(user, upload, confirmed=False):
         )
     ExternalUpload.objects.filter(pk=upload.pk).update(status=Status.SAVED)
     _drop_files(upload)
-    if RESTORED in saved and settings.RESTORE_EXPORT:
-        Photo.objects.filter(pk=upload.photo_id).update(catalog_changed_at=timezone.now())
     audit.log(user, "external.save", upload.photo, tool=upload.tool, slots=slots)
     return saved
 

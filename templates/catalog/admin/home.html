@@ -1,32 +1,51 @@
 {% extends "base.html" %}{% load i18n catalog_tags %}
 {% block title %}{% translate "Administración" %}{% endblock %}
 {% block content %}
+{# docs/spec/admin-home-redesign.md: alerts on top, then the blocks by area. #}
+<div class="admin-home">
 <h1>{% translate "Administración" %}</h1>
-<ul class="admin-grid">
-  {% if scanner_configured %}<li><a class="card admin-card" href="{% url 'scan' %}"><strong>{% translate "Escanear" %}</strong><span class="muted">{% translate "Escáner de red: coloca las fotos y pulsa un botón" %}</span></a></li>{% endif %}
-  <li><a class="card admin-card" href="{% url 'admin_review_queue' %}"><strong>{% translate "Cola de revisión" %}</strong><span class="muted">{% blocktranslate count counter=review_count %}{{ counter }} escaneo pendiente{% plural %}{{ counter }} escaneos pendientes{% endblocktranslate %}</span></a></li>
-  <li><a class="card admin-card" href="{% url 'admin_event_types' %}"><strong>{% translate "Tipos de evento" %}</strong>{% if events_to_review %}<span class="badge warn">{% blocktranslate count counter=events_to_review %}{{ counter }} pendiente de revisión{% plural %}{{ counter }} pendientes de revisión{% endblocktranslate %}</span>{% else %}<span class="muted">{% translate "Catálogo editable" %}</span>{% endif %}</a></li>
-  <li><a class="card admin-card" href="{% url 'admin_locations' %}"><strong>{% translate "Ubicaciones" %}</strong>{% if locations_to_review %}<span class="badge warn">{% blocktranslate count counter=locations_to_review %}{{ counter }} pendiente de revisión{% plural %}{{ counter }} pendientes de revisión{% endblocktranslate %}</span>{% else %}<span class="muted">{% translate "Renombrar, fusionar y desactivar" %}</span>{% endif %}{% if locations_unplaced %}<span class="muted">{% blocktranslate count counter=locations_unplaced %}{{ counter }} sin situar en el mapa{% plural %}{{ counter }} sin situar en el mapa{% endblocktranslate %}</span>{% endif %}</a></li>
-  <li><a class="card admin-card" href="{% url 'admin_thresholds' %}"><strong>{% translate "Umbrales de votación" %}</strong><span class="muted">{% blocktranslate with votes=settings.vote_min_approvals ratio=settings.vote_approval_ratio %}{{ votes }} votos · {{ ratio }}{% endblocktranslate %}</span></a></li>
-  <li><a class="card admin-card" href="{% url 'admin_merge' %}"><strong>{% translate "Fusionar personas" %}</strong><span class="muted">{% translate "Unificar duplicados" %}</span></a></li>
-  <li><a class="card admin-card" href="{% url 'admin_honorifics' %}"><strong>{% translate "Tratamientos en el nombre" %}</strong>{% if honorifics_in_names %}<span class="badge warn">{% blocktranslate count counter=honorifics_in_names %}{{ counter }} por separar{% plural %}{{ counter }} por separar{% endblocktranslate %}</span>{% else %}<span class="muted">{% translate "«Abuela Ana» → tratamiento + nombre" %}</span>{% endif %}</a></li>
-  <li><a class="card admin-card" href="{% url 'admin_unlinked_events' %}"><strong>{% translate "Eventos sin protagonistas" %}</strong>{% if unlinked_events %}<span class="badge warn">{% blocktranslate count counter=unlinked_events %}{{ counter }} por enlazar{% plural %}{{ counter }} por enlazar{% endblocktranslate %}</span>{% else %}<span class="muted">{% translate "«Cumpleaños de María» → María" %}</span>{% endif %}</a></li>
-  <li><a class="card admin-card" href="{% url 'admin_incoherent_dates' %}"><strong>{% translate "Fechas incoherentes" %}</strong>{% if incoherent_dates %}<span class="badge warn">{% blocktranslate count counter=incoherent_dates %}{{ counter }} foto por revisar{% plural %}{{ counter }} fotos por revisar{% endblocktranslate %}</span>{% else %}<span class="muted">{% translate "Fechas de fotos que no encajan con quién sale" %}</span>{% endif %}</a></li>
-  <li><a class="card admin-card" href="{% url 'music_admin' %}"><strong>{% translate "Música" %}</strong>{% if music.failed %}<span class="badge warn">{% blocktranslate count counter=music.failed %}{{ counter }} canción con error{% plural %}{{ counter }} canciones con error{% endblocktranslate %}</span>{% endif %}<span class="muted">{% blocktranslate count counter=music.ready %}{{ counter }} canción etiquetada para los vídeos{% plural %}{{ counter }} canciones etiquetadas para los vídeos{% endblocktranslate %}</span></a></li>
-  <li><a class="card admin-card" href="{% url 'video_admin' %}"><strong>{% translate "Vídeos" %}</strong>{% if videos_suspended %}<span class="badge warn">{% translate "Vídeos automáticos en pausa: disco casi lleno" %}</span>{% else %}<span class="muted">{% translate "Cola, vídeos automáticos y espacio" %}</span>{% endif %}</a></li>
-  <li><a class="card admin-card" href="{% url 'admin_colorize' %}"><strong>{% translate "Coloreado y restauración" %}</strong>{% if colorize.active_batches %}<span class="badge">{% blocktranslate count counter=colorize.active_batches %}{{ counter }} lote en curso{% plural %}{{ counter }} lotes en curso{% endblocktranslate %}</span>{% endif %}<span class="muted">{% blocktranslate count counter=colorize.variants with size=colorize.bytes|filesizeformat %}{{ counter }} versión en color · {{ size }}{% plural %}{{ counter }} versiones en color · {{ size }}{% endblocktranslate %}</span>{% if colorize.restored %}<span class="muted">{% blocktranslate count counter=colorize.restored %}{{ counter }} versión restaurada{% plural %}{{ counter }} versiones restauradas{% endblocktranslate %}</span>{% endif %}</a></li>
-  {% if ai_paid %}<li><a class="card admin-card" href="{% url 'admin_ai' %}"><strong>{% translate "IA de pago" %}</strong>{% if ai_paid.paused %}<span class="badge warn">{% translate "En pausa" %}</span>{% endif %}<span class="muted">{% blocktranslate with spent=ai_paid.spent|usd budget=ai_paid.budget|usd %}{{ spent }} de {{ budget }} este mes{% endblocktranslate %}</span></a></li>{% endif %}
-  <li><a class="card admin-card" href="{% url 'family_sites' %}"><strong>{% translate "Webs para la familia" %}</strong><span class="muted">{% translate "Fotos y árbol de otra rama, para compartir sin abrir PhotoTag" %}</span></a></li>
-  <li><a class="card admin-card" href="{% url 'export_home' %}"><strong>{% translate "Exportación a Immich" %}</strong><span class="muted">{% translate "XMP con caras y eventos" %}</span></a></li>
-  {% if anecdotes_to_decide %}<li><a class="card admin-card" href="{% url 'admin_anecdotes' %}"><strong>{% translate "Anécdotas con avisos" %}</strong><span class="badge warn">{% blocktranslate count counter=anecdotes_to_decide %}{{ counter }} por decidir{% plural %}{{ counter }} por decidir{% endblocktranslate %}</span></a></li>{% endif %}
-  {% if user.is_superadmin %}{% include "exporter/_backup_card.html" %}{% endif %}
-  {% if missing_thumbnails %}<li><div class="card admin-card"><strong>{% translate "Miniaturas" %}</strong><span class="badge warn">{% blocktranslate count counter=missing_thumbnails %}{{ counter }} foto sin miniaturas{% plural %}{{ counter }} fotos sin miniaturas{% endblocktranslate %}</span><span class="muted">{% translate "Se están generando de nuevo en segundo plano." %}</span></div></li>{% endif %}
-  {% if user.is_superadmin %}<li><a class="card admin-card" href="{% url 'user_list' %}"><strong>{% translate "Usuarios" %}</strong><span class="muted">{% translate "Altas, roles y contraseñas" %}</span></a></li>
-  <li><a class="card admin-card" href="{% url 'audit' %}"><strong>{% translate "Auditoría" %}</strong><span class="muted">{% translate "Todo lo que ha hecho cada usuario" %}</span></a></li>{% endif %}
-</ul>
-<section class="stack">
+{% if alerts %}
+<section class="admin-attention" aria-labelledby="admin-attention-title">
+  <h2 id="admin-attention-title">{% icon "warning" %}{% translate "Requiere atención" %}</h2>
+  <ul class="admin-alerts">
+    {% for alert in alerts %}
+    <li>{% if alert.url %}<a class="admin-alert tone-{{ alert.tone }}" href="{{ alert.url }}">{{ alert.text }}</a>{% else %}<span class="admin-alert tone-{{ alert.tone }}">{{ alert.text }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% else %}
+<p class="admin-all-good" role="status">{% icon "check_circle" %}{% translate "Todo en orden" %}</p>
+{% endif %}
+
+<div class="admin-blocks">
+  {% for block in blocks %}
+  <section class="admin-block block-{{ block.key }}" aria-labelledby="admin-block-{{ block.key }}">
+    <header class="admin-block-head">
+      <span class="admin-block-icon">{% icon block.icon %}</span>
+      <div>
+        <h2 id="admin-block-{{ block.key }}">{{ block.title }}</h2>
+        <p class="muted">{{ block.subtitle }}</p>
+      </div>
+    </header>
+    <ul class="admin-rows">
+      {% for row in block.rows %}
+      <li>
+        {% if row.url %}<a class="admin-row" href="{{ row.url }}" aria-label="{{ row.label }}">{% else %}<div class="admin-row">{% endif %}
+          <span class="admin-row-icon">{% icon row.icon %}</span>
+          <span class="admin-row-text"><strong>{{ row.name }}</strong><span class="muted">{{ row.detail }}</span></span>
+          {% if row.badges %}<span class="admin-row-badges">{% for badge in row.badges %}<span class="admin-badge tone-{{ badge.tone }}">{{ badge.text }}</span>{% endfor %}</span>{% endif %}
+          {% if row.url %}<span class="admin-row-arrow">{% icon "chevron_right" %}</span>{% endif %}
+        {% if row.url %}</a>{% else %}</div>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+</div>
+
+<section class="admin-block admin-activity" aria-labelledby="admin-activity-title">
   <div class="page-header">
-    <h2>{% translate "Actividad reciente" %}</h2>
+    <h2 id="admin-activity-title">{% translate "Actividad reciente" %}</h2>
     {% if user.is_superadmin %}<a class="button small" href="{% url 'audit' %}">{% translate "Ver toda la auditoría" %}</a>{% endif %}
   </div>
   <ul class="list compact">
@@ -39,4 +58,5 @@
     {% empty %}<li class="empty">{% translate "Sin actividad." %}</li>{% endfor %}
   </ul>
 </section>
+</div>
 {% endblock %}

@@ -152,7 +152,7 @@ def test_review_screens_and_permissions(client, photo, alice, admin_user):
 
     client.force_login(admin_user)
     home = client.get(reverse("admin_home")).content.decode()
-    assert home.count("1 pendiente de revisión") == 2
+    assert "1 tipo de evento por revisar" in home and "1 ubicación por revisar" in home
     content = client.get(reverse("admin_event_types")).content.decode()
     assert "Pendiente de revisión (1)" in content and "Es un lugar" in content
     content = client.get(reverse("admin_locations")).content.decode()

@@ -162,7 +162,7 @@ def test_locations_list_shows_what_is_not_on_the_map(client, admin_user):
     assert "Sin situar en el mapa (1)" in content and "Sevilla" in content
     only = client.get(reverse("admin_locations"), {"unplaced": "1"}).context["locations"]
     assert [loc.name for loc in only] == ["Lost"]
-    assert "1 sin situar en el mapa" in client.get(reverse("admin_home")).content.decode()
+    assert "1 sin situar" in client.get(reverse("admin_home")).content.decode()
 
 
 # --- The map ------------------------------------------------------------------------------

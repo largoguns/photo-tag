@@ -160,7 +160,7 @@ def test_renaming_a_person_rewrites_photos_proposals_and_videos(
     open_one.refresh_from_db()
     job.refresh_from_db()
     assert description(photo) == "Boda de Luis y Ana María"
-    assert photo.catalog_changed_at is not None  # exported again
+    assert photo.catalog_changed_at is not None
     assert open_one.value["description"] == "Cumpleaños de Ana María"
     assert job.event_description == "Boda de Luis y Ana María"
 

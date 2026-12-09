@@ -120,7 +120,7 @@ def events_of(person):
 
 def refresh_for(person):
     """Rewrite the events where `person` is a protagonist (after a rename or a merge):
-    photos (exported again), open proposals and the videos of each event."""
+    photos, open proposals and the videos of each event."""
     from catalog.services import photo_events
     from videos.models import VideoJob
 
@@ -334,7 +334,7 @@ def unlinked_count():
 
 def link(user, event_type, description, persons):
     """Link `persons` to every photo of the event that has none yet: an administrator's
-    «replace» proposal per photo, accepted at once (re-exported). If the name changes
+    «replace» proposal per photo, accepted at once. If the name changes
     («Maria» → «María»), the event's videos move with it. Returns the photos linked."""
     from accounts.services import audit
     from catalog.models import EventLinkSkip
