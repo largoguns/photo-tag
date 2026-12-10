@@ -166,15 +166,38 @@ La respuesta de `POST /anecdotes/narration/` lleva esta lista **solo con identif
 
 ---
 
-## 2. La pregunta
+## 2. La pregunta (modo juego) o el título (modo historia)
 
-No cambia: sale del texto, como hasta ahora, con el motor de texto configurado. En el vídeo se usa la pregunta que tenga la anécdota en ese momento. **Sin pregunta no hay vídeo**: el trabajo espera a que la haya. Si la pregunta queda en `failed`, el vídeo usa «¿De quién es esta anécdota?» o «¿Quiénes son?».
+En **modo historia** ([anécdotas](anecdotes.md), por defecto) el vídeo lleva el **título** de la anécdota, y nunca espera por él: mientras no lo hay, usa el principio del texto.
+
+En **modo juego** (`ANECDOTE_GAME=true`), la pregunta no cambia: sale del texto, como hasta ahora, con el motor de texto configurado. En el vídeo se usa la pregunta que tenga la anécdota en ese momento. **Sin pregunta no hay vídeo**: el trabajo espera a que la haya. Si la pregunta queda en `failed`, el vídeo usa «¿De quién es esta anécdota?» o «¿Quiénes son?».
 
 ---
 
 ## 3. El vídeo de una anécdota
 
 Es una fuente nueva del motor de vídeos: `VideoJob.source_type = "anecdote"`, con FK a la anécdota y `style = "anecdote"`. Usa lo que ya hay: Ken Burns dirigido a caras, rótulos, lienzo y color, música de Navidrome con etiquetas y codificación.
+
+Hay **dos estilos**, guardados en `options["style"]` del trabajo (los trabajos de antes de los estilos son `riddle`):
+
+- **`story`**, el normal (modo historia): la voz, las fotos y la gente tal cual (3.2 bis).
+- **`riddle`**, el de adivinanza, solo con `ANECDOTE_GAME=true`: lo que describen 3.2 y 3.3.
+
+Por defecto se usa el del modo actual; `make_plan` y `build` eligen según el del trabajo.
+
+### 3.2 bis Estilo `story`
+
+| Parte | Duración | Qué se ve | Qué se oye |
+|---|---|---|---|
+| **Portada** | 4 s | Fondo: la primera foto, desenfocada y oscurecida. En el centro, el **título**. Debajo, la época si la tiene («Hacia 1995») y «Contada por <nombre>» | Música, entrando |
+| **Narración** | La de la voz + 1 s | Ken Burns de las fotos, con fundidos de 0,6 s y el movimiento terminando en las caras de los protagonistas. **Nada difuminado.** Subtítulos con el **texto completo**, sin `███` | La **voz tal cual**, sin tonos sobre los nombres, con la música por debajo (3.5) |
+| **Final** | 4 s | La última foto quieta con un zoom muy suave. Abajo, sobre un degradado oscuro, los protagonistas: caras en círculo con su nombre (la mejor cara de la época, como en 3.2), todas a la vez | La música sube |
+| **Créditos** | 3 s | Como en 3.2 | Fundido de salida |
+
+- No hay pausa, cuenta atrás, tic-tac, «Fueron…» ni solución. Las fotos (3.1), el Ken Burns y el lienzo son los mismos.
+- La miniatura es la portada, con el título.
+- `reveal_at` vale 0: el reproductor no manda el aviso de «visto».
+- El formulario «Crear vídeo» no tiene «Pausa»: solo formato y música.
 
 ### 3.1 Fotos
 
@@ -191,7 +214,7 @@ Reglas:
 - **Mínimo 1 foto.** Sin ninguna, no hay vídeo y la anécdota muestra «Para el vídeo hace falta al menos una foto con algún protagonista o una foto relacionada».
 - Número de fotos de la narración: `ceil(duración / 6)`, entre 1 y 24. Si hay menos fotos de las necesarias, cada una dura más (hasta 12 s) y, si aun así no llegan, se repiten con otro encuadre. Si hay más, se cogen las primeras de la lista.
 
-### 3.2 Estructura y tiempos
+### 3.2 Estructura y tiempos (estilo `riddle`)
 
 | Parte | Duración | Detalle |
 |---|---|---|
@@ -203,7 +226,7 @@ Reglas:
 
 La duración máxima es la de la narración más unos 30 s, así que siempre cabe en `VIDEO_MAX_DURATION_SECONDS` (narración de 240 s como mucho).
 
-### 3.3 Sin destripar antes de la solución
+### 3.3 Sin destripar antes de la solución (estilo `riddle`)
 
 - **Caras.** En la portada y la narración, las caras activas de los protagonistas se **difuminan** con un desenfoque gaussiano fuerte sobre la caja de la cara, ampliada un 30 % y con borde suave. Las caras de los demás se ven, porque son pistas, igual que sus nombres en el texto. Si la caja de una cara está incompleta, se difumina lo que se ve.
 - **Voz.** Los nombres y apodos de los protagonistas se tapan en la voz. Se buscan **en lo que se oye**, no solo en el texto corregido:
@@ -282,12 +305,12 @@ Van primero las anécdotas más recientes. **La tarea nocturna nunca sustituye u
 `source_fingerprint` del vídeo = hash de:
 
 - la narración (`narration_key`) y el texto;
-- la pregunta;
+- la pregunta (en el estilo `story`, el título que se muestra y el estilo; la huella de un `riddle` no lleva estilo, así que los vídeos de antes siguen al día en modo juego);
 - los protagonistas;
 - la foto relacionada y la época;
 - la lista de fotos de 3.1.
 
-Si cambia, en la página de la anécdota, solo para el autor y los administradores, aparece **«Hay cambios desde que se hizo el vídeo»** con «Rehacer el vídeo» (ver 4.3). Nada se regenera solo.
+Se compara con la huella en el estilo del modo actual: al cambiar de modo, los vídeos del otro estilo quedan **desactualizados**, sin rehacerse solos. Si cambia, en la página de la anécdota, solo para el autor y los administradores, aparece **«Hay cambios desde que se hizo el vídeo»** con «Rehacer el vídeo» (ver 4.3). Nada se regenera solo.
 
 ### 4.3 A mano
 
@@ -307,6 +330,14 @@ En la página de la anécdota, para el autor y los administradores:
 - `--dry-run` lista los vídeos con los segundos de pitido que tienen y los que tendrán, y su canción. `--anecdote ID` actúa solo sobre uno.
 - Sustituye el fichero del vídeo actual, así que pide confirmación («Se sustituirá el audio de N vídeos. ¿Seguir? [s/N]»), salvo con `--yes`.
 - El fichero nuevo se escribe aparte y solo cuando está completo sustituye al anterior, que va a `FileCleanup`. No cambian `source_fingerprint` ni `reveal_at`.
+
+### Cambiar de estilo los vídeos que ya existen
+
+`python manage.py anecdote_videos_restyle` (en el worker) encola **«Rehacer el vídeo»** en el estilo del modo actual para las anécdotas cuyo vídeo vigente tiene otro, sin tocar el formato ni la canción (la que eligió la música automática, si era automática).
+
+- `--dry-run` las lista («anecdote 12 · job 40 · riddle → story»).
+- Sin `--yes` pide confirmación: «Se rehará el vídeo de N anécdotas y se sustituirá el actual cuando el nuevo esté listo. ¿Seguir? [s/N]».
+- Los trabajos van como **automáticos**, por detrás de los manuales. El vídeo anterior sigue hasta que el nuevo termina bien.
 
 ### 4.4 Espacio
 
@@ -335,16 +366,17 @@ Sustituye a la lista actual de `/anecdotes/`. Esa plantilla se elimina, aunque l
 Una rejilla de **tarjetas de vídeo**, una por anécdota **con vídeo**, de la más reciente a la más antigua. Son 2 columnas a 390 px y 4 a 1440 px, con la misma carga progresiva de la galería.
 
 - **Tarjeta**:
-  - la miniatura en 16:9: la portada con la pregunta, que nunca enseña una foto sin difuminar;
+  - la miniatura en 16:9: la portada con el título (modo historia) o con la pregunta, que nunca enseña una foto sin difuminar (modo juego);
   - un icono de reproducir grande y la duración en una esquina («1:42»);
-  - debajo, la **pregunta** (2 líneas como mucho), la época y «Contada por …»;
-  - un punto de color «Nuevo» si quien mira no lo ha visto hasta la solución.
+  - debajo, el **título** o la **pregunta** (2 líneas como mucho); en modo historia, los **protagonistas** (chips pequeños con la cara, como mucho 3, y «+N»); la época y «Contada por …»;
+  - en modo juego, un punto de color «Nuevo» si quien mira no lo ha visto hasta la solución.
 - **Al tocarla**, se abre el reproductor: un `<dialog>` a pantalla completa en móvil y centrado y grande en escritorio. Tiene los controles nativos y, debajo, «Contada por …» y la época.
   - Al cerrarlo después de la solución, aparecen los protagonistas (chips con cara) y la anécdota completa, con un enlace a la foto relacionada.
-- **Nunca se ven los protagonistas en la tarjeta** (ni chips ni caras) salvo en las anécdotas ya completas para quien mira.
-- **Filtros** (chips encima de la rejilla): «Sin ver» (las que quien mira no ha visto hasta la solución) y «Mías».
+  - En modo historia, al cerrarlo se ven siempre el texto completo, los protagonistas y la foto relacionada.
+- En modo juego, **nunca se ven los protagonistas en la tarjeta** (ni chips ni caras) salvo en las anécdotas ya completas para quien mira.
+- **Filtros** (chips encima de la rejilla): «Mías» y, en modo historia, **«De…»** (un buscador de persona que deja las anécdotas en las que es protagonista; respeta los vetos); en modo juego, «Sin ver» (las que quien mira no ha visto hasta la solución) en lugar de «De…».
 - Nunca aparecen vídeos de anécdotas con protagonistas vetados por quien mira.
-- Menú `⋮` de la tarjeta, solo para el autor y los administradores: «Editar», «Volver a narrar» y «Rehacer el vídeo» (4.3).
+- Menú `⋮` de la tarjeta, solo para el autor y los administradores: «Editar», «Volver a narrar», «Cambiar título» (modo historia) y «Rehacer el vídeo» (4.3).
 
 ### En preparación
 
@@ -353,7 +385,7 @@ Solo para **el autor** (sus anécdotas) y para los **administradores** (todas): 
 - «Generando… 40 %», si tiene un trabajo en marcha;
 - «Vídeo esta noche», si cumple todo lo de 4.1;
 - **«Sin narrar»**, con el botón **«Narrarla»** (1.4), en las anécdotas escritas antes de este cambio;
-- «Falta una foto» o «Falta la pregunta», según lo que le falte;
+- «Falta una foto» o «Falta la pregunta» («Falta el título» en modo historia, que en la práctica nunca bloquea porque hay título calculado), según lo que le falte;
 
 más **«Crear vídeo»** cuando ya se puede generar a mano. El resto de usuarios no ven esta franja: para ellos, una anécdota sin vídeo solo existe en el juego.
 
@@ -365,9 +397,9 @@ Si no hay ningún vídeo (y, para quien la ve, nada en preparación): «Aún no 
 
 ### Página de la anécdota
 
-La lista antigua de `/anecdotes/` desaparece, pero cada anécdota tiene su página, `/anecdotes/<id>/`: su tarjeta (completa o con los nombres ocultos, con «Adivinar», «Ver sin jugar», avisos y privacidad como hasta ahora), su vídeo si lo tiene y, para el autor y los administradores, el bloque **«Narración y vídeo»**: el estado de la narración, «Narrarla» o «Volver a narrar», el aviso de texto distinto de lo contado, el de «Hay cambios desde que se hizo el vídeo», el de por qué el vídeo salió sin música (el aviso del trabajo) y «Crear vídeo», «Rehacer el vídeo» o «Cancelar». Los avisos, la auditoría y las tarjetas enlazan a esta página. En escritorio, la anécdota y el bloque van en dos columnas.
+La lista antigua de `/anecdotes/` desaparece, pero cada anécdota tiene su página, `/anecdotes/<id>/`: su tarjeta (en modo historia, siempre completa con sus protagonistas y «Cambiar título»; en modo juego, completa o con los nombres ocultos, con «Adivinar», «Ver sin jugar», avisos y privacidad como hasta ahora), su vídeo si lo tiene y, para el autor y los administradores, el bloque **«Narración y vídeo»**: el estado de la narración, «Narrarla» o «Volver a narrar», el aviso de texto distinto de lo contado, el de «Hay cambios desde que se hizo el vídeo», el de por qué el vídeo salió sin música (el aviso del trabajo) y «Crear vídeo», «Rehacer el vídeo» o «Cancelar». Los avisos, la auditoría y las tarjetas enlazan a esta página. En escritorio, la anécdota y el bloque van en dos columnas.
 
-«Crear vídeo» y «Rehacer el vídeo» abren una página con el formulario (formato, pausa y música, con el buscador de canciones de siempre). Si falta algo para el vídeo, el formulario dice qué.
+«Crear vídeo» y «Rehacer el vídeo» abren una página con el formulario (formato, pausa —solo en modo juego— y música, con el buscador de canciones de siempre). Si falta algo para el vídeo, el formulario dice qué.
 
 Los vídeos de anécdotas no aparecen en la pantalla «Vídeos» ni en las novedades de vídeos: su sitio es Galería → Anécdotas.
 
@@ -379,10 +411,11 @@ Los vídeos de anécdotas no aparecen en la pantalla «Vídeos» ni en las noved
 |---|---|---|
 | `ANECDOTE_NARRATION_MIN_SECONDS` | web | `10` |
 | `ANECDOTE_NARRATION_MAX_SECONDS` | web | `240` |
-| `ANECDOTE_VIDEO_PAUSE_SECONDS` | worker | `5` |
+| `ANECDOTE_GAME` | web y worker | `false` (estilo `story`); `true`, estilo `riddle` ([anécdotas](anecdotes.md)) |
+| `ANECDOTE_VIDEO_PAUSE_SECONDS` | worker | `5` (estilo `riddle`) |
 | `VIDEO_ANECDOTE_AUTO_PER_NIGHT` | worker | `3` |
 | `VIDEO_ANECDOTE_MUSIC_TAGS` | worker | `Anécdota,Divertido,Emotivo` |
-| `ANECDOTE_NAME_COVER` | worker | `tone` (tono suave sobre los nombres) o `mute` (solo silencio) |
+| `ANECDOTE_NAME_COVER` | worker | `tone` (tono suave sobre los nombres) o `mute` (solo silencio); estilo `riddle` |
 
 Si las etiquetas no existen, se crean vacías al migrar, para que aparezcan en la pantalla de música y se les puedan asignar canciones.
 
@@ -401,6 +434,8 @@ Si las etiquetas no existen, se crean vacías al migrar, para que aparezcan en l
   - `ui.md` o donde esté descrita la galería: la tercera pestaña y el botón «Nueva anécdota».
 
 ## 8. Pruebas
+
+- **Estilo `story`** (`tests/videos/test_anecdote_story_video.py`): estilo por defecto según el modo y sin pausa; portada, narración, final y créditos, sin pausa ni tic-tac y con `reveal_at` 0; subtítulos con los nombres; portada con el título y «Contada por …»; fotos sin difuminar; el estilo y el título en la huella (y un vídeo `riddle` desactualizado en modo historia); nunca espera por el título; un vídeo real en el que el primer nombre suena como se grabó; `anecdote_videos_restyle` (`--dry-run` no cambia nada, pide confirmación, encola solo los de otro estilo con su formato y su canción, y el anterior sigue hasta que el nuevo termina). Los tests del estilo `riddle` van con `ANECDOTE_GAME=true`.
 
 - **Narración**:
   - sin narración no se puede publicar;

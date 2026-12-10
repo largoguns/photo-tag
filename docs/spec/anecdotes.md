@@ -8,7 +8,37 @@ Toda familia tiene sus anécdotas: «la que se quedó encerrada en el baño en l
 
 > **Anécdotas narradas** ([anécdotas narradas y su vídeo](anecdote-videos.md)): cada anécdota nueva se cuenta en voz alta; las escritas antes se pueden narrar («Narrarla»). La página `/anecdotes/` es ahora la pestaña Galería → Anécdotas, con los vídeos, y cada anécdota tiene su página `/anecdotes/<id>/`.
 
-A diferencia de las [historias contadas](voice-stories.md), una anécdota no va ligada a una foto sino a **personas**, y está escrita para que se pueda jugar con ella.
+A diferencia de las [historias contadas](voice-stories.md), una anécdota no va ligada a una foto sino a **personas**.
+
+## Modo historia (por defecto) y modo juego (`ANECDOTE_GAME`)
+
+Probado en familia, contar anécdotas gusta, pero como juego no encaja. Por eso hay dos modos, que se eligen con la variable `ANECDOTE_GAME` (web y worker). La única forma de consultarla es `anecdotes.game_enabled()`.
+
+- **Modo historia** (`ANECDOTE_GAME=false`, por defecto). Una anécdota es una historia para **ver y escuchar**:
+  - se cuenta en voz alta y tiene su vídeo ([anécdotas narradas](anecdote-videos.md)) con la voz, las fotos y los protagonistas tal cual;
+  - **nada se tapa**: ni nombres en el texto, ni pitidos en la voz, ni caras difuminadas, ni pausa para adivinar;
+  - la encabeza un **título** corto en forma de titular («La empanada que no llegó al día siguiente»), propuesto por la IA o escrito por el autor (ver «Título»);
+  - el quiz **no** ofrece el tipo «Anécdotas», Inicio no las anuncia y las rutas `anecdote_guess`, `anecdote_reveal` y `anecdote_hide` responden 404. El worker no pide preguntas del juego; las que ya existen se conservan sin usarse.
+- **Modo juego** (`ANECDOTE_GAME=true`). Todo como estaba: el tipo de quiz «Anécdotas», la pregunta del juego, los nombres ocultos, «Adivinar» y «Ver sin jugar», sacar del juego y el vídeo de adivinanza. Lo que en este documento va marcado con **(solo con `ANECDOTE_GAME=true`)** solo existe en este modo.
+
+En los dos modos se mantienen la narración obligatoria, la transcripción con tiempos, el reconocimiento de personas al contar, un vídeo por anécdota, los avisos de protagonistas incorrectos, los vetos y los +15 puntos por contar una anécdota narrada.
+
+### Título
+
+| Campo | Descripción |
+|---|---|
+| `title` | Hasta 90 caracteres |
+| `title_source` | `ai` o `author` |
+| `title_status` | `none`, `pending`, `ready` o `failed` |
+| `title_text_hash` | Como el de la pregunta: si el texto cambia y el título es de la IA, vuelve a `pending` |
+| `title_prompt_version` | Versión de las instrucciones con que se generó (`TITLE_PROMPT_VERSION = 1`) |
+
+- Lo genera el mismo bucle del worker que la pregunta ([dictado y pregunta](anecdote-voice-and-question.md)), con el mismo motor de texto, máximo diario por anécdota, registros y pausa: operación `anecdote_title` (`catalog/services/anecdote_title.py`). Se envía el texto con **todas las personas ocultas** (`mask_everyone`), por privacidad hacia el proveedor.
+- Validación, con un reintento con corrección y `failed` si falla dos veces: de 3 a 90 caracteres en una línea, sin «¿» ni «?», sin nombres del catálogo ni de los protagonistas (con sus apodos), como mucho 12 palabras. Las comillas del principio y del final se quitan antes, y el punto final también.
+- **Sin motor de texto o con `failed`**, se muestra el principio del texto, cortado en la última palabra completa antes de 60 caracteres y con «…». Ese título calculado no se guarda.
+- El autor y los administradores lo cambian con **«Cambiar título»** (en «Editar», en la página de la anécdota y en el menú `⋮` del vídeo). Pasa a `author` y la IA ya no lo toca; dejar el campo vacío lo devuelve a la IA.
+- `anecdote_questions --titles [--dry-run]` pone en `pending` las anécdotas sin título.
+- Se ve en la tarjeta del vídeo y en la página de la anécdota, como su nombre, y en la portada del vídeo.
 
 ## Conceptos
 
@@ -29,6 +59,7 @@ A diferencia de las [historias contadas](voice-stories.md), una anécdota no va 
 | `era_year`, `era_precision` | Época opcional: año (`year`, «Hacia 1988») o década (`decade`, «Años 80») |
 | `photo` | Foto relacionada opcional (`SET_NULL`), que se enseña al resolverla |
 | `question`, `question_source`, `question_status`, `question_text_hash`, `question_attempts` | Pregunta del juego, propuesta por la IA de Google o escrita por el autor ([dictado y pregunta del juego](anecdote-voice-and-question.md)) |
+| `title`, `title_source`, `title_status`, `title_text_hash`, `title_prompt_version` | Título (modo historia, ver «Título») |
 | `hidden_from_quiz` | Sacada del juego (ver «Privacidad») |
 | `created_at`, `updated_at` | Fechas |
 
@@ -45,13 +76,14 @@ Al fusionar personas, las anécdotas de la persona fusionada pasan a la otra.
 - Desde la **ficha de una persona**, sección **«Anécdotas»**, botón **«Contar una anécdota»** (esa persona ya viene como protagonista); desde la página **«Anécdotas»**; y desde una foto, con **«Contar una anécdota de esta foto»** en su sección de historias (la foto y las personas que salen en ella vienen puestas).
 - Formulario en una hoja (hoja inferior en móvil, centrada en escritorio):
   1. **Protagonistas**: chips con el autocompletado de nombres de siempre; al menos uno, sin máximo.
-  2. **La anécdota**: área de texto con contador. Consejo visible: «Escríbela para que se pueda adivinar: no hace falta poner los nombres de los protagonistas; si los pones, se ocultarán en el juego».
+  2. **La anécdota**: área de texto con contador. Consejo visible: en modo historia, «Cuéntala con sus nombres: se verá tal cual»; en modo juego, «Escríbela para que se pueda adivinar: no hace falta poner los nombres de los protagonistas; si los pones, se ocultarán en el juego».
   3. **Más detalles (opcional)**: época (año, «hacia ese año» o «esa década»), «¿Quién la cuenta?» (yo u otra persona) y **foto relacionada**: cuadrícula con las fotos en las que salen los protagonistas elegidos (se actualiza al cambiarlos), filtrable por tipo de evento, o «Ninguna».
 - Junto al texto, **«Dictar»** graba y pasa a texto lo dicho con un modelo local, si el servicio `stt` está ([dictado y pregunta del juego](anecdote-voice-and-question.md)).
-- «Ver cómo queda» muestra la **vista previa de cómo se verá en el juego**, con los nombres ya ocultos, la pregunta del juego (la propone la IA y el autor puede cambiarla) y la instrucción que se hará, para que el autor compruebe que no se escapa ninguna pista obvia. Puede volver a editar o publicar.
+- En modo historia, «Ver cómo queda» muestra el **texto completo** con el título (o «La IA lo propondrá en un momento») y los protagonistas, y deja cambiar el título.
+- En modo juego, «Ver cómo queda» muestra la **vista previa de cómo se verá en el juego**, con los nombres ya ocultos, la pregunta del juego (la propone la IA y el autor puede cambiarla) y la instrucción que se hará, para que el autor compruebe que no se escapa ninguna pista obvia. Puede volver a editar o publicar.
 - El autor puede editarla o borrarla después; un administrador también.
 
-## Ocultar los nombres
+## Ocultar los nombres (solo con `ANECDOTE_GAME=true`)
 
 En el juego, y donde el usuario todavía no la ha visto, el texto se muestra con los protagonistas ocultos (servicio `catalog/services/anecdotes.py`, `mask`):
 
@@ -63,12 +95,13 @@ En el juego, y donde el usuario todavía no la ha visto, el texto se muestra con
 
 - Ruta `/anecdotes/`, enlazada desde el menú del usuario y desde la página de cada anécdota del quiz.
 - Lista de anécdotas, de la más reciente a la más antigua, con sus protagonistas (chips con su cara), época, quién la contó y foto si la tiene.
+- En modo historia, todas se muestran **completas**, con sus protagonistas. Lo que sigue es del modo juego.
 - **Para no estropear el juego**, solo se muestran **completas** las anécdotas que el usuario ya ha visto (jugadas, reveladas o leídas en una ficha), las que ha escrito él y las que están fuera del juego; las demás aparecen **con los nombres ocultos y sin chips**, con el botón «Adivinar» (abre una pregunta suelta de ese tipo, sin puntos) y «Ver sin jugar» (la revela y cuenta como vista).
 - Filtro por persona (solo con las anécdotas ya completas para el usuario).
 - En la **ficha de una persona**, la sección «Anécdotas» las muestra completas (ya se sabe uno de los protagonistas), y esas anécdotas no se usan en el juego para ese usuario hasta pasados 30 días desde que las vio ahí.
 - Nunca se muestran anécdotas con protagonistas vetados por el usuario ([vetar personas](vetoes.md)).
 
-## El juego: tipo de quiz «Anécdotas»
+## El juego: tipo de quiz «Anécdotas» (solo con `ANECDOTE_GAME=true`)
 
 Un tipo nuevo de [quiz](quiz.md), con su tarjeta (después de «Apodos»):
 
@@ -111,11 +144,14 @@ Un tipo nuevo de [quiz](quiz.md), con su tarjeta (después de «Apodos»):
 
 | Variable | Defecto | Descripción |
 |---|---|---|
-| `QUIZ_ANECDOTES_MIN` | `10` | Anécdotas jugables necesarias para activar el tipo |
+| `ANECDOTE_GAME` | `false` | `true` activa el modo juego (quiz, pregunta, nombres ocultos y vídeo de adivinanza); `false`, el modo historia (web y worker) |
+| `QUIZ_ANECDOTES_MIN` | `10` | Anécdotas jugables necesarias para activar el tipo (modo juego) |
 
 ## Tests
 
-`tests/catalog/test_anecdotes.py` y `tests/gamification/test_quiz_anecdotes.py`:
+`tests/catalog/test_anecdote_story_mode.py` (modo historia): el interruptor (sin quiz ni anuncio en Inicio, rutas del juego con 404, nada oculto, el worker pide títulos y no preguntas); el título (respuesta válida guardada, rechazo con «?», con un nombre o con más de 12 palabras, comillas fuera, el del autor no se sobrescribe, vuelve a `pending` al cambiar el texto, título calculado sin motor, nada de nombres en lo enviado); el formulario, la vista previa y el guardado con título; la galería con título, protagonistas y «+N», el filtro «De…» y los vetos.
+
+`tests/catalog/test_anecdotes.py` y `tests/gamification/test_quiz_anecdotes.py`, con `ANECDOTE_GAME=true` (fixture `anecdote_game`):
 
 - Crear, editar y borrar; límites de protagonistas y de longitud; permisos.
 - Ocultar los nombres: nombre completo, cada palabra, apodos de varias palabras, tratamiento + nombre, sin tildes ni mayúsculas, palabras comunes con y sin mayúscula, y nombres de otras personas que se conservan.

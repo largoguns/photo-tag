@@ -61,7 +61,9 @@ Comando `python manage.py stt_bench <fichero>` en `web`: transcribe el fichero e
 
 ---
 
-## Parte B · Pregunta del juego
+## Parte B · Pregunta del juego (solo con `ANECDOTE_GAME=true`)
+
+> En **modo historia** (por defecto, [anécdotas](anecdotes.md)) la operación por defecto es el **título** (`anecdote_title`): el worker usa el mismo bucle, motor, máximo diario, registros y pausa que se describen aquí, pero pide un titular en lugar de una pregunta, y no genera preguntas. Las preguntas existentes se conservan sin usarse. El título está descrito en [anécdotas](anecdotes.md), «Título».
 
 ### Modelo de datos (`Anecdote`)
 
