@@ -190,7 +190,8 @@ def video_state(user, anecdote):
         "far_from_told": can_make and narration.far_from_told(anecdote),
         "can_use_told": can_make and bool(anecdote.narration_transcript.strip()),
         "can_listen": narration.can_listen(user, anecdote),
-        "mood": can_make and anecdote_mood.describe(anecdote),
+        "mood": can_make and anecdote_mood.name_of(anecdote.mood),
+        "mood_by_ai": anecdote.mood_source != anecdote.QuestionSource.AUTHOR,
         "mood_without_songs": can_make
         and bool(anecdote.mood)
         and anecdote_jobs.mood_without_songs(anecdote, music.library()),

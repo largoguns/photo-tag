@@ -40,7 +40,7 @@
     <div class="actions"><button type="button" class="button text" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_narrate_form' anecdote.pk %}" hx-target="#anecdote-sheet-body">{% icon "mic" %}{% translate "Volver a narrar" %}</button></div>
     {% endif %}
 
-    {% if state.mood %}<p class="muted anecdote-mood-line">{% icon "music_note" %}<span>{{ state.mood }}{% if state.mood_without_songs %} — {% translate "sin canciones; se usará la música de respaldo" %}{% if user.is_catalog_admin %} · <a href="{% url 'music_admin' %}">{% translate "Ir a la música" %}</a>{% endif %}{% endif %}</span></p>{% endif %}
+    {% if state.mood %}<p class="info-row anecdote-mood-line">{% icon "mood" %}<span><strong>{% blocktranslate with mood=state.mood %}Tono: {{ mood }}{% endblocktranslate %}</strong><small>{% if state.mood_by_ai %}{% translate "Lo eligió la IA" %}{% else %}{% translate "Elegido a mano" %}{% endif %}{% if state.mood_without_songs %} · {% translate "Sin canciones: sonará la música de respaldo" %}{% if user.is_catalog_admin %} · <a href="{% url 'music_admin' %}">{% translate "Ir a la música" %}</a>{% endif %}{% endif %}</small></span></p>{% endif %}
     {% include "catalog/anecdotes/_video_controls.html" %}
   </section>
   {% elif state.can_listen %}

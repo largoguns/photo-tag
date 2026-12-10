@@ -285,8 +285,10 @@ def test_the_page_says_the_tone_and_when_it_has_no_songs(client, family, author,
     detail = reverse("anecdote_detail", args=[anecdote.pk])
     client.force_login(author)
     page = client.get(detail).content.decode()
-    assert "Tono: Divertido (lo eligió la IA)" in page
-    assert "sin canciones; se usará la música de respaldo" in page
+    assert "Tono: Divertido" in page and "Lo eligió la IA" in page
+    assert "Sin canciones: sonará la música de respaldo" in page
+    menu = client.get(reverse("anecdote_list")).content.decode()  # no video: not in a ⋮ menu
+    assert "Tono: Divertido" not in menu
     assert reverse("music_admin") not in page  # only administrators go to the music
     client.force_login(make_user("admin", role=Role.ADMIN))
     assert reverse("music_admin") in client.get(detail).content.decode()
@@ -456,3 +458,27 @@ def test_saving_it_resets_the_ai_title_and_tone_and_the_warning_goes(client, aut
     assert anecdote_jobs.outdated(anecdote)
     assert not narration.far_from_told(anecdote)
     assert AuditLog.objects.filter(action="anecdote.text_from_narration").count() == 1
+
+
+def test_the_video_card_shows_the_notice_and_the_tone_as_icons(client, family, author, monkeypatch):
+    anecdote = write(author, family)
+    job = VideoJob.objects.create(
+        source_type=VideoJob.SourceType.ANECDOTE,
+        style=VideoJob.Style.ANECDOTE,
+        anecdote=anecdote,
+        status=VideoJob.Status.DONE,
+        video_key="videos/a.mp4",
+        finished_at=timezone.now(),
+        notice="Sin música.",
+    )
+    Anecdote.objects.filter(pk=anecdote.pk).update(video=job, mood="tierno", mood_text_hash="x")
+    monkeypatch.setattr(music, "library", lambda *a, **k: library())
+    client.force_login(author)
+    page = client.get(reverse("anecdote_list")).content.decode()
+    badges = page.split('class="anecdote-card-badges"')[1].split("</span>\n</span>")[0]
+    assert 'title="Sin música."' in badges
+    assert 'title="Tono: Tierno · Sin canciones: sonará la música de respaldo"' in badges
+    menu = page.split('class="anecdote-card-menu menu-host"')[1].split("</details>")[0]
+    assert "Tono" not in menu and "Sin música." not in menu  # the menu only has actions
+    client.force_login(make_user("bruno"))
+    assert "anecdote-card-badges" not in client.get(reverse("anecdote_list")).content.decode()

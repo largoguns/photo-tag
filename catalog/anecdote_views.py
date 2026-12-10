@@ -119,9 +119,10 @@ def _mood_lines(rows, user):
     found = None
     for anecdote in rows:
         anecdote.editable = anecdotes.can_change(user, anecdote)
-        anecdote.mood_line = anecdote.editable and anecdote_mood.describe(anecdote)
+        anecdote.mood_name = anecdote.editable and anecdote_mood.name_of(anecdote.mood)
+        anecdote.mood_by_ai = anecdote.mood_source != Anecdote.QuestionSource.AUTHOR
         anecdote.mood_without_songs = False
-        if anecdote.mood_line:
+        if anecdote.mood_name:
             found = found or music.library()
             anecdote.mood_without_songs = anecdote_jobs.mood_without_songs(anecdote, found)
 

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 20:17+0100\n"
+"POT-Creation-Date: 2026-12-10 21:12+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1037,60 +1037,60 @@ msgid "Narración guardada. Tardará un poco en estar lista para el vídeo."
 msgstr ""
 "Narration saved. It will take a little while to be ready for the video."
 
-#: catalog/anecdote_video_views.py:258 videos/views.py:180 videos/views.py:236
+#: catalog/anecdote_video_views.py:283 videos/views.py:180 videos/views.py:236
 #: videos/views.py:276 videos/views.py:343
 msgid "Vídeo en preparación. Puedes seguir usando la app."
 msgstr "Video being made. You can keep using the app."
 
-#: catalog/anecdote_video_views.py:287 videos/views.py:430
+#: catalog/anecdote_video_views.py:312 videos/views.py:430
 msgid "Vídeo cancelado."
 msgstr "Video cancelled."
 
-#: catalog/anecdote_views.py:425 catalog/services/anecdotes.py:223
+#: catalog/anecdote_views.py:432 catalog/services/anecdotes.py:223
 #: catalog/story_views.py:62
 msgid "Elige quién la cuenta."
 msgstr "Choose who tells it."
 
-#: catalog/anecdote_views.py:427
+#: catalog/anecdote_views.py:434
 msgid "Cuéntala en voz alta antes de publicarla."
 msgstr "Tell it out loud before publishing it."
 
-#: catalog/anecdote_views.py:487
+#: catalog/anecdote_views.py:494
 msgid "Anécdota publicada."
 msgstr "Anecdote published."
 
-#: catalog/anecdote_views.py:495
+#: catalog/anecdote_views.py:502
 msgid "Anécdota guardada."
 msgstr "Anecdote saved."
 
-#: catalog/anecdote_views.py:537
+#: catalog/anecdote_views.py:544
 msgid "El dictado está ocupado, prueba en unos segundos."
 msgstr "Dictation is busy, try again in a few seconds."
 
-#: catalog/anecdote_views.py:543 templates/catalog/anecdotes/_dictate.html:5
+#: catalog/anecdote_views.py:550 templates/catalog/anecdotes/_dictate.html:5
 msgid "No se ha podido pasar a texto. Vuelve a intentarlo o escríbela."
 msgstr "It could not be turned into text. Try again or type it."
 
-#: catalog/anecdote_views.py:610
+#: catalog/anecdote_views.py:617
 msgid "Anécdota borrada."
 msgstr "Anecdote deleted."
 
-#: catalog/anecdote_views.py:623
+#: catalog/anecdote_views.py:630
 msgid ""
 "Gracias: avisaremos a quien la escribió y mientras no saldrá en el juego."
 msgstr ""
 "Thank you: we will let whoever wrote it know, and meanwhile it will not be "
 "in the game."
 
-#: catalog/anecdote_views.py:633
+#: catalog/anecdote_views.py:640
 msgid "Protagonistas mantenidos: vuelve al juego."
 msgstr "Protagonists kept: it is back in the game."
 
-#: catalog/anecdote_views.py:645
+#: catalog/anecdote_views.py:652
 msgid "Esta anécdota ya no saldrá en el juego."
 msgstr "This anecdote will no longer be in the game."
 
-#: catalog/anecdote_views.py:647
+#: catalog/anecdote_views.py:654
 msgid "Esta anécdota vuelve al juego."
 msgstr "This anecdote is back in the game."
 
@@ -6529,7 +6529,7 @@ msgstr "never"
 #: templates/catalog/admin/locations.html:21
 #: templates/catalog/anecdotes/_card.html:42
 #: templates/catalog/anecdotes/_preview.html:42
-#: templates/catalog/anecdotes/_video_cards.html:26
+#: templates/catalog/anecdotes/_video_cards.html:28
 #: templates/videos/music_admin.html:50
 msgid "Editar"
 msgstr "Edit"
@@ -6918,7 +6918,7 @@ msgstr ""
 #: templates/catalog/anecdotes/_form.html:90
 #: templates/catalog/anecdotes/_narrate.html:15
 #: templates/catalog/anecdotes/_tell.html:37
-#: templates/catalog/anecdotes/detail.html:47
+#: templates/catalog/anecdotes/_video_controls.html:7
 #: templates/catalog/anecdotes/video_form.html:52
 #: templates/catalog/crop.html:73 templates/catalog/eyes/_current.html:17
 #: templates/catalog/now_align.html:24 templates/videos/_status.html:65
@@ -8182,7 +8182,7 @@ msgstr "Adjust the eye colour"
 #: templates/catalog/_photo_more_sheet.html:43
 #: templates/catalog/anecdotes/_player_dialog.html:7
 #: templates/catalog/anecdotes/_sheet.html:11
-#: templates/catalog/anecdotes/_video_cards.html:37
+#: templates/catalog/anecdotes/_video_cards.html:40
 #: templates/catalog/eyes/_sheet.html:9
 #: templates/catalog/person_detail.html:143
 msgid "Cargando…"
@@ -10966,7 +10966,7 @@ msgid "Ver sin jugar"
 msgstr "See without playing"
 
 #: templates/catalog/anecdotes/_card.html:43
-#: templates/catalog/anecdotes/_video_cards.html:28
+#: templates/catalog/anecdotes/_video_cards.html:30
 msgid "Cambiar título"
 msgstr "Change title"
 
@@ -11020,7 +11020,9 @@ msgstr "Turning it into text…"
 msgid ""
 "Este es el texto de lo que contaste. Revísalo y guarda. Tu texto anterior no "
 "se pierde hasta que guardes."
-msgstr "This is the text of what you told. Check it and save. Your previous text is not lost until you save."
+msgstr ""
+"This is the text of what you told. Check it and save. Your previous text is "
+"not lost until you save."
 
 #: templates/catalog/anecdotes/_form.html:11
 msgid "Ver el texto anterior"
@@ -11223,8 +11225,8 @@ msgid "Vídeo esta noche"
 msgstr "Video tonight"
 
 #: templates/catalog/anecdotes/_prep_card.html:12
-#: templates/catalog/anecdotes/detail.html:53
-#: templates/catalog/anecdotes/detail.html:57
+#: templates/catalog/anecdotes/_video_controls.html:13
+#: templates/catalog/anecdotes/_video_controls.html:17
 #: templates/catalog/anecdotes/video_form.html:2
 #: templates/catalog/anecdotes/video_form.html:6
 #: templates/catalog/anecdotes/video_form.html:55
@@ -11411,29 +11413,63 @@ msgstr "New"
 msgid "Más opciones"
 msgstr "More options"
 
-#: templates/catalog/anecdotes/_video_cards.html:25
+#: templates/catalog/anecdotes/_video_cards.html:26
 #: templates/catalog/anecdotes/detail.html:43
-msgid "sin canciones; se usará la música de respaldo"
-msgstr "no songs; the fallback music will be used"
+#, python-format
+msgid "Tono: %(mood)s"
+msgstr "Tone: %(mood)s"
 
-#: templates/catalog/anecdotes/_video_cards.html:25
+#: templates/catalog/anecdotes/_video_cards.html:26
 #: templates/catalog/anecdotes/detail.html:43
-#: templates/catalog/anecdotes/video_form.html:47
-msgid "Ir a la música"
-msgstr "Go to the music"
+msgid "Lo eligió la IA"
+msgstr "Chosen by the AI"
 
-#: templates/catalog/anecdotes/_video_cards.html:27
+#: templates/catalog/anecdotes/_video_cards.html:26
+#: templates/catalog/anecdotes/detail.html:43
+#: templates/catalog/eyes/_person_section.html:12
+msgid "Elegido a mano"
+msgstr "Chosen by hand"
+
+#: templates/catalog/anecdotes/_video_cards.html:26
+#: templates/catalog/anecdotes/detail.html:43
+msgid "Sin canciones: sonará la música de respaldo"
+msgstr "No songs: the fallback music will play"
+
+#: templates/catalog/anecdotes/_video_cards.html:29
 #: templates/catalog/anecdotes/detail.html:40
 msgid "Volver a narrar"
 msgstr "Narrate again"
 
-#: templates/catalog/anecdotes/_video_cards.html:29
-#: templates/catalog/anecdotes/detail.html:51
+#: templates/catalog/anecdotes/_video_cards.html:31
+#: templates/catalog/anecdotes/_video_controls.html:11
 #: templates/catalog/anecdotes/video_form.html:2
 #: templates/catalog/anecdotes/video_form.html:6
 #: templates/catalog/anecdotes/video_form.html:55
 msgid "Rehacer el vídeo"
 msgstr "Remake the video"
+
+#: templates/catalog/anecdotes/_video_cards.html:32
+#: templates/catalog/anecdotes/detail.html:43
+#: templates/catalog/anecdotes/video_form.html:47
+msgid "Ir a la música"
+msgstr "Go to the music"
+
+#: templates/catalog/anecdotes/_video_controls.html:6
+#, python-format
+msgid "Generando el vídeo… %(progress)s %%"
+msgstr "Making the video… %(progress)s %%"
+
+#: templates/catalog/anecdotes/_video_controls.html:6
+msgid "El vídeo está en cola."
+msgstr "The video is queued."
+
+#: templates/catalog/anecdotes/_video_controls.html:9
+msgid "Hay cambios desde que se hizo el vídeo."
+msgstr "There are changes since the video was made."
+
+#: templates/catalog/anecdotes/_video_controls.html:16
+msgid "Su vídeo se hará esta noche, o puedes crearlo ahora."
+msgstr "Its video will be made tonight, or you can make it now."
 
 #: templates/catalog/anecdotes/detail.html:6
 #: templates/gamification/quiz_play.html:150
@@ -11471,24 +11507,7 @@ msgstr ""
 "The text is quite different from what you told; the video will have "
 "approximate subtitles."
 
-#: templates/catalog/anecdotes/detail.html:46
-#, python-format
-msgid "Generando el vídeo… %(progress)s %%"
-msgstr "Making the video… %(progress)s %%"
-
-#: templates/catalog/anecdotes/detail.html:46
-msgid "El vídeo está en cola."
-msgstr "The video is queued."
-
-#: templates/catalog/anecdotes/detail.html:49
-msgid "Hay cambios desde que se hizo el vídeo."
-msgstr "There are changes since the video was made."
-
-#: templates/catalog/anecdotes/detail.html:56
-msgid "Su vídeo se hará esta noche, o puedes crearlo ahora."
-msgstr "Its video will be made tonight, or you can make it now."
-
-#: templates/catalog/anecdotes/detail.html:62
+#: templates/catalog/anecdotes/detail.html:47
 msgid "Escuchar la narración"
 msgstr "Listen to the narration"
 
@@ -11828,10 +11847,6 @@ msgstr "See unadjusted"
 #: templates/catalog/eyes/_facts.html:8
 msgid "Ver ajustada"
 msgstr "See adjusted"
-
-#: templates/catalog/eyes/_person_section.html:12
-msgid "Elegido a mano"
-msgstr "Chosen by hand"
 
 #: templates/catalog/eyes/_person_section.html:12
 #, python-format

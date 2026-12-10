@@ -9,6 +9,10 @@
       <img src="{% url 'video_thumbnail' anecdote.video.pk %}?v={{ anecdote.video.thumbnail_version }}" alt="" loading="lazy" width="640" height="360">
       <span class="video-play" aria-hidden="true">{% icon "play_circle" %}</span>
       {% if anecdote.video.duration_seconds %}<span class="video-duration">{{ anecdote.video.duration_seconds|video_duration }}</span>{% endif %}
+      {% if anecdote.editable and anecdote.video.notice or anecdote.mood_name %}<span class="anecdote-card-badges">
+        {% if anecdote.editable and anecdote.video.notice %}<span class="anecdote-card-badge is-warning" title="{{ anecdote.video.notice }}">{% icon "warning" %}<span class="visually-hidden">{{ anecdote.video.notice }}</span></span>{% endif %}
+        {% if anecdote.mood_name %}{% blocktranslate with mood=anecdote.mood_name asvar mood_label %}Tono: {{ mood }}{% endblocktranslate %}<span class="anecdote-card-badge{% if anecdote.mood_without_songs %} is-warning{% endif %}" title="{{ mood_label }}{% if anecdote.mood_without_songs %} · {% translate 'Sin canciones: sonará la música de respaldo' %}{% endif %}">{% icon "mood" %}<span class="visually-hidden">{{ mood_label }}</span></span>{% endif %}
+      </span>{% endif %}
       {% if anecdote.is_new %}<span class="anecdote-new-dot" title="{% translate 'Nuevo' %}"><span class="visually-hidden">{% translate "Nuevo" %}</span></span>{% endif %}
     </span>
     <span class="video-card-text">
@@ -18,11 +22,14 @@
     </span>
   </button>
   {% if anecdote.editable %}
-  <details class="anecdote-card-menu">
+  <details class="anecdote-card-menu menu-host">
     <summary class="button text icon-only" aria-label="{% translate 'Más opciones' %}">{% icon "more_vert" %}</summary>
-    <div class="menu">
-      {% if anecdote.video.notice %}<p class="menu-section-label anecdote-video-notice">{% icon "warning" %}<span>{{ anecdote.video.notice }}</span></p><div class="menu-divider"></div>{% endif %}
-      {% if anecdote.mood_line %}<p class="menu-section-label anecdote-mood-line">{% icon "music_note" %}<span>{{ anecdote.mood_line }}{% if anecdote.mood_without_songs %} — {% translate "sin canciones; se usará la música de respaldo" %}{% endif %}</span></p>{% if anecdote.mood_without_songs and user.is_catalog_admin %}<a class="menu-item" href="{% url 'music_admin' %}">{% icon "music_note" %}<span>{% translate "Ir a la música" %}</span></a>{% endif %}<div class="menu-divider"></div>{% endif %}
+    <div class="menu menu-sheet-sm" role="menu" aria-label="{{ anecdote.headline|default:anecdote.video.title }}">
+      <div class="sheet-handle menu-sheet-handle" aria-hidden="true"></div>
+      <div class="menu-sheet-header">
+        <h2>{{ anecdote.headline|default:anecdote.video.title }}</h2>
+        <button type="button" class="button text icon-only" data-close-menu aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button>
+      </div>
       <a class="menu-item" href="{% url 'anecdote_detail' anecdote.pk %}">{% icon "edit" %}<span>{% translate "Editar" %}</span></a>
       <button type="button" class="menu-item" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_narrate_form' anecdote.pk %}" hx-target="#anecdote-sheet-body">{% icon "mic" %}<span>{% translate "Volver a narrar" %}</span></button>
       {% if not anecdote_game %}<button type="button" class="menu-item" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_form' %}?pk={{ anecdote.pk }}&amp;focus=title" hx-target="#anecdote-sheet-body">{% icon "edit_note" %}<span>{% translate "Cambiar título" %}</span></button>{% endif %}

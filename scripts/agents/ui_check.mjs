@@ -37,7 +37,7 @@ async function findIssues(page) {
     if (document.documentElement.scrollWidth > vw + 1) found.push(`horizontal scroll (${document.documentElement.scrollWidth}px > ${vw}px)`);
     for (const el of document.querySelectorAll("body *")) {
       const style = getComputedStyle(el);
-      if (style.display === "none" || style.visibility === "hidden" || el.closest("dialog:not([open]), [hidden], .filter-bar, .event-type-strip, .video-row, .anecdote-prep-strip, .visually-hidden, .skip-link, .tree-stage, [data-tree], .leaflet-container, [data-viewer-stage]")) continue;
+      if (style.display === "none" || style.visibility === "hidden" || el.closest("dialog:not([open]), details:not([open]) > :not(summary), [hidden], .filter-bar, .event-type-strip, .video-row, .anecdote-prep-strip, .visually-hidden, .skip-link, .tree-stage, [data-tree], .leaflet-container, [data-viewer-stage]")) continue;
       // Visually hidden on purpose (an accessible label clipped to nothing).
       if (style.clip === "rect(0px, 0px, 0px, 0px)") continue;
       const r = el.getBoundingClientRect();
@@ -933,14 +933,22 @@ async function anecdotesFlows(page, variant, problems) {
       return text && text.getBoundingClientRect().width > card.getBoundingClientRect().width + 1;
     }));
     if (spill) fail("an anecdote card's text is wider than the card");
-    // Only one ⋮ menu open at a time: opening the second closes the first.
+    // Only one ⋮ menu open at a time: opening the second closes the first. On phones it is
+    // a bottom sheet over a scrim: whole width, at the bottom, and the scrim closes it.
     const menus = page.locator(".anecdote-card-menu > summary");
-    if (await menus.count() > 1) {
+    if (await menus.count() > 1 && width >= 600) {
       await menus.nth(0).click();
       await menus.nth(1).click();
       if (await page.locator(".anecdote-card-menu[open]").count() !== 1) fail("two ⋮ menus open at once");
       await page.keyboard.press("Escape");
       if (await page.locator(".anecdote-card-menu[open]").count()) fail("Escape did not close the ⋮ menu");
+    } else if (await menus.count()) {
+      await menus.nth(0).click();
+      const box = await page.locator(".anecdote-card-menu[open] .menu").boundingBox();
+      if (!box || box.width < width - 2 || Math.abs(box.y + box.height - page.viewportSize().height) > 2) fail("the ⋮ menu is not a bottom sheet on phones");
+      await check("anecdote-card-menu-sheet");
+      await page.mouse.click(width / 2, 40);
+      if (await page.locator(".anecdote-card-menu[open]").count()) fail("tapping the scrim did not close the ⋮ menu");
     }
     // «De…» (story mode): a chip that opens the person search; choosing someone filters.
     const byPerson = page.locator(".anecdote-person-menu > summary");
