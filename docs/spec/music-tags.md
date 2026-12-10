@@ -196,7 +196,7 @@ Queda en la [auditoría](administration.md): `music.import_start`, `music.song_d
 | `NAVIDROME_SCAN_WAIT_HOURS` | worker | `24` | Tiempo máximo esperando a que Navidrome vea una canción |
 | `VIDEO_PERSON_MUSIC_TAGS` | web, worker | `Emotivo` | Etiquetas de los vídeos de persona (separadas por comas) |
 | `VIDEO_ANECDOTE_MUSIC_TAGS` | worker | `Anécdota` | Etiquetas de respaldo de los [vídeos de anécdotas](anecdote-videos.md), cuando el tono no tiene canciones: se usa la primera con canciones. Las que no existen se crean vacías al migrar |
-| `ANECDOTE_MOODS` | web, worker | `Divertido,Emotivo,Nostálgico,Tierno,Aventura` | Los tonos de las anécdotas: **cada tono es una etiqueta** del mismo nombre, que elige la música de su vídeo (3.5 de [vídeos de anécdotas](anecdote-videos.md)). Las que no existen se crean vacías al migrar |
+| `ANECDOTE_MOODS` | web, worker | `Divertido,Emotivo,Nostálgico,Tierno,Aventura` | Los tonos de las anécdotas: **cada tono es una etiqueta** del mismo nombre, que elige la música de su vídeo (3.5 de [vídeos de anécdotas](anecdote-videos.md)). Las que no existen se crean vacías al migrar, solo instrumentales y con sus términos de Jamendo (Divertido: funny, playful, quirky, comedy; Nostálgico: nostalgic, melancholic, retro, piano; Tierno: tender, sweet, soft, lullaby; Aventura: adventure, epic, cinematic, travel; Anécdota: background, acoustic, soft, piano), salvo que un administrador ya les haya puesto otros |
 
 `JAMENDO_CLIENT_ID` va también en `web` porque la vista previa se busca al pulsar el botón. Solo en Portainer. El volumen de música solo lo monta el `worker`.
 

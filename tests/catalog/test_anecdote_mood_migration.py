@@ -39,3 +39,15 @@ def test_the_tone_tags_are_created_once(settings):
     assert "tierno" in names and "Tierno" not in names
     assert names.count("Aventura") == 1
     assert MusicTag.objects.get(name="Aventura").name_en == "Adventure"
+
+
+def test_the_anecdote_tags_get_jamendo_terms_unless_edited():
+    videos_0013 = importlib.import_module("videos.migrations.0013_anecdote_tags_jamendo")
+    MusicTag.objects.filter(name="Tierno").update(jamendo_tags=[], instrumental_only=False)
+    MusicTag.objects.filter(name="Aventura").update(jamendo_tags=["mine"])
+    videos_0013.fill(apps, None)
+    tierno = MusicTag.objects.get(name="Tierno")
+    assert tierno.jamendo_tags == ["tender", "sweet", "soft", "lullaby"]
+    assert tierno.instrumental_only
+    assert MusicTag.objects.get(name="Aventura").jamendo_tags == ["mine"]
+    assert MusicTag.objects.get(name="Emotivo").jamendo_tags[0] == "emotional"  # untouched
