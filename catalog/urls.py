@@ -352,6 +352,11 @@ urlpatterns = [
         name="anecdote_video_cancel",
     ),
     path(
+        "anecdotes/<int:pk>/video/status/",
+        anecdote_video_views.anecdote_video_status,
+        name="anecdote_video_status",
+    ),
+    path(
         "anecdotes/<int:pk>/video/player/",
         anecdote_video_views.anecdote_video_player,
         name="anecdote_video_player",

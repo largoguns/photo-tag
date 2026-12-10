@@ -1,5 +1,5 @@
 {% load i18n catalog_tags %}{# One anecdote of «En preparación»: what its video is waiting for. #}
-<li class="anecdote-prep-card">
+<li class="anecdote-prep-card"{% if anecdote.prep_state == "running" %} hx-get="{% url 'anecdote_video_status' anecdote.pk %}?part=prep" hx-trigger="every 3s" hx-target="this" hx-swap="outerHTML"{% endif %}>
   <a class="anecdote-prep-link" href="{% url 'anecdote_detail' anecdote.pk %}">
     <strong>{% if anecdote.headline %}{{ anecdote.headline }}{% elif anecdote.game %}{% translate "Sin pregunta todavía" %}{% endif %}</strong>
     <span class="muted">{{ anecdote.created_at|date:"SHORT_DATE_FORMAT" }}</span>

@@ -41,22 +41,7 @@
     {% endif %}
 
     {% if state.mood %}<p class="muted anecdote-mood-line">{% icon "music_note" %}<span>{{ state.mood }}{% if state.mood_without_songs %} — {% translate "sin canciones; se usará la música de respaldo" %}{% if user.is_catalog_admin %} · <a href="{% url 'music_admin' %}">{% translate "Ir a la música" %}</a>{% endif %}{% endif %}</span></p>{% endif %}
-    <div class="anecdote-video-controls stack">
-      {% if state.job %}
-      <p role="status">{% if state.job.status == "running" %}{% blocktranslate with progress=state.job.progress %}Generando el vídeo… {{ progress }} %{% endblocktranslate %}{% else %}{% translate "El vídeo está en cola." %}{% endif %}</p>
-      <form method="post" action="{% url 'anecdote_video_cancel' anecdote.pk %}">{% csrf_token %}<button type="submit" class="button text">{% icon "close" %}{% translate "Cancelar" %}</button></form>
-      {% elif state.video %}
-      {% if state.outdated %}<p class="message message-warning" role="status">{% translate "Hay cambios desde que se hizo el vídeo." %}</p>{% endif %}
-      {% if state.video.notice %}<p class="message message-warning anecdote-video-notice" role="status">{{ state.video.notice }}</p>{% endif %}
-      <div class="actions"><a class="button {% if state.outdated %}primary{% else %}tonal{% endif %}" href="{% url 'anecdote_video_form' anecdote.pk %}">{% icon "movie" %}{% translate "Rehacer el vídeo" %}</a></div>
-      {% elif state.missing %}
-      <div class="actions"><button type="button" class="button tonal" disabled aria-describedby="video-missing">{% icon "movie" %}{% translate "Crear vídeo" %}</button></div>
-      <p class="muted" id="video-missing">{{ state.missing_message }}</p>
-      {% else %}
-      <p class="muted">{% translate "Su vídeo se hará esta noche, o puedes crearlo ahora." %}</p>
-      <div class="actions"><a class="button tonal" href="{% url 'anecdote_video_form' anecdote.pk %}">{% icon "movie" %}{% translate "Crear vídeo" %}</a></div>
-      {% endif %}
-    </div>
+    {% include "catalog/anecdotes/_video_controls.html" %}
   </section>
   {% elif state.can_listen %}
   <audio class="anecdote-narration-audio" controls preload="none" src="{% url 'anecdote_narration_audio' anecdote.pk %}" aria-label="{% translate 'Escuchar la narración' %}"></audio>

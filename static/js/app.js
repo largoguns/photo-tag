@@ -1376,7 +1376,7 @@
     if (dialog.tagName === "DIALOG" && dialog.open && !dialog.classList.contains("viewer")) {
       const r = dialog.getBoundingClientRect();
       const inside = event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
-      if (!inside) dialog.close("cancel");
+      if (!inside && !(dialog.id === "anecdote-player" && holdForAfter(dialog))) dialog.close("cancel");
     }
   });
 
@@ -4037,9 +4037,11 @@
     if (!video || box.dataset.ready) return;
     box.dataset.ready = "1";
     const showAfter = () => {
-      if (!box.dataset.revealed || !window.htmx) return;
-      window.htmx.ajax("GET", box.dataset.afterUrl, { target: box.querySelector("[data-anecdote-after]"), swap: "innerHTML" });
+      if (!box.dataset.revealed || !window.htmx) return null;
+      box.dataset.afterShown = "1";
+      return window.htmx.ajax("GET", box.dataset.afterUrl, { target: box.querySelector("[data-anecdote-after]"), swap: "innerHTML" });
     };
+    box.showAfter = showAfter;
     video.addEventListener("timeupdate", () => {
       if (box.dataset.revealed || !revealAt || video.currentTime < revealAt) return;
       box.dataset.revealed = "1";
@@ -4058,6 +4060,27 @@
     if (root.matches("[data-anecdote-video]")) setupAnecdoteVideo(root);
     root.querySelectorAll("[data-anecdote-video]").forEach(setupAnecdoteVideo);
   });
+  // Closed after the solution but before the end: the first «Cerrar» (or Esc) stops the
+  // video and shows the protagonists and the whole text; the second one closes.
+  function holdForAfter(dialog) {
+    const box = dialog && dialog.querySelector("[data-anecdote-video]");
+    if (!box || !box.showAfter || !box.dataset.revealed || box.dataset.afterShown) return false;
+    const after = box.querySelector("[data-anecdote-after]");
+    if (!after || after.children.length) return false;  // already there (story mode)
+    const video = box.querySelector("video");
+    if (video) { video.pause(); video.hidden = true; }
+    const shown = box.showAfter();
+    if (shown && shown.then) shown.then(() => { after.setAttribute("tabindex", "-1"); after.focus(); });
+    return true;
+  }
+  document.addEventListener("cancel", (event) => {
+    if (event.target && event.target.id === "anecdote-player" && holdForAfter(event.target)) event.preventDefault();
+  }, true);
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (form.method !== "dialog" || !form.closest("#anecdote-player")) return;
+    if (holdForAfter(form.closest("#anecdote-player"))) event.preventDefault();
+  }, true);
   document.addEventListener("close", (event) => {
     if (!event.target || event.target.id !== "anecdote-player") return;
     const box = event.target.querySelector("[data-anecdote-video]");

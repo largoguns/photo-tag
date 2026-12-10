@@ -131,7 +131,13 @@ def _preparing(user):
     administrator), with the chip that says what they are waiting for."""
     from videos.services import anecdote_jobs
 
-    rows = list(anecdote_jobs.preparing_for(user)[:PAGE_SIZE])
+    return prep_decorate(list(anecdote_jobs.preparing_for(user)[:PAGE_SIZE]))
+
+
+def prep_decorate(rows):
+    """The cards of «En preparación»: their chip, title and far-from-told warning."""
+    from videos.services import anecdote_jobs
+
     for anecdote in rows:
         code, job = anecdote_jobs.state(anecdote)
         anecdote.prep_state = code

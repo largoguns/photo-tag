@@ -1,0 +1,19 @@
+{% load i18n catalog_tags %}{# «Narración y vídeo»: the video's state and actions. While a job is queued or #}
+{# running it asks again every 3 s (the progress); when it ends, the page reloads. #}
+<div class="anecdote-video-controls stack" id="anecdote-video-controls"
+     {% if state.job %}hx-get="{% url 'anecdote_video_status' anecdote.pk %}" hx-trigger="every 3s" hx-target="this" hx-swap="outerHTML"{% endif %}>
+    {% if state.job %}
+    <p role="status">{% if state.job.status == "running" %}{% blocktranslate with progress=state.job.progress %}Generando el vídeo… {{ progress }} %{% endblocktranslate %}{% else %}{% translate "El vídeo está en cola." %}{% endif %}</p>
+    <form method="post" action="{% url 'anecdote_video_cancel' anecdote.pk %}">{% csrf_token %}<button type="submit" class="button text">{% icon "close" %}{% translate "Cancelar" %}</button></form>
+    {% elif state.video %}
+    {% if state.outdated %}<p class="message message-warning" role="status">{% translate "Hay cambios desde que se hizo el vídeo." %}</p>{% endif %}
+    {% if state.video.notice %}<p class="message message-warning anecdote-video-notice" role="status">{{ state.video.notice }}</p>{% endif %}
+    <div class="actions"><a class="button {% if state.outdated %}primary{% else %}tonal{% endif %}" href="{% url 'anecdote_video_form' anecdote.pk %}">{% icon "movie" %}{% translate "Rehacer el vídeo" %}</a></div>
+    {% elif state.missing %}
+    <div class="actions"><button type="button" class="button tonal" disabled aria-describedby="video-missing">{% icon "movie" %}{% translate "Crear vídeo" %}</button></div>
+    <p class="muted" id="video-missing">{{ state.missing_message }}</p>
+    {% else %}
+    <p class="muted">{% translate "Su vídeo se hará esta noche, o puedes crearlo ahora." %}</p>
+    <div class="actions"><a class="button tonal" href="{% url 'anecdote_video_form' anecdote.pk %}">{% icon "movie" %}{% translate "Crear vídeo" %}</a></div>
+    {% endif %}
+</div>

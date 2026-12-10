@@ -215,6 +215,30 @@ def anecdote_detail(request, pk):
     )
 
 
+def anecdote_video_status(request, pk):
+    """«Generando el vídeo… N %» refreshed (HTMX, every 3 s while there is a job): the
+    controls of the anecdote's page or, with part=prep, its card of «En preparación».
+    Once the job is over, the page reloads (the thumbnail, the notices, the strips)."""
+    anecdote = _visible_or_404(request.user, pk)
+    if not anecdote_jobs.can_make(request.user, anecdote):
+        return HttpResponse(status=403)
+    state = video_state(request.user, anecdote)
+    if state["job"] is None:
+        response = HttpResponse(status=204)
+        response["HX-Refresh"] = "true"
+        return response
+    if request.GET.get("part") == "prep":
+        from catalog.anecdote_views import prep_decorate
+
+        anecdote = prep_decorate([anecdote])[0]
+        return render(request, "catalog/anecdotes/_prep_card.html", {"anecdote": anecdote})
+    return render(
+        request,
+        "catalog/anecdotes/_video_controls.html",
+        {"anecdote": anecdote, "state": state},
+    )
+
+
 def _safe_next(request, default):
     from django.utils.http import url_has_allowed_host_and_scheme
 
