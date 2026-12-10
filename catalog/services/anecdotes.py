@@ -76,6 +76,15 @@ def _fold(text):
     return "".join(folded), positions
 
 
+def game_enabled():
+    """Anecdotes as a guessing game (ANECDOTE_GAME): quiz, questions, hidden names and
+    riddle videos. Off (the default), they are stories to watch, nothing hidden. The only
+    place that reads the setting."""
+    from django.conf import settings
+
+    return bool(getattr(settings, "ANECDOTE_GAME", False))
+
+
 def terms_for(person, nicknames=None):
     """What gives `person` away: full name, honorific + name, each word of the name and
     every nickname."""
@@ -240,10 +249,12 @@ def create(user, **values):
     anecdote.protagonists.set(protagonists)
     audit.log(user, "anecdote.create", anecdote, protagonists=[p.pk for p in protagonists])
     _award_or_revoke(anecdote)
-    # Its game question comes later from the worker: publishing never waits for the AI.
-    from catalog.services import anecdote_question
+    # Its title (and game question) come later from the worker: publishing never waits for
+    # the AI. Only the one of the current mode is asked for; the other stays pending.
+    from catalog.services import anecdote_question, anecdote_title
 
     anecdote_question.queue(anecdote)
+    anecdote_title.queue(anecdote)
     return anecdote
 
 
@@ -258,9 +269,10 @@ def edit(user, anecdote, **values):
     anecdote.protagonists.set(protagonists)
     audit.log(user, "anecdote.edit", anecdote, protagonists=[p.pk for p in protagonists])
     _award_or_revoke(anecdote)
-    from catalog.services import anecdote_question
+    from catalog.services import anecdote_question, anecdote_title
 
     anecdote_question.text_changed(anecdote)
+    anecdote_title.text_changed(anecdote)
     from catalog.services import narration
 
     narration.realign(anecdote)  # the subtitles follow the new text (anecdote-videos.md)

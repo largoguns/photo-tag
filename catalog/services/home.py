@@ -443,23 +443,27 @@ def games(user):
         else:
             hook = str(faces.missing)
         cards.append({"key": "quiz", "label": _("Quiz familiar"), "hook": hook, "icon": "quiz"})
-        stories = quiz.availability(kind.ANECDOTES, user)
-        if stories.ready:
-            unseen = anecdotes.playable_for(user).filter(last_seen__isnull=True).count()
-            hook = (
-                ngettext("%(count)d nueva por adivinar", "%(count)d nuevas por adivinar", unseen)
-                % {"count": unseen}
-                if unseen
-                else _("Vuelve a jugarlas")
+        # Only with the anecdote game: in story mode they are watched in Galería → Anécdotas.
+        if anecdotes.game_enabled():
+            stories = quiz.availability(kind.ANECDOTES, user)
+            if stories.ready:
+                unseen = anecdotes.playable_for(user).filter(last_seen__isnull=True).count()
+                hook = (
+                    ngettext(
+                        "%(count)d nueva por adivinar", "%(count)d nuevas por adivinar", unseen
+                    )
+                    % {"count": unseen}
+                    if unseen
+                    else _("Vuelve a jugarlas")
+                )
+            else:
+                missing = stories.need - stories.have
+                hook = ngettext(
+                    "Falta %(count)d para empezar", "Faltan %(count)d para empezar", missing
+                ) % {"count": missing}
+            cards.append(
+                {"key": "anecdotes", "label": _("Anécdotas"), "hook": hook, "icon": "edit_note"}
             )
-        else:
-            missing = stories.need - stories.have
-            hook = ngettext(
-                "Falta %(count)d para empezar", "Faltan %(count)d para empezar", missing
-            ) % {"count": missing}
-        cards.append(
-            {"key": "anecdotes", "label": _("Anécdotas"), "hook": hook, "icon": "edit_note"}
-        )
         if quiz.availability(kind.HIDDEN, user).ready:
             cards.append(
                 {

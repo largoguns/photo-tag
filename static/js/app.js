@@ -114,15 +114,21 @@
     });
   }, { passive: true });
 
-  // User menu: close when tapping outside or pressing Escape.
+  // Menus in a <details> (the user menu, «Administrar ▾»): close when tapping outside, on
+  // their scrim (the <details> itself, as a bottom sheet on phones), on their close button
+  // or pressing Escape.
+  const OPEN_MENUS = ".user-menu[open], details.menu-host[open]";
   document.addEventListener("click", (event) => {
-    document.querySelectorAll(".user-menu[open]").forEach((menu) => {
-      if (!menu.contains(event.target)) menu.removeAttribute("open");
+    document.querySelectorAll(OPEN_MENUS).forEach((menu) => {
+      const closer = event.target.closest && event.target.closest("[data-close-menu]");
+      if (!menu.contains(event.target) || event.target === menu || (closer && menu.contains(closer))) {
+        menu.removeAttribute("open");
+      }
     });
   });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    document.querySelectorAll(".user-menu[open]").forEach((menu) => {
+    document.querySelectorAll(OPEN_MENUS).forEach((menu) => {
       menu.removeAttribute("open");
       menu.querySelector("summary").focus();
     });
@@ -1288,6 +1294,12 @@
     input.focus();
     const subject = input.closest("[data-event-subject]");
     if (subject) updateEventPreview(subject.closest("form"));
+    // Galería → Anécdotas, «De…»: the anecdotes of the person chosen.
+    const filter = input.closest("[data-anecdote-person-filter]");
+    if (filter && option.dataset.personId) {
+      filter.querySelector("[data-person-value]").value = option.dataset.personId;
+      filter.submit();
+    }
   }
 
   document.addEventListener("input", (event) => {

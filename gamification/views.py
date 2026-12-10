@@ -59,7 +59,7 @@ def quiz_home(request):
             "availability": quiz.availability(kind, request.user),
             "scored_left": quiz.scored_left(request.user, kind),
         }
-        for kind in quiz.ORDER
+        for kind in quiz.offered_kinds()
     ]
     return render(
         request,

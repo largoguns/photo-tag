@@ -67,7 +67,8 @@
       {% if errors.text %}<p class="field-error" role="alert">{{ errors.text }}</p>{% endif %}
     </div>
 
-    {% if question_value or errors.question %}{% include "catalog/anecdotes/_question.html" %}{% endif %}
+    {% if not anecdote_game %}{% if title_value or errors.title %}{% include "catalog/anecdotes/_title.html" %}{% endif %}
+    {% elif question_value or errors.question %}{% include "catalog/anecdotes/_question.html" %}{% endif %}
 
     <details class="panel anecdote-more"{% if era_year or photo or errors.era %} open{% endif %}>
       <summary>{% translate "Más detalles (opcional)" %}</summary>

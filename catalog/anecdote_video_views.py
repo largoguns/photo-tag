@@ -266,6 +266,7 @@ def anecdote_video_form(request, pk):
         "missing_message": video_source.missing_message(missing),
         "headline": video_source.question_for(anecdote) or "",
         "music_warning": anecdote_jobs.music_warning(music.library()),
+        "anecdote_game": anecdotes.game_enabled(),
     } | music_context
     return render(request, "catalog/anecdotes/video_form.html", context, status=status)
 

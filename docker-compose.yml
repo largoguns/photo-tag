@@ -198,6 +198,8 @@ services:
       ANECDOTE_NARRATION_MIN_SECONDS: ${ANECDOTE_NARRATION_MIN_SECONDS:-10}
       ANECDOTE_NARRATION_MAX_SECONDS: ${ANECDOTE_NARRATION_MAX_SECONDS:-240}
       STT_MAX_SECONDS: ${STT_MAX_SECONDS:-240}
+      # Anecdotes as a guessing game (true) or stories to watch (false, anecdotes.md).
+      ANECDOTE_GAME: ${ANECDOTE_GAME:-false}
     volumes:
       - ${HOST_PHOTOS_DIR:?HOST_PHOTOS_DIR is required}:/data/photos:ro
       # Web uploads go straight to the inbox; the rest of scans stays worker-only.
@@ -279,6 +281,7 @@ services:
       # The narrations' word timings when web could not get them (anecdote-videos.md).
       STT_URL: ${STT_URL:-http://stt:8000}
       ANECDOTE_NARRATION_MAX_SECONDS: ${ANECDOTE_NARRATION_MAX_SECONDS:-240}
+      ANECDOTE_GAME: ${ANECDOTE_GAME:-false}
       # Anecdote videos: the riddle's pause (s), how many a night and their music tags.
       ANECDOTE_VIDEO_PAUSE_SECONDS: ${ANECDOTE_VIDEO_PAUSE_SECONDS:-5}
       VIDEO_ANECDOTE_AUTO_PER_NIGHT: ${VIDEO_ANECDOTE_AUTO_PER_NIGHT:-3}

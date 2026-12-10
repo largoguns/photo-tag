@@ -1,5 +1,5 @@
-{% load i18n catalog_tags %}{# One anecdote (docs/spec/anecdotes.md): complete, or with the names hidden #}
-{# until the user plays it (or chooses to see it without playing). #}
+{% load i18n catalog_tags %}{# One anecdote (docs/spec/anecdotes.md): complete (always in story mode), or with #}
+{# the names hidden until the user plays it (or chooses to see it without playing). #}
 <article class="anecdote-card{% if not anecdote.complete %} masked{% endif %}" id="anecdote-{{ anecdote.pk }}">
   <header class="anecdote-head">
     <span class="anecdote-icon" aria-hidden="true">{% icon "edit_note" %}</span>
@@ -30,8 +30,8 @@
       <form method="post" action="{% url 'anecdote_keep' anecdote.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="button small tonal">{% translate "Mantenerlos" %}</button></form>
     </div>
   </div>
-  {% elif anecdote.has_report %}<p class="muted">{% translate "Con un aviso pendiente: no sale en el juego." %}</p>{% endif %}
-  {% if anecdote.hidden_from_quiz %}<p class="muted">{% translate "Fuera del juego." %}</p>{% endif %}
+  {% elif anecdote.has_report and anecdote.game %}<p class="muted">{% translate "Con un aviso pendiente: no sale en el juego." %}</p>{% endif %}
+  {% if anecdote.hidden_from_quiz and anecdote.game %}<p class="muted">{% translate "Fuera del juego." %}</p>{% endif %}
 
   <div class="actions anecdote-card-actions">
     {% if not anecdote.complete %}
@@ -40,6 +40,7 @@
     {% else %}
     {% if anecdote.editable %}
     <button type="button" class="button text" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_form' %}?pk={{ anecdote.pk }}" hx-target="#anecdote-sheet-body">{% icon "edit" %}{% translate "Editar" %}</button>
+    {% if not anecdote.game %}<button type="button" class="button text" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_form' %}?pk={{ anecdote.pk }}&amp;focus=title" hx-target="#anecdote-sheet-body">{% icon "edit_note" %}{% translate "Cambiar título" %}</button>{% endif %}
     {% if anecdote.narration_status == "none" and not on_detail %}<button type="button" class="button text" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_narrate_form' anecdote.pk %}?next={{ request.get_full_path|urlencode }}" hx-target="#anecdote-sheet-body">{% icon "mic" %}{% translate "Narrarla" %}</button>{% endif %}
     <form method="post" action="{% url 'anecdote_delete' anecdote.pk %}" data-confirm="{% translate '¿Borrar esta anécdota?' %}" data-confirm-ok="{% translate 'Borrar' %}" data-confirm-variant="danger">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="button text">{% icon "delete" %}{% translate "Borrar" %}</button></form>
     {% endif %}

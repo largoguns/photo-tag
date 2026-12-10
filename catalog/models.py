@@ -1680,6 +1680,18 @@ class Anecdote(models.Model):
     question_engine = models.CharField(max_length=120, blank=True)
     question_prompt_version = models.PositiveSmallIntegerField(null=True, blank=True)
     question_generated_at = models.DateTimeField(null=True, blank=True)
+    # Its title, outside the game (docs/spec/anecdotes.md, story mode): a short headline
+    # proposed by the text AI or written by the author. The question fields stay for the
+    # game; the daily attempts are shared.
+    title = models.CharField(_("título"), max_length=90, blank=True)
+    title_source = models.CharField(
+        max_length=10, choices=QuestionSource.choices, default=QuestionSource.AI
+    )
+    title_status = models.CharField(
+        max_length=10, choices=QuestionStatus.choices, default=QuestionStatus.NONE, db_index=True
+    )
+    title_text_hash = models.CharField(max_length=64, blank=True)
+    title_prompt_version = models.PositiveSmallIntegerField(null=True, blank=True)
     # The narration (docs/spec/anecdote-videos.md): the processed audio in the archive (as
     # a voice story's), its words with times ([{"w", "s", "e"}]) and the text they were
     # aligned with. A new recording waits in `narration_incoming` (with its words, if web

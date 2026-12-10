@@ -1,7 +1,7 @@
 {% load i18n catalog_tags %}{# One anecdote of «En preparación»: what its video is waiting for. #}
 <li class="anecdote-prep-card">
   <a class="anecdote-prep-link" href="{% url 'anecdote_detail' anecdote.pk %}">
-    <strong>{{ anecdote.headline|default:_("Sin pregunta todavía") }}</strong>
+    <strong>{% if anecdote.headline %}{{ anecdote.headline }}{% elif anecdote.game %}{% translate "Sin pregunta todavía" %}{% endif %}</strong>
     <span class="muted">{{ anecdote.created_at|date:"SHORT_DATE_FORMAT" }}</span>
   </a>
   <div class="anecdote-prep-state">
@@ -18,7 +18,7 @@
     {% elif anecdote.prep_state == "photo" %}
     <span class="chip anecdote-prep-chip">{% icon "image" %}{% translate "Falta una foto" %}</span>
     {% elif anecdote.prep_state == "question" %}
-    <span class="chip anecdote-prep-chip">{% icon "help" %}{% translate "Falta la pregunta" %}</span>
+    <span class="chip anecdote-prep-chip">{% icon "help" %}{% if anecdote.game %}{% translate "Falta la pregunta" %}{% else %}{% translate "Falta el título" %}{% endif %}</span>
     {% endif %}
   </div>
 </li>

@@ -354,6 +354,11 @@ def run_pending(now=None, limit=PER_TICK):
     engine = text_ai.get_engine()
     if engine is None:
         return 0
+    if not anecdotes.game_enabled():
+        # Story mode: titles instead of game questions (those stay pending, unused).
+        from catalog.services import anecdote_title
+
+        return anecdote_title.run_pending(engine, row, now, limit)
     done = 0
     for anecdote in due(now)[:limit]:
         result = generate(anecdote, engine, row, now)

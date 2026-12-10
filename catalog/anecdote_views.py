@@ -3,7 +3,7 @@ the photo picker, revealing and guessing, reports and taking one out of the quiz
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -13,7 +13,14 @@ from django.views.decorators.http import require_POST
 from accounts.permissions import admin_required
 from catalog import presenters
 from catalog.models import Anecdote, AnecdoteSeen, EventType, PhotoEvent
-from catalog.services import anecdote_question, anecdotes, narration, stories, stt
+from catalog.services import (
+    anecdote_question,
+    anecdote_title,
+    anecdotes,
+    narration,
+    stories,
+    stt,
+)
 
 PAGE_SIZE = 200
 
@@ -27,11 +34,21 @@ def _back(request, default=None):
     return default or reverse("anecdote_list")
 
 
+def _game_only():
+    """The routes of the anecdote game answer 404 in story mode."""
+    if not anecdotes.game_enabled():
+        raise Http404
+
+
 def decorate(user, rows, revealed=None, playable=None):
-    """Each anecdote with what the user may see of it: complete (their own, seen or out of
-    the quiz) or with the names hidden, and the actions they have."""
+    """Each anecdote with what the user may see of it and the actions they have. In story
+    mode, always complete; in game mode, complete (their own, seen or out of the quiz) or
+    with the names hidden."""
     rows = list(rows)
     ids = [a.pk for a in rows]
+    game = anecdotes.game_enabled()
+    if not game:
+        revealed, playable = set(ids), set()
     revealed = anecdotes.revealed_ids(user, ids) if revealed is None else revealed
     if playable is None:
         playable = set(anecdotes.playable_for(user).filter(pk__in=ids).values_list("pk", flat=True))
@@ -44,16 +61,13 @@ def decorate(user, rows, revealed=None, playable=None):
     for anecdote in rows:
         for person in anecdote.protagonists.all():
             person.avatar_id = faces.get(person.pk)
+        anecdote.game = game
         anecdote.complete = anecdote.pk in revealed or anecdote.hidden_from_quiz
         anecdote.shown_text = anecdote.text if anecdote.complete else anecdotes.masked(anecdote)
-        anecdote.headline = (
-            anecdote.question
-            if anecdote.question and anecdote.question_status == Anecdote.QuestionStatus.READY
-            else ""
-        )
+        anecdote.headline = anecdote_title.headline(anecdote)
         anecdote.can_play = anecdote.pk in playable and not anecdote.complete
         anecdote.editable = anecdotes.can_change(user, anecdote)
-        anecdote.can_hide = anecdote.complete and anecdotes.can_hide(user, anecdote)
+        anecdote.can_hide = game and anecdote.complete and anecdotes.can_hide(user, anecdote)
         anecdote.has_report = anecdote.pk in reported
         anecdote.open_reports = (
             list(anecdotes.open_reports(anecdote))
@@ -66,10 +80,17 @@ def decorate(user, rows, revealed=None, playable=None):
 
 VIDEO_PAGE = 24
 FILTERS = ("unseen", "mine")
+STORY_FILTERS = ("mine",)  # and «De…» (?person=)
+CHIP_PEOPLE = 3  # protagonists on a card; the rest, «+N»
 
 
-def _video_rows(user, revealed, chosen):
-    """Anecdotes with a video, newest first; «Sin ver» and «Mías» filters."""
+def _filters():
+    return FILTERS if anecdotes.game_enabled() else STORY_FILTERS
+
+
+def _video_rows(user, revealed, chosen, person=None):
+    """Anecdotes with a video, newest first; «Sin ver» (game) and «Mías» filters, and
+    «De…» (the ones a person is a protagonist of)."""
     from videos.models import VideoJob
 
     rows = (
@@ -83,6 +104,8 @@ def _video_rows(user, revealed, chosen):
         rows = rows.filter(author=user)
     elif chosen == "unseen":
         rows = rows.exclude(pk__in=revealed)
+    if person is not None:
+        rows = rows.filter(protagonists=person)
     return rows
 
 
@@ -96,22 +119,45 @@ def _preparing(user):
         code, job = anecdote_jobs.state(anecdote)
         anecdote.prep_state = code
         anecdote.prep_job = job
-        anecdote.headline = (
-            anecdote.question
-            if anecdote.question and anecdote.question_status == Anecdote.QuestionStatus.READY
-            else ""
-        )
+        anecdote.headline = anecdote_title.headline(anecdote)
+        anecdote.game = anecdotes.game_enabled()
     return rows
+
+
+def _chosen_person(user, value):
+    """The person of «De…», if the user may see them (vetoes respected)."""
+    from catalog.models import Person
+    from catalog.services import vetoes
+
+    if not str(value or "").isdigit():
+        return None
+    return vetoes.hide(Person.objects.filter(pk=value), user).first()
+
+
+def _card_people(rows):
+    """Story mode: the first protagonists of each card with their faces, and «+N»."""
+    from catalog.services.avatars import avatar_faces
+
+    people = {a.pk: list(a.protagonists.all()) for a in rows}
+    faces = avatar_faces({p.pk for found in people.values() for p in found[:CHIP_PEOPLE]})
+    for anecdote in rows:
+        found = people[anecdote.pk]
+        for person in found[:CHIP_PEOPLE]:
+            person.avatar_id = faces.get(person.pk)
+        anecdote.chip_people = found[:CHIP_PEOPLE]
+        anecdote.more_people = max(0, len(found) - CHIP_PEOPLE)
 
 
 def anecdote_list(request):
     """Galería → Anécdotas (docs/spec/anecdote-videos.md, 5): the videos, the ones in
     preparation (author and administrators) and «Nueva anécdota»."""
     user = request.user
+    game = anecdotes.game_enabled()
     chosen = request.GET.get("filter", "")
-    chosen = chosen if chosen in FILTERS else ""
-    revealed = anecdotes.revealed_ids(user)
-    rows = _video_rows(user, revealed, chosen)
+    chosen = chosen if chosen in _filters() else ""
+    person = None if game else _chosen_person(user, request.GET.get("person"))
+    revealed = anecdotes.revealed_ids(user) if game else set()
+    rows = _video_rows(user, revealed, chosen, person).prefetch_related("protagonists")
     page = request.GET.get("page", "")
     page = int(page) if page.isdigit() and int(page) > 0 else 1
     start = (page - 1) * VIDEO_PAGE
@@ -119,17 +165,21 @@ def anecdote_list(request):
     more = len(videos) > VIDEO_PAGE
     videos = videos[:VIDEO_PAGE]
     for anecdote in videos:
-        anecdote.is_new = anecdote.pk not in revealed
-        anecdote.headline = (
-            anecdote.question
-            if anecdote.question and anecdote.question_status == Anecdote.QuestionStatus.READY
-            else ""
-        )
+        anecdote.is_new = game and anecdote.pk not in revealed
+        anecdote.headline = anecdote_title.headline(anecdote)
         anecdote.editable = anecdotes.can_change(user, anecdote)
+    if not game:
+        _card_people(videos)
+    more_query = {"filter": chosen} if chosen else {}
+    if person is not None:
+        more_query["person"] = person.pk
     context = {
         "videos": videos,
         "next_page": page + 1 if more else None,
         "chosen": chosen,
+        "chosen_person": person,
+        "more_query": more_query,
+        "anecdote_game": game,
     }
     if page > 1:
         return render(request, "catalog/anecdotes/_video_cards.html", context)
@@ -140,7 +190,7 @@ def anecdote_list(request):
         context
         | {
             "preparing": preparing,
-            "any_video": chosen != "" or bool(videos),
+            "any_video": chosen != "" or person is not None or bool(videos),
             "people_json": presenters.people_json(user=user),
             # «Contar una anécdota de esta foto» opens the sheet with it.
             "autoopen": request.GET.get("new") == "1",
@@ -176,7 +226,9 @@ def _form_context(request, values=None, anecdote=None, errors=None):
             "dictate_max": stt.max_seconds(),
         }
         | _question_context(anecdote, values.get("question"))
+        | _title_context(anecdote, values.get("title"))
         | _tell_context(request, values)
+        | {"anecdote_game": anecdotes.game_enabled()}
     )
 
 
@@ -230,6 +282,27 @@ def _question_context(anecdote, posted=None, poll=0):
     }
 
 
+def _title_context(anecdote, posted=None):
+    """The title block (story mode): the AI's or the author's title, the beginning of the
+    text while there is none, and the field to change it."""
+    state = anecdote_title.view_state(anecdote)
+    title = anecdote.title if anecdote is not None and state == "ready" else ""
+    return {
+        "title_state": state,
+        "title": title,
+        "title_value": title if posted is None else posted,
+        "title_fallback": anecdote_title.fallback(anecdote.text) if anecdote is not None else "",
+        "title_max": anecdote_title.TITLE_MAX,
+    }
+
+
+def _shown_title(anecdote):
+    """The title the form showed (to know whether it was changed)."""
+    if anecdote is None:
+        return ""
+    return anecdote_title.view_state(anecdote) == "ready" and anecdote.title or ""
+
+
 def anecdote_form(request):
     """The sheet's form: new (with a person or a photo already chosen) or editing."""
     values = {}
@@ -257,7 +330,9 @@ def anecdote_form(request):
                 values["photo"] = photo
                 ids += [p.pk for p in stories.default_persons(photo, request.user)]
         values["protagonists"] = anecdotes._persons(ids)
-    return render(request, _form_template(anecdote), _form_context(request, values, anecdote))
+    context = _form_context(request, values, anecdote)
+    context["focus_title"] = request.GET.get("focus") == "title"
+    return render(request, _form_template(anecdote), context)
 
 
 def _posted(request):
@@ -273,8 +348,17 @@ def _posted(request):
 
 
 def _posted_question(request):
-    """The question field, if the form had it (None if not)."""
+    """The question field, if the form had it (None if not; always None in story mode)."""
+    if not anecdotes.game_enabled():
+        return None
     return request.POST.get("question") if "question" in request.POST else None
+
+
+def _posted_title(request):
+    """The title field (story mode), if the form had it (None if not)."""
+    if anecdotes.game_enabled():
+        return None
+    return request.POST.get("title") if "title" in request.POST else None
 
 
 @require_POST
@@ -287,6 +371,7 @@ def anecdote_save(request):
             return HttpResponse(status=403)
     posted = _posted(request)
     question = _posted_question(request)
+    title = _posted_title(request)
     teller_missing = request.POST.get("teller") == "person" and not posted["told_by_id"]
     upload = None
     if anecdote is None:
@@ -300,6 +385,9 @@ def anecdote_save(request):
         current = anecdote.question if anecdote is not None else ""
         if question is not None and question.strip() and question.strip() != current:
             anecdote_question.clean_author_question(question, values["protagonists"])
+        wanted = anecdote_title.tidy(title) if title is not None else ""
+        if wanted and wanted != _shown_title(anecdote):
+            anecdote_title.clean_author_title(wanted)
     except ValidationError as exc:
         partial = {
             "protagonists": anecdotes._persons(posted["protagonist_ids"]),
@@ -307,13 +395,18 @@ def anecdote_save(request):
             "era_year": posted["era_year"],
             "era_precision": posted["era_precision"],
             "question": question,
+            "title": title,
             "narration_upload": upload,
         }
         errors = {field: messages_[0] for field, messages_ in exc.message_dict.items()}
         context = _form_context(request, partial, anecdote, errors)
         # 200: HTMX only swaps successful responses; the form comes back with its errors.
         return render(request, _form_template(anecdote), context)
-    values_with_question = values | {"question": question, "narration_upload": upload}
+    values_with_question = values | {
+        "question": question,
+        "title": title,
+        "narration_upload": upload,
+    }
     if request.POST.get("action") == "edit":
         return render(
             request,
@@ -321,15 +414,24 @@ def anecdote_save(request):
             _form_context(request, values_with_question, anecdote),
         )
     if not request.POST.get("confirm"):
-        preview = anecdotes.mask(values["text"], values["protagonists"])
+        game = anecdotes.game_enabled()
+        preview = anecdotes.mask(values["text"], values["protagonists"]) if game else values["text"]
         era = Anecdote(era_year=values["era_year"], era_precision=values["era_precision"])
         context = _form_context(request, values_with_question, anecdote) | {
             "preview": preview,
             "era_label": era.era_label,
+            "preview_fallback": anecdote_title.fallback(values["text"]),
         }
+        if not game:
+            from catalog.services.avatars import avatar_faces
+
+            faces = avatar_faces({p.pk for p in values["protagonists"]})
+            for person in values["protagonists"]:
+                person.avatar_id = faces.get(person.pk)
         return render(request, "catalog/anecdotes/_preview.html", context)
     protagonists = values["protagonists"]
     before = anecdote.question if anecdote is not None else ""
+    before_title = _shown_title(anecdote)
     if anecdote is None:
         anecdote = anecdotes.create(request.user, **values)
         narration.attach(anecdote, upload)
@@ -340,6 +442,7 @@ def anecdote_save(request):
             anecdotes.correct(request.user, anecdote, [p.pk for p in protagonists])
         messages.success(request, _("Anécdota guardada."))
     anecdote_question.apply_posted(request.user, anecdote, question, protagonists, before)
+    anecdote_title.apply_posted(request.user, anecdote, title, before_title)
     response = HttpResponse(status=204)
     response["HX-Redirect"] = reverse("anecdote_detail", args=[anecdote.pk])
     return response
@@ -426,6 +529,7 @@ def _visible_or_404(user, pk):
 @require_POST
 def anecdote_reveal(request, pk):
     """«Ver sin jugar»: complete from now on (it counts as seen)."""
+    _game_only()
     anecdote = _visible_or_404(request.user, pk)
     anecdotes.mark_seen(request.user, [anecdote], AnecdoteSeen.Source.PAGE)
     return redirect(_back(request) + f"#anecdote-{anecdote.pk}")
@@ -434,6 +538,7 @@ def anecdote_reveal(request, pk):
 @require_POST
 def anecdote_guess(request, pk):
     """«Adivinar»: a quiz of this one question, without points."""
+    _game_only()
     from gamification.services import quiz
 
     anecdote = _visible_or_404(request.user, pk)
@@ -478,6 +583,7 @@ def anecdote_keep(request, pk):
 
 @require_POST
 def anecdote_hide(request, pk):
+    _game_only()
     anecdote = _visible_or_404(request.user, pk)
     hidden = request.POST.get("hidden", "1") == "1"
     anecdotes.hide_from_quiz(request.user, anecdote, hidden)  # PermissionDenied → 403

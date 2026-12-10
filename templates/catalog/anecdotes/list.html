@@ -21,14 +21,23 @@
     <h2 id="videos-title">{% translate "Vídeos" %}</h2>
     <ul class="chips anecdote-filter" aria-label="{% translate 'Filtrar' %}">
       <li><a class="chip{% if not chosen %} selected{% endif %}" href="{% url 'anecdote_list' %}"{% if not chosen %} aria-current="true"{% endif %}>{% translate "Todas" %}</a></li>
-      <li><a class="chip{% if chosen == 'unseen' %} selected{% endif %}" href="?filter=unseen"{% if chosen == 'unseen' %} aria-current="true"{% endif %}>{% translate "Sin ver" %}</a></li>
+      {% if anecdote_game %}<li><a class="chip{% if chosen == 'unseen' %} selected{% endif %}" href="?filter=unseen"{% if chosen == 'unseen' %} aria-current="true"{% endif %}>{% translate "Sin ver" %}</a></li>{% endif %}
       <li><a class="chip{% if chosen == 'mine' %} selected{% endif %}" href="?filter=mine"{% if chosen == 'mine' %} aria-current="true"{% endif %}>{% translate "Mías" %}</a></li>
+      {% if not anecdote_game %}<li class="anecdote-filter-person">
+        {% if chosen_person %}<a class="chip selected" href="{% url 'anecdote_list' %}" aria-current="true" aria-label="{% blocktranslate with name=chosen_person.shown_name %}Quitar el filtro: de {{ name }}{% endblocktranslate %}">{% blocktranslate with name=chosen_person.shown_name %}De {{ name }}{% endblocktranslate %}{% icon "close" %}</a>
+        {% else %}<form method="get" action="{% url 'anecdote_list' %}" class="combobox anecdote-person-filter" data-anecdote-person-filter>
+          <input type="hidden" name="person" value="" data-person-value>
+          <input type="text" id="anecdote-filter-person" class="chip" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="anecdote-filter-person-list"
+                 data-person-combobox data-person-existing aria-label="{% translate 'Anécdotas de una persona' %}" placeholder="{% translate 'De…' %}">
+          <ul class="combobox-list" id="anecdote-filter-person-list" role="listbox" hidden></ul>
+        </form>{% endif %}
+      </li>{% endif %}
     </ul>
   </div>
   <ul class="anecdote-video-grid" id="anecdote-video-grid">
     {% include "catalog/anecdotes/_video_cards.html" %}
   </ul>
-  {% if not videos %}<p class="empty">{% if chosen == "unseen" %}{% translate "Ya las has visto todas." %}{% else %}{% translate "No has contado ninguna con vídeo todavía." %}{% endif %}</p>{% endif %}
+  {% if not videos %}<p class="empty">{% if chosen == "unseen" %}{% translate "Ya las has visto todas." %}{% elif chosen_person %}{% blocktranslate with name=chosen_person.shown_name %}No hay vídeos de anécdotas de {{ name }}.{% endblocktranslate %}{% else %}{% translate "No has contado ninguna con vídeo todavía." %}{% endif %}</p>{% endif %}
 </section>
 {% elif not preparing %}
 <div class="anecdote-empty stack">

@@ -27,11 +27,12 @@
       {% if can_dictate %}{% include "catalog/anecdotes/_dictate.html" %}{% endif %}
       <p class="muted anecdote-count" id="anecdote-count" data-counter-for="anecdote-text" aria-live="polite">{{ text|length }} / {{ text_max }}</p>
     </div>
-    <p class="muted" id="anecdote-tip">{% translate "Escríbela para que se pueda adivinar: no hace falta poner los nombres de los protagonistas; si los pones, se ocultarán en el juego." %}</p>
+    {% if anecdote_game %}<p class="muted" id="anecdote-tip">{% translate "Escríbela para que se pueda adivinar: no hace falta poner los nombres de los protagonistas; si los pones, se ocultarán en el juego." %}</p>{% else %}<p class="muted" id="anecdote-tip">{% translate "Cuéntala con sus nombres: se verá tal cual." %}</p>{% endif %}
     {% if errors.text %}<p class="field-error" role="alert">{{ errors.text }}</p>{% endif %}
   </div>
 
-  {% if anecdote or question_value or errors.question %}{% include "catalog/anecdotes/_question.html" %}{% endif %}
+  {% if not anecdote_game %}{% include "catalog/anecdotes/_title.html" %}
+  {% elif anecdote or question_value or errors.question %}{% include "catalog/anecdotes/_question.html" %}{% endif %}
 
   <details class="panel anecdote-more"{% if era_year or told_by or photo or errors.era or errors.told_by %} open{% endif %}>
     <summary>{% translate "Más detalles (opcional)" %}</summary>

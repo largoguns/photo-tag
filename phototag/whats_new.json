@@ -232,5 +232,35 @@
       "en": "In Gallery → Anecdotes, tap «New anecdote» and tell it out loud: we recognise the people you name and write the text for you. Your voice becomes a riddle video, with the faces and names hidden until the answer. Telling it out loud is worth 5 extra points. If you guess an anecdote right in the game, you can watch its video."
     },
     "link": {"url": "/anecdotes/", "label": {"es": "Ir a Anécdotas", "en": "Go to Anecdotes"}}
+  },
+  {
+    "seq": 19,
+    "id": "anecdote-stories",
+    "date": "2026-12-10",
+    "icon": "record_voice_over",
+    "title": {"es": "Las anécdotas, ahora para verlas tal cual", "en": "Anecdotes, now to watch just as they are"},
+    "body": {
+      "es": "Las anécdotas dejan de ser un juego: en Galería → Anécdotas cada vídeo se ve con la voz, las caras y los nombres tal cual, y al final salen sus protagonistas. Cada anécdota tiene un título corto que propone la IA y que puedes cambiar si es tuya con «Cambiar título». Con «De…» ves las anécdotas de una persona.",
+      "en": "Anecdotes are no longer a game: in Gallery → Anecdotes each video shows the voice, the faces and the names just as they are, and its protagonists appear at the end. Each anecdote has a short title suggested by the AI, which you can change with «Change title» if it is yours. With «About…» you see the anecdotes about a person."
+    },
+    "link": {
+      "url": "/anecdotes/",
+      "label": {"es": "Ir a Anécdotas", "en": "Go to Anecdotes"}
+    }
+  },
+  {
+    "seq": 20,
+    "id": "event-detail-redesign",
+    "date": "2026-12-10",
+    "icon": "event",
+    "title": {"es": "Las páginas de los eventos, más claras", "en": "Clearer event pages"},
+    "body": {
+      "es": "Cada evento tiene ahora una portada con sus mejores fotos, las personas con su cara y un solo botón para crear un vídeo. Los vídeos se ven en una fila que puedes deslizar.",
+      "en": "Each event now has a cover with its best photos, its people with their faces and a single button to create a video. Videos are shown in a row you can swipe."
+    },
+    "link": {
+      "url": "/events/",
+      "label": {"es": "Ir a Eventos", "en": "Go to Events"}
+    }
   }
 ]

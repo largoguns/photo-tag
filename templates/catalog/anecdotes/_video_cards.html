@@ -1,5 +1,6 @@
 {% load i18n catalog_tags video_tags %}{# The anecdote video cards; the last one loads the next page. #}
-{# The thumbnail is the cover with the question: it never shows a photo without blur. #}
+{# The thumbnail is the cover with the title (story) or the question (game: it never shows a #}
+{# photo without blur). In story mode, the protagonists under it. #}
 {% for anecdote in videos %}
 <li class="anecdote-video-card">
   <button type="button" class="anecdote-video-open" data-anecdote-player data-open-sheet="anecdote-player"
@@ -12,6 +13,7 @@
     </span>
     <span class="video-card-text">
       <strong class="anecdote-video-question">{{ anecdote.headline|default:anecdote.video.title }}</strong>
+      {% if anecdote.chip_people %}<span class="anecdote-card-people">{% for person in anecdote.chip_people %}<span class="anecdote-card-person">{% if person.avatar_id %}<img src="{% face_url person.avatar_id %}" alt="" width="24" height="24" loading="lazy">{% else %}{% icon "person" %}{% endif %}<span>{{ person.shown_name }}</span></span>{% endfor %}{% if anecdote.more_people %}<span class="anecdote-card-person anecdote-card-more">+{{ anecdote.more_people }}</span>{% endif %}</span>{% endif %}
       <span class="muted">{{ anecdote.era_label }}{% if anecdote.era_label and anecdote.told_by or anecdote.era_label and anecdote.author %} · {% endif %}{% if anecdote.told_by %}{% blocktranslate with name=anecdote.told_by.shown_name %}Contada por {{ name }}{% endblocktranslate %}{% elif anecdote.author %}{% blocktranslate with name=anecdote.author.get_display_name %}Contada por {{ name }}{% endblocktranslate %}{% endif %}</span>
     </span>
   </button>
@@ -22,6 +24,7 @@
       {% if anecdote.video.notice %}<p class="menu-section-label anecdote-video-notice">{% icon "warning" %}<span>{{ anecdote.video.notice }}</span></p><div class="menu-divider"></div>{% endif %}
       <a class="menu-item" href="{% url 'anecdote_detail' anecdote.pk %}">{% icon "edit" %}<span>{% translate "Editar" %}</span></a>
       <button type="button" class="menu-item" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_narrate_form' anecdote.pk %}" hx-target="#anecdote-sheet-body">{% icon "mic" %}<span>{% translate "Volver a narrar" %}</span></button>
+      {% if not anecdote_game %}<button type="button" class="menu-item" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_form' %}?pk={{ anecdote.pk }}&amp;focus=title" hx-target="#anecdote-sheet-body">{% icon "edit_note" %}<span>{% translate "Cambiar título" %}</span></button>{% endif %}
       <a class="menu-item" href="{% url 'anecdote_video_form' anecdote.pk %}?next={{ request.get_full_path|urlencode }}">{% icon "movie" %}<span>{% translate "Rehacer el vídeo" %}</span></a>
     </div>
   </details>
@@ -29,7 +32,7 @@
 </li>
 {% endfor %}
 {% if next_page %}
-<li class="anecdote-video-more" hx-get="{% url 'anecdote_list' %}?page={{ next_page }}{% if chosen %}&amp;filter={{ chosen }}{% endif %}" hx-trigger="revealed" hx-swap="outerHTML">
+<li class="anecdote-video-more" hx-get="{% url 'anecdote_list' %}?page={{ next_page }}{% for key, value in more_query.items %}&amp;{{ key }}={{ value }}{% endfor %}" hx-trigger="revealed" hx-swap="outerHTML">
   <p class="muted" role="status">{% translate "Cargando…" %}</p>
 </li>
 {% endif %}

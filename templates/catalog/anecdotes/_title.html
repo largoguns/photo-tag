@@ -1,0 +1,15 @@
+{% load i18n catalog_tags %}{# The title of an anecdote in story mode (docs/spec/anecdotes.md): the AI's or the #}
+{# author's. Empty field: the AI proposes it. Inside the edit form, the tell sheet and the preview. #}
+<section class="anecdote-question anecdote-title stack" id="anecdote-title">
+  <h3 class="anecdote-question-label"><label for="anecdote-title-input">{% icon "edit_note" %}{% translate "Título" %}</label></h3>
+  {% if title_state == "pending" and not title_value %}
+  <p class="anecdote-question-pending muted" role="status">{% translate "La IA lo propondrá en un momento." %}</p>
+  {% elif title_state != "ready" and not title_value and title_fallback %}
+  <p class="muted">{% blocktranslate with start=title_fallback %}Mientras no tenga título se verá «{{ start }}».{% endblocktranslate %}</p>
+  {% endif %}
+  <div class="field anecdote-question-field">
+    <input type="text" id="anecdote-title-input" name="title" value="{{ title_value|default:'' }}" maxlength="{{ title_max }}" placeholder="{% translate 'La mudanza del armario' %}" autocomplete="off"{% if focus_title %} autofocus{% endif %}>
+    <p class="muted">{% translate "Déjalo vacío y lo propondrá la IA." %}</p>
+  </div>
+  {% if errors.title %}<p class="field-error" role="alert">{{ errors.title }}</p>{% endif %}
+</section>

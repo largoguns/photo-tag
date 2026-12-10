@@ -726,7 +726,11 @@ def _emojis_questions(rng):
 
 
 def _anecdotes_pool(player):
+    from catalog.models import Anecdote
     from catalog.services import anecdotes
+
+    if not anecdotes.game_enabled():  # story mode: anecdotes are not a quiz
+        return Anecdote.objects.none()
 
     return anecdotes.playable_for(player)
 
@@ -885,8 +889,16 @@ def scored_left(user, kind):
 
 
 @transaction.atomic
+def offered_kinds():
+    """The quiz kinds on offer, in ORDER: «Anécdotas» only with the anecdote game."""
+    from catalog.services import anecdotes
+
+    game = anecdotes.game_enabled()
+    return [kind for kind in ORDER if game or kind != Kind.ANECDOTES]
+
+
 def start(user, kind, rng=None):
-    if kind not in BUILDERS:
+    if kind not in BUILDERS or kind not in offered_kinds():
         raise ValidationError(_("Ese quiz no existe."))
     with hiding(user):
         info = availability(kind)

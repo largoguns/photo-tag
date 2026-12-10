@@ -27,12 +27,12 @@
           <label><input type="radio" name="format" value="vertical"{% if values.format == "vertical" %} checked{% endif %}><span><span>{% translate "Vertical" %}</span></span></label>
         </div>
       </fieldset>
-      <fieldset class="stack plain-fieldset">
+      {% if anecdote_game %}<fieldset class="stack plain-fieldset">
         <legend>{% translate "Pausa para pensar" %}</legend>
         <div class="segmented" role="radiogroup">
           {% for seconds in pauses %}<label><input type="radio" name="pause" value="{{ seconds }}"{% if values.pause == seconds %} checked{% endif %}><span><span>{% blocktranslate %}{{ seconds }} s{% endblocktranslate %}</span></span></label>{% endfor %}
         </div>
-      </fieldset>
+      </fieldset>{% endif %}
     </section>
     <section class="card stack video-music" aria-labelledby="video-music-title">
       <h2 id="video-music-title">{% translate "Música" %}</h2>

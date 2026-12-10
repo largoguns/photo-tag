@@ -1,4 +1,5 @@
-{% load i18n catalog_tags %}{# How the anecdote will look in the game, names hidden; then edit or publish. #}
+{% load i18n catalog_tags %}{# How the anecdote will look: whole, with its title and protagonists (story mode) #}
+{# or in the game, names hidden; then edit or publish. #}
 <form class="sheet-form stack anecdote-form" method="post" action="{% url 'anecdote_save' %}"
       hx-post="{% url 'anecdote_save' %}" hx-target="#anecdote-sheet-body" hx-swap="innerHTML">
   {% csrf_token %}
@@ -13,6 +14,7 @@
   {% if photo %}<input type="hidden" name="photo" value="{{ photo.pk }}">{% endif %}
   {% if narration_upload %}<input type="hidden" name="narration_upload" value="{{ narration_upload.pk }}">{% endif %}
 
+  {% if anecdote_game %}
   <p class="muted">{% translate "Así se verá en el juego. Comprueba que no se escapa ninguna pista demasiado obvia." %}</p>
   {% include "catalog/anecdotes/_question.html" %}
   <figure class="quiz-anecdote">
@@ -21,6 +23,18 @@
     <blockquote class="quiz-anecdote-text">{{ preview|linebreaksbr }}</blockquote>
   </figure>
   <p class="muted">{% blocktranslate count counter=protagonists|length %}Pregunta: ¿De quién es esta anécdota?{% plural %}Pregunta: ¿Quiénes son? Elige {{ counter }}{% endblocktranslate %}</p>
+  {% else %}
+  <p class="muted">{% translate "Así se verá. Puedes cambiar el título o dejar que lo proponga la IA." %}</p>
+  {% include "catalog/anecdotes/_title.html" %}
+  <figure class="quiz-anecdote anecdote-story-preview">
+    <p class="quiz-anecdote-headline">{% if title_value %}{{ title_value }}{% elif title_state == "pending" %}<span class="muted">{% translate "La IA lo propondrá en un momento." %}</span>{% else %}{{ preview_fallback }}{% endif %}</p>
+    {% if era_label %}<p class="quiz-anecdote-era">{{ era_label }}</p>{% endif %}
+    <blockquote class="quiz-anecdote-text">{{ preview|linebreaksbr }}</blockquote>
+    {% if protagonists %}<ul class="chips" aria-label="{% translate 'Protagonistas' %}">
+      {% for person in protagonists %}<li><span class="chip protagonist-chip">{% if person.avatar_id %}<img src="{% face_url person.avatar_id %}" alt="" width="28" height="28" loading="lazy">{% else %}{% icon "person" %}{% endif %}<span>{{ person.shown_name }}</span></span></li>{% endfor %}
+    </ul>{% endif %}
+  </figure>
+  {% endif %}
 
   <div class="actions anecdote-actions">
     <button type="submit" class="button text" name="action" value="edit">{% icon "edit" %}{% translate "Editar" %}</button>
