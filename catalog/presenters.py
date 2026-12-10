@@ -355,7 +355,9 @@ def color_variant(photo, engine=None):
 
 
 def variant_stem(variant):
-    return f"c{variant.pk}-{int(variant.created_at.timestamp())}"
+    # The image key too: correcting the eyes changes the image, not the date.
+    key = (variant.image_key or "").rsplit("/", 1)[-1][:8]
+    return f"c{variant.pk}-{int(variant.created_at.timestamp())}-{key}"
 
 
 def image_version(photo, user, variant=None):
@@ -455,6 +457,8 @@ def colorize_context(photo, user, color_view=False, in_view=False, engine=None):
         and variant is not None
         and colorize_jobs.can_delete_variant(user, variant),
         "color_view": color_view and variant is not None,
+        # Eye colour (docs/spec/eye-color.md): whose eyes were set and the engine's image.
+        **(eye_context(variant, user) if is_admin else {}),
         "visible": bool(variant or job or engines or paid_job),
         "in_view": in_view,
         # Query string of the box's own requests: what it shows (colour, immersive view).
@@ -464,6 +468,23 @@ def colorize_context(photo, user, color_view=False, in_view=False, engine=None):
             + [("in", "view")] * bool(in_view)
         ),
     }
+
+
+def eye_context(variant, user):
+    """«Ojos ajustados: Mamá, Aly» and «Ver sin ajustar» of a coloured version."""
+    from django.urls import reverse
+
+    from catalog.services import eye_colors
+
+    if variant is None:
+        return {"eye_names": [], "eye_raw": None}
+    raw = None
+    if variant.raw_key:
+        raw = {
+            size: f"{reverse('eye_raw_image', args=[variant.pk, size])}?v={variant.raw_key[-16:-4]}"
+            for size in ("400", "1600", "full")
+        }
+    return {"eye_names": eye_colors.corrected_names(variant), "eye_raw": raw}
 
 
 def _job_state(photo, operations, exclude_engines=()):

@@ -1953,7 +1953,7 @@ body.immersive-page .banner { display: none !important; }
   .immersive-bar-end { justify-self: end; }
   .immersive-actions { bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
 }
-@media (max-width: 380px) {
+@media (max-width: 399px) {
   .immersive-action { min-width: 64px; padding: .35rem .5rem; }
   .color-switch.compact a > span { padding: 0 .5rem; }
 }
@@ -2846,6 +2846,7 @@ body.now-page .banner { display: none !important; }
 }
 /* «Editar en Gemini» in the bar only where there is room (on a phone it is in ⋮). */
 @media (max-width: 599px) { .immersive-actions .wide-only, .status-actions .wide-only { display: none; } }
+@media (min-width: 600px) { .photo-more-sheet .narrow-only { display: none; } }
 .status-actions { flex-wrap: wrap; }
 /* The administrator's ten actions on the phone: two even rows of five instead of 9 + 1. */
 @media (max-width: 599px) {
@@ -3018,3 +3019,158 @@ dialog.celebration::backdrop { background: #111318; }
 /* Administración → IA de texto: question over its engine and date. */
 .text-ai-recent { display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
 .text-ai-recent p { margin: 0; overflow-wrap: anywhere; }
+
+/* ------------------------------------------------ Eye colour (eye-color.md) -- */
+.eye-swatch {
+  display: inline-block; flex: none; width: 28px; height: 28px; border-radius: 50%; vertical-align: middle;
+  background: radial-gradient(circle at 50% 50%, #111 0 22%, var(--swatch, #888) 24% 100%);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--md-on-surface) 18%, transparent);
+}
+.eye-swatch.large { width: 56px; height: 56px; }
+.eye-swatch.none { background: repeating-linear-gradient(45deg, var(--md-surface-container-high) 0 4px, transparent 4px 8px); }
+.immersive:not(.color-on) .eye-action { display: none; }
+.eye-facts dd { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
+
+/* The «Ojos» sheet: a bottom sheet on a phone, wide and centred on a computer. */
+.eye-sheet .sheet-body { padding: 0 1rem; }
+.eye-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
+.eye-row { display: grid; gap: .75rem; padding: .75rem; border-radius: var(--radius); background: var(--md-surface-container); }
+.eye-crops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.eye-crop { margin: 0; min-width: 0; }
+.eye-crop figcaption { font-size: .8rem; color: var(--muted); margin-bottom: .2rem; }
+.eye-crop-frame { position: relative; border-radius: 12px; overflow: hidden; background: var(--md-surface-container-high); }
+.eye-crop-frame img { display: block; width: 100%; height: auto; user-select: none; }
+.eye-marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.eye-marks circle { fill: none; stroke: #fff; stroke-width: 1.5; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 1px #000); }
+.eye-row.marking [data-eye-mark-area] { cursor: crosshair; outline: 2px solid var(--md-primary); outline-offset: -2px; }
+.eye-row-name { margin: 0; }
+.eye-row-note { margin: 0; }
+.eye-modes { border: 0; margin: 0; padding: 0; display: grid; gap: .25rem; }
+.eye-mode { display: flex; align-items: center; gap: .6rem; min-height: var(--tap); cursor: pointer; }
+.eye-mode > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.eye-mode .muted { font-size: .85rem; }
+.eye-mode-title { font-weight: 500; }
+.eye-picker { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: 0 0 .25rem 2rem; }
+.eye-presets { display: flex; flex-wrap: wrap; gap: .4rem; }
+.eye-preset {
+  width: var(--tap); height: var(--tap); border-radius: 50%; border: 0; cursor: pointer; padding: 0;
+  background: radial-gradient(circle, #111 0 20%, var(--swatch) 22% 100%);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--md-on-surface) 18%, transparent);
+}
+.eye-preset:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
+.eye-color-input { display: inline-flex; align-items: center; gap: .4rem; min-height: var(--tap); }
+.eye-color-input input { width: var(--tap); height: var(--tap); padding: 0; border: 0; background: none; cursor: pointer; }
+.eye-save { flex-basis: 100%; }
+.eye-intensity { display: flex; align-items: center; gap: .6rem; min-height: var(--tap); }
+.eye-intensity input { flex: 1; min-width: 6rem; }
+.eye-intensity output { min-width: 3.5rem; text-align: right; font-variant-numeric: tabular-nums; }
+.eye-manual-panel { display: grid; gap: .25rem; }
+.eye-manual-panel p { margin: 0; font-size: .85rem; }
+.eye-tool-actions {
+  position: sticky; bottom: 0; z-index: 1; display: grid; gap: .5rem; margin: .75rem -1rem 0;
+  padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom)); background: var(--md-surface-container-low);
+  border-top: 1px solid var(--md-outline-variant);
+}
+.eye-tool-buttons { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
+.eye-tool-buttons .button, .eye-status .button { min-height: var(--tap); }
+.eye-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.eye-status:empty { display: none; }
+.eye-status p { display: flex; align-items: center; gap: .4rem; margin: 0; }
+.eye-status.stale [data-eye-apply] { opacity: .5; }
+@media (max-width: 599px) {
+  .sheet.eye-sheet { max-height: 92dvh; }
+  .eye-sheet .sheet-body { max-height: calc(92dvh - 4rem); }
+  .eye-tool-buttons .button { flex: 1 1 9rem; }
+}
+@media (min-width: 600px) {
+  .sheet.eye-sheet { width: min(64rem, 94vw); max-height: 90dvh; }
+  .eye-sheet .sheet-body { max-height: calc(90dvh - 4.5rem); padding: 0 1.5rem; }
+  .eye-tool-actions { margin: .75rem -1.5rem 0; padding: .75rem 1.5rem; }
+}
+@media (min-width: 840px) {
+  .eye-row { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; padding: 1rem; }
+  .eye-tool-actions { grid-template-columns: 1fr auto; align-items: center; }
+}
+
+/* The person's page. */
+.eye-reference { display: flex; align-items: center; gap: 1rem; }
+.eye-reference p { margin: 0; }
+.eye-samples { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .5rem; }
+.eye-samples a { display: block; border-radius: 12px; overflow: hidden; }
+.eye-samples img { display: block; width: 100%; height: 72px; object-fit: cover; }
+.eye-change summary { list-style: none; display: inline-flex; }
+.eye-change summary::-webkit-details-marker { display: none; }
+.eye-presets.wide { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .4rem; margin-top: .5rem; }
+.eye-preset-choice {
+  display: flex; align-items: center; gap: .5rem; min-height: var(--tap); padding: .25rem .75rem .25rem .4rem;
+  border: 1px solid var(--md-outline-variant); border-radius: 999px; background: none; color: inherit; font: inherit; cursor: pointer;
+}
+.eye-preset-choice:hover { background: color-mix(in srgb, var(--md-on-surface) 8%, transparent); }
+.eye-color-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.chip-text.warn { color: var(--md-tertiary, inherit); }
+
+/* Administration → «Color de ojos». */
+.eye-admin { display: grid; gap: var(--space); }
+.eye-summary { display: grid; gap: .5rem; }
+.eye-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.eye-scope { border: 0; padding: 0; margin: 0; }
+.eye-scope legend, .eye-launch fieldset legend { font-weight: 500; margin-bottom: .25rem; }
+.eye-launch fieldset { border: 0; padding: 0; margin: 0; }
+.eye-scope-detail { padding-left: 2rem; }
+.eye-scope-detail select { width: 100%; min-height: var(--tap); }
+.eye-person-search { width: 100%; min-height: var(--tap); border-radius: 28px; }
+.eye-person-options { list-style: none; margin: .25rem 0 0; padding: 0; max-height: 14rem; overflow-y: auto; }
+.eye-person-options .checkbox { min-height: var(--tap); }
+.eye-redo-warning { display: flex; align-items: center; gap: .4rem; margin: 0; }
+.eye-plan:empty { display: none; }
+.eye-plan-result { padding: .75rem 1rem; border-radius: var(--radius); background: var(--md-surface-container); }
+.eye-plan-result p { margin: 0; }
+.eye-measure { margin: 0; }
+.eye-batch-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.eye-batch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.eye-batch p { margin: 0; }
+.eye-batch progress { width: 100%; height: 8px; }
+.eye-person-filter input { width: 100%; min-height: var(--tap); border-radius: 28px; }
+.eye-person-table { width: 100%; border-collapse: collapse; }
+.eye-person-table th { text-align: left; font-weight: 500; font-size: .85rem; color: var(--muted); padding: .5rem; }
+.eye-person-table td { padding: .5rem; border-top: 1px solid var(--md-outline-variant); vertical-align: middle; }
+.eye-person { display: flex; align-items: center; gap: .6rem; min-height: var(--tap); color: inherit; text-decoration: none; }
+.eye-person img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+.eye-person-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; justify-content: flex-end; }
+.eye-pick { position: relative; }
+.eye-pick summary { list-style: none; }
+.eye-pick summary::-webkit-details-marker { display: none; }
+.eye-pick-panel { position: absolute; right: 0; z-index: 5; width: min(22rem, 86vw); padding: .75rem; border-radius: var(--radius); background: var(--md-surface-container-high); box-shadow: var(--elevation-2, 0 2px 8px rgb(0 0 0 / .25)); }
+.eye-state { display: inline-block; padding: .15rem .6rem; border-radius: 999px; font-size: .85rem; background: var(--md-surface-container-high); }
+.eye-state.doubtful { background: var(--admin-warn-bg); }
+.eye-state.confident { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+@media (max-width: 839px) {
+  .eye-person-table thead { display: none; }
+  .eye-person-table, .eye-person-table tbody, .eye-person-table tr, .eye-person-table td { display: block; }
+  .eye-person-table tr { padding: .75rem; margin-bottom: .5rem; border-radius: var(--radius); background: var(--md-surface-container-low); }
+  .eye-person-table td { border: 0; padding: .2rem 0; }
+  .eye-person-table td[data-label]:not(:first-child)::before { content: attr(data-label) " · "; color: var(--muted); font-size: .85rem; }
+  .eye-person-actions { justify-content: flex-start; }
+  .eye-pick-panel { left: 0; right: auto; }
+}
+@media (min-width: 840px) {
+  .eye-admin { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .eye-summary, .eye-persons { grid-column: 1 / -1; }
+  .eye-figures { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .eye-figures + .eye-figures { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* Review of a batch: pairs of eye crops. */
+.eye-review-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.eye-review-tools ul.chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.eye-review-tools .chip { min-height: var(--tap); display: inline-flex; align-items: center; }
+.eye-review-person select { min-height: var(--tap); }
+.eye-pairs { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
+.eye-pair { display: grid; gap: .4rem; }
+.eye-pair.undone { opacity: .55; }
+.eye-pair-crops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
+.eye-pair-crops figure { margin: 0; }
+.eye-pair-crops img { display: block; width: 100%; border-radius: 10px; }
+.eye-pair-crops figcaption { font-size: .8rem; color: var(--muted); }
+.eye-pair-name { margin: 0; }
+.eye-pair .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }

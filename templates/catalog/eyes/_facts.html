@@ -1,0 +1,10 @@
+{% load catalog_tags i18n %}
+{# docs/spec/eye-color.md, 3: whose eyes were set to their colour, and the engine's image. #}
+{% if user.is_catalog_admin and colorize.eye_names %}
+<div class="eye-facts">
+  <dt>{% icon "visibility" %}{% translate "Ojos ajustados" %}</dt>
+  <dd>{{ colorize.eye_names|join:", " }}{% if colorize.eye_raw %} · <button type="button" class="link-button" data-eye-raw-toggle
+      data-engine="{{ colorize.variant.engine }}" data-raw-src="{{ colorize.eye_raw.1600 }}" data-raw-full="{{ colorize.eye_raw.full }}"
+      data-show-text="{% translate 'Ver sin ajustar' %}" data-hide-text="{% translate 'Ver ajustada' %}" aria-pressed="false">{% translate "Ver sin ajustar" %}</button>{% endif %}</dd>
+</div>
+{% endif %}

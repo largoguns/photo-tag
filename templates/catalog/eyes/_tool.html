@@ -1,0 +1,103 @@
+{% load catalog_tags i18n l10n %}
+{# The «Ojos» tool (docs/spec/eye-color.md, 6): one row per face, left to right. app.js #}
+{# (setupEyeTool) builds the choices into «faces», marks irises by hand and tracks changes. #}
+<div class="eye-tool" data-eye-tool data-variant="{{ variant.pk }}"
+     data-crop-url="{% url 'eye_crop' variant.pk 0 'preview' %}" data-discard-url="{% url 'eye_tool_discard' 0 %}"
+     data-ask-close="{% translate '¿Cerrar sin aplicar la vista previa?' %}">
+  {% if not rows %}
+  <p class="muted">{% translate "Esta foto no tiene caras marcadas." %}</p>
+  {% endif %}
+  <form id="eye-tool-form" method="post" action="{% url 'eye_tool_preview' variant.pk %}"
+        hx-post="{% url 'eye_tool_preview' variant.pk %}" hx-target="#eye-tool-status" hx-swap="outerHTML">
+    {% csrf_token %}
+    <input type="hidden" name="faces" value="[]">
+    <ol class="eye-rows">
+      {% for row in rows %}
+      <li class="eye-row" data-eye-row data-face="{{ row.face.pk }}" data-box="{{ row.box }}" data-radius="{{ row.radius|unlocalize }}"
+          data-mode="{{ row.mode }}" data-circles="{{ row.circles }}"{% if row.person %} data-person="{{ row.person.pk }}"{% endif %}>
+        <div class="eye-crops">
+          <figure class="eye-crop">
+            <figcaption>{% translate "Antes" %}</figcaption>
+            <div class="eye-crop-frame" data-eye-mark-area>
+              <img src="{% url 'eye_crop' variant.pk row.face.pk 'before' %}" alt="{% translate 'Ojos antes del ajuste' %}" loading="lazy" draggable="false">
+              <svg class="eye-marks" aria-hidden="true" data-eye-marks></svg>
+            </div>
+          </figure>
+          <figure class="eye-crop">
+            <figcaption>{% translate "Después" %}</figcaption>
+            <div class="eye-crop-frame">
+              <img src="{% url 'eye_crop' variant.pk row.face.pk 'current' %}" data-eye-after alt="{% translate 'Ojos después del ajuste' %}" loading="lazy" draggable="false">
+            </div>
+          </figure>
+        </div>
+        <div class="eye-row-body stack">
+          <p class="eye-row-name">
+            {% if row.person %}<strong>{{ row.person.shown_name }}</strong>
+            {% else %}<strong>{% translate "Sin identificar" %}</strong> · <a href="{% url 'photo_detail' variant.photo_id %}?edit=1&amp;face={{ row.face.pk }}">{% translate "Asignar persona" %}</a>{% endif %}
+          </p>
+          <p class="eye-row-note muted" data-eye-note{% if not row.reason and not row.no_mesh %} hidden{% endif %}>{% if row.no_mesh %}{% translate "No se localizan los ojos automáticamente." %}{% else %}{{ row.reason|capfirst }}{% endif %}</p>
+          <fieldset class="eye-modes">
+            <legend class="visually-hidden">{% translate "Color" %}</legend>
+            {% if row.ref %}
+            <label class="eye-mode">
+              <input type="radio" name="mode-{{ row.face.pk }}" value="reference"{% if row.mode == "reference" %} checked{% endif %}>
+              <span class="eye-swatch" style="--swatch: {{ row.ref.hex }}" aria-hidden="true"></span>
+              <span><span class="eye-mode-title">{% translate "Su color" %}</span>
+                <span class="muted">{{ row.ref.label }}{% if row.ref.manual %} · {% translate "elegido a mano" %}{% else %} · {% blocktranslate count counter=row.ref.samples %}calculado con {{ counter }} foto{% plural %}calculado con {{ counter }} fotos{% endblocktranslate %}{% endif %} · <a href="{% url 'person_detail' row.person.pk %}#eye-color">{% translate "ver" %}</a></span></span>
+            </label>
+            {% endif %}
+            <label class="eye-mode">
+              <input type="radio" name="mode-{{ row.face.pk }}" value="color"{% if row.mode == "color" %} checked{% endif %}>
+              <span class="eye-swatch" style="--swatch: {{ row.hex }}" data-eye-picked-swatch aria-hidden="true"></span>
+              <span class="eye-mode-title">{% translate "Elegir color" %}</span>
+            </label>
+            <div class="eye-picker" data-eye-picker{% if row.mode != "color" %} hidden{% endif %}>
+              <div class="eye-presets" role="group" aria-label="{% translate 'Colores predefinidos' %}">
+                {% for preset in presets %}<button type="button" class="eye-preset" style="--swatch: {{ preset.hex }}" data-eye-preset="{{ preset.hex }}" title="{{ preset.label }}" aria-label="{{ preset.label }}"></button>{% endfor %}
+              </div>
+              <label class="eye-color-input">{% translate "Otro" %} <input type="color" value="{{ row.hex }}" data-eye-color></label>
+              <button type="button" class="button text small" data-eye-dropper hidden>{% icon "colorize" %}<span>{% translate "Cuentagotas" %}</span></button>
+              {% if row.person %}
+              <label class="checkbox eye-save"><input type="checkbox" name="save_reference" value="{{ row.person.pk }}"{% if not row.has_reference %} checked{% endif %}>
+                <span>{% blocktranslate with name=row.person.shown_name %}Guardar como color de ojos de {{ name }}{% endblocktranslate %}</span></label>
+              {% endif %}
+            </div>
+            <label class="eye-mode">
+              <input type="radio" name="mode-{{ row.face.pk }}" value="skip"{% if row.mode == "skip" %} checked{% endif %}>
+              <span class="eye-swatch none" aria-hidden="true"></span>
+              <span class="eye-mode-title">{% translate "No tocar" %}</span>
+            </label>
+          </fieldset>
+          <label class="eye-intensity">
+            <span>{% translate "Intensidad" %}</span>
+            <input type="range" min="50" max="120" step="5" value="{{ row.intensity }}" data-eye-intensity>
+            <output data-eye-intensity-value>{{ row.intensity }} %</output>
+          </label>
+          <div class="eye-manual">
+            <button type="button" class="button text small" data-eye-manual aria-expanded="false">{% icon "touch_app" %}<span>{% translate "Marcar a mano" %}</span></button>
+            <div class="eye-manual-panel" data-eye-manual-panel hidden>
+              <p class="muted">{% translate "Toca el centro de cada iris en «Antes». Puedes marcar uno o los dos." %}</p>
+              <label class="eye-intensity"><span>{% translate "Tamaño del iris" %}</span>
+                <input type="range" min="1" max="{{ row.radius_max|unlocalize }}" step="0.5" value="{{ row.radius|unlocalize }}" data-eye-radius></label>
+              <button type="button" class="button text small" data-eye-clear>{% icon "delete" %}<span>{% translate "Borrar marcas" %}</span></button>
+            </div>
+          </div>
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </form>
+  {% if corrected %}
+  <form id="eye-tool-remove" method="post" action="{% url 'eye_tool_remove' variant.pk %}"
+        hx-post="{% url 'eye_tool_remove' variant.pk %}" hx-target="#eye-tool-status" hx-swap="outerHTML"
+        hx-confirm="{% translate '¿Quitar los ajustes de ojos? La versión vuelve a como la dejó el motor.' %}"></form>
+  {% endif %}
+  <div class="sheet-actions eye-tool-actions">
+    {% include "catalog/eyes/_status.html" %}
+    <div class="eye-tool-buttons">
+      {% if rows %}<button type="submit" form="eye-tool-form" class="button tonal" data-eye-preview>{% icon "visibility" %}<span>{% translate "Ver cómo queda" %}</span></button>{% endif %}
+      {% if corrected %}<button type="submit" form="eye-tool-remove" class="button text">{% icon "undo" %}<span>{% translate "Quitar ajustes" %}</span></button>{% endif %}
+      <button type="button" class="button text" data-eye-close>{% translate "Cerrar" %}</button>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,48 @@
+{% load catalog_tags i18n %}
+{# «Color de ojos» of a person (docs/spec/eye-color.md, 2): administrators only. #}
+<section class="stack eye-color-section" id="eye-color" aria-labelledby="eye-color-title">
+  <div class="section-header">
+    <h2 id="eye-color-title">{% translate "Color de ojos" %}</h2>
+  </div>
+  {% if eye %}
+  <div class="eye-reference">
+    <span class="eye-swatch large" style="--swatch: {{ eye.hex }}" aria-hidden="true"></span>
+    <div>
+      <p><strong>{{ eye.label }}</strong>{% if not eye.confident %} · <span class="chip-text warn">{% translate "Poco fiable" %}</span>{% endif %}</p>
+      <p class="muted">{% if eye.manual %}{% translate "Elegido a mano" %}{% else %}{% blocktranslate count counter=eye.samples %}Calculado con {{ counter }} foto{% plural %}Calculado con {{ counter }} fotos{% endblocktranslate %}{% endif %}</p>
+    </div>
+  </div>
+  {% if eye_samples %}
+  <ul class="eye-samples" aria-label="{% translate 'Ojos usados para calcularlo' %}">
+    {% for sample in eye_samples %}
+    <li><a href="{% url 'photo_detail' sample.face.photo_id %}?face={{ sample.face_id }}"><img src="{% url 'eye_sample_image' sample.pk %}" alt="{% blocktranslate with id=sample.face.photo_id %}Ojos en la foto {{ id }}{% endblocktranslate %}" loading="lazy"></a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% else %}
+  <p class="muted">{% translate "Aún no hay fotos en color donde se le vean bien los ojos." %}</p>
+  {% endif %}
+  <details class="eye-change">
+    <summary class="button tonal small">{% icon "palette" %}<span>{% if eye %}{% translate "Cambiar" %}{% else %}{% translate "Elegir a mano" %}{% endif %}</span></summary>
+    <form method="post" action="{% url 'person_eye_color' person.pk %}" class="eye-presets-form">
+      {% csrf_token %}<input type="hidden" name="action" value="preset">
+      <div class="eye-presets wide" role="group" aria-label="{% translate 'Colores predefinidos' %}">
+        {% for preset in eye_presets %}
+        <button type="submit" name="preset" value="{{ preset.key }}" class="eye-preset-choice"><span class="eye-swatch" style="--swatch: {{ preset.hex }}" aria-hidden="true"></span><span>{{ preset.label }}</span></button>
+        {% endfor %}
+      </div>
+    </form>
+  </details>
+  <div class="actions eye-color-actions">
+    {% if eye and eye.manual %}
+    <form method="post" action="{% url 'person_eye_color' person.pk %}">{% csrf_token %}<input type="hidden" name="action" value="auto">
+      <button type="submit" class="button text">{% icon "restart_alt" %}<span>{% translate "Volver al automático" %}</span></button></form>
+    {% endif %}
+    <form method="post" action="{% url 'person_eye_color' person.pk %}" class="eye-disable" data-eye-autosubmit>
+      {% csrf_token %}<input type="hidden" name="action" value="disabled">
+      <label class="checkbox"><input type="checkbox" name="disabled" value="1"{% if eye_row.disabled %} checked{% endif %}>
+        <span>{% translate "No corregir el color de ojos de esta persona" %}</span></label>
+      <noscript><button type="submit" class="button text small">{% translate "Guardar" %}</button></noscript>
+    </form>
+  </div>
+</section>

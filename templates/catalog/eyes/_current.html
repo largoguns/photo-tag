@@ -1,0 +1,21 @@
+{% load i18n catalog_tags %}
+{# The batch in progress; refreshes itself while it runs. #}
+<div id="eye-current"{% if current %} hx-get="{% url 'admin_eye_progress' %}" hx-trigger="every 4s" hx-swap="outerHTML"{% endif %}>
+  {% if current %}
+  <div class="card stack eye-batch current">
+    <p><strong>{% if current.undoing %}{% translate "Deshaciendo el lote" %}{% else %}{% translate "Corrección en marcha" %}{% endif %}</strong> · {{ current.get_status_display }}</p>
+    {% if current.total %}
+    <progress max="{{ current.total }}" value="{{ current.done_count }}" aria-label="{% translate 'Progreso' %}"></progress>
+    <p class="muted">{% blocktranslate with done=current.done_count total=current.total %}{{ done }} de {{ total }} versiones{% endblocktranslate %}</p>
+    {% else %}<p class="muted">{% translate "Preparando…" %}</p>{% endif %}
+    <div class="actions">
+      {% if current.status == "paused" %}
+      <form method="post" action="{% url 'admin_eye_batch_action' current.pk 'resume' %}">{% csrf_token %}<button type="submit" class="button tonal">{% icon "play_arrow" %}<span>{% translate "Reanudar" %}</span></button></form>
+      {% else %}
+      <form method="post" action="{% url 'admin_eye_batch_action' current.pk 'pause' %}">{% csrf_token %}<button type="submit" class="button tonal">{% icon "pause" %}<span>{% translate "Pausar" %}</span></button></form>
+      {% endif %}
+      <form method="post" action="{% url 'admin_eye_batch_action' current.pk 'cancel' %}" data-confirm="{% translate '¿Cancelar la corrección? Lo ya corregido se queda.' %}" data-confirm-ok="{% translate 'Cancelar corrección' %}" data-confirm-variant="danger">{% csrf_token %}<button type="submit" class="button text">{% icon "close" %}<span>{% translate "Cancelar" %}</span></button></form>
+    </div>
+  </div>
+  {% endif %}
+</div>

@@ -380,6 +380,33 @@ def build(user):
         )
     rows.append(row)
 
+    # Eye colour (docs/spec/eye-color.md, 7): versions with eyes to correct.
+    from catalog.services import eye_colors
+
+    eye_pending = eye_colors.pending_count()
+    row = Row(
+        _("Color de ojos"),
+        "visibility",
+        (
+            ngettext(
+                "%(count)s versión por corregir", "%(count)s versiones por corregir", eye_pending
+            )
+            % {"count": eye_pending}
+        )
+        if eye_pending
+        else _("Todo al día"),
+        reverse("admin_eye_color"),
+    )
+    if eye_pending:
+        text = ngettext(
+            "%(count)s versión con ojos por corregir",
+            "%(count)s versiones con ojos por corregir",
+            eye_pending,
+        ) % {"count": eye_pending}
+        row.badges.append(Badge(text))
+        alert("image", text, row.url)
+    rows.append(row)
+
     ai_paid = ai_paid_card()
     if ai_paid:
         from catalog.templatetags.catalog_tags import usd

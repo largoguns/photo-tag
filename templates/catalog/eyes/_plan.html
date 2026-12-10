@@ -1,0 +1,9 @@
+{% load i18n %}
+{# «Calcular»: what a batch would do. Nothing has changed. #}
+<div class="eye-plan-result">
+  <p><strong>{% blocktranslate count counter=plan.versions %}{{ counter }} versión{% plural %}{{ counter }} versiones{% endblocktranslate %}</strong> · {% blocktranslate count counter=plan.faces %}{{ counter }} cara a ajustar{% plural %}{{ counter }} caras a ajustar{% endblocktranslate %}</p>
+  {% if reasons %}
+  <p class="muted">{% blocktranslate count counter=plan.skipped_total %}Se salta {{ counter }} cara:{% plural %}Se saltan {{ counter }} caras:{% endblocktranslate %}
+    {% for label, count in reasons %}{{ label }} ({{ count }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>
+  {% endif %}
+</div>

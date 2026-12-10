@@ -378,8 +378,16 @@ def person_detail(request, pk):
             "person_stories": stories.about_person(person, request.user),
             "person_anecdotes": _person_anecdotes(request.user, person),
             **presenters.person_sheet_context(person, request.user),
+            # Eye colour (docs/spec/eye-color.md, 2): administrators only.
+            **(_eye_section(person) if request.user.is_catalog_admin else {}),
         },
     )
+
+
+def _eye_section(person):
+    from catalog.eye_views import person_section
+
+    return person_section(person)
 
 
 @require_POST

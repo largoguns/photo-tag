@@ -123,6 +123,7 @@
   {% else %}<p class="muted">{% blocktranslate %}Crea un vídeo con una cara de {{ person }} de cada año.{% endblocktranslate %}</p>{% endif %}
 </section>
 {% endif %}
+{% if user.is_catalog_admin and not person.is_pet %}{% include "catalog/eyes/_person_section.html" %}{% endif %}
 <h2>{% translate "Fotos" %}</h2>
 <ul class="photo-grid">
   {% for photo in photos %}{% include "catalog/_photo_card.html" %}{% empty %}<li class="empty">{% translate "Sin fotos." %}</li>{% endfor %}

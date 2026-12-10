@@ -1,0 +1,25 @@
+{% load catalog_tags i18n %}
+{# Where the «Ojos» job is; refreshes itself every 2 s while the worker has it. #}
+<div id="eye-tool-status" class="eye-status" data-eye-status="{{ status.state }}"
+     {% if job %}data-job="{{ job.pk }}"{% endif %}
+     {% if status.reasons %}data-reasons="{{ status.reasons }}"{% endif %}
+     {% if status.poll and job %}hx-get="{% url 'eye_tool_status' job.pk %}" hx-trigger="load delay:2s" hx-swap="outerHTML"{% endif %}
+     role="status" aria-live="polite">
+  {% if status.state == "queued" %}
+  <p class="muted">{% icon "pending" %}<span>{% if status.busy %}{% translate "El NAS está ocupado con otra tarea; esto saldrá en cuanto termine." %}{% else %}{% translate "En cola…" %}{% endif %}</span></p>
+  {% elif status.state == "running" %}
+  <p class="muted">{% icon "pending" %}<span>{% translate "Calculando…" %}</span></p>
+  {% elif status.state == "applying" %}
+  <p class="muted">{% icon "pending" %}<span>{% translate "Aplicando…" %}</span></p>
+  {% elif status.state == "applied" %}
+  <p>{% icon "check_circle" %}<span>{% translate "Aplicado. Recargando la foto…" %}</span></p>
+  {% elif status.state == "failed" %}
+  <p class="error">{% icon "warning" %}<span>{% translate "No se pudo calcular. Prueba otra vez." %}</span></p>
+  {% elif status.state == "preview" %}
+  <p>{% blocktranslate count counter=status.changed %}Vista previa lista: {{ counter }} cara ajustada.{% plural %}Vista previa lista: {{ counter }} caras ajustadas.{% endblocktranslate %}</p>
+  <form method="post" action="{% url 'eye_tool_apply' job.pk %}" hx-post="{% url 'eye_tool_apply' job.pk %}" hx-target="#eye-tool-status" hx-swap="outerHTML">
+    {% csrf_token %}
+    <button type="submit" class="button filled" data-eye-apply>{% icon "check" %}<span>{% translate "Aplicar" %}</span></button>
+  </form>
+  {% endif %}
+</div>

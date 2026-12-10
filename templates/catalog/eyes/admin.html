@@ -1,0 +1,148 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "Color de ojos" %}{% endblock %}
+{% block content %}
+{# docs/spec/eye-color.md, 7: references of each person and batches of corrections. #}
+{% url 'admin_home' as admin_url %}{% translate "Volver a Administración" as back_label %}{% translate "Color de ojos" as page_title %}
+{% include "_page_title.html" with back_url=admin_url back_label=back_label title=page_title %}
+<div class="eye-admin">
+  <section class="eye-summary" aria-labelledby="eye-summary-title">
+    <h2 id="eye-summary-title" class="visually-hidden">{% translate "Resumen" %}</h2>
+    <ul class="usage-figures eye-figures">
+      <li><strong>{{ summary.persons.confident }}</strong><span>{% translate "personas con color fiable" %}</span></li>
+      <li{% if summary.persons.doubtful %} class="tone-work"{% endif %}><strong>{{ summary.persons.doubtful }}</strong><span>{% translate "poco fiable" %}</span></li>
+      <li><strong>{{ summary.persons.manual }}</strong><span>{% translate "elegido a mano" %}</span></li>
+      <li><strong>{{ summary.persons.none }}</strong><span>{% translate "sin fotos en color" %}</span></li>
+      <li><strong>{{ summary.persons.disabled }}</strong><span>{% translate "desactivadas" %}</span></li>
+    </ul>
+    <ul class="usage-figures eye-figures">
+      <li><strong>{{ summary.total }}</strong><span>{% translate "versiones coloreadas" %}</span></li>
+      <li><strong>{{ summary.corrected }}</strong><span>{% translate "corregidas" %}</span></li>
+      <li{% if summary.pending %} class="tone-work"{% endif %}><strong>{{ summary.pending }}</strong><span>{% translate "por corregir" %}</span></li>
+      <li><strong>{{ summary.nothing }}</strong><span>{% translate "sin nada que corregir" %}</span></li>
+    </ul>
+  </section>
+
+  <section class="card stack eye-launch" aria-labelledby="eye-launch-title">
+    <h2 id="eye-launch-title">{% translate "Lanzar una corrección" %}</h2>
+    <form method="post" action="{% url 'admin_eye_launch' %}" class="stack" id="eye-launch-form">
+      {% csrf_token %}
+      <fieldset class="stack eye-scope">
+        <legend>{% translate "Qué" %}</legend>
+        <label class="radio"><input type="radio" name="scope" value="pending"{% if not photos %} checked{% endif %}><span>{% translate "Todas las versiones por corregir" %}</span></label>
+        <label class="radio"><input type="radio" name="scope" value="persons"><span>{% translate "De estas personas" %}</span></label>
+        <div class="eye-scope-detail" data-search-scope>
+          <input type="search" class="eye-person-search" data-sheet-search placeholder="{% translate 'Buscar persona' %}" aria-label="{% translate 'Buscar persona' %}">
+          <ul class="eye-person-options">
+            {% for person in people_json %}<li data-option-label="{{ person.name }}"><label class="checkbox"><input type="checkbox" name="persons" value="{{ person.id }}"><span>{{ person.name }}</span></label></li>{% endfor %}
+          </ul>
+        </div>
+        <label class="radio"><input type="radio" name="scope" value="event"><span>{% translate "De este evento" %}</span></label>
+        <div class="eye-scope-detail">
+          <select name="event" aria-label="{% translate 'Evento' %}">
+            {% for event in events %}<option value="{{ event.value }}">{{ event.label }}</option>{% empty %}<option value="">{% translate "Ningún evento con versiones coloreadas" %}</option>{% endfor %}
+          </select>
+        </div>
+        {% if photos %}
+        <label class="radio"><input type="radio" name="scope" value="photos" checked><span>{% blocktranslate count counter=photo_count %}La foto seleccionada en la galería{% plural %}Las {{ counter }} fotos seleccionadas en la galería{% endblocktranslate %}</span></label>
+        <input type="hidden" name="photos" value="{{ photos }}">
+        {% endif %}
+      </fieldset>
+      <fieldset class="stack">
+        <legend>{% translate "Opciones" %}</legend>
+        <label class="checkbox"><input type="checkbox" name="redo" value="1" data-eye-redo><span>{% translate "Rehacer también las ya corregidas" %}</span></label>
+        <label class="checkbox"><input type="checkbox" name="redo_manual" value="1" data-eye-redo-manual disabled><span>{% translate "Rehacer también las ajustadas a mano" %}</span></label>
+        <p class="muted eye-redo-warning" data-eye-redo-warning hidden>{% icon "warning" %}<span>{% translate "Se perderán los colores elegidos a mano en esas fotos." %}</span></p>
+      </fieldset>
+      <div id="eye-plan" class="eye-plan" aria-live="polite"></div>
+      <div class="actions">
+        <button type="button" class="button tonal" hx-post="{% url 'admin_eye_plan' %}" hx-include="#eye-launch-form" hx-target="#eye-plan">{% icon "calculate" %}<span>{% translate "Calcular" %}</span></button>
+        {% if current %}
+        <p class="muted">{% translate "Hay una corrección en marcha: espera a que termine." %}</p>
+        {% else %}
+        <button type="submit" class="button filled">{% icon "play_arrow" %}<span>{% translate "Lanzar" %}</span></button>
+        {% endif %}
+      </div>
+    </form>
+    <form method="post" action="{% url 'admin_eye_measure' %}" class="eye-measure">
+      {% csrf_token %}
+      {% if measure %}<p class="muted">{% icon "pending" %}<span>{% translate "Midiendo de nuevo todas las caras…" %}</span></p>
+      {% else %}<button type="submit" class="link-button">{% translate "Medir de nuevo todas las caras" %}</button>{% endif %}
+    </form>
+  </section>
+
+  <section class="stack eye-batches" id="eye-batches" aria-labelledby="eye-batches-title">
+    <h2 id="eye-batches-title">{% translate "Lotes" %}</h2>
+    {% include "catalog/eyes/_current.html" %}
+    {% if batches %}
+    <ul class="eye-batch-list">
+      {% for batch in batches %}
+      <li class="card eye-batch">
+        <div>
+          <p><strong>{{ batch.created_at|date:"SHORT_DATETIME_FORMAT" }}</strong> · {% if batch.created_by %}{{ batch.created_by }}{% else %}{% translate "Tarea nocturna" %}{% endif %} · {{ batch.get_status_display }}{% if batch.undoing %} · {% translate "deshecho" %}{% endif %}</p>
+          <p class="muted">{% with kind=batch.scope.type %}{% for key, name in scope_names.items %}{% if key == kind %}{{ name }}{% endif %}{% endfor %}{% endwith %} · {% blocktranslate count counter=batch.done_count %}{{ counter }} versión{% plural %}{{ counter }} versiones{% endblocktranslate %} · {% blocktranslate count counter=batch.changed_faces %}{{ counter }} cara cambiada{% plural %}{{ counter }} caras cambiadas{% endblocktranslate %} · {% blocktranslate count counter=batch.skipped_faces %}{{ counter }} saltada{% plural %}{{ counter }} saltadas{% endblocktranslate %}{% if batch.errors %} · {% blocktranslate count counter=batch.errors %}{{ counter }} error{% plural %}{{ counter }} errores{% endblocktranslate %}{% endif %}</p>
+        </div>
+        {% if batch.changed_faces %}<a class="button tonal small" href="{% url 'admin_eye_batch' batch.pk %}">{% icon "visibility" %}<span>{% translate "Revisar" %}</span></a>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% elif not current %}
+    <p class="muted">{% translate "Todavía no se ha lanzado ninguna corrección." %}</p>
+    {% endif %}
+  </section>
+
+  <section class="stack eye-persons" aria-labelledby="eye-persons-title">
+    <h2 id="eye-persons-title">{% translate "Personas" %}</h2>
+    <form method="get" class="eye-person-filter" role="search">
+      <input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Buscar por nombre' %}" aria-label="{% translate 'Buscar por nombre' %}">
+      {% if state_filter %}<input type="hidden" name="state" value="{{ state_filter }}">{% endif %}
+    </form>
+    <nav aria-label="{% translate 'Filtrar por estado' %}">
+      <ul class="chips">
+        <li><a class="chip" href="?{% if query %}q={{ query|urlencode }}{% endif %}"{% if not state_filter %} aria-current="true"{% endif %}>{% translate "Todas" %}</a></li>
+        {% for key, label in states %}<li><a class="chip" href="?state={{ key }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if state_filter == key %} aria-current="true"{% endif %}>{{ label }}</a></li>{% endfor %}
+      </ul>
+    </nav>
+    <table class="eye-person-table">
+      <thead><tr>
+        <th scope="col">{% translate "Persona" %}</th><th scope="col">{% translate "Color" %}</th><th scope="col">{% translate "Origen" %}</th>
+        <th scope="col">{% translate "Estado" %}</th><th scope="col">{% translate "Versiones" %}</th><th scope="col"><span class="visually-hidden">{% translate "Acciones" %}</span></th>
+      </tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td data-label="{% translate 'Persona' %}"><a class="eye-person" href="{% url 'person_detail' row.person.pk %}#eye-color">{% if row.avatar %}<img src="{% face_url row.avatar %}" alt="" width="36" height="36" loading="lazy">{% endif %}<span>{{ row.person.shown_name }}</span></a></td>
+          <td data-label="{% translate 'Color' %}">{% if row.eye %}<span class="eye-swatch" style="--swatch: {{ row.eye.hex }}" aria-hidden="true"></span> {{ row.eye.label }}{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td data-label="{% translate 'Origen' %}">{% if row.eye %}{% if row.eye.manual %}{% translate "A mano" %}{% else %}{% blocktranslate count counter=row.eye.samples %}Automático · {{ counter }} foto{% plural %}Automático · {{ counter }} fotos{% endblocktranslate %}{% endif %}{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td data-label="{% translate 'Estado' %}"><span class="eye-state {{ row.state }}">{{ row.state_label }}</span></td>
+          <td data-label="{% translate 'Versiones' %}">{{ row.versions }}</td>
+          <td class="eye-person-actions">
+            <a class="button text small" href="{% url 'person_detail' row.person.pk %}#eye-color">{% translate "Ver muestras" %}</a>
+            <details class="eye-pick">
+              <summary class="button text small">{% translate "Elegir color" %}</summary>
+              <form method="post" action="{% url 'person_eye_color' row.person.pk %}" class="eye-pick-panel">
+                {% csrf_token %}<input type="hidden" name="action" value="preset"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <div class="eye-presets wide">
+                  {% for preset in presets %}<button type="submit" name="preset" value="{{ preset.key }}" class="eye-preset-choice"><span class="eye-swatch" style="--swatch: {{ preset.hex }}" aria-hidden="true"></span><span>{{ preset.label }}</span></button>{% endfor %}
+                </div>
+              </form>
+            </details>
+            {% if row.eye.manual %}
+            <form method="post" action="{% url 'person_eye_color' row.person.pk %}">{% csrf_token %}<input type="hidden" name="action" value="auto"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button type="submit" class="button text small">{% translate "Volver al automático" %}</button></form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="muted">{% translate "Nadie con estos filtros." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if rows.has_other_pages %}
+    <nav class="pagination" aria-label="{% translate 'Páginas' %}">
+      {% if rows.has_previous %}<a class="button text" href="?page={{ rows.previous_page_number }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}{% if state_filter %}&amp;state={{ state_filter }}{% endif %}">{% translate "Anteriores" %}</a>{% endif %}
+      {% if rows.has_next %}<a class="button text" href="?page={{ rows.next_page_number }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}{% if state_filter %}&amp;state={{ state_filter }}{% endif %}">{% translate "Siguientes" %}</a>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -18,6 +18,8 @@
       <li><button type="button" class="list-item" data-open-sheet="ai-chat-sheet" aria-haspopup="dialog" hx-get="{% url 'ai_chat_panel' photo.pk %}" hx-target="#ai-chat-sheet-body" hx-swap="innerHTML">{% icon "wand_stars" %}<span>{% translate "Editar con IA" %}</span></button></li>
       <li><button type="button" class="list-item" data-open-sheet="color-mode-sheet" aria-haspopup="dialog">{% icon "palette" %}<span>{% translate "Modo de color" %}</span></button></li>
       <li><button type="button" class="list-item" data-open-sheet="external-sheet" aria-haspopup="dialog" hx-get="{% url 'external_upload' photo.pk %}" hx-target="#external-sheet-body" hx-swap="innerHTML">{% icon "upload" %}<span>{% translate "Subir versiones hechas fuera" %}</span></button></li>
+      {# Eye colour (docs/spec/eye-color.md, 6): in a phone's photo view there is no room for «Ojos». #}
+      {% if colorize.variant %}<li class="narrow-only"><button type="button" class="list-item" data-open-sheet="eye-sheet" aria-haspopup="dialog" data-eye-open hx-get="{% url 'eye_tool' photo.pk %}" hx-target="#eye-sheet-body" hx-swap="innerHTML">{% icon "visibility" %}<span>{% translate "Ajustar el color de los ojos" %}</span></button></li>{% endif %}
     </ul>
     {% endif %}
   </div>
@@ -31,6 +33,7 @@
   </div>
   <div class="sheet-body" id="ai-chat-sheet-body"><p class="muted">{% translate "Cargando…" %}</p></div>
 </dialog>
+{% if user.is_catalog_admin %}{% include "catalog/eyes/_sheet.html" %}{% endif %}
 <dialog class="sheet external-sheet" id="external-sheet" aria-labelledby="external-sheet-title">
   <div class="sheet-handle" aria-hidden="true"></div>
   <div class="sheet-header">

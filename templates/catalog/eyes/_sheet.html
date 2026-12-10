@@ -1,0 +1,10 @@
+{% load catalog_tags i18n %}
+{# The «Ojos» sheet (docs/spec/eye-color.md, 6): its body comes from eye_tool. #}
+<dialog class="sheet eye-sheet" id="eye-sheet" aria-labelledby="eye-sheet-title" data-eye-sheet>
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="eye-sheet-title">{% translate "Ojos" %}</h2>
+    <button type="button" class="button text icon-only" data-eye-close aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button>
+  </div>
+  <div class="sheet-body" id="eye-sheet-body"><p class="muted">{% translate "Cargando…" %}</p></div>
+</dialog>

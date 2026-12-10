@@ -57,6 +57,7 @@
             title="{% translate 'Compartir o descargar la foto' %}">{% icon "share" %}<span class="label">{% translate "Compartir" %}</span></button>
     {% include "catalog/_download_button.html" %}
     <a class="immersive-action" href="{% url 'photo_detail' photo.pk %}?edit=1&amp;{{ nav }}" title="{% translate 'Editar la catalogación de la foto' %}">{% icon "edit" %}<span>{% translate "Editar" %}</span></a>
+    {% if user.is_catalog_admin and colorize.variant %}<button type="button" class="immersive-action eye-action wide-only" data-open-sheet="eye-sheet" aria-haspopup="dialog" data-eye-open hx-get="{% url 'eye_tool' photo.pk %}" hx-target="#eye-sheet-body" hx-swap="innerHTML" title="{% translate 'Ajustar el color de los ojos' %}">{% icon "visibility" %}<span>{% translate "Ojos" %}</span></button>{% endif %}
     {% if user.is_catalog_admin %}<button type="button" class="immersive-action wide-only" data-open-sheet="ai-chat-sheet" aria-haspopup="dialog" hx-get="{% url 'ai_chat_panel' photo.pk %}" hx-target="#ai-chat-sheet-body" hx-swap="innerHTML" title="{% translate 'Editar con IA' %}">{% icon "wand_stars" %}<span>{% translate "IA" %}</span></button>{% endif %}
     {% if user.is_catalog_admin %}
     <form method="post" action="{% url 'admin_photo_delete' photo.pk %}"
@@ -101,6 +102,7 @@
       {% endif %}
       {% include "catalog/_colorize_box.html" %}
       {% include "catalog/_restore_box.html" %}
+      {% if colorize.eye_names %}<dl class="facts-list eye-facts-view">{% include "catalog/eyes/_facts.html" %}</dl>{% endif %}
       {% endif %}
       {% if restore.variant %}{% include "catalog/_restored_panel.html" %}{% endif %}
     </div>

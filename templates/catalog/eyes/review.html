@@ -1,0 +1,62 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "Revisar la corrección de ojos" %}{% endblock %}
+{% block content %}
+{# docs/spec/eye-color.md, 7: pairs of eye crops before and after a batch. #}
+{% url 'admin_eye_color' as back_url %}{% translate "Volver a Color de ojos" as back_label %}{% translate "Revisar la corrección de ojos" as page_title %}
+{% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
+<div class="eye-review stack">
+  <p class="muted">{{ batch.created_at|date:"SHORT_DATETIME_FORMAT" }} · {% if batch.created_by %}{{ batch.created_by }}{% else %}{% translate "Tarea nocturna" %}{% endif %} · {% blocktranslate count counter=batch.done_count %}{{ counter }} versión{% plural %}{{ counter }} versiones{% endblocktranslate %} · {% blocktranslate count counter=batch.changed_faces %}{{ counter }} cara cambiada{% plural %}{{ counter }} caras cambiadas{% endblocktranslate %}</p>
+  <div class="eye-review-tools">
+    <nav aria-label="{% translate 'Orden' %}">
+      <ul class="chips">
+        <li><a class="chip" href="?order=big{% if person %}&amp;person={{ person }}{% endif %}"{% if big_first %} aria-current="true"{% endif %}>{% translate "Cambios grandes primero" %}</a></li>
+        <li><a class="chip" href="?order=photo{% if person %}&amp;person={{ person }}{% endif %}"{% if not big_first %} aria-current="true"{% endif %}>{% translate "Por foto" %}</a></li>
+      </ul>
+    </nav>
+    {% if persons|length > 1 %}
+    <form method="get" class="eye-review-person" data-eye-autosubmit>
+      <input type="hidden" name="order" value="{% if big_first %}big{% else %}photo{% endif %}">
+      <label><span class="visually-hidden">{% translate "Persona" %}</span>
+        <select name="person">
+          <option value="">{% translate "Todas las personas" %}</option>
+          {% for p in persons %}<option value="{{ p.pk }}"{% if p.pk == person %} selected{% endif %}>{{ p.shown_name }}</option>{% endfor %}
+        </select></label>
+      <noscript><button type="submit" class="button text small">{% translate "Filtrar" %}</button></noscript>
+    </form>
+    {% endif %}
+    {% if not batch.undoing and batch.status == "done" %}
+    <form method="post" action="{% url 'admin_eye_batch_action' batch.pk 'undo' %}" data-confirm="{% translate '¿Deshacer todo el lote? Todas sus versiones vuelven a como estaban antes.' %}" data-confirm-ok="{% translate 'Deshacer' %}" data-confirm-variant="danger">
+      {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button type="submit" class="button text">{% icon "undo" %}<span>{% translate "Deshacer todo el lote" %}</span></button>
+    </form>
+    {% endif %}
+  </div>
+  <ul class="eye-pairs">
+    {% for pair in pairs %}
+    <li class="card eye-pair{% if pair.undone %} undone{% endif %}">
+      <div class="eye-pair-crops">
+        <figure><img src="{% url 'eye_job_crop' pair.job.pk pair.face.pk 'before' %}" alt="{% translate 'Antes' %}" loading="lazy"><figcaption>{% translate "Antes" %}</figcaption></figure>
+        <figure><img src="{% url 'eye_job_crop' pair.job.pk pair.face.pk 'after' %}" alt="{% translate 'Después' %}" loading="lazy"><figcaption>{% translate "Después" %}</figcaption></figure>
+      </div>
+      <p class="eye-pair-name">{% if pair.face.person %}{{ pair.face.person.shown_name }}{% else %}{% translate "Sin identificar" %}{% endif %}{% if pair.entry.delta_e %} <span class="muted">· ΔE {{ pair.entry.delta_e }}</span>{% endif %}</p>
+      <div class="actions">
+        <a class="button text small" href="{% url 'photo_detail' pair.job.variant.photo_id %}?v=color&amp;engine={{ pair.job.variant.engine }}&amp;eyes=1">{% icon "open_in_new" %}<span>{% translate "Abrir" %}</span></a>
+        {% if pair.undone %}<span class="muted">{% translate "Deshecho" %}</span>
+        {% else %}
+        <form method="post" action="{% url 'admin_eye_undo' pair.job.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit" class="button text small">{% icon "undo" %}<span>{% translate "Deshacer" %}</span></button></form>
+        {% endif %}
+      </div>
+    </li>
+    {% empty %}
+    <li class="muted">{% translate "Este lote no cambió ninguna cara." %}</li>
+    {% endfor %}
+  </ul>
+  {% if pairs.has_other_pages %}
+  <nav class="pagination" aria-label="{% translate 'Páginas' %}">
+    {% if pairs.has_previous %}<a class="button text" href="?page={{ pairs.previous_page_number }}&amp;order={% if big_first %}big{% else %}photo{% endif %}{% if person %}&amp;person={{ person }}{% endif %}">{% translate "Anteriores" %}</a>{% endif %}
+    {% if pairs.has_next %}<a class="button text" href="?page={{ pairs.next_page_number }}&amp;order={% if big_first %}big{% else %}photo{% endif %}{% if person %}&amp;person={{ person }}{% endif %}">{% translate "Siguientes" %}</a>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}

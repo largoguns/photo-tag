@@ -31,9 +31,11 @@
     <div><dt>{% icon "tune" %}{% translate "Estilo e intensidad" %}</dt><dd>{{ colorize.engine_label }} · {{ variant.options.saturation|default:1 }}</dd></div>
     {% endif %}
     <div><dt>{% icon "history" %}{% translate "Generada" %}</dt><dd>{% if variant.created_by %}{{ variant.created_by }} · {% endif %}{{ variant.created_at|date:"SHORT_DATETIME_FORMAT" }}</dd></div>
+    {% include "catalog/eyes/_facts.html" %}
   </dl>
   <div class="colorized-actions">
     <a class="button" href="{% url 'color_download' photo.pk %}?engine={{ variant.engine }}">{% icon "download" %}{% translate "Descargar" %}</a>
+    {% if user.is_catalog_admin %}<button type="button" class="button" data-open-sheet="eye-sheet" aria-haspopup="dialog" data-eye-open hx-get="{% url 'eye_tool' photo.pk %}?engine={{ variant.engine }}" hx-target="#eye-sheet-body" hx-swap="innerHTML">{% icon "visibility" %}{% translate "Ojos" %}</button>{% endif %}
     {% if colorize.can_generate %}<button type="button" class="button" data-open-sheet="colorize-sheet" aria-haspopup="dialog">{% icon "restart_alt" %}{% translate "Volver a generar" %}</button>{% endif %}
     {% if colorize.can_generate and colorize.missing_styles %}<button type="button" class="button" data-open-sheet="colorize-sheet-other" aria-haspopup="dialog">{% icon "palette" %}{% translate "Probar otro estilo" %}</button>{% endif %}
     {% if colorize.is_external and user.is_catalog_admin %}<button type="button" class="button" data-open-sheet="external-sheet" aria-haspopup="dialog" hx-get="{% url 'external_upload' photo.pk %}" hx-target="#external-sheet-body" hx-swap="innerHTML">{% icon "upload" %}{% translate "Sustituir" %}</button>{% endif %}
@@ -46,5 +48,7 @@
     </form>
     {% endif %}
   </div>
+  {# This view has no ⋮ sheet (_photo_more_sheet.html): the «Ojos» sheet goes here. #}
+  {% if user.is_catalog_admin %}{% include "catalog/eyes/_sheet.html" %}{% endif %}
 </aside>
 {% endwith %}

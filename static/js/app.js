@@ -1802,7 +1802,7 @@
     if (count > shareMax && bar.dataset.shareLimit) text += ` · ${bar.dataset.shareLimit}`;
     bar.querySelector("[data-selection-count]").textContent = message || text;
     bar.querySelectorAll('[data-selection="share"], [data-selection="download"]').forEach((b) => { b.disabled = count === 0 || count > shareMax; });
-    bar.querySelectorAll('[data-selection="tag"], [data-selection="colorize"], [data-selection="restore"]').forEach((b) => { b.disabled = count === 0; });
+    bar.querySelectorAll('[data-selection="tag"], [data-selection="colorize"], [data-selection="restore"], [data-selection="eyes"]').forEach((b) => { b.disabled = count === 0; });
   }
 
   function startSelection(firstId) {
@@ -1884,6 +1884,8 @@
       if (action === "cancel") endSelection();
       if (action === "download") window.location.href = selectionUrls().download;
       if (action === "tag" || action === "colorize" || action === "restore") openBatchSheet(control);
+      // «Corregir ojos» (docs/spec/eye-color.md, 7): the module, with these photos chosen.
+      if (action === "eyes") window.location.href = `${control.dataset.eyesUrl}?photos=${[...selection].join(",")}#eye-launch-title`;
       if (action === "share") {
         const { ids, download, log } = selectionUrls();
         sharePhotos(control, ids, download, log);
@@ -5496,4 +5498,253 @@
     card.querySelector("[data-ms-card-desktop]").hidden = phone;
   }
   ready(() => document.querySelectorAll("[data-ms-card]").forEach(syncMobileScanCard));
+  // --- Eye colour (docs/spec/eye-color.md) --------------------------------------------
+  // «Ojos» of a coloured version: what to put in each face, marks by hand, the preview
+  // and «Aplicar» (only while nothing changed since the preview).
+  function eyeRows(root) { return [...root.querySelectorAll("[data-eye-row]")]; }
+
+  function eyeChoice(row) {
+    const checked = row.querySelector('input[type="radio"]:checked');
+    const choice = {
+      face_id: Number(row.dataset.face),
+      mode: checked ? checked.value : "skip",
+      intensity: Number(row.querySelector("[data-eye-intensity]").value) / 100,
+    };
+    if (choice.mode === "color") choice.hex = row.querySelector("[data-eye-color]").value;
+    const circles = row.eyeCircles || [];
+    if (circles.length) choice.circles = circles.map((c) => ({ x: c.x, y: c.y, r: c.r }));
+    return choice;
+  }
+
+  function eyeSnapshot(root) {
+    const saved = [...root.querySelectorAll('input[name="save_reference"]:checked')].map((i) => i.value);
+    return JSON.stringify([eyeRows(root).map(eyeChoice), saved]);
+  }
+
+  function eyeDrawMarks(row) {
+    const svg = row.querySelector("[data-eye-marks]");
+    const [x, y, w, h] = row.dataset.box.split(",").map(Number);
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.innerHTML = (row.eyeCircles || []).map((c) =>
+      `<circle cx="${c.x - x}" cy="${c.y - y}" r="${c.r}"></circle>`).join("");
+  }
+
+  function eyeSync(root) {
+    const status = root.querySelector("#eye-tool-status");
+    const apply = root.querySelector("[data-eye-apply]");
+    if (apply) apply.disabled = !!root.eyePreviewed && eyeSnapshot(root) !== root.eyePreviewed;
+    eyeRows(root).forEach((row) => {
+      const checked = row.querySelector('input[type="radio"]:checked');
+      row.querySelector("[data-eye-picker]").hidden = !checked || checked.value !== "color";
+      row.querySelector("[data-eye-picked-swatch]").style.setProperty("--swatch", row.querySelector("[data-eye-color]").value);
+      const value = row.querySelector("[data-eye-intensity]").value;
+      row.querySelector("[data-eye-intensity-value]").textContent = `${value} %`;
+    });
+    if (status) status.classList.toggle("stale", !!apply && apply.disabled);
+  }
+
+  function setupEyeTool(root) {
+    if (!root || root.eyeReady) return;
+    root.eyeReady = true;
+    const dropper = "EyeDropper" in window;
+    eyeRows(root).forEach((row) => {
+      try { row.eyeCircles = JSON.parse(row.dataset.circles || "[]"); } catch (error) { row.eyeCircles = []; }
+      eyeDrawMarks(row);
+      row.querySelectorAll("[data-eye-dropper]").forEach((button) => { button.hidden = !dropper; });
+    });
+    root.addEventListener("input", () => eyeSync(root));
+    root.addEventListener("change", () => eyeSync(root));
+    root.addEventListener("click", async (event) => {
+      const row = event.target.closest("[data-eye-row]");
+      const preset = event.target.closest("[data-eye-preset]");
+      if (preset && row) {
+        row.querySelector("[data-eye-color]").value = preset.dataset.eyePreset;
+        row.querySelector('input[value="color"]').checked = true;
+        eyeSync(root);
+        return;
+      }
+      if (event.target.closest("[data-eye-dropper]") && row && dropper) {
+        try {
+          const result = await new window.EyeDropper().open();
+          row.querySelector("[data-eye-color]").value = result.sRGBHex.slice(0, 7);
+          row.querySelector('input[value="color"]').checked = true;
+          eyeSync(root);
+        } catch (error) { /* cancelled */ }
+        return;
+      }
+      const manual = event.target.closest("[data-eye-manual]");
+      if (manual && row) {
+        const panel = row.querySelector("[data-eye-manual-panel]");
+        panel.hidden = !panel.hidden;
+        manual.setAttribute("aria-expanded", String(!panel.hidden));
+        row.classList.toggle("marking", !panel.hidden);
+        return;
+      }
+      if (event.target.closest("[data-eye-clear]") && row) {
+        row.eyeCircles = [];
+        eyeDrawMarks(row);
+        eyeSync(root);
+        return;
+      }
+      const area = event.target.closest("[data-eye-mark-area]");
+      if (area && row && row.classList.contains("marking")) {
+        const [x, y, w, h] = row.dataset.box.split(",").map(Number);
+        const rect = area.getBoundingClientRect();
+        const point = {
+          x: Math.round((x + (event.clientX - rect.left) / rect.width * w) * 10) / 10,
+          y: Math.round((y + (event.clientY - rect.top) / rect.height * h) * 10) / 10,
+          r: Number(row.querySelector("[data-eye-radius]").value),
+        };
+        const circles = row.eyeCircles || [];
+        if (circles.length >= 2) {
+          // A third tap moves the nearest mark.
+          const nearest = circles.reduce((best, c, i) =>
+            (Math.hypot(c.x - point.x, c.y - point.y) < Math.hypot(circles[best].x - point.x, circles[best].y - point.y) ? i : best), 0);
+          circles[nearest] = point;
+        } else circles.push(point);
+        row.eyeCircles = circles;
+        eyeDrawMarks(row);
+        eyeSync(root);
+      }
+    });
+    root.addEventListener("input", (event) => {
+      if (!event.target.matches("[data-eye-radius]")) return;
+      const row = event.target.closest("[data-eye-row]");
+      (row.eyeCircles || []).forEach((c) => { c.r = Number(event.target.value); });
+      eyeDrawMarks(row);
+    });
+    const status = root.querySelector("#eye-tool-status");
+    if (status && status.dataset.eyeStatus === "preview") eyeShowPreview(root, status);
+    eyeSync(root);
+  }
+
+  function eyeShowPreview(root, status) {
+    const job = status.dataset.job;
+    const template = root.dataset.cropUrl;
+    let reasons = {};
+    try { reasons = JSON.parse(status.dataset.reasons || "{}"); } catch (error) { reasons = {}; }
+    eyeRows(root).forEach((row) => {
+      row.querySelector("[data-eye-after]").src = `${template.replace("/0/", `/${row.dataset.face}/`)}?job=${job}`;
+      const note = row.querySelector("[data-eye-note]");
+      const reason = reasons[row.dataset.face];
+      if (reason !== undefined) {
+        note.hidden = !reason;
+        note.textContent = reason ? reason.charAt(0).toUpperCase() + reason.slice(1) : "";
+      }
+    });
+    if (!root.eyePreviewed) root.eyePreviewed = root.eyeAsked || eyeSnapshot(root);
+  }
+
+  document.addEventListener("htmx:configRequest", (event) => {
+    const elt = event.detail.elt;
+    // «Ojos» from the immersive view: the colour style shown now.
+    if (elt.matches && elt.matches("[data-eye-open]") && !/engine=/.test(event.detail.path)) {
+      const current = document.querySelector(".photo-color[data-current]");
+      if (current && current.dataset.engine) event.detail.parameters.engine = current.dataset.engine;
+    }
+    if (elt.id === "eye-tool-form") {
+      const root = elt.closest("[data-eye-tool]");
+      event.detail.parameters.faces = JSON.stringify(eyeRows(root).map(eyeChoice));
+      root.eyeAsked = eyeSnapshot(root);
+      root.eyePreviewed = null;
+    }
+  });
+
+  document.addEventListener("htmx:afterSwap", (event) => {
+    if (event.target.id === "eye-sheet-body") setupEyeTool(event.target.querySelector("[data-eye-tool]"));
+  });
+  document.addEventListener("htmx:afterSettle", (event) => {
+    const status = event.target.id === "eye-tool-status" ? event.target : null;
+    if (!status) return;
+    const root = status.closest("[data-eye-tool]");
+    if (!root) return;
+    if (status.dataset.eyeStatus === "preview") eyeShowPreview(root, status);
+    if (status.dataset.eyeStatus === "applied") {
+      const rows = eyeRows(root).map(eyeChoice);
+      if (rows.some((r) => r.mode === "color")) track("eye_fix.picker");
+      if (rows.some((r) => r.circles)) track("eye_fix.circle");
+      window.setTimeout(() => window.location.reload(), 600);
+    }
+    eyeSync(root);
+  });
+
+  // «Cerrar» (or Esc) with a preview not applied asks first; the preview is discarded.
+  async function eyeClose(sheet) {
+    const root = sheet.querySelector("[data-eye-tool]");
+    const status = root && root.querySelector("#eye-tool-status");
+    if (status && status.dataset.eyeStatus === "preview") {
+      if (!(await askConfirmation(root.dataset.askClose, root))) return;
+      fetch(root.dataset.discardUrl.replace("/0/", `/${status.dataset.job}/`), {
+        method: "POST", credentials: "same-origin", headers: { "X-CSRFToken": csrfToken() },
+      }).catch(() => {});
+    }
+    sheet.close();
+  }
+  document.addEventListener("click", (event) => {
+    const close = event.target.closest("[data-eye-close]");
+    if (close) eyeClose(close.closest("dialog"));
+  });
+  document.addEventListener("cancel", (event) => {
+    if (!event.target.matches || !event.target.matches("[data-eye-sheet]")) return;
+    event.preventDefault();
+    eyeClose(event.target);
+  }, true);
+
+  // «Ver sin ajustar»: the engine's image in place of the corrected one, and back.
+  document.addEventListener("click", (event) => {
+    const toggle = event.target.closest("[data-eye-raw-toggle]");
+    if (!toggle) return;
+    const pressed = toggle.getAttribute("aria-pressed") !== "true";
+    document.querySelectorAll(`img.photo-color[data-engine="${toggle.dataset.engine}"]`).forEach((img) => {
+      if (pressed) {
+        img.dataset.eyeSrc = img.getAttribute("src");
+        img.dataset.eyeSrcset = img.getAttribute("srcset") || "";
+        img.removeAttribute("srcset");
+        img.src = toggle.dataset.rawSrc;
+      } else if (img.dataset.eyeSrc) {
+        if (img.dataset.eyeSrcset) img.setAttribute("srcset", img.dataset.eyeSrcset);
+        img.src = img.dataset.eyeSrc;
+      }
+    });
+    toggle.setAttribute("aria-pressed", String(pressed));
+    toggle.textContent = pressed ? toggle.dataset.hideText : toggle.dataset.showText;
+  });
+
+  // From the review of a batch («Abrir»): the photo with «Ojos» open.
+  ready(() => {
+    if (!new URLSearchParams(window.location.search).get("eyes")) return;
+    // After htmx has processed the page; the visible button (the immersive view or the
+    // colour panel, whichever is shown).
+    const open = () => {
+      const openers = [...document.querySelectorAll("[data-eye-open]")];
+      const opener = openers.find((button) => button.offsetParent !== null) || openers[0];
+      if (opener) opener.click();
+    };
+    if (document.readyState === "complete") setTimeout(open, 0);
+    else window.addEventListener("load", () => setTimeout(open, 0), { once: true });
+  });
+
+  // Small forms that save on change (a checkbox, a filter).
+  document.addEventListener("change", (event) => {
+    const form = event.target.closest && event.target.closest("form[data-eye-autosubmit]");
+    if (form) form.requestSubmit();
+  });
+
+  // The module's launch form: «Rehacer también las ajustadas a mano» only with the first.
+  document.addEventListener("change", (event) => {
+    const form = event.target.closest && event.target.closest("#eye-launch-form");
+    if (!form) return;
+    const redo = form.querySelector("[data-eye-redo]");
+    const manual = form.querySelector("[data-eye-redo-manual]");
+    manual.disabled = !redo.checked;
+    if (!redo.checked) manual.checked = false;
+    form.querySelector("[data-eye-redo-warning]").hidden = !manual.checked;
+    if (event.target.matches('input[name="persons"]') && event.target.checked) {
+      form.querySelector('input[name="scope"][value="persons"]').checked = true;
+    }
+    if (event.target.matches('select[name="event"]')) {
+      form.querySelector('input[name="scope"][value="event"]').checked = true;
+    }
+  });
 })();
