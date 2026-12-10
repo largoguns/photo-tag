@@ -24,6 +24,7 @@ from catalog.services import (
     person_deletion,
     restore_ai_jobs,
     stories,
+    text_ai,
     then_now,
     thumbnails,
 )
@@ -474,6 +475,7 @@ class Command(BaseCommand):
         video_queue.recover_interrupted()
         colorize_jobs.recover_interrupted()
         ai_edit_jobs.recover_interrupted()
+        text_ai.warn_configuration()  # a text engine asked for but not configured is said
         family_sites.recover_interrupted()
         external_versions.recover_interrupted()
         mobile_batches.recover()

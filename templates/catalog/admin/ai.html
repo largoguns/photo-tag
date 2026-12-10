@@ -29,6 +29,7 @@
     {% endif %}
     <p><a class="button text" href="{{ ai_studio_url }}" target="_blank" rel="noopener noreferrer">{% icon "link" %}{% translate "Ver el saldo real en AI Studio" %}</a></p>
   </section>
+  {% include "catalog/admin/_text_ai.html" %}
   <section class="card stack" aria-labelledby="ai-budget-title">
     <h2 id="ai-budget-title">{% translate "Presupuesto del mes" %}</h2>
     <progress max="100" value="{{ ai.percent }}" aria-label="{% translate 'Presupuesto gastado' %}">{{ ai.percent }} %</progress>

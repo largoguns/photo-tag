@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required
 from catalog.models import AiTrial
-from catalog.services import ai_edit_jobs, variant_storage, vetoes
+from catalog.services import ai_edit_jobs, text_ai, variant_storage, vetoes
 from catalog.services.colorize_jobs import ColorizeError
 
 AI_STUDIO_URL = "https://aistudio.google.com/"
@@ -29,8 +29,30 @@ def ai_admin(request):
     return render(
         request,
         "catalog/admin/ai.html",
-        {"ai": summary, "ai_studio_url": AI_STUDIO_URL, "money": ai_edit_jobs.money},
+        {
+            "ai": summary,
+            "ai_studio_url": AI_STUDIO_URL,
+            "money": ai_edit_jobs.money,
+            "text_ai": text_ai.panel(),
+        },
     )
+
+
+@admin_required
+@require_POST
+def text_ai_test(request):
+    """«Probar» of the text engine: the worker sends the fixed example on its next turn."""
+    text_ai.request_test(request.user)
+    messages.success(request, _("Prueba pedida: el resultado sale aquí en menos de un minuto."))
+    return redirect(reverse("admin_ai") + "#text-ai-title")
+
+
+@admin_required
+@require_POST
+def text_ai_resume(request):
+    text_ai.resume(request.user)
+    messages.success(request, _("La IA de texto vuelve a funcionar."))
+    return redirect(reverse("admin_ai") + "#text-ai-title")
 
 
 @admin_required

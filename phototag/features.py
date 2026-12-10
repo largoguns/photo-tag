@@ -86,6 +86,8 @@ EXCLUDED_VIEWS = frozenset(
         "admin_ai",
         "admin_ai_check",
         "admin_ai_resume",
+        "admin_text_ai_test",
+        "admin_text_ai_resume",
         "admin_ai_trial_save",
         "admin_archive",
         "backup_card",

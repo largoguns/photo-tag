@@ -134,9 +134,9 @@ class Provider:
     def cancel_batch(self, batch_id):
         raise NotImplementedError
 
-    def text(self, prompt, model=None):
-        """A short text answer → (text, input tokens, output tokens) (raises AiEditError).
-        `model`: the text model (GEMINI_TEXT_MODEL by default)."""
+    def text(self, system, user, model=None):
+        """A short text answer → (text, input tokens, output tokens, info) (raises
+        AiEditError). `model`: the text model (GEMINI_TEXT_MODEL by default)."""
         raise NotImplementedError
 
     def text_cost(self, model, input_tokens, output_tokens):

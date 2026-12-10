@@ -129,6 +129,29 @@ def spans(text, terms):
     return taken
 
 
+def mask_everyone(text, protagonists):
+    """What is sent to a text AI: the protagonists hidden as in the game and, besides,
+    anyone of the catalogue written as a name (with its capital): full names, each word of
+    them and nicknames. Never shown to players, for whom other names are fair clues."""
+    from catalog.models import PersonNickname
+
+    text = mask(text, protagonists)
+    terms = set()
+    for name in (
+        Person.objects.active().filter(is_provisional=False).values_list("display_name", flat=True)
+    ):
+        terms.add(name)
+        terms.update(
+            word for word in name.split() if names.name_key(word) not in PARTICLES and len(word) > 1
+        )
+    terms.update(PersonNickname.objects.values_list("text", flat=True))
+    terms = {term.strip() for term in terms if term and term.strip()}
+    found = [(start, end) for start, end in spans(text, terms) if text[start].isupper()]
+    for start, end in sorted(found, reverse=True):
+        text = text[:start] + MASK + text[end:]
+    return text
+
+
 def masked(anecdote):
     return mask(anecdote.text, list(anecdote.protagonists.all()))
 

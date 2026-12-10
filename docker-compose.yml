@@ -256,6 +256,15 @@ services:
       GEMINI_PRICES: ${GEMINI_PRICES:-}
       # The text model of the anecdotes' game questions (anecdote-voice-and-question.md).
       GEMINI_TEXT_MODEL: ${GEMINI_TEXT_MODEL:-gemini-3.1-flash-lite}
+      # Engine of those questions: openai (an OpenAI-compatible server such as OmniRoute),
+      # gemini or off. The key is a secret: only in Portainer (docs/deployment.md).
+      TEXT_AI_ENGINE: ${TEXT_AI_ENGINE:-gemini}
+      TEXT_AI_BASE_URL: ${TEXT_AI_BASE_URL:-}
+      TEXT_AI_API_KEY: ${TEXT_AI_API_KEY:-}
+      TEXT_AI_MODEL: ${TEXT_AI_MODEL:-}
+      TEXT_AI_REASONING_EFFORT: ${TEXT_AI_REASONING_EFFORT:-low}
+      TEXT_AI_TIMEOUT: ${TEXT_AI_TIMEOUT:-30}
+      TEXT_AI_DAILY_MAX: ${TEXT_AI_DAILY_MAX:-200}
       VIDEO_MAX_DURATION_SECONDS: ${VIDEO_MAX_DURATION_SECONDS:-300}
       # How close faces are in person videos (eye distance / width): 0.18 head and shoulders.
       VIDEO_FACE_EYE_DISTANCE: ${VIDEO_FACE_EYE_DISTANCE:-0.18}

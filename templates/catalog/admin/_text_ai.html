@@ -1,0 +1,32 @@
+{% load i18n catalog_tags %}{# The text engine (docs/spec/anecdote-voice-and-question.md, «Motor de texto»): #}
+{# engine and model, never the URL nor the key; today's requests; «Probar». #}
+<section class="card stack text-ai" aria-labelledby="text-ai-title">
+  <h2 id="text-ai-title">{% translate "IA de texto (preguntas de anécdotas)" %}</h2>
+  <dl class="video-facts">
+    <div><dt>{% translate "Estado" %}</dt><dd>{% if text_ai.state == "ready" %}{% translate "Disponible" %}{% elif text_ai.state == "paused" %}{% blocktranslate with reason=text_ai.paused_message %}En pausa: {{ reason }}{% endblocktranslate %}{% else %}{% translate "Desactivada" %}{% endif %}</dd></div>
+    {% if text_ai.engine and text_ai.engine != "off" %}<div><dt>{% translate "Motor" %}</dt><dd><code>{{ text_ai.engine }}</code>{% if text_ai.host %} · {{ text_ai.host }}{% endif %}</dd></div>{% endif %}
+    {% if text_ai.model %}<div><dt>{% translate "Modelo" %}</dt><dd><code>{{ text_ai.model }}</code></dd></div>{% endif %}
+    {% if text_ai.daily_max %}<div><dt>{% translate "Peticiones de hoy" %}</dt><dd>{{ text_ai.today }} / {{ text_ai.daily_max }}</dd></div>{% endif %}
+  </dl>
+  {% if text_ai.problem %}<p class="message message-warning" role="note">{{ text_ai.problem }}</p>{% endif %}
+  {% if text_ai.test %}
+  <div class="text-ai-test" role="status">
+    <p class="muted">{% translate "Última prueba" %}</p>
+    {% if text_ai.test.ok %}
+    <p class="anecdote-question-text">{{ text_ai.test.question }}</p>
+    <p class="muted"><code>{{ text_ai.test.engine }}</code> · {% blocktranslate with seconds=text_ai.test.seconds %}{{ seconds }} s{% endblocktranslate %}</p>
+    {% else %}<p class="field-error">{{ text_ai.test.message }}</p>{% endif %}
+  </div>
+  {% endif %}
+  <div class="actions">
+    {% if text_ai.test_pending %}<p class="muted" role="status">{% translate "Prueba pedida: el worker la hace en menos de un minuto." %}</p>
+    {% else %}<form method="post" action="{% url 'admin_text_ai_test' %}">{% csrf_token %}<button type="submit" class="button tonal">{% icon "quiz" %}{% translate "Probar" %}</button></form>{% endif %}
+    {% if text_ai.state == "paused" %}<form method="post" action="{% url 'admin_text_ai_resume' %}">{% csrf_token %}<button type="submit" class="button">{% icon "replay" %}{% translate "Reanudar" %}</button></form>{% endif %}
+  </div>
+  {% if text_ai.recent %}
+  <h3>{% translate "Últimas preguntas" %}</h3>
+  <ul class="list compact">
+    {% for anecdote in text_ai.recent %}<li class="list-item"><span>{{ anecdote.question }}</span><span class="muted"><code>{{ anecdote.question_engine }}</code>{% if anecdote.question_generated_at %} · {{ anecdote.question_generated_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</span></li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>

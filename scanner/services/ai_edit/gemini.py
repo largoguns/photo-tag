@@ -40,7 +40,7 @@ PRICES = {
     # anecdote-voice-and-question.md), checked on the pricing page on 2026-12-09.
     "gemini-3.1-flash-lite": {"input_per_m": 0.25, "output_per_m": 1.50},
 }
-TEXT_MAX_TOKENS = 60  # a one-line question
+TEXT_MAX_TOKENS = 200  # a question, or the short JSON of who is who in a narration
 BATCH_DISCOUNT = 0.5
 INPUT_TOKENS = 1400  # an image (about 1,120 tokens) plus the instructions
 INLINE_LIMIT = 18 * 1024 * 1024  # the Batch API takes inline requests up to 20 MB
@@ -310,18 +310,21 @@ class Gemini(base.Provider):
         ) / 1_000_000
         return round(total, 6)
 
-    def text(self, prompt, model=None):
-        """A short text answer (the anecdotes' game questions): the least thinking the model
-        allows and a one-line output. → (text, input tokens, output tokens)."""
+    def text(self, system, user, model=None):
+        """A short text answer (the text engine with TEXT_AI_ENGINE=gemini): `system` as the
+        system instruction, the least thinking the model allows and a short output.
+        → (text, input tokens, output tokens, info)."""
         from google.genai import types
 
+        model = model or settings.GEMINI_TEXT_MODEL
         config = types.GenerateContentConfig(
+            system_instruction=system,
             max_output_tokens=TEXT_MAX_TOKENS,
             thinking_config=types.ThinkingConfig(thinking_level="minimal"),
         )
         try:
             response = self.client.models.generate_content(
-                model=model or settings.GEMINI_TEXT_MODEL, contents=prompt, config=config
+                model=model, contents=user, config=config
             )
         except Exception as exc:
             raise classify(exc) from None
@@ -336,7 +339,8 @@ class Gemini(base.Provider):
                 break
         if not answer.strip():
             raise base.Refused("no text", usage)
-        return answer.strip(), usage.get("input_tokens", 0), usage.get("output_tokens", 0)
+        tokens_in, tokens_out = usage.get("input_tokens", 0), usage.get("output_tokens", 0)
+        return answer.strip(), tokens_in, tokens_out, {"model": model}
 
     def edit(self, request):
         try:

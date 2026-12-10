@@ -236,6 +236,8 @@ urlpatterns = [
     path("admin/ai/", ai_edit_views.ai_admin, name="admin_ai"),
     path("admin/ai/check/", ai_edit_views.ai_check, name="admin_ai_check"),
     path("admin/ai/resume/", ai_edit_views.ai_resume, name="admin_ai_resume"),
+    path("admin/ai/text/test/", ai_edit_views.text_ai_test, name="admin_text_ai_test"),
+    path("admin/ai/text/resume/", ai_edit_views.text_ai_resume, name="admin_text_ai_resume"),
     path("admin/ai/trials/<int:pk>/save/", ai_edit_views.trial_save, name="admin_ai_trial_save"),
     path(
         "admin/ai/trials/<int:pk>/<str:side>/",

@@ -77,6 +77,7 @@ EVENTS = {
     # Google's AI (docs/spec/ai-editing-gemini.md).
     "ai_edit.now": ("photos", _("Versión con IA de Google adelantada")),
     "ai_edit.resume": ("admin", _("IA de Google reanudada")),
+    "text_ai.resume": ("admin", _("IA de texto reanudada")),
     "ai_edit.trial_saved": ("photos", _("Prueba de IA de Google guardada como versión")),
     "restore.batch": ("admin", _("Restauración en lote lanzada")),
     "colorize.batch": ("admin", _("Coloreado en lote lanzado")),

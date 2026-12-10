@@ -1144,6 +1144,7 @@ class AiProviderStatus(models.Model):
         NO_CREDIT = "no_credit", _("Sin saldo")
         AUTH = "auth", _("Clave no válida")
         ANOMALY = "anomaly", _("Coste anómalo de un lote")
+        CONFIG = "config", _("Configuración del motor")
 
     provider = models.CharField(max_length=30, unique=True)
     configured = models.BooleanField(default=False)
@@ -1666,6 +1667,10 @@ class Anecdote(models.Model):
     question_text_hash = models.CharField(max_length=64, blank=True)
     question_attempts = models.PositiveSmallIntegerField(default=0)  # requests on that day
     question_attempts_on = models.DateField(null=True, blank=True)
+    # What proposed it («openai:groq/openai/gpt-oss-120b»), with which instructions and when.
+    question_engine = models.CharField(max_length=120, blank=True)
+    question_prompt_version = models.PositiveSmallIntegerField(null=True, blank=True)
+    question_generated_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
 

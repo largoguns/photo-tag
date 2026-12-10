@@ -1,13 +1,15 @@
 """The game question of an anecdote (docs/spec/anecdote-voice-and-question.md, part B).
 
 A short headline that gives nobody away («¿Quiénes se comieron una empanada entera?"),
-proposed by Google's text model or written by the author. Publishing never waits for it:
-the anecdote is left `pending` and the worker asks for it, inside the paid AI budget, with
-the names already hidden. An author's question is never touched by the AI.
+proposed by the text engine (catalog/services/text_ai.py: OmniRoute's free models or
+Gemini) or written by the author. Publishing never waits for it: the anecdote is left
+`pending` and the worker asks for it with everyone's names hidden. An author's question is
+never touched by the AI.
 """
 
 import hashlib
 import logging
+import re
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -16,13 +18,14 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from catalog.models import Anecdote, Person
-from catalog.services import ai_budget, anecdotes
+from catalog.services import anecdotes
 
 logger = logging.getLogger("catalog")
 
-QUESTION_PROMPT_VERSION = 1
+QUESTION_PROMPT_VERSION = 2
 OPERATION = "anecdote_question"
 QUESTION_MIN, QUESTION_MAX = 3, 90
+MAX_WORDS = 14
 DAILY_MAX = 5  # requests to the AI a day for one anecdote, «Proponer otra» included
 PER_TICK = 10
 POLL_SECONDS = 5
@@ -30,35 +33,55 @@ POLL_TIMES = 24  # 2 minutes of refreshing the preview
 Source = Anecdote.QuestionSource
 State = Anecdote.QuestionStatus
 
-PROMPT = """Eres quien escribe las preguntas de un juego familiar de anécdotas. Te paso una \
-anécdota; los jugadores tendrán que adivinar quiénes son sus protagonistas. Escribe una sola \
-pregunta corta (máximo 12 palabras), en español de España, que resuma de qué va la anécdota \
-con gracia y despierte la curiosidad, como un titular.
+# Version 2: the rules in the system message, the anecdote in the user one. The family's
+# real anecdote (the pie) is never an example: a model could copy it.
+SYSTEM = """Escribes las preguntas de un juego familiar de anécdotas. Los jugadores leen la \
+anécdota con los nombres tapados y tienen que adivinar quiénes son los protagonistas.
+
+Escribe UNA pregunta corta (máximo 10 palabras), en español de España, que empiece por \
+«¿Quién» o «¿Quiénes» y pregunte por LO QUE HICIERON los protagonistas: la acción más \
+llamativa o graciosa de la historia, dicha de forma directa y con chispa.
 
 Reglas:
-- No pongas ningún nombre propio, apodo ni pronombre que identifique a nadie (ni «yo», ni \
-«mamá», ni «la abuela», ni «los primos»). Usa «quién» o «quiénes».
-- Usa «quiénes» si la anécdota tiene varios protagonistas (te digo cuántos).
-- No reveles el desenlace si es la gracia de la historia.
+- La pregunta cuenta lo que pasó; lo único que no dice es QUIÉN.
+- Ningún nombre propio, apodo ni palabra que identifique a alguien (ni «yo», ni «mamá», ni \
+«la abuela», ni «los primos»).
+- «¿Quiénes» si hay varios protagonistas; «¿Quién» si hay uno. El verbo concuerda: \
+«¿Quiénes se comieron…», «¿Quién se comió…».
+- Nombra la cosa o la situación; no uses pronombres sin referente («¿Quiénes se la \
+comieron?» no vale).
 - Responde solo con la pregunta, entre «¿» y «?», sin comillas ni nada más.
 
-Ejemplo. Anécdota: «Volvían de fiesta… había una empanada de carne del tamaño de la bandeja \
-del horno… la empanada no llegó viva al día siguiente…» (3 protagonistas) → ¿Quiénes se \
-comieron una empanada entera?
-
-Anécdota ({count}): «{text}»"""
+Ejemplos:
+- Anécdota: de pequeña se escondió en el armario durante una mudanza y la buscaron toda la \
+tarde (1 protagonista) → ¿Quién se pasó la mudanza escondida en un armario?
+- Anécdota: dos hermanos pintaron el coche del vecino con témperas para «arreglarlo» \
+(2 protagonistas) → ¿Quiénes le pintaron el coche al vecino con témperas?"""
 
 CORRECTION = "La pregunta anterior no cumplía: {reason}. Vuelve a escribirla cumpliendo las reglas."
 
-# Why a question is not valid: the Spanish sent to Google in the correction, and the text
-# shown to the author (translated).
+# Why a question is not valid: the Spanish sent in the correction, and the text shown to
+# the author (translated).
 REASONS = {
     "marks": "debe empezar por «¿» y acabar en «?»",
     "length": f"debe tener entre {QUESTION_MIN} y {QUESTION_MAX} caracteres",
     "lines": "debe ser una sola línea",
     "protagonist": "nombra a un protagonista",
     "person": "contiene el nombre de una persona",
+    "start": "debe empezar por «¿Quién» o «¿Quiénes»",
+    "number": (
+        "usa «quiénes» si hay varios protagonistas y «quién» si hay uno, con el verbo en el "
+        "mismo número"
+    ),
+    "words": "es demasiado larga",
 }
+# «¿Quién…», «¿Quiénes…», «¿A quién…», «¿De quiénes…»…
+START = re.compile(r"^¿(?:(?:a|de|con|para|por)\s+)?(quién(?:es)?)\b", re.IGNORECASE)
+
+
+def user_message(count, masked_text):
+    """The user message of version 2: how many protagonists and the hidden text."""
+    return f"Protagonistas: {count}.\n\n{masked_text}"
 
 
 def _shown_reason(code):
@@ -69,6 +92,9 @@ def _shown_reason(code):
         "lines": _("La pregunta debe ser una sola línea."),
         "protagonist": _("La pregunta no puede nombrar a los protagonistas."),
         "person": _("La pregunta no puede llevar el nombre de nadie."),
+        "start": _("La pregunta debe empezar por «¿Quién» o «¿Quiénes»."),
+        "number": _("Usa «quiénes» si hay varios protagonistas y «quién» si hay uno."),
+        "words": _("La pregunta es demasiado larga."),
     }[code]
 
 
@@ -89,8 +115,9 @@ def _catalog_names():
     )
 
 
-def problem(question, protagonists):
-    """Why `question` cannot be the game question (a REASONS code), or "" if it can."""
+def problem(question, protagonists, author=False):
+    """Why `question` cannot be the game question (a REASONS code), or "" if it can. The
+    author's own may be written as they like (only the form and the names are checked)."""
     if "\n" in question or "\r" in question:
         return "lines"
     if not QUESTION_MIN <= len(question) <= QUESTION_MAX:
@@ -103,6 +130,16 @@ def problem(question, protagonists):
     # Anyone's name, written as a name (with its capital): «la luz» is not Luz.
     if any(question[start].isupper() for start, _end in anecdotes.spans(question, names)):
         return "person"
+    if author:
+        return ""
+    match = START.match(question)
+    if match is None:
+        return "start"
+    plural = match.group(1).lower().endswith("es")
+    if plural != (len(protagonists) > 1):
+        return "number"
+    if len(question.split()) > MAX_WORDS:
+        return "words"
     return ""
 
 
@@ -111,7 +148,7 @@ def clean_author_question(question, protagonists):
     question = str(question or "").strip()
     if "\n" not in question:
         question = " ".join(question.split())
-    code = problem(question, protagonists)
+    code = problem(question, protagonists, author=True)
     if code:
         raise ValidationError({"question": _shown_reason(code)})
     return question
@@ -123,10 +160,10 @@ def clean_author_question(question, protagonists):
 
 
 def engine_available(now=None):
-    """Google's AI can propose questions now: the worker has a key and it is not paused."""
-    from catalog.services import ai_edit_jobs
+    """The text engine can propose questions now (the worker said so and it is not paused)."""
+    from catalog.services import text_ai
 
-    return ai_edit_jobs.offered() and not ai_edit_jobs.paused(now=now)[0]
+    return text_ai.available(now)
 
 
 def queue(anecdote, save=True):
@@ -219,10 +256,10 @@ def view_state(anecdote=None, now=None):
 
 
 def prompt_for(anecdote, protagonists=None):
+    """The user message: how many protagonists and the text with EVERYONE hidden (not only
+    the protagonists: with free providers, as little as possible leaves home)."""
     protagonists = list(anecdote.protagonists.all()) if protagonists is None else protagonists
-    count = len(protagonists)
-    label = "1 protagonista" if count == 1 else f"{count} protagonistas"
-    return PROMPT.format(count=label, text=anecdotes.mask(anecdote.text, protagonists))
+    return user_message(len(protagonists), anecdotes.mask_everyone(anecdote.text, protagonists))
 
 
 def due(now=None):
@@ -247,85 +284,57 @@ def _count_attempt(anecdote, today):
     )
 
 
-def estimate(provider, prompt, model):
-    """USD reserved for one request: about a token every 3 characters, the full output."""
-    from scanner.services.ai_edit.gemini import TEXT_MAX_TOKENS
-
-    return provider.text_cost(model, len(prompt) // 3 + 1, TEXT_MAX_TOKENS)
-
-
-def _ask(provider, row, anecdote, prompt, model, now):
-    """One request inside the budget → the answer, or None (nothing sent or it failed:
-    `stop` says whether to stop the whole turn)."""
-    from catalog.services import ai_edit_jobs
-    from scanner.services.ai_edit import base
-
-    usage = ai_budget.reserve(
-        model=model,
-        operation=OPERATION,
-        size="",
-        batched=False,
-        estimate=estimate(provider, prompt, model),
-        now=now,
-    )
-    if usage is None:
-        return None, "budget"
-    _count_attempt(anecdote, timezone.localdate(now))
-    started = timezone.now()
-    try:
-        answer, tokens_in, tokens_out = provider.text(prompt, model=model)
-    except base.AiEditError as exc:
-        ai_budget.release(usage, str(exc))
-        if exc.pause:
-            ai_edit_jobs._pause(row, exc, now)
-            return None, "paused"
-        logger.warning(
-            "event=anecdote_question_error anecdote=%s kind=%s", anecdote.pk, type(exc).__name__
-        )
-        return None, "refused" if isinstance(exc, base.Refused) else "transient"
-    ai_budget.charge(usage, real=provider.text_cost(model, tokens_in, tokens_out))
-    logger.info(
-        "event=anecdote_question anecdote=%s seconds=%.1f tokens_in=%s tokens_out=%s",
-        anecdote.pk,
-        (timezone.now() - started).total_seconds(),
-        tokens_in,
-        tokens_out,
-    )
-    return answer.strip().strip("\"'«»").strip(), ""
-
-
-def generate(anecdote, provider, row, now=None):
+def generate(anecdote, engine, row=None, now=None):
     """Ask for the question of one anecdote: one try and, if it breaks a rule, one more with
-    the correction. → "ready", "failed", or why nothing was done ("budget", "paused",
-    "transient", "limit")."""
-    model = settings.GEMINI_TEXT_MODEL
+    the correction. → "ready", "failed", or why nothing was done ("budget", "limit",
+    "paused", "transient", "daily")."""
+    from catalog.services import text_ai
+
     protagonists = list(anecdote.protagonists.all())
-    prompt = prompt_for(anecdote, protagonists)
+    message = prompt_for(anecdote, protagonists)
     today = timezone.localdate(now)
     for attempt in range(2):
         if attempts_today(anecdote, today) >= DAILY_MAX:
             if attempt:
                 break
-            return "limit"
-        answer, stop = _ask(provider, row, anecdote, prompt, model, now)
-        if stop in ("budget", "paused", "transient"):
-            return stop
-        if stop == "refused":
-            break
-        code = problem(answer, protagonists)
+            return "daily"
+        try:
+            answer = text_ai.ask(engine, SYSTEM, message, OPERATION, now, row)
+        except text_ai.Stop as stop:
+            if stop.reason == "refused":
+                _count_attempt(anecdote, today)
+                break
+            return stop.reason
+        _count_attempt(anecdote, today)
+        text = answer.text.strip().strip("\"'«»").strip()
+        logger.info(
+            "event=anecdote_question anecdote=%s engine=%s provider=%s model=%s seconds=%.1f "
+            "tokens_in=%s tokens_out=%s",
+            anecdote.pk,
+            engine.name,
+            answer.info.get("x-omniroute-provider", ""),
+            answer.info.get("x-omniroute-model") or answer.info.get("model") or engine.model,
+            answer.seconds,
+            answer.tokens_in,
+            answer.tokens_out,
+        )
+        code = problem(text, protagonists)
         if not code:
             Anecdote.objects.filter(pk=anecdote.pk, question_status=State.PENDING).exclude(
                 question_source=Source.AUTHOR
             ).update(
-                question=answer,
+                question=text,
                 question_status=State.READY,
                 question_source=Source.AI,
                 question_text_hash=text_hash(anecdote.text),
+                question_engine=answer.engine,
+                question_prompt_version=QUESTION_PROMPT_VERSION,
+                question_generated_at=timezone.now(),
             )
             return "ready"
         logger.info("event=anecdote_question_invalid anecdote=%s reason=%s", anecdote.pk, code)
-        prompt = (
-            f"{prompt_for(anecdote, protagonists)}\n\nPregunta anterior: {answer}\n"
+        message = (
+            f"{prompt_for(anecdote, protagonists)}\n\nPregunta anterior: {text}\n"
             + CORRECTION.format(reason=REASONS[code])
         )
     Anecdote.objects.filter(pk=anecdote.pk, question_status=State.PENDING).update(
@@ -335,21 +344,21 @@ def generate(anecdote, provider, row, now=None):
 
 
 def run_pending(now=None, limit=PER_TICK):
-    """Worker job: the pending questions, a few at a time, while the budget allows."""
-    from catalog.services import ai_edit_jobs
-    from scanner.services import ai_edit
+    """Worker job: the status of the text engine, «Probar», and the pending questions, a
+    few at a time, while the engine, its daily maximum or the budget allow."""
+    from catalog.services import text_ai as text_service
+    from scanner.services import text_ai
 
-    provider = ai_edit.get_provider()
-    if provider is None:
+    row = text_service.refresh_status(now)
+    text_service.run_test_if_asked(now)
+    engine = text_ai.get_engine()
+    if engine is None:
         return 0
-    row = ai_edit_jobs.status()
     done = 0
     for anecdote in due(now)[:limit]:
-        if ai_edit_jobs.paused(row, now)[0]:
-            break
-        result = generate(anecdote, provider, row, now)
-        if result in ("budget", "paused"):
-            break
+        result = generate(anecdote, engine, row, now)
+        if result in ("budget", "limit", "paused", "transient"):
+            break  # the next turn tries again
         done += result in ("ready", "failed")
     return done
 
@@ -362,17 +371,35 @@ def missing():
 
 
 def estimated_cost(rows):
-    """USD of asking for the question of each of `rows` once (without a key: the prices)."""
-    from scanner.services.ai_edit.gemini import Gemini
+    """USD of asking for the question of each of `rows` once: 0 with the free engine; with
+    Gemini, its prices (without a key)."""
+    if (settings.TEXT_AI_ENGINE or "").strip().lower() != "gemini":
+        return 0.0
+    from scanner.services.ai_edit.gemini import TEXT_MAX_TOKENS, Gemini
 
     provider = Gemini(api_key="")
     model = settings.GEMINI_TEXT_MODEL
-    return round(sum(estimate(provider, prompt_for(anecdote), model) for anecdote in rows), 6)
+    return round(
+        sum(
+            provider.text_cost(model, (len(SYSTEM) + len(prompt_for(a))) // 3, TEXT_MAX_TOKENS)
+            for a in rows
+        ),
+        6,
+    )
 
 
-def queue_missing(limit=None):
-    """anecdote_questions: the anecdotes without a question go to `pending` (the worker
-    asks for them within the budget). Returns how many."""
-    ids = missing().order_by("pk").values_list("pk", flat=True)
+def queue_missing(limit=None, rows=None):
+    """anecdote_questions: the anecdotes without a question (or `rows`) go to `pending`
+    (the worker asks for them). Returns how many."""
+    ids = (rows if rows is not None else missing()).order_by("pk").values_list("pk", flat=True)
     ids = list(ids[:limit] if limit else ids)
     return Anecdote.objects.filter(pk__in=ids).update(question_status=State.PENDING, question="")
+
+
+def outdated():
+    """AI questions made with older instructions (anecdote_questions --redo-ai). Never the
+    author's."""
+    return Anecdote.objects.filter(question_source=Source.AI, question_status=State.READY).filter(
+        Q(question_prompt_version__isnull=True)
+        | Q(question_prompt_version__lt=QUESTION_PROMPT_VERSION)
+    )

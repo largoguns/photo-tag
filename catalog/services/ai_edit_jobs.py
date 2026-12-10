@@ -1254,7 +1254,9 @@ def summary(now=None):
         "open_batch": open_batch,
         "last_batch": last,
         "usage": list(
-            AiUsage.objects.select_related("job", "trial").order_by("-created_at", "-pk")[:20]
+            AiUsage.objects.exclude(provider="text")  # the free text engine has its own card
+            .select_related("job", "trial")
+            .order_by("-created_at", "-pk")[:20]
         ),
         "errors": list(
             ColorizeJob.objects.filter(engine=ENGINE, status=Status.FAILED).order_by(

@@ -288,6 +288,15 @@ GEMINI_ALIGN_MIN = float(env("GEMINI_ALIGN_MIN", "0.6"))
 GEMINI_PRICES = env("GEMINI_PRICES", "")
 # The text model of the anecdotes' game questions (docs/spec/anecdote-voice-and-question.md).
 GEMINI_TEXT_MODEL = env("GEMINI_TEXT_MODEL", "gemini-3.1-flash-lite")
+# The text engine (docs/spec/anecdote-voice-and-question.md, «Motor de texto»): openai (any
+# OpenAI-compatible endpoint, like OmniRoute), gemini or off. Worker only; the key is secret.
+TEXT_AI_ENGINE = env("TEXT_AI_ENGINE", "gemini")
+TEXT_AI_BASE_URL = env("TEXT_AI_BASE_URL", "")
+TEXT_AI_API_KEY = env("TEXT_AI_API_KEY", "")
+TEXT_AI_MODEL = env("TEXT_AI_MODEL", "")
+TEXT_AI_REASONING_EFFORT = env("TEXT_AI_REASONING_EFFORT", "low")
+TEXT_AI_TIMEOUT = float(env("TEXT_AI_TIMEOUT", "30"))
+TEXT_AI_DAILY_MAX = int(env("TEXT_AI_DAILY_MAX", "200"))
 # Versions made outside (docs/spec/external-versions.md): images edited in an AI chat,
 # uploaded by an administrator and aligned with the original. The web receives them in
 # INCOMING_DIR/external (it can write there); the worker processes them.
