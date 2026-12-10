@@ -14,7 +14,7 @@ import logging
 import re
 import tempfile
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from django.conf import settings
@@ -26,7 +26,7 @@ from django.utils.translation import gettext as _
 
 from accounts.services import audit
 from catalog.models import Anecdote, AnecdoteNarrationUpload, FileCleanup
-from catalog.services import anecdotes, archive, stories, story_storage, stt
+from catalog.services import anecdotes, archive, names, stories, story_storage, stt
 
 logger = logging.getLogger("catalog")
 
@@ -37,7 +37,14 @@ LINE_CHARS = 42  # subtitles: two lines of about 42 characters at most (3.4)
 SUBTITLE_CHARS = 2 * LINE_CHARS
 SUBTITLE_PAUSE = 0.6
 SUBTITLE_MIN_SECONDS = 1.2
-BEEP_MARGIN = 0.06
+BEEP_MARGIN = 0.04
+BEEP_MAX_SECONDS = 1.5  # per mention: a long name keeps its beginning (3.3)
+BEEP_JOIN = 0.15  # two beeps closer than this become one
+BEEP_SHARE_MAX = 0.15  # more than this share of the narration beeped: something is wrong
+NAME_SIMILARITY = 0.8  # «Mariví» heard as «Maribí» (names of 4 letters or more)
+WORD_SECONDS_PER_LETTER = 0.09  # a word's length when its end is not known (1.5)
+WORD_EXTRA_SECONDS = 0.12
+WORD_MAX_SECONDS = 1.2
 POINTS = ("anecdote_narrated", 5)  # +5 over the written anecdote's 10, once
 WORKER_TRANSCRIBE_TIMEOUT = 600  # the worker has no request to answer: it can wait
 WORD = re.compile(r"\w+(?:['’]\w+)*", re.UNICODE)
@@ -57,6 +64,19 @@ def normalize(word):
         if not unicodedata.combining(char)
     )
     return re.sub(r"\W+", "", folded)
+
+
+def word_end(word, next_start=None):
+    """Where a recorded word ends (1.5): its saved end, but at most an estimate by its
+    letters and 1.2 s. Words saved before stt gave real ends lasted until the next word, so
+    a name followed by a pause «lasted» the whole pause."""
+    start = float(word["s"])
+    end = float(word.get("e", start))
+    if next_start is not None:
+        end = min(end, float(next_start))
+    letters = sum(1 for char in str(word.get("w", "")) if char.isalnum())
+    guess = start + WORD_SECONDS_PER_LETTER * letters + WORD_EXTRA_SECONDS
+    return max(start, min(end, guess, start + WORD_MAX_SECONDS))
 
 
 def text_hash(text):
@@ -80,6 +100,7 @@ class Alignment:
     tokens: list
     ratio: float
     seconds: float
+    words: list = field(default_factory=list)  # the recorded words, with their real ends
 
     @property
     def good(self):
@@ -90,15 +111,21 @@ def tokens_of(text):
     return [Token(m.group(), m.start(), m.end()) for m in WORD.finditer(text or "")]
 
 
-def align(words, text, seconds=None):
+def align(words, text, seconds=None, saved_ends=False):
     """The words of `text` with the times of the recorded `words` ([{"w", "s", "e"}]):
     paired with difflib on normalised words; the ones without a pair (corrections) are
-    spread between their neighbours. `ratio` is the share of written words paired."""
+    spread between their neighbours. `ratio` is the share of written words paired. Each
+    word ends at `word_end` (`saved_ends`: as saved, only to tell what older videos did)."""
     words = [w for w in words or [] if normalize(w.get("w", ""))]
-    tokens = tokens_of(text)
     total = float(seconds or (words[-1]["e"] if words else 0.0))
+    if not saved_ends:
+        words = [
+            {**word, "e": word_end(word, words[i + 1]["s"] if i + 1 < len(words) else None)}
+            for i, word in enumerate(words)
+        ]
+    tokens = tokens_of(text)
     if not tokens:
-        return Alignment(tokens, 0.0, total)
+        return Alignment(tokens, 0.0, total, words)
     matcher = difflib.SequenceMatcher(
         None, [normalize(t.word) for t in tokens], [normalize(w["w"]) for w in words], False
     )
@@ -108,7 +135,7 @@ def align(words, text, seconds=None):
             token.s, token.e, token.matched = float(word["s"]), float(word["e"]), True
     _interpolate(tokens, total)
     paired = sum(1 for t in tokens if t.matched)
-    return Alignment(tokens, paired / len(tokens), total)
+    return Alignment(tokens, paired / len(tokens), total, words)
 
 
 def _interpolate(tokens, total):
@@ -217,8 +244,8 @@ def subtitles(alignment, text, protagonists):
     ]
 
 
-def name_spans(text, protagonists):
-    """(start, end) characters of every mention of the protagonists (what `mask` hides)."""
+def protagonist_terms(protagonists):
+    """What gives the protagonists away: names, each word of them and nicknames."""
     from catalog.models import PersonNickname
 
     nicknames = {}
@@ -229,27 +256,110 @@ def name_spans(text, protagonists):
     terms = set()
     for person in protagonists:
         terms |= anecdotes.terms_for(person, nicknames.get(person.pk, []))
-    return sorted(anecdotes.spans(text, terms))
+    return terms
 
 
-def beeps(alignment, text, protagonists):
-    """(start, end) seconds of the voice to cover with the beep (3.3): each name of a
-    protagonist, 60 ms more on each side; the whole sentence when the text is far from
-    what was told."""
-    mentions = name_spans(text, protagonists)
-    if not mentions:
-        return []
+def name_spans(text, protagonists):
+    """(start, end) characters of every mention of the protagonists (what `mask` hides)."""
+    return sorted(anecdotes.spans(text, protagonist_terms(protagonists)))
+
+
+def _same_name(term_word, heard):
+    """A word of a name and a recorded word: exact up to 3 letters; from 4, the same initial
+    and close enough («Mariví» ≈ «Maribí», but «Aly» is not «Ali»)."""
+    if not term_word or not heard:
+        return False
+    if len(term_word) <= 3:
+        return term_word == heard
+    if term_word[0] != heard[0]:
+        return False
+    return difflib.SequenceMatcher(None, term_word, heard).ratio() >= NAME_SIMILARITY
+
+
+def _capitalised(word):
+    first = next((char for char in str(word) if char.isalpha()), "")
+    return first.isupper()
+
+
+def find_terms_in_words(words, terms):
+    """Where `terms` are said in the recorded `words`: [(first index, last index, term)].
+    Terms of several words go as consecutive words, the longest first, without overlaps.
+    A name that is also a common word («Rosa», «Pilar») only counts if stt wrote it with a
+    capital (the same rule as anecdotes.spans)."""
+    heard = [normalize(word.get("w", "")) for word in words]
+    taken = set()
     found = []
-    if alignment.good:
-        for start, end in mentions:
-            inside = [t for t in alignment.tokens if t.start < end and start < t.end]
-            if inside:
-                found.append((inside[0].s - BEEP_MARGIN, inside[-1].e + BEEP_MARGIN))
-    else:
-        for sub in subtitles(alignment, text, []):
-            if anecdotes.MASK in anecdotes.mask(sub.text, protagonists):
-                found.append((sub.start, sub.end))
-    return _merge([(max(0.0, s), min(alignment.seconds or e, e)) for s, e in found])
+    ordered = sorted(terms, key=lambda t: (-len(WORD.findall(t)), -len(t), t))
+    for term in ordered:
+        parts = [normalize(part) for part in WORD.findall(term)]
+        parts = [part for part in parts if part]
+        if not parts:
+            continue
+        common = len(parts) == 1 and names.name_key(term) in anecdotes.COMMON_WORDS
+        for first in range(len(heard) - len(parts) + 1):
+            indexes = range(first, first + len(parts))
+            if any(index in taken for index in indexes):
+                continue
+            if not all(_same_name(part, heard[i]) for part, i in zip(parts, indexes, strict=True)):
+                continue
+            if common and not _capitalised(words[first].get("w", "")):
+                continue
+            taken.update(indexes)
+            found.append((first, first + len(parts) - 1, term))
+    return sorted(found)
+
+
+def _beep(start, end):
+    start = start - BEEP_MARGIN
+    return start, min(end + BEEP_MARGIN, start + BEEP_MAX_SECONDS)
+
+
+def beeps(alignment, text, protagonists, anecdote_id=None):
+    """(start, end) seconds of the voice to cover (3.3): each name of a protagonist, looked
+    for in what is heard (the recorded words, also when stt wrote it a little differently)
+    and in the corrected text where its words are paired with recorded ones. 40 ms more on
+    each side and at most 1.5 s per mention. Interpolated words never give times, and a
+    mention not found in what is heard is not beeped (and logged, without the name)."""
+    terms = protagonist_terms(protagonists)
+    if not terms:
+        return []
+    words = alignment.words
+    found = []
+    heard = []  # (start, end) of the names found in the recorded words
+    for first, last, _term in find_terms_in_words(words, terms):
+        heard.append((float(words[first]["s"]), float(words[last]["e"])))
+    found.extend(_beep(start, end) for start, end in heard)
+    tokens = alignment.tokens
+    for start, end in anecdotes.spans(text, terms):
+        inside = [i for i, t in enumerate(tokens) if t.start < end and start < t.end]
+        if not inside:
+            continue
+        if all(tokens[i].matched for i in inside):
+            found.append(_beep(tokens[inside[0]].s, tokens[inside[-1]].e))
+            continue
+        # Not paired (a corrected name): it counts as found if it was heard between the
+        # paired words around it.
+        before = [t.e for t in tokens[: inside[0]] if t.matched]
+        after = [t.s for t in tokens[inside[-1] + 1 :] if t.matched]
+        low = before[-1] if before else 0.0
+        high = after[0] if after else alignment.seconds or float("inf")
+        if not any(low - BEEP_MARGIN <= s and e <= high + BEEP_MARGIN for s, e in heard):
+            logger.info(
+                "event=anecdote_beep_missed anecdote=%s term_hash=%s",
+                anecdote_id,
+                hashlib.sha256(normalize(text[start:end]).encode()).hexdigest()[:12],
+            )
+    limit = alignment.seconds or None
+    spans = [(max(0.0, s), min(limit, e) if limit else e) for s, e in found]
+    return _merge(spans)
+
+
+def beeps_notice(spans, seconds):
+    """The job's notice when too much of the narration is beeped (3.3)."""
+    beeped = sum(end - start for start, end in spans)
+    if seconds and beeped > BEEP_SHARE_MAX * float(seconds):
+        return _("Hay muchos nombres tapados; revisa la narración.")
+    return ""
 
 
 def _merge(spans):
@@ -257,7 +367,7 @@ def _merge(spans):
     for start, end in sorted(spans):
         if end <= start:
             continue
-        if merged and start <= merged[-1][1]:
+        if merged and start < merged[-1][1] + BEEP_JOIN:
             merged[-1] = (merged[-1][0], max(merged[-1][1], end))
         else:
             merged.append((start, end))

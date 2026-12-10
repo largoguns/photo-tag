@@ -60,8 +60,34 @@ def test_tokens_become_words_with_growing_times():
     words = module.words_from_tokens(tokens, times, 2.5)
     assert [w["w"] for w in words] == ["Volvíamos", "de", "fiesta", "Aly."]
     assert [w["s"] for w in words] == [0.4, 0.9, 1.1, 1.6]
-    assert [w["e"] for w in words] == [0.9, 1.1, 1.6, 2.5]
+    # Without durations: an estimate by the letters, never past the next word. «Aly.»
+    # (3 letters) does not last until the end of the audio.
+    assert [w["e"] for w in words] == [0.9, 1.1, 1.6, 1.99]
     assert all(a["s"] < b["s"] for a, b in zip(words, words[1:], strict=False))
+
+
+def test_with_durations_a_word_ends_with_its_last_token():
+    module = server_module()
+    tokens = ["▁Aly", "▁dijo", "▁que", "▁sí"]
+    times = [0.50, 9.00, 9.40, 9.70]
+    durations = [0.30, 0.25, 0.20, 0.30]
+    words = module.words_from_tokens(tokens, times, 12.0, durations)
+    assert [w["e"] for w in words] == [0.8, 9.25, 9.6, 10.0]
+
+
+def test_a_word_followed_by_a_long_pause_lasts_at_most_1_2_s():
+    module = server_module()
+    words = module.words_from_tokens(["▁Constantinopla", "▁vino"], [1.0, 9.0], 10.0)
+    assert words[0]["e"] == pytest.approx(2.2)  # not 9.0
+
+
+def test_words_saved_the_old_way_are_shortened_when_read():
+    saved = [{"w": "aly", "s": 1.0, "e": 9.0}, {"w": "vino", "s": 9.0, "e": 12.0}]
+    assert narration.word_end(saved[0], 9.0) == pytest.approx(1.0 + 0.09 * 3 + 0.12)
+    assert narration.word_end(saved[1]) == pytest.approx(9.0 + 0.09 * 4 + 0.12)
+    alignment = narration.align(saved, "Aly vino", 12.0)
+    assert alignment.tokens[0].e == pytest.approx(1.39)
+    assert narration.word_end({"w": "x" * 30, "s": 2.0, "e": 9.0}) == pytest.approx(3.2)
 
 
 # ---------------------------------------------------------------------------
@@ -130,15 +156,81 @@ def test_beeps_cover_each_name_with_a_margin(db):
     beeps = narration.beeps(result, TOLD, [aly])
     aly_token = result.tokens[3]
     assert beeps == [
-        (pytest.approx(aly_token.s - 0.06), pytest.approx(aly_token.e + 0.06)),
+        (pytest.approx(aly_token.s - 0.04), pytest.approx(aly_token.e + 0.04)),
     ]
 
 
-def test_far_from_told_beeps_whole_sentences(db):
+def test_a_name_followed_by_a_long_pause_beeps_at_most_1_5_s(db):
     aly = Person.objects.create(display_name="Aly Gómez")
-    result = narration.align(words_for("nada que ver con esto"), TOLD, 30)
+    recorded = [{"w": "aly", "s": 1.0, "e": 9.0}, {"w": "vino", "s": 9.0, "e": 9.4}]
+    beeps = narration.beeps(narration.align(recorded, "Aly vino", 10), "Aly vino", [aly])
+    assert len(beeps) == 1 and beeps[0][1] - beeps[0][0] <= narration.BEEP_MAX_SECONDS
+    # A mention longer than 1.5 s keeps its beginning.
+    assert narration._beep(1.0, 9.0) == (pytest.approx(0.96), pytest.approx(2.46))
+
+
+def test_far_from_told_beeps_only_the_name_heard_never_the_sentence(db):
+    aly = Person.objects.create(display_name="Aly Gómez")
+    recorded = words_for("nada que ver con esto pero aly estaba allí")
+    result = narration.align(recorded, TOLD, 30)
+    assert not result.good
     beeps = narration.beeps(result, TOLD, [aly])
-    assert len(beeps) == 1 and beeps[0][0] == 0  # the first sentence, whole
+    heard = recorded[6]
+    assert beeps == [(pytest.approx(heard["s"] - 0.04), pytest.approx(heard["e"] + 0.04))]
+
+
+def test_a_corrected_name_beeps_where_it_was_heard(db):
+    marivi = Person.objects.create(display_name="Mariví Sanz")
+    text = "Aquel verano Mariví nos llevó al pueblo."
+    recorded = words_for(text)
+    recorded[2]["w"] = "maribí"  # what stt wrote
+    result = narration.align(recorded, text)
+    assert not result.tokens[2].matched
+    beeps = narration.beeps(result, text, [marivi])
+    assert beeps == [
+        (pytest.approx(recorded[2]["s"] - 0.04), pytest.approx(recorded[2]["e"] + 0.04))
+    ]
+
+
+def test_ali_is_not_aly_and_a_name_not_heard_is_not_beeped(db, caplog):
+    aly = Person.objects.create(display_name="Aly")
+    recorded = words_for(TOLD)
+    recorded[3]["w"] = "ali"
+    result = narration.align(recorded, TOLD)
+    with caplog.at_level("INFO", logger="catalog"):
+        assert narration.beeps(result, TOLD, [aly], anecdote_id=7) == []
+    assert "event=anecdote_beep_missed anecdote=7 term_hash=" in caplog.text
+    assert "aly" not in caplog.text.lower().split("term_hash=")[1]
+
+
+def test_interpolated_words_give_no_times(db):
+    aly = Person.objects.create(display_name="Aly")
+    text = "Volvíamos de fiesta Aly y yo"
+    recorded = words_for("volvíamos de fiesta otra vez y yo")
+    result = narration.align(recorded, text, 10)
+    assert not result.tokens[3].matched
+    assert narration.beeps(result, text, [aly]) == []
+
+
+def test_a_common_word_name_only_counts_with_a_capital(db):
+    rosa = Person.objects.create(display_name="Rosa")
+    words = [{"w": "una", "s": 0, "e": 0.3}, {"w": "rosa", "s": 0.4, "e": 0.8}]
+    assert narration.find_terms_in_words(words, {"Rosa"}) == []
+    words[1]["w"] = "Rosa"
+    assert narration.find_terms_in_words(words, {"Rosa"}) == [(1, 1, "Rosa")]
+    assert rosa
+
+
+def test_names_of_several_words_go_as_consecutive_words():
+    said = "la tía Mari Carmen vino".split()
+    words = [{"w": w, "s": i, "e": i + 0.5} for i, w in enumerate(said)]
+    found = narration.find_terms_in_words(words, {"Mari Carmen", "Carmen"})
+    assert found == [(2, 3, "Mari Carmen")]
+
+
+def test_too_many_beeps_leave_a_notice():
+    assert narration.beeps_notice([(0, 1)], 20) == ""
+    assert "muchos nombres tapados" in narration.beeps_notice([(0, 2), (5, 6.5)], 20)
 
 
 # ---------------------------------------------------------------------------

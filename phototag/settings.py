@@ -426,6 +426,10 @@ VIDEO_AUTO_POLL_SECONDS = 300
 # the music tags tried in order.
 ANECDOTE_VIDEO_PAUSE_SECONDS = int(env("ANECDOTE_VIDEO_PAUSE_SECONDS", "5"))
 VIDEO_ANECDOTE_AUTO_PER_NIGHT = int(env("VIDEO_ANECDOTE_AUTO_PER_NIGHT", "3"))
+# How the protagonists' names are covered in the voice: «tone» (a soft tone) or «mute».
+ANECDOTE_NAME_COVER = env("ANECDOTE_NAME_COVER", "tone").strip().lower()
+if ANECDOTE_NAME_COVER not in ("tone", "mute"):
+    ANECDOTE_NAME_COVER = "tone"
 VIDEO_ANECDOTE_MUSIC_TAGS = [
     tag.strip()
     for tag in env("VIDEO_ANECDOTE_MUSIC_TAGS", "Anécdota,Divertido,Emotivo").split(",")

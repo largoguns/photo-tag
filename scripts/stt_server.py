@@ -47,23 +47,46 @@ class BadWav(ValueError):
     pass
 
 
-def words_from_tokens(tokens, timestamps, seconds):
+WORD_SECONDS_PER_LETTER = 0.09  # estimated length of a word without durations (1.5)
+WORD_EXTRA_SECONDS = 0.12
+WORD_MAX_SECONDS = 1.2
+
+
+def estimated_end(word, start, limit):
+    """Where a word ends when the model gives no durations: by its letters, at most 1.2 s,
+    and never past `limit` (where the next word starts, or the end of the audio). The same
+    rule as catalog.services.narration.word_end (this script runs without Django)."""
+    letters = sum(1 for char in word if char.isalnum())
+    guess = start + WORD_SECONDS_PER_LETTER * letters + WORD_EXTRA_SECONDS
+    return min(limit, guess, start + WORD_MAX_SECONDS)
+
+
+def words_from_tokens(tokens, timestamps, seconds, durations=None):
     """The tokens of a transducer result joined into words with their times (docs/spec/
-    anecdote-videos.md, 1.5): a word starts at its first token and ends where the next word
-    starts (or at the end of the audio)."""
+    anecdote-videos.md, 1.5): a word starts at its first token and ends at the end of its
+    last one (start + duration, TDT models such as Parakeet give it), or, without
+    durations, at an estimate by its letters. Never where the next word starts: a name
+    followed by a pause would last the whole pause."""
     words = []
-    for token, start in zip(tokens, timestamps, strict=False):
+    durations = list(durations or [])
+    for index, (token, start) in enumerate(zip(tokens, timestamps, strict=False)):
         piece = str(token)
         opens = piece.startswith(WORD_START) or not words
         piece = piece.lstrip("".join(WORD_START))
+        if not piece:
+            continue
+        end = float(start) + float(durations[index]) if index < len(durations) else None
         if opens:
-            if piece:
-                words.append({"w": piece, "s": round(float(start), 2)})
-        elif piece:
+            words.append({"w": piece, "s": round(float(start), 2), "_end": end})
+        else:
             words[-1]["w"] += piece
+            words[-1]["_end"] = end
     for index, word in enumerate(words):
-        end = words[index + 1]["s"] if index + 1 < len(words) else seconds
-        word["e"] = round(max(word["s"], float(end)), 2)
+        limit = words[index + 1]["s"] if index + 1 < len(words) else seconds
+        end = word.pop("_end")
+        if end is None:
+            end = estimated_end(word["w"], word["s"], float(limit))
+        word["e"] = round(max(word["s"], min(float(end), float(limit))), 2)
     return words
 
 
@@ -116,6 +139,7 @@ class Parakeet:
             list(getattr(result, "tokens", []) or []),
             list(getattr(result, "timestamps", []) or []),
             seconds,
+            list(getattr(result, "durations", []) or []),
         )
         return result.text.strip(), words
 
