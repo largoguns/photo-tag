@@ -1615,6 +1615,45 @@ async function archiveCardFlows(page, variant, problems) {
 // Administration home by areas (docs/spec/admin-home-redesign.md): rows of 64 px or more,
 // alert chips with a 44 px touch zone, three columns of blocks at 1440 px. Then deleting
 // people (docs/spec/delete-persons.md): «Limpiar personas» and the confirmation sheet.
+// Eye colour (docs/spec/eye-color.md): the «Ojos» sheet of a coloured version, the
+// section of a person, the Administration module and the review of a batch.
+async function eyeFlows(page, variant, problems) {
+  const found = await page.evaluate(async () => {
+    for (let id = 1; id <= 30; id++) {
+      const html = await (await fetch(`/photos/${id}/?v=color`)).text();
+      if (html.includes("data-eye-open")) return { photo: `/photos/${id}/` };
+    }
+    return {};
+  });
+  const review = await page.evaluate(async () => (await (await fetch("/admin/eye-color/")).text()).match(/href="(\/admin\/eye-color\/batches\/\d+\/)"/)?.[1]);
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-eyes-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `eyes-${name}`, issues });
+    };
+    if (found.photo) {
+      await page.goto(`${base}${found.photo}?v=color&eyes=1`, { waitUntil: "networkidle" });
+      await page.waitForTimeout(400);
+      await check("sheet");
+      const row = page.locator("#eye-sheet [data-eye-row]").first();
+      if (await row.count()) {
+        const choice = row.locator('input[value="color"]');
+        if (await choice.count()) { await choice.check({ force: true }); await page.waitForTimeout(200); await check("sheet-color"); }
+      }
+      await page.goto(`${base}${found.photo}?v=color&edit=1`, { waitUntil: "networkidle" });
+      await check("photo");
+    } else problems.push({ variant: variant.name, width, url: "eyes", issues: ["no coloured version with «Ojos»"] });
+    for (const [name, url] of [["person", "/persons/1/"], ["person-manual", "/persons/2/"], ["admin", "/admin/eye-color/"], ["review", review]]) {
+      if (!url) continue;
+      await page.goto(base + url, { waitUntil: "networkidle" });
+      if (name.startsWith("person")) await page.locator("#eye-color").scrollIntoViewIfNeeded().catch(() => {});
+      await check(name);
+    }
+  }
+}
+
 async function adminHomeFlows(page, variant, problems) {
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
@@ -1927,7 +1966,7 @@ for (const variant of variants) {
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
     thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
-    photoView: photoViewFlows,
+    photoView: photoViewFlows, eyes: eyeFlows,
   };
   if (onlyPages.length) {
     // Only these pages (and the flows in UI_FLOWS, if any): a change that touches a few screens.

@@ -282,6 +282,7 @@ def main():
     seed_then_now(demo)
     seed_restored(demo)
     seed_paid_ai(demo)
+    seed_eye_colors(demo)
     seed_family_site(demo)
     seed_anecdotes(maria)
     seed_home()
@@ -475,6 +476,94 @@ def seed_paid_ai(demo):
             schedule=ColorizeJob.Schedule.NIGHT,
             marked_at=timezone.now(),
         )
+
+
+def seed_eye_colors(demo):
+    """Eye colour (docs/spec/eye-color.md): a reference measured on colour photos, one set
+    by hand, one person without photos where the eyes are seen, a coloured version with
+    its eyes corrected (and the engine's image kept) and a batch done to review."""
+    from catalog.models import EyeFixBatch, EyeFixJob, EyeSample, PersonEyeColor, PhotoVariant
+    from catalog.services import eye_colors, variant_storage
+    from scanner.services import eye_color
+
+    variant = PhotoVariant.objects.filter(kind=PhotoVariant.Kind.COLORIZED).order_by("pk").first()
+    persons = list(Person.objects.filter(is_pet=False).order_by("pk")[:3])
+    if variant is None or len(persons) < 3:
+        print("No colour version or persons: skipping the eye colour.")
+        return
+    measured, by_hand, _without = persons
+    # Colour photos to measure (the demo scans are mostly monochrome): the last ones.
+    colour = list(Photo.objects.exclude(variants__isnull=False).order_by("-pk")[:6])
+    Photo.objects.filter(pk__in=[p.pk for p in colour]).update(color_mode=Photo.ColorMode.COLOR)
+    for index, photo in enumerate(colour):
+        face = Face.objects.create(
+            photo=photo, x=40, y=40, w=120, h=140, score=0.9, person=measured
+        )
+        EyeSample.objects.create(
+            face=face,
+            person=measured,
+            l=95 + index * 3,
+            a=139 + index,
+            b=150 - index,
+            weight=4 + index,
+            radius=7 + index,
+            taken_on=datetime.date(2010 + index, 5, 1),
+            eyes_box=[50, 60, 100, 40],
+            image_version=photo.image_version,
+        )
+    eye_colors.refresh_reference(measured)
+    eye_colors.set_manual(by_hand, eye_color.EYE_PRESETS[eye_color.GREEN], demo)
+
+    face = Face.objects.filter(photo=variant.photo).order_by("pk").first()
+    face.person = measured
+    face.save(update_fields=["person"])
+    # The engine's image: the same version a little bluer, so «Ver sin ajustar» shows it.
+    image = cv2.imread(str(variant_storage.path(variant.image_key)))
+    image[..., 0] = np.clip(image[..., 0].astype(int) + 40, 0, 255).astype(np.uint8)
+    data = cv2.imencode(".jpg", image)[1].tobytes()
+    raw_key = variant_storage.key_for(data)
+    variant_storage.path(raw_key).write_bytes(data)
+    ref = PersonEyeColor.objects.get(person=measured)
+    entry = {
+        "face_id": face.pk,
+        "person_id": measured.pk,
+        "applied": True,
+        "reason": "",
+        "delta_e": 18.4,
+        "mode": "reference",
+        "manual": False,
+        "lab": [ref.l, ref.a, ref.b],
+    }
+    variant.raw_key = raw_key
+    variant.options = {**variant.options, "eye_fix": [entry], "eye_fix_version": 1}
+    variant.save(update_fields=["raw_key", "options"])
+
+    now = timezone.now()
+    batch = EyeFixBatch.objects.create(
+        scope={"kind": "all"},
+        options={},
+        status=EyeFixBatch.Status.DONE,
+        total=1,
+        done_count=1,
+        changed_faces=1,
+        created_by=demo,
+        created_at=now - datetime.timedelta(hours=2),
+        finished_at=now - datetime.timedelta(hours=1),
+    )
+    EyeFixJob.objects.create(
+        variant=variant,
+        batch=batch,
+        apply_directly=True,
+        status=EyeFixJob.Status.APPLIED,
+        report={
+            "faces": [entry],
+            "before_key": raw_key,
+            "raw_key": raw_key,
+            "after_key": variant.image_key,
+        },
+        created_by=demo,
+        finished_at=now - datetime.timedelta(hours=1),
+    )
 
 
 def seed_family_site(demo):
