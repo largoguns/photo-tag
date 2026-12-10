@@ -44,6 +44,8 @@ Todo se hace en el NAS, sin coste: transcripción con el servicio `stt` y montaj
 | `narration_status` | `none`, `processing`, `ready` o `failed` |
 | `narration_words` | JSON: palabras de la transcripción con sus tiempos, `[{"w": "empanada", "s": 12.4, "e": 12.9}, …]` |
 | `narration_text_hash` | Hash del texto **corregido** con el que se alinearon las palabras (ver 1.3) |
+| `narration_transcript` | El texto tal como lo devolvió `stt`, con su puntuación; se sustituye al volver a narrar (ver 1.3). `narration_incoming_text` lo lleva desde la subida hasta que el worker la procesa |
+| `mood`, `mood_source`, `mood_text_hash` | El tono (ver 3.5): la clave del tono, `ai` o `author`, y el hash del texto del que se dedujo |
 
 Las anécdotas escritas antes de este cambio **siguen valiendo** para el juego y la página de anécdotas. Simplemente no tienen vídeo (ver 1.4).
 
@@ -109,6 +111,13 @@ El autor corrige la transcripción, pero los subtítulos y los pitidos necesitan
   - en vez de pitar palabras concretas, se pita cada frase que nombra a un protagonista entera;
   - la anécdota muestra al autor el aviso «El texto es bastante distinto de lo que contaste; el vídeo llevará subtítulos aproximados».
 - `narration_text_hash` guarda el texto con el que se alineó. Si el texto cambia, se vuelve a alinear: es rápido, no hay que volver a transcribir.
+
+#### «Usar lo que contaste» como texto
+
+- `narration_transcript` guarda lo que oyó `stt` (el del worker o, si no lo hubo, el de la subida). Para las narraciones anteriores, la migración lo reconstruye juntando las palabras.
+- Junto al aviso de texto distinto, en la página de la anécdota y en «En preparación», el autor y los administradores tienen **«Usar lo que contaste como texto»**. Abre «Editar» con el texto ya relleno con la transcripción preparada, sin guardar todavía, la nota «Este es el texto de lo que contaste. Revísalo y guarda. Tu texto anterior no se pierde hasta que guardes» y «Ver el texto anterior» en solo lectura. En «Editar» hay además un enlace discreto «Usar lo que contaste» siempre que haya transcripción.
+- **Transcripción preparada** (`narration.transcript_as_text`): los nombres que la búsqueda aproximada reconoce como de un protagonista o de una persona del catálogo («Maribí» ≈ «Mariví») se escriben como en el catálogo, para que `mask` los tape. Un parecido aproximado solo cuenta si `stt` escribió la palabra con mayúscula («casa» no pasa a «Casas»), y un nombre que ya es de otra persona del catálogo no se toca. Después, espacios normalizados, mayúscula inicial y punto final.
+- Al guardar valen las validaciones de siempre (40–1.500 caracteres). El título (o la pregunta, en el juego) y el tono de la IA vuelven a deducirse, el vídeo queda desactualizado y el aviso desaparece. Se audita como `anecdote.text_from_narration`.
 
 ### 1.4 Anécdotas antiguas, sin narrar
 
@@ -249,7 +258,13 @@ La duración máxima es la de la narración más unos 30 s, así que siempre cab
 ### 3.5 Sonido
 
 - La voz se normaliza a −16 LUFS (ya viene así de 1.2).
-- **Música**: una canción de las etiquetas `VIDEO_ANECDOTE_MUSIC_TAGS` (por defecto «Anécdota, Divertido, Emotivo», la primera con canciones). Si no hay ninguna, se usa la música automática de siempre. Si no hay música, el vídeo sale sin ella y con un aviso en el trabajo, que el autor y los administradores ven en la página de la anécdota y en el menú `⋮` del vídeo. El formulario del vídeo avisa antes si las etiquetas no tienen canciones («… se usará la lista general») o si no hay ninguna («No hay canciones: el vídeo saldrá sin música»), con un enlace a la pantalla de música para los administradores.
+- **Tono** (`ANECDOTE_MOODS`, por defecto «Divertido, Emotivo, Nostálgico, Tierno, Aventura»): cada tono es una etiqueta de música del mismo nombre, que la migración crea vacía si falta.
+  - Lo deduce la IA de texto en el mismo bucle que el título o la pregunta (operación `anecdote_mood`, el mismo máximo diario por anécdota), con **todas las personas ocultas** (`mask_everyone`). La respuesta debe ser uno de los tonos (sin mayúsculas, tildes ni signos); si no, se repite una vez con «Responde solo con una de las palabras de la lista» y, si vuelve a fallar, queda sin tono. Sin motor de texto, o con `ANECDOTE_MOODS` vacío, no hay tono.
+  - El autor puede elegirlo en «Más detalles» al contarla y en «Editar» (selector «Tono»: «La IA lo elegirá», los tonos o «Sin tono»); entonces es `author` y la IA no lo toca. Si cambia el texto y el tono es de la IA, se vuelve a deducir.
+  - El autor y los administradores lo ven en la página de la anécdota y en el menú `⋮` del vídeo: «Tono: Divertido (lo eligió la IA)», y «— sin canciones; se usará la música de respaldo» si su etiqueta no tiene canciones (con enlace a la pantalla de música para los administradores).
+  - El tono entra en la huella del vídeo solo si lo hay: cambiarlo deja el vídeo desactualizado, no lo rehace.
+  - `anecdote_questions --moods [--dry-run]` pone a deducir el tono de las anécdotas que no lo tienen.
+- **Música** («Automática»), por orden: una canción de la etiqueta del **tono**; si no tiene, de las etiquetas de respaldo `VIDEO_ANECDOTE_MUSIC_TAGS` (por defecto «Anécdota», la primera con canciones); si tampoco, la lista general. Entre las candidatas, la más cercana en duración y distinta de la anterior. Los créditos del trabajo (`music`) guardan por qué: `{"reason": "mood", "mood": "divertido"}`, `{"reason": "fallback", "tag": …}` o `{"reason": "general"}`. Si no hay música, el vídeo sale sin ella y con un aviso en el trabajo, que el autor y los administradores ven en la página de la anécdota y en el menú `⋮` del vídeo. El formulario del vídeo explica en «Automática» qué hará («Una canción de «Divertido», el tono de la anécdota.», «Una canción de la lista general: «Divertido» no tiene canciones.») y avisa si no hay ninguna canción («No hay canciones: el vídeo saldrá sin música»), con un enlace a la pantalla de música para los administradores.
 - **Volumen de la música**: normal (`MUSIC_RMS_DBFS`, −18 dBFS) en la portada, la pausa, la solución y los créditos. **Durante la narración baja con una envolvente calculada**: como se sabe cuándo se habla (las palabras con su duración real), no se detecta en la señal.
   - Zonas de voz: los tramos de palabras unidos si los separan menos de 0,8 s, más 0,2 s antes y 0,4 s después.
   - En ellas la música baja **14 dB** (`MUSIC_UNDER_VOICE_DB`), unos −32 dBFS: se oye, pero no molesta. Baja en 0,3 s y sube en 0,6 s.
@@ -274,7 +289,7 @@ El vídeo esconde a los protagonistas hasta la solución (3.3), así que puede e
 
 - **Horizontal 16:9** por defecto, pensado para verlo en familia en la tele. **Vertical** como opción en la generación manual. Se aplican las reglas de lienzo de 7.1 de vídeos.
 - Color natural.
-- Opciones del formulario manual: formato, canción (automática, sin música o una concreta, con el buscador de siempre) y duración de la pausa (3, 5 u 8 s).
+- Opciones del formulario manual: formato, canción (automática —por el tono, ver 3.5—, sin música o una concreta, con el buscador de siempre) y duración de la pausa (3, 5 u 8 s, solo en el juego).
 
 ---
 
@@ -414,10 +429,11 @@ Los vídeos de anécdotas no aparecen en la pantalla «Vídeos» ni en las noved
 | `ANECDOTE_GAME` | web y worker | `false` (estilo `story`); `true`, estilo `riddle` ([anécdotas](anecdotes.md)) |
 | `ANECDOTE_VIDEO_PAUSE_SECONDS` | worker | `5` (estilo `riddle`) |
 | `VIDEO_ANECDOTE_AUTO_PER_NIGHT` | worker | `3` |
-| `VIDEO_ANECDOTE_MUSIC_TAGS` | worker | `Anécdota,Divertido,Emotivo` |
+| `VIDEO_ANECDOTE_MUSIC_TAGS` | worker | `Anécdota` (respaldo cuando el tono no tiene canciones) |
+| `ANECDOTE_MOODS` | web y worker | `Divertido,Emotivo,Nostálgico,Tierno,Aventura` (los tonos, ver 3.5; vacío: sin tonos) |
 | `ANECDOTE_NAME_COVER` | worker | `tone` (tono suave sobre los nombres) o `mute` (solo silencio); estilo `riddle` |
 
-Si las etiquetas no existen, se crean vacías al migrar, para que aparezcan en la pantalla de música y se les puedan asignar canciones.
+Si las etiquetas (de respaldo y de los tonos) no existen, se crean vacías al migrar, para que aparezcan en la pantalla de música y se les puedan asignar canciones.
 
 ## 7. Textos, uso y documentación
 

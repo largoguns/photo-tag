@@ -75,7 +75,8 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `STT_URL` / `STT_MAX_SECONDS` | web, worker | `http://stt:8000` / `240` ([dictar anécdotas](anecdote-voice-and-question.md) y [narrarlas](anecdote-videos.md); vacía: sin «Dictar» y la narración se transcribe más tarde) |
 | `ANECDOTE_NARRATION_MIN_SECONDS` / `ANECDOTE_NARRATION_MAX_SECONDS` | web, worker | `10` / `240` ([anécdotas narradas](anecdote-videos.md)) |
 | `ANECDOTE_VIDEO_PAUSE_SECONDS` / `VIDEO_ANECDOTE_AUTO_PER_NIGHT` | worker | `5` / `3` (pausa de la cuenta atrás y vídeos de anécdotas por noche) |
-| `VIDEO_ANECDOTE_MUSIC_TAGS` | worker | `Anécdota,Divertido,Emotivo` (etiquetas de la música de los vídeos de anécdotas) |
+| `VIDEO_ANECDOTE_MUSIC_TAGS` | worker | `Anécdota` (etiquetas de respaldo de la música de los vídeos de anécdotas, cuando su tono no tiene canciones; un valor ya configurado se respeta) |
+| `ANECDOTE_MOODS` | web y worker | `Divertido,Emotivo,Nostálgico,Tierno,Aventura` (los tonos de las anécdotas; cada uno es una etiqueta de música que elige la canción de su vídeo) |
 | `ANECDOTE_GAME` | web, worker | `false` (anécdotas en modo historia: títulos y vídeos sin tapar nada; `true` recupera el juego, ver [anécdotas](anecdotes.md)) |
 | `ANECDOTE_NAME_COVER` | worker | `tone` (cómo se tapan los nombres en la voz de los vídeos de anécdotas: `tone`, un tono suave, o `mute`, solo silencio) |
 | `STT_MEM_LIMIT` / `STT_THREADS` | stt | `1500m` / `2` |
