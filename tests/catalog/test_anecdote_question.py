@@ -1,6 +1,7 @@
 """The game question of the anecdotes (docs/spec/anecdote-voice-and-question.md, part B):
-proposed by Google's text model in the worker, inside the budget and with the names
-hidden; checked; editable by the author; shown in the preview, the page and the quiz."""
+proposed by the text engine in the worker (inside the budget with Gemini, a daily maximum
+with OmniRoute) with everyone's names hidden; checked; editable by the author; shown in the
+preview, the page and the quiz."""
 
 import datetime
 import json
@@ -12,10 +13,10 @@ from django.urls import reverse
 from django.utils import timezone, translation
 
 from accounts.models import Role
-from catalog.models import AiUsage, Anecdote, Person, PersonNickname
-from catalog.services import ai_edit_jobs, anecdote_question, anecdotes
+from catalog.models import AiProviderStatus, AiUsage, Anecdote, Person, PersonNickname
+from catalog.services import anecdote_question, anecdotes, text_ai
 from catalog.services.names import name_key
-from scanner.services import ai_edit
+from scanner.services import text_ai as engines
 from scanner.services.ai_edit import base
 from tests.conftest import make_user
 
@@ -29,36 +30,28 @@ State = Anecdote.QuestionStatus
 Source = Anecdote.QuestionSource
 
 
-class TextFake(base.Provider):
-    """Answers the queued texts (or raises the queued errors) and keeps what it was sent."""
+class TextFake:
+    """A text engine that answers the queued texts (or raises the queued errors) and keeps
+    what it was sent. Paid (Gemini-like) by default; `paid=False` is the free one."""
 
-    name = "gemini"
-
-    def __init__(self, answers=()):
-        self.api_key = "fake-key"
+    def __init__(self, answers=(), name="gemini", paid=True, model="fake-text", info=None):
         self.answers = list(answers)
+        self.name, self.paid, self.model = name, paid, model
+        self.info = info or {}
+        self.systems = []
         self.prompts = []
 
-    def available(self):
-        return True, ""
-
-    def models(self):
-        return {"normal": "fake-normal", "max": ""}
-
-    def price(self, model, size, batch):
-        return 0.1
-
-    def check(self):
-        return ["fake-normal"]
-
-    def text(self, prompt, model=None):
-        self.prompts.append(prompt)
+    def text(self, system, user):
+        self.systems.append(system)
+        self.prompts.append(user)
         answer = self.answers.pop(0)
         if isinstance(answer, Exception):
             raise answer
-        return answer, 300, 12
+        return answer, 300, 12, dict(self.info)
 
-    def text_cost(self, model, input_tokens, output_tokens):
+    def cost(self, input_tokens, output_tokens):
+        if not self.paid:
+            return 0.0
         return round((input_tokens * 0.25 + output_tokens * 1.5) / 1_000_000, 6)
 
 
@@ -72,10 +65,26 @@ def spanish():
 def engine(settings):
     settings.GEMINI_MONTHLY_BUDGET_USD = 5
     provider = TextFake()
-    ai_edit.use_provider(provider)
-    ai_edit_jobs.refresh_status(force=True)
+    engines.use_engine(provider)
+    text_ai.refresh_status()
     yield provider
-    ai_edit.use_provider(None)
+    engines.use_engine(None)
+
+
+@pytest.fixture
+def free(settings):
+    """The free engine (OmniRoute), with its headers."""
+    settings.TEXT_AI_DAILY_MAX = 200
+    provider = TextFake(
+        name="openai",
+        paid=False,
+        model="phototag",
+        info={"x-omniroute-provider": "groq", "x-omniroute-model": "openai/gpt-oss-120b"},
+    )
+    engines.use_engine(provider)
+    text_ai.refresh_status()
+    yield provider
+    engines.use_engine(None)
 
 
 @pytest.fixture
@@ -122,15 +131,19 @@ def test_the_worker_reserves_charges_and_saves(engine, family, author):
     assert usage.real == pytest.approx((300 * 0.25 + 12 * 1.5) / 1_000_000)
 
 
-def test_what_goes_to_google_has_the_names_hidden(engine, family, author):
-    write(author, family[:2])
+def test_what_is_sent_has_everyone_hidden(engine, family, author):
+    text = STORY + " Ramón Ortega no se enteró hasta el lunes."
+    write(author, family[:2], text=text)
     engine.answers = ["¿Quiénes se comieron una empanada entera?"]
     anecdote_question.run_pending()
     prompt = engine.prompts[0]
-    assert "Josefa" not in prompt and "Luis" not in prompt
+    for name in ("Josefa", "Luis", "Ramón", "Ortega"):
+        assert name not in prompt
     assert "███" in prompt
-    assert "(2 protagonistas)" in prompt
-    assert prompt.startswith("Eres quien escribe las preguntas de un juego familiar")
+    assert prompt.startswith("Protagonistas: 2.\n\n")
+    assert engine.systems[0] == anecdote_question.SYSTEM
+    assert engine.systems[0].startswith("Escribes las preguntas de un juego familiar")
+    assert "empanada" not in anecdote_question.SYSTEM  # the family's anecdote is no example
 
 
 def test_without_budget_it_stays_pending_and_nothing_is_sent(engine, family, author, settings):
@@ -146,7 +159,7 @@ def test_without_budget_it_stays_pending_and_nothing_is_sent(engine, family, aut
 
 def test_while_paused_nothing_is_sent(engine, family, author):
     anecdote = write(author, family[:2])
-    ai_edit_jobs._pause(ai_edit_jobs.status(), base.QuotaExceeded("quota"))
+    text_ai.pause(text_ai.status_row(), base.QuotaExceeded("quota"))
     anecdote_question.run_pending()
     anecdote.refresh_from_db()
     assert anecdote.question_status == State.PENDING
@@ -160,7 +173,9 @@ def test_an_error_releases_the_reservation_and_a_pause_error_pauses(engine, fami
     anecdote.refresh_from_db()
     assert anecdote.question_status == State.PENDING
     assert AiUsage.objects.get().status == AiUsage.Status.RELEASED
-    assert ai_edit_jobs.paused()[0]
+    assert text_ai.paused()[0]
+    # Only the text engine: the image one goes on.
+    assert not AiProviderStatus.objects.exclude(provider="text").exclude(paused_reason="").exists()
 
 
 @pytest.mark.parametrize(
@@ -198,14 +213,29 @@ def test_the_retry_can_fix_it(engine, family, author):
         ("Quién se comió la empanada", "marks"),
         ("¿" + "a" * 95 + "?", "length"),
         ("¿Quién?\n¿Y cuándo?", "lines"),
-        ("¿Quién se comió ███?", "protagonist"),
-        ("¿Quién apagó la luz?", ""),  # a common word, not a name
-        ("¿Quién se comió una empanada entera?", ""),
+        ("¿Quiénes se comieron ███?", "protagonist"),
+        ("¿Quiénes apagaron la luz?", ""),  # a common word, not a name
+        ("¿Quiénes se comieron una empanada entera?", ""),
+        ("¿De quiénes era la empanada entera?", ""),
+        ("¿Qué pasó con la empanada?", "start"),
+        ("¿Quién se comió una empanada entera?", "number"),
+        ("¿Quiénes " + "muy " * 13 + "hambrientos?", "words"),
     ],
 )
 def test_checking_a_question(family, question, code):
     Person.objects.create(display_name="Luz")
     assert anecdote_question.problem(question, list(family[:2])) == code
+
+
+def test_one_protagonist_is_singular(family):
+    assert anecdote_question.problem("¿Quién se comió la empanada?", [family[0]]) == ""
+    assert anecdote_question.problem("¿Quiénes se comieron la empanada?", [family[0]]) == ("number")
+
+
+def test_the_author_is_not_held_to_the_ai_rules(family):
+    for question in ("¿Qué pasó con la empanada?", "¿Quién se comió " + "muy " * 14 + "todo?"):
+        assert anecdote_question.problem(question, list(family[:2]), author=True) == ""
+        assert anecdote_question.clean_author_question(question, list(family[:2])) == question
 
 
 def test_editing_the_text_asks_again_only_for_an_ai_question(engine, family, author):
