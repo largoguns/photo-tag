@@ -220,5 +220,17 @@
       "en": "When telling an anecdote, tap «Dictate», speak and the text appears by itself; you can fix it afterwards. Each anecdote also has a game question now, such as «Who ate a whole pie?»: you will see it at the top in the quiz and on the Anecdotes page, and you can change it if the anecdote is yours."
     },
     "link": {"url": "/anecdotes/", "label": {"es": "Ir a Anécdotas", "en": "Go to Anecdotes"}}
+    },
+  {
+    "seq": 18,
+    "id": "anecdote-videos",
+    "date": "2026-12-10",
+    "icon": "record_voice_over",
+    "title": {"es": "Las anécdotas ahora se cuentan y tienen vídeo", "en": "Anecdotes are now told out loud and get a video"},
+    "body": {
+      "es": "En Galería → Anécdotas, pulsa «Nueva anécdota» y cuéntala en voz alta: reconocemos a las personas que nombras y escribimos el texto por ti. Con tu voz se hace un vídeo en forma de adivinanza, con las caras y los nombres tapados hasta la solución. Contarla en voz alta vale 5 puntos más. Si aciertas una anécdota en el juego, podrás ver su vídeo.",
+      "en": "In Gallery → Anecdotes, tap «New anecdote» and tell it out loud: we recognise the people you name and write the text for you. Your voice becomes a riddle video, with the faces and names hidden until the answer. Telling it out loud is worth 5 extra points. If you guess an anecdote right in the game, you can watch its video."
+    },
+    "link": {"url": "/anecdotes/", "label": {"es": "Ir a Anécdotas", "en": "Go to Anecdotes"}}
   }
 ]

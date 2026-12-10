@@ -1,0 +1,24 @@
+{% load i18n catalog_tags %}{# One anecdote of «En preparación»: what its video is waiting for. #}
+<li class="anecdote-prep-card">
+  <a class="anecdote-prep-link" href="{% url 'anecdote_detail' anecdote.pk %}">
+    <strong>{{ anecdote.headline|default:_("Sin pregunta todavía") }}</strong>
+    <span class="muted">{{ anecdote.created_at|date:"SHORT_DATE_FORMAT" }}</span>
+  </a>
+  <div class="anecdote-prep-state">
+    {% if anecdote.prep_state == "running" %}
+    <span class="chip anecdote-prep-chip">{% icon "movie" %}{% if anecdote.prep_job.status == "running" %}{% blocktranslate with progress=anecdote.prep_job.progress %}Generando… {{ progress }} %{% endblocktranslate %}{% else %}{% translate "En cola" %}{% endif %}</span>
+    {% elif anecdote.prep_state == "tonight" %}
+    <span class="chip anecdote-prep-chip">{% icon "history_toggle_off" %}{% translate "Vídeo esta noche" %}</span>
+    <a class="button tonal small" href="{% url 'anecdote_video_form' anecdote.pk %}?next={{ request.get_full_path|urlencode }}">{% translate "Crear vídeo" %}</a>
+    {% elif anecdote.prep_state == "narrate" %}
+    <span class="chip anecdote-prep-chip">{% icon "mic" %}{% translate "Sin narrar" %}</span>
+    <button type="button" class="button tonal small" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_narrate_form' anecdote.pk %}?next={{ request.get_full_path|urlencode }}" hx-target="#anecdote-sheet-body">{% icon "mic" %}{% translate "Narrarla" %}</button>
+    {% elif anecdote.prep_state == "words" %}
+    <span class="chip anecdote-prep-chip">{% icon "pending" %}{% translate "Preparando la narración" %}</span>
+    {% elif anecdote.prep_state == "photo" %}
+    <span class="chip anecdote-prep-chip">{% icon "image" %}{% translate "Falta una foto" %}</span>
+    {% elif anecdote.prep_state == "question" %}
+    <span class="chip anecdote-prep-chip">{% icon "help" %}{% translate "Falta la pregunta" %}</span>
+    {% endif %}
+  </div>
+</li>

@@ -1,0 +1,34 @@
+{% load i18n catalog_tags video_tags %}{# The anecdote video cards; the last one loads the next page. #}
+{# The thumbnail is the cover with the question: it never shows a photo without blur. #}
+{% for anecdote in videos %}
+<li class="anecdote-video-card">
+  <button type="button" class="anecdote-video-open" data-anecdote-player data-open-sheet="anecdote-player"
+          hx-get="{% url 'anecdote_video_player' anecdote.pk %}" hx-target="#anecdote-player-body">
+    <span class="video-thumb">
+      <img src="{% url 'video_thumbnail' anecdote.video.pk %}?v={{ anecdote.video.thumbnail_version }}" alt="" loading="lazy" width="640" height="360">
+      <span class="video-play" aria-hidden="true">{% icon "play_circle" %}</span>
+      {% if anecdote.video.duration_seconds %}<span class="video-duration">{{ anecdote.video.duration_seconds|video_duration }}</span>{% endif %}
+      {% if anecdote.is_new %}<span class="anecdote-new-dot" title="{% translate 'Nuevo' %}"><span class="visually-hidden">{% translate "Nuevo" %}</span></span>{% endif %}
+    </span>
+    <span class="video-card-text">
+      <strong class="anecdote-video-question">{{ anecdote.headline|default:anecdote.video.title }}</strong>
+      <span class="muted">{{ anecdote.era_label }}{% if anecdote.era_label and anecdote.told_by or anecdote.era_label and anecdote.author %} · {% endif %}{% if anecdote.told_by %}{% blocktranslate with name=anecdote.told_by.shown_name %}Contada por {{ name }}{% endblocktranslate %}{% elif anecdote.author %}{% blocktranslate with name=anecdote.author.get_display_name %}Contada por {{ name }}{% endblocktranslate %}{% endif %}</span>
+    </span>
+  </button>
+  {% if anecdote.editable %}
+  <details class="anecdote-card-menu">
+    <summary class="button text icon-only" aria-label="{% translate 'Más opciones' %}">{% icon "more_vert" %}</summary>
+    <div class="menu">
+      <a class="menu-item" href="{% url 'anecdote_detail' anecdote.pk %}">{% icon "edit" %}<span>{% translate "Editar" %}</span></a>
+      <button type="button" class="menu-item" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_narrate_form' anecdote.pk %}" hx-target="#anecdote-sheet-body">{% icon "mic" %}<span>{% translate "Volver a narrar" %}</span></button>
+      <a class="menu-item" href="{% url 'anecdote_video_form' anecdote.pk %}?next={{ request.get_full_path|urlencode }}">{% icon "movie" %}<span>{% translate "Rehacer el vídeo" %}</span></a>
+    </div>
+  </details>
+  {% endif %}
+</li>
+{% endfor %}
+{% if next_page %}
+<li class="anecdote-video-more" hx-get="{% url 'anecdote_list' %}?page={{ next_page }}{% if chosen %}&amp;filter={{ chosen }}{% endif %}" hx-trigger="revealed" hx-swap="outerHTML">
+  <p class="muted" role="status">{% translate "Cargando…" %}</p>
+</li>
+{% endif %}

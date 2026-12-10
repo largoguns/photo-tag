@@ -1,6 +1,7 @@
 {% load i18n %}
 {# Plain navigation between pages, never an HTMX swap (the gallery boosts its links). #}
-<nav class="segmented audit-tabs gallery-tabs" hx-boost="false" aria-label="{% translate 'Fotos o eventos' %}">
+<nav class="segmented audit-tabs gallery-tabs" hx-boost="false" aria-label="{% translate 'Fotos, eventos o anécdotas' %}">
   <a href="{% url 'gallery' %}" {% if tab == "photos" %}aria-current="page"{% endif %}><span><span>{% translate "Fotos" %}</span></span></a>
   <a href="{% url 'events' %}" {% if tab == "events" %}aria-current="page"{% endif %}><span><span>{% translate "Eventos" %}</span></span></a>
+  <a href="{% url 'anecdote_list' %}" {% if tab == "anecdotes" %}aria-current="page"{% endif %}><span><span>{% translate "Anécdotas" %}</span></span></a>
 </nav>

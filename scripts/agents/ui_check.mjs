@@ -37,7 +37,7 @@ async function findIssues(page) {
     if (document.documentElement.scrollWidth > vw + 1) found.push(`horizontal scroll (${document.documentElement.scrollWidth}px > ${vw}px)`);
     for (const el of document.querySelectorAll("body *")) {
       const style = getComputedStyle(el);
-      if (style.display === "none" || style.visibility === "hidden" || el.closest("dialog:not([open]), [hidden], .filter-bar, .event-type-strip, .visually-hidden, .skip-link, .tree-stage, [data-tree], .leaflet-container, [data-viewer-stage]")) continue;
+      if (style.display === "none" || style.visibility === "hidden" || el.closest("dialog:not([open]), [hidden], .filter-bar, .event-type-strip, .anecdote-prep-strip, .visually-hidden, .skip-link, .tree-stage, [data-tree], .leaflet-container, [data-viewer-stage]")) continue;
       // Visually hidden on purpose (an accessible label clipped to nothing).
       if (style.clip === "rect(0px, 0px, 0px, 0px)") continue;
       const r = el.getBoundingClientRect();
@@ -868,40 +868,77 @@ async function anecdotesFlows(page, variant, problems) {
       if (issues.length) problems.push({ variant: variant.name, width, url: name, issues });
     };
     await page.setViewportSize({ width, height: width < 600 ? 800 : 900 });
+    // Galería → Anécdotas (docs/spec/anecdote-videos.md, 5): tabs, «En preparación», the
+    // video grid and the «Nueva anécdota» button.
     await page.goto(`${base}/anecdotes/`, { waitUntil: "networkidle" });
-    await page.click('.page-header [data-open-sheet="anecdote-sheet"]');
+    await check("anecdotes-tab");
+    // The player (3.6).
+    if (await page.locator(".anecdote-video-open").count()) {
+      await page.locator(".anecdote-video-open").first().click();
+      try {
+        await page.waitForSelector("#anecdote-player[open] [data-anecdote-video]", { timeout: 5000 });
+        await check("anecdote-player");
+      } catch (error) { fail("the player did not open"); }
+      await page.keyboard.press("Escape");
+    } else fail("no anecdote videos (seed the demo anecdotes)");
+    // The video form and its confirmation to replace (4.3).
+    const remake = page.locator('.anecdote-card-menu a[href*="/video/"]').first();
+    if (await remake.count()) {
+      const href = await remake.getAttribute("href");
+      await page.goto(`${base}${href}`, { waitUntil: "networkidle" });
+      await check("anecdote-video-form");
+      const submit = page.locator("#video-submit button[type=submit]");
+      if (await submit.isDisabled()) fail("the demo anecdote cannot have a video (no photo?)");
+      else await submit.click();
+      try {
+        await page.waitForSelector("dialog[open] [data-confirm-ok]", { timeout: 3000 });
+        await check("anecdote-video-confirm");
+        await page.keyboard.press("Escape");
+      } catch (error) { fail("replacing the video did not ask"); }
+      await page.goto(`${base}/anecdotes/`, { waitUntil: "networkidle" });
+    }
+    // «Nueva anécdota» in three steps (1.1), with the browser's fake microphone.
+    await page.click('.fab[data-open-sheet="anecdote-sheet"]');
     try {
-      await page.waitForSelector("#anecdote-sheet[open] [data-anecdote-form]", { timeout: 5000 });
-    } catch (error) { fail("the writing sheet did not open"); continue; }
+      await page.waitForSelector("#anecdote-sheet[open] form[data-tell]", { timeout: 5000 });
+    } catch (error) { fail("the telling sheet did not open"); continue; }
+    await check("tell-step1");
+    await page.click("#anecdote-sheet [data-narration-record]");
+    try {
+      await page.waitForSelector('#anecdote-sheet [data-narration][data-state="recording"]', { timeout: 5000 });
+    } catch (error) { fail("recording did not start"); continue; }
+    await page.waitForTimeout(1500);
+    await check("tell-recording");
+    await page.waitForTimeout(9500);  // over the 10 s minimum
+    await page.click("#anecdote-sheet [data-narration-stop]");
+    await page.waitForSelector('#anecdote-sheet [data-narration][data-state="recorded"]', { timeout: 5000 }).catch(() => fail("no recording"));
+    await check("tell-recorded");
+    await page.click('#anecdote-sheet [data-tell-step="1"] [data-tell-next]');
+    try {
+      await page.waitForSelector('#anecdote-sheet form[data-step="2"]', { timeout: 60000 });
+    } catch (error) { fail(`no step 2: ${await page.locator("#anecdote-sheet [data-narration-error]").innerText()}`); continue; }
     const name = await page.evaluate(() => JSON.parse(document.getElementById("people-data").textContent)[0].name);
-    await page.locator("#anecdote-persons").pressSequentially(name.slice(0, 3));
-    await page.waitForSelector("#anecdote-persons-list li");
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("Enter");
+    if (!(await page.locator('#anecdote-sheet [data-person-chips] input[name="persons"]').count())) {
+      await page.locator("#anecdote-persons").pressSequentially(name.slice(0, 3));
+      await page.waitForSelector("#anecdote-persons-list li");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Enter");
+    }
     if (!(await page.locator('#anecdote-sheet input[name="persons"]').count())) fail("no protagonist chip");
-    await page.fill("#anecdote-text", `${name} se quedó dormido en el tren de vuelta y se despertó en la última estación, en otra provincia.`);
+    await check("tell-step2");
+    await page.click('#anecdote-sheet [data-tell-step="2"] [data-tell-next]');
+    await page.waitForSelector('#anecdote-sheet form[data-step="3"]');
+    if (!(await page.inputValue("#anecdote-text")).trim()) {
+      await page.fill("#anecdote-text", `${name} se quedó dormido en el tren de vuelta y se despertó en la última estación, en otra provincia.`);
+    }
     await page.click("#anecdote-sheet .anecdote-more > summary");
     await page.waitForTimeout(500);  // the protagonist's photos
-    await check("anecdote-form");
-    // «Dictar» (docs/spec/anecdote-voice-and-question.md), with the stt service up: the
-    // browser's fake microphone, «Parar», «Pasando a texto…» and back, nothing lost.
-    if (await page.locator("#anecdote-sheet [data-dictate-start]").count()) {
-      const before = await page.inputValue("#anecdote-text");
-      await page.click("#anecdote-sheet [data-dictate-start]");
-      try {
-        await page.waitForSelector("#anecdote-sheet [data-dictate-recording]:not([hidden])", { timeout: 5000 });
-        await page.waitForTimeout(1500);
-        await check("anecdote-dictating");
-        await page.click("#anecdote-sheet [data-dictate-stop]");
-        await page.waitForSelector("#anecdote-sheet [data-dictate-working]:not([hidden])", { timeout: 5000 }).catch(() => {});
-        await check("anecdote-dictate-working");
-        await page.waitForSelector("#anecdote-sheet [data-dictate-start]:not([hidden])", { timeout: 60000 });
-        if (!(await page.inputValue("#anecdote-text")).startsWith(before)) fail("dictating replaced the text");
-        const error = await page.locator("#anecdote-sheet [data-dictate-error]:not([hidden])").count();
-        if (error) fail(`dictating failed: ${await page.locator("#anecdote-sheet [data-dictate-error]").innerText()}`);
-      } catch (error) { fail(`dictating: ${error.message}`); }
-    }
-    await page.click("#anecdote-sheet .anecdote-actions .button.primary");
+    await check("tell-step3");
+    // «Atrás» keeps everything.
+    await page.click('#anecdote-sheet [data-tell-step="3"] [data-tell-back]');
+    if (!(await page.locator('#anecdote-sheet [data-person-chips] input[name="persons"]:not([disabled])').count())) fail("«Atrás» lost the protagonists");
+    await page.click('#anecdote-sheet [data-tell-step="2"] [data-tell-next]');
+    await page.click('#anecdote-sheet [data-tell-step="3"] button[type="submit"]');
     try {
       await page.waitForSelector("#anecdote-sheet .quiz-anecdote", { timeout: 5000 });
     } catch (error) { fail("no preview"); continue; }

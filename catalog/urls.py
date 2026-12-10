@@ -3,6 +3,7 @@ from django.urls import path
 from catalog import (
     admin_views,
     ai_edit_views,
+    anecdote_video_views,
     anecdote_views,
     colorize_admin_views,
     colorize_views,
@@ -285,6 +286,48 @@ urlpatterns = [
     path("anecdotes/save/", anecdote_views.anecdote_save, name="anecdote_save"),
     path("anecdotes/photos/", anecdote_views.anecdote_photos, name="anecdote_photos"),
     path("anecdotes/dictate/", anecdote_views.anecdote_dictate, name="anecdote_dictate"),
+    # Narrated anecdotes and their videos (docs/spec/anecdote-videos.md).
+    path(
+        "anecdotes/narration/",
+        anecdote_video_views.anecdote_narration,
+        name="anecdote_narration",
+    ),
+    path("anecdotes/<int:pk>/", anecdote_video_views.anecdote_detail, name="anecdote_detail"),
+    path(
+        "anecdotes/<int:pk>/narrate/form/",
+        anecdote_video_views.anecdote_narrate_form,
+        name="anecdote_narrate_form",
+    ),
+    path(
+        "anecdotes/<int:pk>/narrate/",
+        anecdote_video_views.anecdote_narrate,
+        name="anecdote_narrate",
+    ),
+    path(
+        "anecdotes/<int:pk>/narration.m4a",
+        anecdote_video_views.anecdote_narration_audio,
+        name="anecdote_narration_audio",
+    ),
+    path(
+        "anecdotes/<int:pk>/video/",
+        anecdote_video_views.anecdote_video_form,
+        name="anecdote_video_form",
+    ),
+    path(
+        "anecdotes/<int:pk>/video/cancel/",
+        anecdote_video_views.anecdote_video_cancel,
+        name="anecdote_video_cancel",
+    ),
+    path(
+        "anecdotes/<int:pk>/video/player/",
+        anecdote_video_views.anecdote_video_player,
+        name="anecdote_video_player",
+    ),
+    path(
+        "anecdotes/<int:pk>/video/seen/",
+        anecdote_video_views.anecdote_video_seen,
+        name="anecdote_video_seen",
+    ),
     path(
         "anecdotes/<int:pk>/question/",
         anecdote_views.anecdote_question_block,

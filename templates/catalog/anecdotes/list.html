@@ -1,23 +1,47 @@
 {% extends "base.html" %}{% load i18n catalog_tags %}
 {% block title %}{% translate "Anécdotas" %}{% endblock %}
-{% block main_class %}container narrow{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>{% translate "Anécdotas" %}</h1>
-  <button type="button" class="button primary" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_form' %}" hx-target="#anecdote-sheet-body">{% icon "add" %}<span>{% translate "Contar una anécdota" %}</span></button>
-</div>
-<p class="muted">{% translate "Las que no has jugado salen con los nombres ocultos, para no estropear el juego." %} <a href="{% url 'quiz_home' %}">{% translate "Ir al quiz" %}</a></p>
-{% if filter_persons %}
-<nav class="chips anecdote-filter" aria-label="{% translate 'Filtrar por persona' %}">
-  <a class="chip{% if not person %} selected{% endif %}" href="{% url 'anecdote_list' %}"{% if not person %} aria-current="true"{% endif %}>{% translate "Todas" %}</a>
-  {% for item in filter_persons %}<a class="chip{% if person and person.pk == item.pk %} selected{% endif %}" href="?person={{ item.pk }}"{% if person and person.pk == item.pk %} aria-current="true"{% endif %}>{{ item.shown_name }}</a>{% endfor %}
-</nav>
+{# Galería → Anécdotas (docs/spec/anecdote-videos.md, 5): the videos of the anecdotes, the #}
+{# ones still in preparation (author and administrators) and «Nueva anécdota». #}
+<h1 class="visually-hidden">{% translate "Anécdotas" %}</h1>
+{% include "catalog/_gallery_tabs.html" with tab="anecdotes" %}
+
+{% if preparing %}
+<section class="stack anecdote-preparing" aria-labelledby="preparing-title">
+  <h2 id="preparing-title">{% translate "En preparación" %}</h2>
+  <ul class="anecdote-prep-strip">
+    {% for anecdote in preparing %}{% include "catalog/anecdotes/_prep_card.html" %}{% endfor %}
+  </ul>
+</section>
 {% endif %}
-<div class="stack anecdote-list">
-  {% for anecdote in anecdotes %}{% include "catalog/anecdotes/_card.html" %}
-  {% empty %}<p class="empty">{% if person %}{% translate "No hay anécdotas de esta persona que puedas ver completas." %}{% else %}{% translate "Todavía no hay anécdotas. ¿Cuentas la primera?" %}{% endif %}</p>{% endfor %}
+
+{% if any_video %}
+<section class="stack" aria-labelledby="videos-title">
+  <div class="anecdote-videos-head">
+    <h2 id="videos-title">{% translate "Vídeos" %}</h2>
+    <ul class="chips anecdote-filter" aria-label="{% translate 'Filtrar' %}">
+      <li><a class="chip{% if not chosen %} selected{% endif %}" href="{% url 'anecdote_list' %}"{% if not chosen %} aria-current="true"{% endif %}>{% translate "Todas" %}</a></li>
+      <li><a class="chip{% if chosen == 'unseen' %} selected{% endif %}" href="?filter=unseen"{% if chosen == 'unseen' %} aria-current="true"{% endif %}>{% translate "Sin ver" %}</a></li>
+      <li><a class="chip{% if chosen == 'mine' %} selected{% endif %}" href="?filter=mine"{% if chosen == 'mine' %} aria-current="true"{% endif %}>{% translate "Mías" %}</a></li>
+    </ul>
+  </div>
+  <ul class="anecdote-video-grid" id="anecdote-video-grid">
+    {% include "catalog/anecdotes/_video_cards.html" %}
+  </ul>
+  {% if not videos %}<p class="empty">{% if chosen == "unseen" %}{% translate "Ya las has visto todas." %}{% else %}{% translate "No has contado ninguna con vídeo todavía." %}{% endif %}</p>{% endif %}
+</section>
+{% elif not preparing %}
+<div class="anecdote-empty stack">
+  {% icon "record_voice_over" %}
+  <p>{% translate "Aún no hay anécdotas en vídeo. ¡Cuenta la primera!" %}</p>
+  <button type="button" class="button primary" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_form' %}" hx-target="#anecdote-sheet-body">{% icon "record_voice_over" %}<span>{% translate "Nueva anécdota" %}</span></button>
 </div>
+{% endif %}
+
+{% include "catalog/anecdotes/_player_dialog.html" %}
+
 {% include "catalog/anecdotes/_sheet.html" %}
 {{ people_json|json_script:"people-data" }}
 {% include "catalog/_combobox_texts.html" %}
 {% endblock %}
+{% block fab %}<button type="button" class="fab" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_form' %}" hx-target="#anecdote-sheet-body">{% icon "record_voice_over" %}<span>{% translate "Nueva anécdota" %}</span></button>{% endblock %}

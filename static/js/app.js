@@ -2070,6 +2070,13 @@
     askConfirmation(form.dataset.confirm, form).then((accepted) => {
       if (!accepted) return;
       form.dataset.confirmed = "true";
+      // data-confirm-field: a hidden field that says «confirmed» to the server too
+      // (replacing an anecdote's video, docs/spec/anecdote-videos.md).
+      const field = form.dataset.confirmField && form.elements[form.dataset.confirmField];
+      if (field) {
+        field.value = "1";
+        track("anecdote.video_replace");
+      }
       if (typeof form.requestSubmit === "function") form.requestSubmit(submitter || undefined);
       else form.submit();
     });
@@ -3708,6 +3715,339 @@
       storyState(sheet, "idle");
     } else if (event.target.closest("[data-story-close]")) closeStory(sheet);
   });
+
+  // --- Telling anecdotes (docs/spec/anecdote-videos.md, 1.1) ------------------------------
+  // The narration is recorded with the same recorder as the stories and uploaded with
+  // «Siguiente»: the answer brings the text (step 3) and the people it names (step 2).
+  const narrationRec = { recorder: null, box: null, blob: null, seconds: 0 };
+
+  function narrationState(box, state) {
+    box.dataset.state = state;
+    box.querySelectorAll("[data-narration-when]").forEach((part) => {
+      part.hidden = !part.dataset.narrationWhen.split(" ").includes(state);
+    });
+    const form = box.closest("form[data-tell]");
+    const next = form && form.querySelector('[data-tell-step="1"] [data-tell-next]');
+    if (next) next.disabled = !(state === "recorded" || state === "uploaded");
+  }
+
+  function narrationError(box, text) {
+    const error = box.querySelector("[data-narration-error]");
+    error.textContent = text || "";
+    error.hidden = !text;
+  }
+
+  async function startNarration(box) {
+    if (narrationRec.recorder) return;
+    narrationError(box, "");
+    const clock = box.querySelector("[data-narration-clock]");
+    const level = box.querySelector("[data-narration-level]");
+    const max = Number(box.dataset.maxSeconds) || 240;
+    clock.textContent = `0:00 / ${formatClock(max)}`;
+    narrationRec.seconds = 0;
+    try {
+      narrationRec.recorder = await startRecording({
+        maxSeconds: max, // it stops on its own at the maximum
+        onTick: (elapsed) => {
+          narrationRec.seconds = elapsed;
+          clock.textContent = `${formatClock(elapsed)} / ${formatClock(max)}`;
+        },
+        onLevel: (value) => { level.style.transform = `scaleX(${value})`; },
+        onStop: (blob) => {
+          narrationRec.recorder = null;
+          if (!box.isConnected) return;
+          if (!blob.size || narrationRec.seconds < Number(box.dataset.minSeconds || 0)) {
+            narrationError(box, box.dataset.errorShort);
+            narrationState(box, "idle");
+            return;
+          }
+          narrationRec.blob = blob;
+          narrationRec.box = box;
+          box.querySelector("[data-narration-upload]").value = "";
+          box.querySelector("[data-narration-preview]").src = URL.createObjectURL(blob);
+          narrationState(box, "recorded");
+          box.dispatchEvent(new CustomEvent("narration-recorded", { bubbles: true }));
+        },
+      });
+    } catch (error) {
+      narrationError(box, box.dataset.errorDenied);
+      return;
+    }
+    narrationRec.box = box;
+    narrationState(box, "recording");
+  }
+
+  function discardNarration() {
+    const recorder = narrationRec.recorder;
+    narrationRec.recorder = null;
+    if (recorder) recorder.discard();
+    narrationRec.blob = null;
+    narrationRec.box = null;
+  }
+
+  // Resolves to the server's answer, or null once the error is shown.
+  function uploadNarration(box) {
+    const form = box.closest("form");
+    const blob = narrationRec.blob;
+    const type = blob.type || "";
+    const data = new FormData();
+    data.append("audio", blob, `narration.${type.includes("mp4") || type.includes("aac") ? "m4a" : "webm"}`);
+    const teller = form.querySelector("[name=teller]:checked");
+    if (teller) data.append("teller", teller.value);
+    const toldBy = form.querySelector("[name=told_by_id]");
+    if (toldBy) data.append("told_by_id", toldBy.value);
+    narrationState(box, "uploading");
+    const failed = (text) => { narrationState(box, "recorded"); narrationError(box, text || box.dataset.errorFailed); return null; };
+    return fetch(box.dataset.url, { method: "POST", body: data, credentials: "same-origin", headers: { "X-Requested-With": "fetch", "X-CSRFToken": csrfToken() } })
+      .then(async (response) => {
+        let answer = {};
+        try { answer = await response.json(); } catch (error) { answer = {}; }
+        if (!response.ok) return failed(answer.error);
+        box.querySelector("[data-narration-upload]").value = answer.upload;
+        narrationRec.blob = null;
+        narrationState(box, "uploaded");
+        return answer;
+      })
+      .catch(() => failed());
+  }
+
+  function tellStep(form, step) {
+    form.dataset.step = String(step);
+    form.querySelectorAll("[data-tell-step]").forEach((section) => { section.hidden = section.dataset.tellStep !== String(step); });
+    form.querySelectorAll("[data-tell-dot]").forEach((dot) => {
+      const number = Number(dot.dataset.tellDot);
+      if (number === step) dot.setAttribute("aria-current", "step");
+      else dot.removeAttribute("aria-current");
+      dot.classList.toggle("done", number < step);
+    });
+    const body = form.closest(".sheet-body");
+    if (body) body.scrollTop = 0;
+  }
+
+  function syncMentioned(form) {
+    const box = form.querySelector("[data-tell-mentioned-box]");
+    if (box) box.hidden = !box.querySelector("li");
+  }
+
+  function applyNarration(form, answer) {
+    const people = form.querySelector("[data-tell-people]");
+    people.innerHTML = answer.html;
+    const text = form.querySelector("textarea[name=text]");
+    // The transcription fills the text unless the author already wrote their own.
+    if (answer.text && (!text.value.trim() || text.value === form.dataset.tellFilled)) {
+      text.value = answer.text;
+      form.dataset.tellFilled = answer.text;
+      text.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    form.querySelector("[data-tell-understood]").hidden = !answer.stt;
+    form.querySelector("[data-tell-not-understood]").hidden = !!answer.stt;
+    form.dataset.applying = "1"; // not a correction of the author
+    form.dispatchEvent(new CustomEvent("persons-changed", { bubbles: true }));
+    delete form.dataset.applying;
+    if (window.htmx) window.htmx.process(people);
+  }
+
+  function tellNext(form) {
+    const step = Number(form.dataset.step || 1);
+    if (step === 1) {
+      const box = form.querySelector("[data-narration]");
+      if (box.dataset.state === "recorded" && narrationRec.blob) {
+        uploadNarration(box).then((answer) => {
+          if (!answer) return;
+          track("anecdote.narrate");
+          applyNarration(form, answer);
+          tellStep(form, 2);
+        });
+      } else if (box.querySelector("[data-narration-upload]").value) {
+        tellStep(form, 2);
+      }
+      return;
+    }
+    const error = form.querySelector("[data-tell-persons-error]");
+    if (!form.querySelector("[data-person-chips] input[name=persons]:not([disabled])")) {
+      error.textContent = form.dataset.errorPersons;
+      error.hidden = false;
+      return;
+    }
+    error.hidden = true;
+    tellStep(form, 3);
+  }
+
+  // A protagonist goes down to «También salen» and the other way round.
+  function moveTellPerson(form, item) {
+    const chip = item.querySelector("[data-tell-move]");
+    const input = chip.querySelector("input[name=persons]");
+    const promote = input.disabled;
+    input.disabled = !promote;
+    chip.classList.toggle("selected", promote);
+    chip.setAttribute("aria-pressed", String(promote));
+    form.querySelector(promote ? "[data-person-chips]" : "[data-tell-mentioned]").appendChild(item);
+    if (promote) form.querySelector("[data-tell-mentioned-box]").hidden = false;
+    syncMentioned(form);
+    form.dispatchEvent(new CustomEvent("persons-changed", { bubbles: true }));
+    chip.focus();
+  }
+
+  // «¿Cuál?»: the chosen candidate becomes a protagonist.
+  function chooseTellPerson(form, option) {
+    const id = option.dataset.tellChoose;
+    const existing = form.querySelector(`[data-tell-person="${id}"]`);
+    if (existing) {
+      if (existing.querySelector("input[name=persons]").disabled) moveTellPerson(form, existing);
+    } else if (!form.querySelector(`[data-person-chips] input[name=persons][value="${id}"]`)) {
+      const item = document.createElement("li");
+      item.className = "tell-person";
+      item.dataset.tellPerson = id;
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "chip selected protagonist-chip";
+      chip.dataset.tellMove = "";
+      chip.setAttribute("aria-pressed", "true");
+      const hidden = document.createElement("input");
+      hidden.type = "hidden"; hidden.name = "persons"; hidden.value = id;
+      chip.appendChild(hidden);
+      const avatar = option.querySelector("img, svg");
+      if (avatar) {
+        const copy = avatar.cloneNode(true);
+        if (copy.tagName === "IMG") { copy.width = 28; copy.height = 28; }
+        chip.appendChild(copy);
+      }
+      const name = document.createElement("span");
+      name.textContent = option.dataset.name;
+      chip.appendChild(name);
+      item.appendChild(chip);
+      form.querySelector("[data-person-chips]").appendChild(item);
+      form.dispatchEvent(new CustomEvent("persons-changed", { bubbles: true }));
+    }
+    const doubt = option.closest(".tell-doubts > li");
+    if (doubt) doubt.remove();
+  }
+
+  document.addEventListener("persons-changed", (event) => {
+    const form = event.target.closest && event.target.closest("form[data-tell]");
+    if (!form || form.dataset.applying) return;
+    // Someone added by hand who was in «También salen» leaves it.
+    form.querySelectorAll("[data-tell-mentioned] [data-tell-person]").forEach((item) => {
+      const id = item.dataset.tellPerson;
+      if (form.querySelector(`[data-person-chips] input[name=persons][value="${id}"]:not([disabled])`)) item.remove();
+    });
+    syncMentioned(form);
+    if (!form.dataset.peopleFixed) {
+      form.dataset.peopleFixed = "1";
+      track("anecdote.people_fix"); // how often the recognition needs correcting
+    }
+  });
+
+  document.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!target || !target.closest) return;
+    const box = target.closest("[data-narration]");
+    if (box) {
+      if (target.closest("[data-narration-record]")) startNarration(box);
+      else if (target.closest("[data-narration-stop]") && narrationRec.recorder) narrationRec.recorder.stop();
+      else if (target.closest("[data-narration-again]")) {
+        discardNarration();
+        box.querySelector("[data-narration-preview]").removeAttribute("src");
+        box.querySelector("[data-narration-upload]").value = "";
+        const save = box.closest("form").querySelector("[data-narrate-save]");
+        if (save) save.disabled = true;
+        narrationState(box, "idle");
+      }
+      return;
+    }
+    const form = target.closest("form[data-tell]");
+    if (!form) return;
+    if (target.closest("[data-tell-next]")) tellNext(form);
+    else if (target.closest("[data-tell-back]")) tellStep(form, Math.max(1, Number(form.dataset.step) - 1));
+    else if (target.closest("[data-tell-move]")) moveTellPerson(form, target.closest("[data-tell-person]"));
+    else if (target.closest("[data-tell-choose]")) chooseTellPerson(form, target.closest("[data-tell-choose]"));
+  });
+
+  // «Volver a narrar»: uploaded as soon as it stops; then the text it understood.
+  document.addEventListener("narration-recorded", (event) => {
+    const form = event.target.closest("form[data-narrate]");
+    if (!form) return;
+    uploadNarration(event.target).then((answer) => {
+      if (!answer) return;
+      track("anecdote.renarrate");
+      const said = form.querySelector("[data-narrate-text]");
+      said.hidden = !answer.text;
+      form.querySelector("[data-narrate-said]").textContent = answer.text || "";
+      form.querySelector("[data-narrate-save]").disabled = false;
+    });
+  });
+  document.addEventListener("change", (event) => {
+    if (!event.target.matches || !event.target.matches("[data-narrate-replace]")) return;
+    const form = event.target.form;
+    if (event.target.checked) {
+      form.dataset.confirm = form.dataset.confirmText;
+      form.dataset.confirmOk = form.dataset.confirmOkText;
+    } else {
+      delete form.dataset.confirm;
+      delete form.dataset.confirmOk;
+    }
+  });
+
+  function setupTell(root) {
+    const forms = root.matches && root.matches("form[data-tell]") ? [root] : Array.from(root.querySelectorAll ? root.querySelectorAll("form[data-tell]") : []);
+    forms.forEach((form) => tellStep(form, Number(form.dataset.step || 1)));
+    const boxes = root.querySelectorAll ? root.querySelectorAll("[data-narration]") : [];
+    boxes.forEach((box) => narrationState(box, box.dataset.state || "idle"));
+  }
+  document.addEventListener("htmx:load", (event) => setupTell(event.detail.elt));
+  document.addEventListener("close", (event) => {
+    if (event.target && event.target.id === "anecdote-sheet") discardNarration();
+  }, true);
+  document.addEventListener("htmx:beforeSwap", (event) => {
+    if (narrationRec.box && event.detail.target && event.detail.target.contains(narrationRec.box)) discardNarration();
+  });
+
+  // --- The anecdote's video (docs/spec/anecdote-videos.md, 3.6) ----------------------------
+  // On reaching the solution the anecdote counts as seen (sendBeacon); when the video ends,
+  // its protagonists and whole text show under it.
+  const anecdotePlayer = { opener: null };
+  document.addEventListener("click", (event) => {
+    const opener = event.target.closest && event.target.closest("[data-anecdote-player]");
+    if (opener) anecdotePlayer.opener = opener;
+  });
+  function setupAnecdoteVideo(box) {
+    const video = box.querySelector("video");
+    const revealAt = Number(box.dataset.revealAt || 0);
+    if (!video || box.dataset.ready) return;
+    box.dataset.ready = "1";
+    const showAfter = () => {
+      if (!box.dataset.revealed || !window.htmx) return;
+      window.htmx.ajax("GET", box.dataset.afterUrl, { target: box.querySelector("[data-anecdote-after]"), swap: "innerHTML" });
+    };
+    video.addEventListener("timeupdate", () => {
+      if (box.dataset.revealed || !revealAt || video.currentTime < revealAt) return;
+      box.dataset.revealed = "1";
+      const data = new FormData();
+      data.append("csrfmiddlewaretoken", csrfToken());
+      if (!(navigator.sendBeacon && navigator.sendBeacon(box.dataset.seenUrl, data))) {
+        fetch(box.dataset.seenUrl, { method: "POST", body: data, credentials: "same-origin", keepalive: true }).catch(() => {});
+      }
+      track("anecdote.video_watch");
+    });
+    video.addEventListener("ended", showAfter);
+  }
+  document.addEventListener("htmx:load", (event) => {
+    const root = event.detail.elt;
+    if (!root.querySelectorAll) return;
+    if (root.matches("[data-anecdote-video]")) setupAnecdoteVideo(root);
+    root.querySelectorAll("[data-anecdote-video]").forEach(setupAnecdoteVideo);
+  });
+  document.addEventListener("close", (event) => {
+    if (!event.target || event.target.id !== "anecdote-player") return;
+    const box = event.target.querySelector("[data-anecdote-video]");
+    if (!box) return;
+    const video = box.querySelector("video");
+    if (video) { video.pause(); video.removeAttribute("src"); video.load(); }
+    // Seen up to the solution: its card loses the «Nuevo» dot.
+    const card = anecdotePlayer.opener && anecdotePlayer.opener.closest("li");
+    const dot = box.dataset.revealed && card && card.querySelector(".anecdote-new-dot");
+    if (dot) dot.remove();
+  }, true);
 
   // --- Dictating anecdotes (docs/spec/anecdote-voice-and-question.md) ---------------------
   // The same recording as the stories; the audio goes to the local model and the text is

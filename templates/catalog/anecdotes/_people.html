@@ -1,0 +1,57 @@
+{% load i18n catalog_tags %}{# Step 2 of «Nueva anécdota» (docs/spec/anecdote-videos.md, 1.1): the people the narration #}
+{# names. Tapping a protagonist moves it to «También salen» and the other way round. #}
+{% if needs_link %}
+<p class="message message-warning" role="status">{% translate "Para reconocer «mamá» o «yo», vincula tu persona con «Soy yo»." %} <a href="{% url 'profile' %}">{% translate "Ir a mi perfil" %}</a></p>
+{% endif %}
+{% if not understood %}
+<p class="muted">{% translate "No se ha podido pasar a texto: elige tú a los protagonistas." %}</p>
+{% endif %}
+<ul class="chips tell-chips" data-person-chips aria-label="{% translate 'Protagonistas' %}">
+  {% for row in people.protagonists %}
+  <li class="tell-person" data-tell-person="{{ row.id }}">
+    <button type="button" class="chip selected protagonist-chip" data-tell-move aria-pressed="true">
+      <input type="hidden" name="persons" value="{{ row.id }}">
+      {% if row.avatar %}<img src="{% face_url row.avatar %}" alt="" width="28" height="28">{% else %}{% icon "person" %}{% endif %}<span>{{ row.name }}</span>
+    </button>
+    {% if row.how %}<small class="muted tell-how">{{ row.how }}</small>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+<div class="tell-mentioned stack" data-tell-mentioned-box{% if not people.mentioned %} hidden{% endif %}>
+  <h4>{% translate "También salen" %}</h4>
+  <ul class="chips tell-chips" data-tell-mentioned>
+    {% for row in people.mentioned %}
+    <li class="tell-person" data-tell-person="{{ row.id }}">
+      <button type="button" class="chip protagonist-chip" data-tell-move aria-pressed="false">
+        <input type="hidden" name="persons" value="{{ row.id }}" disabled>
+        {% if row.avatar %}<img src="{% face_url row.avatar %}" alt="" width="28" height="28">{% else %}{% icon "person" %}{% endif %}<span>{{ row.name }}</span>
+      </button>
+      {% if row.how %}<small class="muted tell-how">{{ row.how }}</small>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% if people.doubts %}
+<ul class="tell-doubts stack">
+  {% for doubt in people.doubts %}
+  <li>
+    <details class="tell-doubt">
+      <summary class="chip">{% icon "help" %}<span>{% blocktranslate with said=doubt.said %}«{{ said }}»: ¿cuál?{% endblocktranslate %}</span></summary>
+      <ul class="tell-doubt-options">
+        {% for option in doubt.options %}
+        <li><button type="button" class="tell-doubt-option" data-tell-choose="{{ option.id }}" data-name="{{ option.name }}">
+          {% if option.avatar %}<img src="{% face_url option.avatar %}" alt="" width="40" height="40">{% else %}{% icon "person" %}{% endif %}
+          <span><strong>{{ option.name }}</strong>{% if option.relation %}<small class="muted">{{ option.relation }}</small>{% endif %}</span>
+        </button></li>
+        {% endfor %}
+      </ul>
+    </details>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if people.unknown %}
+<ul class="tell-unknown">
+  {% for row in people.unknown %}<li class="muted">{% blocktranslate with said=row.said %}«{{ said }}» no está en el catálogo{% endblocktranslate %}</li>{% endfor %}
+</ul>
+{% endif %}

@@ -1,0 +1,13 @@
+{% load i18n catalog_tags %}{# Under the player: only once the anecdote is complete for the user. #}
+{% if anecdote.complete %}
+<div class="stack anecdote-player-after">
+  <ul class="chips" aria-label="{% translate 'Protagonistas' %}">
+    {% for person in anecdote.protagonists.all %}<li>{% include "catalog/_protagonist_chip.html" %}</li>{% endfor %}
+  </ul>
+  <p class="anecdote-text">{{ anecdote.shown_text|linebreaksbr }}</p>
+  <div class="actions">
+    {% if anecdote.photo and not anecdote.photo.discarded %}<a class="button text" href="{% url 'photo_detail' anecdote.photo.pk %}">{% icon "image" %}{% translate "Ver la foto" %}</a>{% endif %}
+    <a class="button text" href="{% url 'anecdote_detail' anecdote.pk %}">{% icon "edit_note" %}{% translate "Ver la anécdota" %}</a>
+  </div>
+</div>
+{% endif %}

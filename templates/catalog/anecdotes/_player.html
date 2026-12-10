@@ -1,0 +1,11 @@
+{% load i18n l10n catalog_tags %}{# The anecdote's video (docs/spec/anecdote-videos.md, 3.6): on reaching the solution #}
+{# the player tells the server (sendBeacon) and, on closing, the complete anecdote shows. #}
+<div class="anecdote-player-content stack" data-anecdote-video
+     data-reveal-at="{{ reveal_at|unlocalize }}" data-seen-url="{% url 'anecdote_video_seen' anecdote.pk %}"
+     data-after-url="{% url 'anecdote_video_player' anecdote.pk %}?part=after">
+  <video class="anecdote-player-video" controls playsinline preload="metadata" autoplay
+         poster="{% url 'video_thumbnail' video.pk %}?v={{ video.thumbnail_version }}"
+         src="{% url 'video_file' video.pk %}?v={{ video.video_version }}"></video>
+  <p class="muted anecdote-player-meta">{% if anecdote.told_by %}{% blocktranslate with name=anecdote.told_by.shown_name %}Contada por {{ name }}{% endblocktranslate %}{% elif anecdote.author %}{% blocktranslate with name=anecdote.author.get_display_name %}Contada por {{ name }}{% endblocktranslate %}{% endif %}{% if anecdote.era_label %} · {{ anecdote.era_label }}{% endif %}</p>
+  <div data-anecdote-after>{% include "catalog/anecdotes/_player_after.html" %}</div>
+</div>

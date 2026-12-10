@@ -40,6 +40,7 @@
     {% else %}
     {% if anecdote.editable %}
     <button type="button" class="button text" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_form' %}?pk={{ anecdote.pk }}" hx-target="#anecdote-sheet-body">{% icon "edit" %}{% translate "Editar" %}</button>
+    {% if anecdote.narration_status == "none" and not on_detail %}<button type="button" class="button text" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_narrate_form' anecdote.pk %}?next={{ request.get_full_path|urlencode }}" hx-target="#anecdote-sheet-body">{% icon "mic" %}{% translate "Narrarla" %}</button>{% endif %}
     <form method="post" action="{% url 'anecdote_delete' anecdote.pk %}" data-confirm="{% translate '¿Borrar esta anécdota?' %}" data-confirm-ok="{% translate 'Borrar' %}" data-confirm-variant="danger">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="button text">{% icon "delete" %}{% translate "Borrar" %}</button></form>
     {% endif %}
     {% if anecdote.can_hide %}

@@ -304,15 +304,20 @@ def test_propose_again_goes_back_to_the_ai(engine, family, author):
 # ---------------------------------------------------------------------------
 
 
-def form_data(protagonists, **extra):
+def form_data(protagonists, user=None, **extra):
     data = {"persons": [p.pk for p in protagonists], "text": STORY, "teller": "me"}
+    if user is not None:  # a new anecdote is told out loud first (anecdote-videos.md)
+        from catalog.models import AnecdoteNarrationUpload
+
+        upload = AnecdoteNarrationUpload.objects.create(user=user, incoming_name="n.m4a")
+        data["narration_upload"] = upload.pk
     data.update(extra)
     return data
 
 
 def test_the_preview_says_the_ai_will_propose_it(client, engine, family, author):
     client.force_login(author)
-    response = client.post(reverse("anecdote_save"), form_data(family[:2]))
+    response = client.post(reverse("anecdote_save"), form_data(family[:2], author))
     page = response.content.decode()
     assert "Pregunta del juego" in page
     assert "La pregunta la propondrá la IA en un momento." in page
@@ -320,14 +325,14 @@ def test_the_preview_says_the_ai_will_propose_it(client, engine, family, author)
 
 def test_without_the_engine_the_preview_offers_to_write_it(client, family, author):
     client.force_login(author)
-    page = client.post(reverse("anecdote_save"), form_data(family[:2])).content.decode()
+    page = client.post(reverse("anecdote_save"), form_data(family[:2], author)).content.decode()
     assert "No hay pregunta todavía." in page
     assert 'name="question"' in page
 
 
 def test_publishing_with_an_own_question(client, family, author):
     client.force_login(author)
-    data = form_data(family[:2], question="¿Quién vació la nevera?", confirm="1")
+    data = form_data(family[:2], author, question="¿Quién vació la nevera?", confirm="1")
     assert client.post(reverse("anecdote_save"), data).status_code == 204
     anecdote = Anecdote.objects.get()
     assert anecdote.question == "¿Quién vació la nevera?"
@@ -337,7 +342,7 @@ def test_publishing_with_an_own_question(client, family, author):
 
 def test_a_wrong_own_question_comes_back_with_its_error(client, family, author):
     client.force_login(author)
-    data = form_data(family[:2], question="¿Qué hizo Pepa?", confirm="1")
+    data = form_data(family[:2], author, question="¿Qué hizo Pepa?", confirm="1")
     page = client.post(reverse("anecdote_save"), data).content.decode()
     assert "La pregunta no puede nombrar a los protagonistas." in page
     assert not Anecdote.objects.exists()
@@ -417,11 +422,11 @@ def test_propose_another_from_the_sheet(client, engine, family, author):
 
 
 def test_the_page_shows_the_question_as_title_even_when_masked(client, engine, family, author):
-    write(author, family[:2])
+    anecdote = write(author, family[:2])
     engine.answers = ["¿Quiénes se comieron una empanada entera?"]
     anecdote_question.run_pending()
     client.force_login(make_user("bruno"))
-    page = client.get(reverse("anecdote_list")).content.decode()
+    page = client.get(reverse("anecdote_detail", args=[anecdote.pk])).content.decode()
     assert 'class="anecdote-headline">¿Quiénes se comieron una empanada entera?' in page
     assert "Josefa" not in page.split('class="anecdote-headline"')[1].split("</article>")[0]
 

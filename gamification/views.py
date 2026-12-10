@@ -177,13 +177,15 @@ def quiz_answer(request, pk):
             seconds=seconds,
             photo=_photo(attempt, index, question),
             matches=matches,
-            reveal=_reveal(question),
+            reveal=_reveal(question, video=right and attempt.scored),
         ),
     )
 
 
-def _reveal(question):
-    """The whole anecdote, once answered (docs/spec/anecdotes.md)."""
+def _reveal(question, video=False):
+    """The whole anecdote, once answered (docs/spec/anecdotes.md). With `video` (a right
+    answer in the game, never in «Adivinar»), its video as a prize
+    (docs/spec/anecdote-videos.md, 3.6)."""
     from catalog.models import Anecdote
 
     if "anecdote_id" not in question:
@@ -202,7 +204,15 @@ def _reveal(question):
         "author": anecdote.author,
         "photo": anecdote.photo if anecdote.photo and anecdote.photo.in_catalog else None,
         "protagonists": list(anecdote.protagonists.all()),
+        "anecdote_id": anecdote.pk,
+        "video": _anecdote_video(anecdote) if video else None,
     }
+
+
+def _anecdote_video(anecdote):
+    from videos.services import anecdote_jobs
+
+    return anecdote_jobs.current(anecdote)
 
 
 def _matches(question, chosen):

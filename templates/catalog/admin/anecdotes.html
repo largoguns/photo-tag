@@ -5,10 +5,18 @@
 {% translate "Administración" as back_label %}{% url 'admin_home' as back_url %}
 {% translate "Anécdotas con avisos" as title %}
 {% include "_page_title.html" with back_url=back_url back_label=back_label title=title %}
+<ul class="chips anecdote-filter" aria-label="{% translate 'Filtrar' %}">
+  <li><a class="chip{% if not unnarrated %} selected{% endif %}" href="{% url 'admin_anecdotes' %}"{% if not unnarrated %} aria-current="true"{% endif %}>{% translate "Con avisos" %}</a></li>
+  <li><a class="chip{% if unnarrated %} selected{% endif %}" href="?filter=unnarrated"{% if unnarrated %} aria-current="true"{% endif %}>{% blocktranslate with count=unnarrated_count %}Sin narrar ({{ count }}){% endblocktranslate %}</a></li>
+</ul>
+{% if unnarrated %}
+<p class="muted">{% translate "Anécdotas escritas antes de contarlas en voz alta: sin narración no tienen vídeo. Pide a sus autores que las narren, o nárralas tú." %}</p>
+{% else %}
 <p class="muted">{% translate "Anécdotas con un aviso de protagonistas incorrectos que su autor no ha respondido en 14 días, o cuyo autor ya no está. Corrige los protagonistas o mantenlos." %}</p>
+{% endif %}
 <div class="stack anecdote-list">
   {% for anecdote in anecdotes %}{% include "catalog/anecdotes/_card.html" %}
-  {% empty %}<p class="empty">{% translate "No hay anécdotas pendientes de decidir." %}</p>{% endfor %}
+  {% empty %}<p class="empty">{% if unnarrated %}{% translate "Todas las anécdotas están narradas." %}{% else %}{% translate "No hay anécdotas pendientes de decidir." %}{% endif %}</p>{% endfor %}
 </div>
 {% include "catalog/anecdotes/_sheet.html" %}
 {{ people_json|json_script:"people-data" }}

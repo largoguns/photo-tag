@@ -11,6 +11,7 @@ from django.utils import timezone
 from accounts.models import Role
 from catalog.models import (
     Anecdote,
+    AnecdoteNarrationUpload,
     AnecdoteReport,
     AnecdoteSeen,
     Face,
@@ -266,27 +267,15 @@ def test_the_page_never_spoils_the_game(client, family, alice, bob):
     own = write(bob, [luis], text="Luis Pérez " + STORY)
     other = write(alice, [pepa], text="La Pepa " + STORY)
     client.force_login(bob)
-    html = client.get(reverse("anecdote_list")).content.decode()
+    html = client.get(reverse("anecdote_detail", args=[own.pk])).content.decode()
     assert "Luis Pérez " in html  # their own one, complete
+    html = client.get(reverse("anecdote_detail", args=[other.pk])).content.decode()
     assert "La ███" in html and "La Pepa" not in html
     assert reverse("anecdote_guess", args=[other.pk]) in html
     # «Ver sin jugar» reveals it from then on.
     client.post(reverse("anecdote_reveal", args=[other.pk]))
-    assert "La Pepa" in client.get(reverse("anecdote_list")).content.decode()
-    # Filtering by person only with what is already complete.
-    html = client.get(reverse("anecdote_list") + f"?person={pepa.pk}").content.decode()
-    assert f'id="anecdote-{other.pk}"' in html and f'id="anecdote-{own.pk}"' not in html
-
-
-def test_the_person_page_shows_them_complete_and_counts_them_seen(client, family, alice, bob):
-    pepa, rosa, luis = family
-    anecdote = write(alice, [pepa], text="La Pepa " + STORY)
-    client.force_login(bob)
-    html = client.get(reverse("person_detail", args=[pepa.pk])).content.decode()
-    assert "La Pepa" in html and 'id="anecdote-sheet"' in html
-    seen = AnecdoteSeen.objects.get(user=bob, anecdote=anecdote)
-    assert seen.source == AnecdoteSeen.Source.PERSON
-    assert anecdote not in anecdotes.playable_for(bob)
+    html = client.get(reverse("anecdote_detail", args=[other.pk])).content.decode()
+    assert "La Pepa" in html
 
 
 def test_write_preview_and_publish(client, family, alice):
@@ -294,16 +283,26 @@ def test_write_preview_and_publish(client, family, alice):
     client.force_login(alice)
     form = client.get(reverse("anecdote_form") + f"?person={pepa.pk}").content.decode()
     assert f'name="persons" value="{pepa.pk}"' in form
-    data = {"persons": [pepa.pk], "text": "La Pepa " + STORY, "teller": "me"}
+    upload = AnecdoteNarrationUpload.objects.create(user=alice, incoming_name="n.m4a")
+    data = {
+        "persons": [pepa.pk],
+        "text": "La Pepa " + STORY,
+        "teller": "me",
+        "narration_upload": upload.pk,
+    }
     preview = client.post(reverse("anecdote_save"), data).content.decode()
+    assert f'name="narration_upload" value="{upload.pk}"' in preview
     assert "La ███" in preview and not Anecdote.objects.exists()
     edit = client.post(reverse("anecdote_save"), {**data, "action": "edit"}).content.decode()
     assert "Ver cómo queda" in edit
     response = client.post(reverse("anecdote_save"), {**data, "confirm": "1"})
     anecdote = Anecdote.objects.get()
     assert response.status_code == 204
-    assert response["HX-Redirect"].endswith(f"#anecdote-{anecdote.pk}")
+    assert response["HX-Redirect"] == reverse("anecdote_detail", args=[anecdote.pk])
     assert anecdote.author == alice
+    assert anecdote.narration_status == Anecdote.NarrationStatus.PROCESSING
+    assert anecdote.narration_incoming == "n.m4a"
+    assert not AnecdoteNarrationUpload.objects.exists()
 
 
 def test_form_errors_come_back_in_the_form(client, family, alice):

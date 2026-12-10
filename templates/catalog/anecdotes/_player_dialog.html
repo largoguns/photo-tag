@@ -1,0 +1,8 @@
+{% load i18n catalog_tags %}{# The anecdote video player (docs/spec/anecdote-videos.md, 3.6), filled on opening. #}
+<dialog class="sheet anecdote-player" id="anecdote-player" aria-labelledby="anecdote-player-title">
+  <div class="sheet-header">
+    <h2 id="anecdote-player-title" class="visually-hidden">{% translate "Vídeo de la anécdota" %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <div class="sheet-body" id="anecdote-player-body"><p class="muted" role="status">{% translate "Cargando…" %}</p></div>
+</dialog>

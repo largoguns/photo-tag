@@ -1,0 +1,59 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% if has_video %}{% translate "Rehacer el vídeo" %}{% else %}{% translate "Crear vídeo" %}{% endif %}{% endblock %}
+{% block content %}
+{# «Crear vídeo» / «Rehacer el vídeo» of an anecdote (docs/spec/anecdote-videos.md, 3.7, 4.3). #}
+{% translate "Volver a la anécdota" as back_label %}
+{% if has_video %}{% translate "Rehacer el vídeo" as page_title %}{% else %}{% translate "Crear vídeo" as page_title %}{% endif %}
+{% include "_page_title.html" with back_url=next back_label=back_label title=page_title %}
+<form method="post" class="video-new" id="video-form"{% if has_video and not confirm_replace %} data-confirm="{% translate 'Ya hay un vídeo de esta anécdota. El nuevo lo sustituirá cuando esté listo. ¿Seguir?' %}" data-confirm-ok="{% translate 'Sustituir' %}" data-confirm-field="replace"{% endif %}>
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <input type="hidden" name="replace" value="{% if confirm_replace %}1{% else %}0{% endif %}" data-replace>
+  <div class="video-options stack">
+    {% if error %}<div class="message message-error" role="alert">{{ error }}</div>{% endif %}
+    {% if missing_message %}<div class="message message-warning" role="status">{{ missing_message }}</div>{% endif %}
+    {% if confirm_replace %}
+    <div class="message message-warning stack" role="alert">
+      <p>{% translate "Ya hay un vídeo de esta anécdota. El nuevo lo sustituirá cuando esté listo. ¿Seguir?" %}</p>
+    </div>
+    {% endif %}
+    {% if headline %}<p class="anecdote-video-form-question"><strong>{{ headline }}</strong></p>{% endif %}
+    <section class="card stack" aria-labelledby="video-look-title">
+      <h2 id="video-look-title">{% translate "Aspecto" %}</h2>
+      <fieldset class="stack plain-fieldset">
+        <legend>{% translate "Formato" %}</legend>
+        <div class="segmented" role="radiogroup">
+          <label><input type="radio" name="format" value="landscape"{% if values.format != "vertical" %} checked{% endif %}><span><span>{% translate "Horizontal" %}</span></span></label>
+          <label><input type="radio" name="format" value="vertical"{% if values.format == "vertical" %} checked{% endif %}><span><span>{% translate "Vertical" %}</span></span></label>
+        </div>
+      </fieldset>
+      <fieldset class="stack plain-fieldset">
+        <legend>{% translate "Pausa para pensar" %}</legend>
+        <div class="segmented" role="radiogroup">
+          {% for seconds in pauses %}<label><input type="radio" name="pause" value="{{ seconds }}"{% if values.pause == seconds %} checked{% endif %}><span><span>{% blocktranslate %}{{ seconds }} s{% endblocktranslate %}</span></span></label>{% endfor %}
+        </div>
+      </fieldset>
+    </section>
+    <section class="card stack video-music" aria-labelledby="video-music-title">
+      <h2 id="video-music-title">{% translate "Música" %}</h2>
+      <div class="video-music-modes" role="radiogroup" aria-labelledby="video-music-title">
+        <label class="checkbox"><input type="radio" name="music" value="none"{% if values.music == "none" or not music_available %} checked{% endif %}>{% translate "Sin música" %}</label>
+        {% if music_has_songs %}
+        <label class="checkbox"><input type="radio" name="music" value="auto"{% if values.music == "auto" %} checked{% endif %}><span class="video-music-mode"><span>{% translate "Automática" %}</span><span class="muted video-music-hint">{% translate "PhotoTag elige una canción de las etiquetas de las anécdotas" %}</span></span></label>
+        {% include "videos/_music_choice.html" %}
+        {% endif %}
+      </div>
+      {% if not music_available %}<p class="muted video-music-note">{% translate "La música de Navidrome no está disponible ahora." %}</p>{% endif %}
+    </section>
+  </div>
+  <div class="video-submit" id="video-submit">
+    {% if confirm_replace %}
+    <a class="button text big" href="{{ next }}">{% translate "Cancelar" %}</a>
+    <button type="submit" class="button primary big">{% icon "movie" %}<span>{% translate "Sustituir" %}</span></button>
+    {% else %}
+    <button type="submit" class="button primary big"{% if missing %} disabled{% endif %}>{% icon "movie" %}<span>{% if has_video %}{% translate "Rehacer el vídeo" %}{% else %}{% translate "Crear vídeo" %}{% endif %}</span></button>
+    {% endif %}
+  </div>
+</form>
+{% include "videos/_music_sheet.html" %}
+{% endblock %}

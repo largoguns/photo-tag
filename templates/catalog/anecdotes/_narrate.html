@@ -1,0 +1,18 @@
+{% load i18n catalog_tags %}{# «Volver a narrar» / «Narrarla» (docs/spec/anecdote-videos.md, 1.2 and 1.4). The text does #}
+{# not change on its own: replacing it with what was told is a choice, with confirmation. #}
+<form class="sheet-form stack anecdote-narrate" method="post" action="{% url 'anecdote_narrate' anecdote.pk %}" data-narrate
+      data-confirm-text="{% translate '¿Sustituir el texto de la anécdota por lo nuevo que has contado?' %}" data-confirm-ok-text="{% translate 'Sustituir' %}">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <p>{% if anecdote.narration_key %}{% translate "Vuelve a contarla. La narración anterior se mantiene hasta que la nueva esté lista." %}{% else %}{% translate "Cuéntala en voz alta para que tenga su vídeo. El texto no cambia: se usa para los subtítulos." %}{% endif %}</p>
+  {% include "catalog/anecdotes/_narration_recorder.html" with narration_upload=None narration_min=min_seconds narration_max=max_seconds %}
+  <div class="stack narrate-text" data-narrate-text hidden>
+    <p class="muted">{% translate "Esto es lo que ha entendido:" %}</p>
+    <blockquote class="quiz-anecdote-text" data-narrate-said></blockquote>
+    <label class="checkbox"><input type="checkbox" name="replace_text" value="1" data-narrate-replace>{% translate "Sustituir el texto por lo nuevo que has contado" %}</label>
+  </div>
+  <div class="actions anecdote-actions">
+    <button type="button" class="button text" data-close-dialog>{% translate "Cancelar" %}</button>
+    <button type="submit" class="button primary" data-narrate-save disabled>{% icon "check" %}{% translate "Guardar la narración" %}</button>
+  </div>
+</form>

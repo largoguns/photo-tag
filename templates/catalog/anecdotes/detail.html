@@ -1,0 +1,67 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "Anécdota" %}{% endblock %}
+{% block content %}
+{# One anecdote (docs/spec/anecdote-videos.md): its card, its video and, for its author and #}
+{# the administrators, its narration and the video's controls (4.2, 4.3). #}
+{% url 'anecdote_list' as back_url %}{% translate "Volver a las anécdotas" as back_label %}{% translate "Anécdota" as page_title %}
+{% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
+
+<div class="anecdote-detail">
+  <div class="stack anecdote-detail-main">
+  {% if state.video %}
+  <button type="button" class="anecdote-detail-video" data-anecdote-player data-open-sheet="anecdote-player"
+          hx-get="{% url 'anecdote_video_player' anecdote.pk %}" hx-target="#anecdote-player-body">
+    <span class="video-thumb">
+      <img src="{% url 'video_thumbnail' state.video.pk %}?v={{ state.video.thumbnail_version }}" alt="" width="640" height="360">
+      <span class="video-play" aria-hidden="true">{% icon "play_circle" %}</span>
+    </span>
+    <span class="visually-hidden">{% translate "Ver el vídeo" %}</span>
+  </button>
+  {% endif %}
+
+  {% include "catalog/anecdotes/_card.html" with on_detail=True %}
+  </div>
+
+  {% if state.can_make %}
+  <section class="card stack anecdote-production" aria-labelledby="production-title">
+    <h2 id="production-title">{% translate "Narración y vídeo" %}</h2>
+
+    {% if anecdote.narration_status == "none" %}
+    <p>{% translate "Esta anécdota no está narrada: cuéntala en voz alta para que tenga vídeo." %}</p>
+    <div class="actions"><button type="button" class="button tonal" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_narrate_form' anecdote.pk %}" hx-target="#anecdote-sheet-body">{% icon "mic" %}{% translate "Narrarla" %}</button></div>
+    {% else %}
+    {% if anecdote.narration_status == "processing" %}<p class="muted" role="status">{% translate "Preparando la narración…" %}</p>
+    {% elif anecdote.narration_status == "failed" %}<p class="message message-warning" role="status">{% translate "No se ha podido preparar la narración. Se volverá a intentar esta noche." %}</p>{% endif %}
+    {% if state.can_listen %}<audio class="anecdote-narration-audio" controls preload="none" src="{% url 'anecdote_narration_audio' anecdote.pk %}"></audio>{% endif %}
+    {% if state.far_from_told %}<p class="message message-warning" role="status">{% translate "El texto es bastante distinto de lo que contaste; el vídeo llevará subtítulos aproximados." %}</p>{% endif %}
+    <div class="actions"><button type="button" class="button text" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_narrate_form' anecdote.pk %}" hx-target="#anecdote-sheet-body">{% icon "mic" %}{% translate "Volver a narrar" %}</button></div>
+    {% endif %}
+
+    <div class="anecdote-video-controls stack">
+      {% if state.job %}
+      <p role="status">{% if state.job.status == "running" %}{% blocktranslate with progress=state.job.progress %}Generando el vídeo… {{ progress }} %{% endblocktranslate %}{% else %}{% translate "El vídeo está en cola." %}{% endif %}</p>
+      <form method="post" action="{% url 'anecdote_video_cancel' anecdote.pk %}">{% csrf_token %}<button type="submit" class="button text">{% icon "close" %}{% translate "Cancelar" %}</button></form>
+      {% elif state.video %}
+      {% if state.outdated %}<p class="message message-warning" role="status">{% translate "Hay cambios desde que se hizo el vídeo." %}</p>{% endif %}
+      <div class="actions"><a class="button {% if state.outdated %}primary{% else %}tonal{% endif %}" href="{% url 'anecdote_video_form' anecdote.pk %}">{% icon "movie" %}{% translate "Rehacer el vídeo" %}</a></div>
+      {% elif state.missing %}
+      <div class="actions"><button type="button" class="button tonal" disabled aria-describedby="video-missing">{% icon "movie" %}{% translate "Crear vídeo" %}</button></div>
+      <p class="muted" id="video-missing">{{ state.missing_message }}</p>
+      {% else %}
+      <p class="muted">{% translate "Su vídeo se hará esta noche, o puedes crearlo ahora." %}</p>
+      <div class="actions"><a class="button tonal" href="{% url 'anecdote_video_form' anecdote.pk %}">{% icon "movie" %}{% translate "Crear vídeo" %}</a></div>
+      {% endif %}
+    </div>
+  </section>
+  {% elif state.can_listen %}
+  <audio class="anecdote-narration-audio" controls preload="none" src="{% url 'anecdote_narration_audio' anecdote.pk %}" aria-label="{% translate 'Escuchar la narración' %}"></audio>
+  {% endif %}
+</div>
+
+{% if state.video %}
+{% include "catalog/anecdotes/_player_dialog.html" %}
+{% endif %}
+{% include "catalog/anecdotes/_sheet.html" %}
+{{ people_json|json_script:"people-data" }}
+{% include "catalog/_combobox_texts.html" %}
+{% endblock %}

@@ -37,6 +37,7 @@
   </div>
   {% elif question.story %}
   {% include "gamification/_quiz_anecdote.html" %}
+  {% if reveal.video %}{% include "catalog/anecdotes/_player_dialog.html" %}{% endif %}
   {% endif %}
   </div>
   <div class="quiz-panel stack">

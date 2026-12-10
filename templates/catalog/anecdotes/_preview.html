@@ -11,6 +11,7 @@
   <input type="hidden" name="teller" value="{% if told_by %}person{% else %}me{% endif %}">
   {% if told_by %}<input type="hidden" name="told_by_id" value="{{ told_by.pk }}">{% endif %}
   {% if photo %}<input type="hidden" name="photo" value="{{ photo.pk }}">{% endif %}
+  {% if narration_upload %}<input type="hidden" name="narration_upload" value="{{ narration_upload.pk }}">{% endif %}
 
   <p class="muted">{% translate "Así se verá en el juego. Comprueba que no se escapa ninguna pista demasiado obvia." %}</p>
   {% include "catalog/anecdotes/_question.html" %}

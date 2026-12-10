@@ -2508,6 +2508,102 @@ body.now-page .banner { display: none !important; }
 .anecdote-question-field input { width: 100%; }
 .anecdote-question-actions { display: flex; flex-wrap: wrap; gap: .25rem .5rem; }
 .anecdote-question-actions:empty { display: none; }
+/* Narrated anecdotes (docs/spec/anecdote-videos.md): the three steps of «Nueva anécdota»,
+   the recorder, the people found, Galería → Anécdotas and the player. */
+.tell-progress { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; font-size: .8rem; color: var(--md-on-surface-variant); }
+.tell-progress li { display: flex; flex-direction: column; align-items: center; gap: .25rem; text-align: center; min-width: 0; }
+.tell-progress li span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--md-surface-container-high); font-weight: 600; }
+.tell-progress li[aria-current="step"] { color: var(--md-on-surface); font-weight: 600; }
+.tell-progress li[aria-current="step"] span, .tell-progress li.done span { background: var(--md-primary); color: var(--md-on-primary); }
+.tell-step[hidden] { display: none; }
+.narration-recorder { display: flex; flex-direction: column; align-items: center; gap: .75rem; padding: 1rem; border-radius: 16px; background: var(--md-surface-container-high); text-align: center; }
+.narration-recorder [hidden] { display: none !important; }
+.narration-idle { display: flex; flex-direction: column; align-items: center; gap: .5rem; }
+.narration-idle p { margin: 0; }
+.narration-record {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-width: 64px; min-height: 64px; padding: 0 1.5rem;
+  border: 0; border-radius: 32px; background: var(--md-error); color: #fff; font: inherit; font-weight: 600; cursor: pointer;
+}
+.narration-record .icon { width: 28px; height: 28px; }
+.narration-record:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 3px; }
+.narration-recording { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; }
+.narration-clock { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.narration-level { width: 5rem; height: 6px; border-radius: 3px; background: var(--md-surface-container-highest); overflow: hidden; }
+.narration-level span { display: block; width: 100%; height: 100%; background: var(--md-primary); transform: scaleX(0); transform-origin: left; transition: transform .1s linear; }
+.narration-recorded { width: 100%; align-items: center; }
+.narration-recorded audio { width: 100%; max-width: 24rem; }
+.narration-recorded audio:not([src]) { display: none; }
+.narration-done { display: flex; align-items: center; gap: .4rem; margin: 0; font-weight: 500; }
+.narration-done .icon { color: var(--md-primary); }
+.narration-working { display: flex; align-items: center; gap: .5rem; margin: 0; }
+.narration-recorder .field-error { margin: 0; }
+.tell-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem .75rem; }
+.tell-person { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.tell-person .chip { min-height: 44px; }
+.tell-person .chip img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+.tell-how { font-size: .78rem; padding-left: .5rem; overflow-wrap: anywhere; }
+.tell-mentioned h4 { margin: 0; font-size: .9rem; color: var(--md-on-surface-variant); }
+.tell-doubts, .tell-unknown { list-style: none; margin: 0; padding: 0; }
+.tell-doubt > summary { list-style: none; display: inline-flex; min-height: 44px; cursor: pointer; border-style: dashed; }
+.tell-doubt > summary::-webkit-details-marker { display: none; }
+.tell-doubt-options { list-style: none; margin: .5rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .25rem; }
+.tell-doubt-option { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 52px; padding: .25rem .75rem; border: 0; border-radius: 16px; background: var(--md-surface-container-high); color: var(--md-on-surface); font: inherit; text-align: left; cursor: pointer; }
+.tell-doubt-option:hover { background: var(--md-secondary-container); }
+.tell-doubt-option img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none; }
+.tell-doubt-option span { display: flex; flex-direction: column; min-width: 0; }
+.tell-unknown li { font-size: .9rem; padding: .25rem 0; }
+.narrate-text[hidden] { display: none; }
+/* Galería → Anécdotas. */
+.gallery-tabs a { min-width: 0; }
+.anecdote-preparing h2, .anecdote-videos-head h2 { margin: 0; font-size: 1.1rem; }
+.anecdote-prep-strip { list-style: none; margin: 0; padding: 2px 0 .5rem; display: flex; gap: .75rem; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scroll-snap-type: x proximity; }
+.anecdote-prep-card { flex: 0 0 min(16rem, 78%); display: flex; flex-direction: column; justify-content: space-between; gap: .5rem; padding: .75rem; border-radius: 16px; background: var(--md-secondary-container); color: var(--md-on-secondary-container); scroll-snap-align: start; }
+.anecdote-prep-link { display: flex; flex-direction: column; gap: .15rem; min-height: 44px; color: inherit; text-decoration: none; }
+.anecdote-prep-link strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.anecdote-prep-state { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.anecdote-prep-chip { pointer-events: none; background: var(--md-surface-container-lowest); }
+.anecdote-videos-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.anecdote-videos-head .chips { list-style: none; margin: 0; padding: 0; }
+.anecdote-video-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 840px) { .anecdote-video-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; } }
+@media (min-width: 1200px) { .anecdote-video-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.anecdote-video-card { position: relative; min-width: 0; }
+.anecdote-video-open { display: flex; flex-direction: column; gap: .4rem; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 12px; }
+.anecdote-video-open:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
+.anecdote-video-question { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal !important; overflow-wrap: anywhere; }
+.anecdote-video-card .video-card-text span { white-space: normal; }
+.anecdote-new-dot { position: absolute; top: .5rem; left: .5rem; width: 14px; height: 14px; border-radius: 50%; background: var(--md-primary); box-shadow: 0 0 0 2px #fff; }
+.anecdote-card-menu { position: absolute; top: .25rem; right: .25rem; }
+.anecdote-card-menu > summary { list-style: none; background: rgb(0 0 0 / .45); color: #fff; border-radius: 50%; }
+.anecdote-card-menu > summary::-webkit-details-marker { display: none; }
+.anecdote-card-menu .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; min-width: 13rem; }
+/* Two columns on the phone: the left card's menu opens towards the right. */
+@media (max-width: 839px) { .anecdote-video-card:nth-child(odd) .anecdote-card-menu .menu { right: auto; left: 0; } }
+.anecdote-video-more { grid-column: 1 / -1; text-align: center; }
+.anecdote-empty { align-items: center; text-align: center; padding: 3rem 1rem; color: var(--md-on-surface-variant); }
+.anecdote-empty > .icon { width: 56px; height: 56px; color: var(--md-primary); }
+/* The player: full screen on the phone, centred and large on desktop. */
+.anecdote-player { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; background: #000; color: #fff; }
+.anecdote-player[open] { display: flex; flex-direction: column; }
+.anecdote-player .sheet-header { justify-content: flex-end; }
+.anecdote-player .sheet-header .button { color: #fff; }
+.anecdote-player .sheet-body { flex: 1 1 auto; max-height: none; padding: 0 0 calc(1rem + env(safe-area-inset-bottom)); }
+.anecdote-player-video { display: block; width: 100%; max-height: 70dvh; background: #000; }
+.anecdote-player-meta { padding: 0 1rem; color: rgb(255 255 255 / .75); }
+.anecdote-player-after { margin: 0 1rem; padding: 1rem; border-radius: 16px; background: var(--md-surface-container); color: var(--md-on-surface); }
+.anecdote-player-after .chips { list-style: none; margin: 0; padding: 0; }
+@media (min-width: 840px) {
+  .anecdote-player { width: min(64rem, calc(100% - 4rem)); height: auto; max-height: 92dvh; margin: auto; border-radius: 28px; }
+  .anecdote-player-video { max-height: 70dvh; }
+}
+.anecdote-detail { display: flex; flex-direction: column; gap: 1rem; max-width: 40rem; margin: 0 auto; }
+@media (min-width: 1024px) {
+  .anecdote-detail { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(18rem, 1fr); align-items: start; gap: 1.5rem; max-width: 72rem; }
+}
+.anecdote-detail-video { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 12px; }
+.anecdote-production .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.anecdote-narration-audio { width: 100%; }
+.anecdote-video-form-question { margin: 0; font-size: 1.1rem; }
 .quiz-anecdote-photo img { width: 100%; max-width: 16rem; height: auto; border-radius: 12px; display: block; }
 .quiz-pick { cursor: pointer; position: relative; }
 .quiz-pick input { width: 22px; height: 22px; accent-color: var(--md-primary); flex: none; margin: 0; }

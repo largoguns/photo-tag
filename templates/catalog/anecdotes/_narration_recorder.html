@@ -1,0 +1,26 @@
+{% load i18n catalog_tags %}{# Recording a narration (docs/spec/anecdote-videos.md, 1.1): a big button, the clock and #}
+{# «Parar»; then the recording with «Volver a grabar». The upload goes with «Siguiente». #}
+<div class="narration-recorder" data-narration data-state="{% if narration_upload %}uploaded{% else %}idle{% endif %}"
+     data-url="{% url 'anecdote_narration' %}" data-min-seconds="{{ narration_min }}" data-max-seconds="{{ narration_max }}"
+     data-error-denied="{% translate 'Hay que dar permiso al micrófono para grabar.' %}"
+     data-error-short="{% blocktranslate with min=narration_min %}La grabación es muy corta: cuéntala en al menos {{ min }} segundos.{% endblocktranslate %}"
+     data-error-failed="{% translate 'No se ha podido subir la grabación. Vuelve a intentarlo.' %}">
+  <div class="narration-idle" data-narration-when="idle">
+    <button type="button" class="narration-record" data-narration-record aria-describedby="narration-limits">{% icon "mic" %}<span>{% translate "Grabar" %}</span></button>
+    <p class="muted" id="narration-limits">{% blocktranslate with min=narration_min max=narration_max %}Entre {{ min }} segundos y {{ max }} segundos.{% endblocktranslate %}</p>
+  </div>
+  <div class="narration-recording" data-narration-when="recording" hidden>
+    <span class="anecdote-dictate-dot" aria-hidden="true"></span>
+    <span class="narration-clock" data-narration-clock aria-live="off">0:00</span>
+    <span class="narration-level" aria-hidden="true"><span data-narration-level></span></span>
+    <button type="button" class="button primary" data-narration-stop>{% icon "stop-fill" %}{% translate "Parar" %}</button>
+  </div>
+  <div class="narration-recorded stack" data-narration-when="recorded uploaded"{% if not narration_upload %} hidden{% endif %}>
+    <p class="narration-done" data-narration-when="uploaded"{% if not narration_upload %} hidden{% endif %}>{% icon "check_circle" %}<span>{% if narration_upload %}{% blocktranslate with seconds=narration_upload.seconds|floatformat:0 %}Grabación lista ({{ seconds }} s){% endblocktranslate %}{% else %}{% translate "Grabación lista" %}{% endif %}</span></p>
+    <audio controls data-narration-preview></audio>
+    <button type="button" class="button text" data-narration-again>{% icon "replay" %}{% translate "Volver a grabar" %}</button>
+  </div>
+  <p class="narration-working" data-narration-when="uploading" role="status" hidden><progress class="anecdote-progress" aria-hidden="true"></progress>{% translate "Escuchando tu anécdota…" %}</p>
+  <p class="field-error" data-narration-error role="alert" hidden></p>
+  <input type="hidden" name="narration_upload" value="{{ narration_upload.pk|default:'' }}" data-narration-upload>
+</div>

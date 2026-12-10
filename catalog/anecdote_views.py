@@ -12,8 +12,8 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required
 from catalog import presenters
-from catalog.models import Anecdote, AnecdoteSeen, EventType, Person, PhotoEvent
-from catalog.services import anecdote_question, anecdotes, stories, stt
+from catalog.models import Anecdote, AnecdoteSeen, EventType, PhotoEvent
+from catalog.services import anecdote_question, anecdotes, narration, stories, stt
 
 PAGE_SIZE = 200
 
@@ -64,32 +64,83 @@ def decorate(user, rows, revealed=None, playable=None):
     return rows
 
 
-def anecdote_list(request):
-    """All anecdotes, newest first; the ones the user has not seen keep the names hidden
-    so the page never spoils the game."""
-    user = request.user
-    rows = anecdotes.visible_for(user)
-    person = None
-    if request.GET.get("person", "").isdigit():
-        person = Person.objects.filter(pk=request.GET["person"]).first()
-    revealed = anecdotes.revealed_ids(user)
-    if person is not None:
-        rows = rows.filter(protagonists=person)
-    rows = decorate(user, rows[:PAGE_SIZE], revealed=revealed)
-    if person is not None:
-        rows = [a for a in rows if a.complete]  # filtering by person must not give it away
-    filter_persons = (
-        Person.objects.filter(anecdotes__in=[a for a in revealed])
-        .distinct()
-        .order_by("display_name")
+VIDEO_PAGE = 24
+FILTERS = ("unseen", "mine")
+
+
+def _video_rows(user, revealed, chosen):
+    """Anecdotes with a video, newest first; «Sin ver» and «Mías» filters."""
+    from videos.models import VideoJob
+
+    rows = (
+        anecdotes.visible_for(user)
+        .filter(video__status=VideoJob.Status.DONE)
+        .exclude(video__video_key="")
+        .select_related("video")
+        .order_by("-video__finished_at", "-pk")
     )
+    if chosen == "mine":
+        rows = rows.filter(author=user)
+    elif chosen == "unseen":
+        rows = rows.exclude(pk__in=revealed)
+    return rows
+
+
+def _preparing(user):
+    """«En preparación»: the user's anecdotes without a video (every one for an
+    administrator), with the chip that says what they are waiting for."""
+    from videos.services import anecdote_jobs
+
+    rows = list(anecdote_jobs.preparing_for(user)[:PAGE_SIZE])
+    for anecdote in rows:
+        code, job = anecdote_jobs.state(anecdote)
+        anecdote.prep_state = code
+        anecdote.prep_job = job
+        anecdote.headline = (
+            anecdote.question
+            if anecdote.question and anecdote.question_status == Anecdote.QuestionStatus.READY
+            else ""
+        )
+    return rows
+
+
+def anecdote_list(request):
+    """Galería → Anécdotas (docs/spec/anecdote-videos.md, 5): the videos, the ones in
+    preparation (author and administrators) and «Nueva anécdota»."""
+    user = request.user
+    chosen = request.GET.get("filter", "")
+    chosen = chosen if chosen in FILTERS else ""
+    revealed = anecdotes.revealed_ids(user)
+    rows = _video_rows(user, revealed, chosen)
+    page = request.GET.get("page", "")
+    page = int(page) if page.isdigit() and int(page) > 0 else 1
+    start = (page - 1) * VIDEO_PAGE
+    videos = list(rows[start : start + VIDEO_PAGE + 1])
+    more = len(videos) > VIDEO_PAGE
+    videos = videos[:VIDEO_PAGE]
+    for anecdote in videos:
+        anecdote.is_new = anecdote.pk not in revealed
+        anecdote.headline = (
+            anecdote.question
+            if anecdote.question and anecdote.question_status == Anecdote.QuestionStatus.READY
+            else ""
+        )
+        anecdote.editable = anecdotes.can_change(user, anecdote)
+    context = {
+        "videos": videos,
+        "next_page": page + 1 if more else None,
+        "chosen": chosen,
+    }
+    if page > 1:
+        return render(request, "catalog/anecdotes/_video_cards.html", context)
+    preparing = _preparing(user)
     return render(
         request,
         "catalog/anecdotes/list.html",
-        {
-            "anecdotes": rows,
-            "person": person,
-            "filter_persons": filter_persons,
+        context
+        | {
+            "preparing": preparing,
+            "any_video": chosen != "" or bool(videos),
             "people_json": presenters.people_json(user=user),
             # «Contar una anécdota de esta foto» opens the sheet with it.
             "autoopen": request.GET.get("new") == "1",
@@ -108,21 +159,53 @@ def _form_context(request, values=None, anecdote=None, errors=None):
     protagonists = values.get("protagonists") or []
     era_year = values.get("era_year")
     told_by = values.get("told_by")
+    return (
+        {
+            "anecdote": anecdote,
+            "protagonists": protagonists,
+            "text": values.get("text", ""),
+            "era_year": era_year or "",
+            "era_precision": values.get("era_precision") or "year",
+            "told_by": told_by,
+            "photo": values.get("photo"),
+            "errors": errors or {},
+            "text_min": anecdotes.TEXT_MIN,
+            "text_max": anecdotes.TEXT_MAX,
+            "next": _back(request, request.headers.get("HX-Current-URL")),
+            "can_dictate": stt.available(),
+            "dictate_max": stt.max_seconds(),
+        }
+        | _question_context(anecdote, values.get("question"))
+        | _tell_context(request, values)
+    )
+
+
+def _tell_context(request, values):
+    """The narration of a new anecdote (docs/spec/anecdote-videos.md, 1.1): the upload
+    carried between the steps, the preview and «Editar»."""
+    minimum, maximum = narration.limits()
+    upload = values.get("narration_upload")
+    if upload is None and request.method == "POST":
+        upload = narration.upload_for(request.user, request.POST.get("narration_upload"))
+    from catalog.services.avatars import avatar_faces
+
+    chosen = values.get("protagonists") or []
+    faces = avatar_faces({p.pk for p in chosen})
+    rows = [{"id": p.pk, "name": p.shown_name, "avatar": faces.get(p.pk)} for p in chosen]
     return {
-        "anecdote": anecdote,
-        "protagonists": protagonists,
-        "text": values.get("text", ""),
-        "era_year": era_year or "",
-        "era_precision": values.get("era_precision") or "year",
-        "told_by": told_by,
-        "photo": values.get("photo"),
-        "errors": errors or {},
-        "text_min": anecdotes.TEXT_MIN,
-        "text_max": anecdotes.TEXT_MAX,
-        "next": _back(request, request.headers.get("HX-Current-URL")),
-        "can_dictate": stt.available(),
-        "dictate_max": stt.max_seconds(),
-    } | _question_context(anecdote, values.get("question"))
+        "tell_people": {"protagonists": rows},
+        "narration_upload": upload,
+        "narration_min": minimum,
+        "narration_max": maximum,
+        "user_person": getattr(request.user, "person", None),
+    }
+
+
+def _form_template(anecdote):
+    """New anecdotes are told in three steps; editing keeps the single form."""
+    if anecdote is not None:
+        return "catalog/anecdotes/_form.html"
+    return "catalog/anecdotes/_tell.html"
 
 
 def _question_context(anecdote, posted=None, poll=0):
@@ -174,7 +257,7 @@ def anecdote_form(request):
                 values["photo"] = photo
                 ids += [p.pk for p in stories.default_persons(photo, request.user)]
         values["protagonists"] = anecdotes._persons(ids)
-    return render(request, "catalog/anecdotes/_form.html", _form_context(request, values, anecdote))
+    return render(request, _form_template(anecdote), _form_context(request, values, anecdote))
 
 
 def _posted(request):
@@ -205,10 +288,15 @@ def anecdote_save(request):
     posted = _posted(request)
     question = _posted_question(request)
     teller_missing = request.POST.get("teller") == "person" and not posted["told_by_id"]
+    upload = None
+    if anecdote is None:
+        upload = narration.upload_for(request.user, request.POST.get("narration_upload"))
     try:
         values = anecdotes.clean(**posted)
         if teller_missing:
             raise ValidationError({"told_by": _("Elige quién la cuenta.")})
+        if anecdote is None and upload is None:
+            raise ValidationError({"narration": _("Cuéntala en voz alta antes de publicarla.")})
         current = anecdote.question if anecdote is not None else ""
         if question is not None and question.strip() and question.strip() != current:
             anecdote_question.clean_author_question(question, values["protagonists"])
@@ -219,16 +307,17 @@ def anecdote_save(request):
             "era_year": posted["era_year"],
             "era_precision": posted["era_precision"],
             "question": question,
+            "narration_upload": upload,
         }
         errors = {field: messages_[0] for field, messages_ in exc.message_dict.items()}
         context = _form_context(request, partial, anecdote, errors)
         # 200: HTMX only swaps successful responses; the form comes back with its errors.
-        return render(request, "catalog/anecdotes/_form.html", context)
-    values_with_question = values | {"question": question}
+        return render(request, _form_template(anecdote), context)
+    values_with_question = values | {"question": question, "narration_upload": upload}
     if request.POST.get("action") == "edit":
         return render(
             request,
-            "catalog/anecdotes/_form.html",
+            _form_template(anecdote),
             _form_context(request, values_with_question, anecdote),
         )
     if not request.POST.get("confirm"):
@@ -243,6 +332,7 @@ def anecdote_save(request):
     before = anecdote.question if anecdote is not None else ""
     if anecdote is None:
         anecdote = anecdotes.create(request.user, **values)
+        narration.attach(anecdote, upload)
         messages.success(request, _("Anécdota publicada."))
     else:
         anecdotes.edit(request.user, anecdote, **values)
@@ -251,7 +341,7 @@ def anecdote_save(request):
         messages.success(request, _("Anécdota guardada."))
     anecdote_question.apply_posted(request.user, anecdote, question, protagonists, before)
     response = HttpResponse(status=204)
-    response["HX-Redirect"] = _back(request) + f"#anecdote-{anecdote.pk}"
+    response["HX-Redirect"] = reverse("anecdote_detail", args=[anecdote.pk])
     return response
 
 
@@ -402,8 +492,19 @@ def anecdote_hide(request, pk):
 
 @admin_required
 def admin_anecdotes(request):
-    """Anecdotes with reports the author has not answered in 14 days (or no author)."""
-    rows = decorate(request.user, anecdotes.for_administrators(), revealed=None)
+    """Anecdotes with reports the author has not answered in 14 days (or no author); with
+    «Sin narrar», the ones written before narrating (docs/spec/anecdote-videos.md, 1.4)."""
+    unnarrated = request.GET.get("filter") == "unnarrated"
+    if unnarrated:
+        rows = (
+            Anecdote.objects.filter(narration_status=Anecdote.NarrationStatus.NONE)
+            .select_related("author", "told_by", "photo")
+            .prefetch_related("protagonists")
+            .order_by("-created_at", "-pk")[:PAGE_SIZE]
+        )
+    else:
+        rows = anecdotes.for_administrators()
+    rows = decorate(request.user, rows, revealed=None)
     for anecdote in rows:
         anecdote.complete = True
         anecdote.shown_text = anecdote.text
@@ -411,5 +512,12 @@ def admin_anecdotes(request):
     return render(
         request,
         "catalog/admin/anecdotes.html",
-        {"anecdotes": rows, "people_json": presenters.people_json(user=request.user)},
+        {
+            "anecdotes": rows,
+            "unnarrated": unnarrated,
+            "unnarrated_count": Anecdote.objects.filter(
+                narration_status=Anecdote.NarrationStatus.NONE
+            ).count(),
+            "people_json": presenters.people_json(user=request.user),
+        },
     )
