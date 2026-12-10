@@ -10,7 +10,7 @@ Al colorear una foto en blanco y negro o sepia, el motor **se inventa el color d
 ## Idea
 
 1. **Una referencia de color de ojos por persona**, medida automáticamente en sus fotos originales **en color**, con prioridad para las más recientes. También se puede fijar a mano.
-2. **Una corrección local y gratuita después de colorear**: en cada cara con persona asignada se localiza el iris y se sustituye **solo su color** por el de la referencia. Se conserva la luminosidad de la foto, así que la textura y el brillo del iris no cambian, y unos ojos claros en el blanco y negro siguen siendo claros.
+2. **Una corrección local y gratuita después de colorear**: en cada cara con persona asignada se localiza el iris y se le pone el color de la referencia y, si es más claro que ella, se **oscurece hacia su luminosidad**. Se escala, no se pinta plano, así que la textura y los brillos del iris se conservan; y nunca se aclara.
 3. Se aplica a **todas** las versiones coloreadas, sea cual sea el motor: Gemini, los motores locales y las versiones subidas desde fuera. No depende de las instrucciones que se le den al modelo, por lo que **las instrucciones de Gemini no cambian**.
 4. **Una herramienta «Ojos» en la foto** para corregir a mano cada cara, y un **módulo en Administración** para las referencias y las correcciones por lotes (apartados 6 y 7).
 
@@ -108,8 +108,13 @@ En la ficha de la persona, sección **«Color de ojos»**, solo para administrad
 - Por cada cara `active` de la foto con persona que tenga referencia `confident` y no esté `disabled`, y que **no sea un bebé** (menos de 2 años en esa foto, si se sabe):
   - Las coordenadas de las caras se refieren al original. La versión coloreada ya está alineada y tiene su mismo tamaño (`framing.align`), así que valen tal cual (si no, se escalan).
   - Se localiza el iris **en la versión coloreada** y se calcula la máscara (apartado 1).
-  - En Lab, dentro de la máscara: **L no se toca**. a y b pasan a ser los de la referencia, **escalados según la luminosidad** de cada píxel: `croma = croma_ref × clamp(L / L_ref, 0.4, 1.2)`. Las zonas oscuras del iris quedan menos saturadas, como en la realidad. Se mezcla con la máscara difuminada.
-  - Si en un ojo el color que puso el motor ya está a menos de ΔE 6 de la referencia, no se toca.
+  - En Lab, dentro de la máscara:
+    - **L se acerca a la de la referencia** si el iris es más claro que ella: cada píxel se multiplica por `g = max(L_ref / L_mediana, 0,35)`, así que se conserva la textura y como mucho se oscurece un 65 %. Con una intensidad menor del 100 %, solo parte del camino: `1 − intensidad × (1 − g)`. **Nunca se aclara**: un iris más oscuro que la referencia conserva su L. Los brillos y la pupila conservan su luz.
+    - a y b pasan a ser los de la referencia, **escalados según la luminosidad** (ya corregida) de cada píxel: `croma = croma_ref × clamp(L / L_ref, 0.4, 1.2)`. Las zonas oscuras del iris quedan menos saturadas, como en la realidad.
+    - Dentro del iris el cambio es completo; el difuminado de la máscara solo se aplica hacia fuera, para que no quede un anillo más claro en el borde.
+  - Si en un ojo el iris que dejó el motor ya está a menos de ΔE 6 de lo que se pondría (contando L, a y b), no se toca.
+
+Por qué L también: lo que hace que unos ojos se vean claros u oscuros es sobre todo la luminosidad. Con solo a y b, unos ojos marrón oscuro que el motor dejó claros seguían viéndose gris azulado (comprobado en el NAS con `eye_colors --debug`).
 - Las caras sin persona, sin referencia fiable o descartadas **se dejan como las dejó el motor**.
 - `report` es una lista por cara: `face_id`, `person_id`, `applied` (`true`/`false`), `reason` (`no_reference`, `not_confident`, `disabled`, `baby`, `too_small`, `closed`, `no_mesh`, `already_close`, y de la herramienta `skipped`), el ΔE corregido, `mode` (`reference`, `color` o `skip`), `lab` (el color que se usó), `manual` y, si se marcaron, `intensity` y `circles`.
 
@@ -123,7 +128,7 @@ En la ficha de la persona, sección **«Color de ojos»**, solo para administrad
 ### Guardar el original del motor
 
 - `PhotoVariant.raw_key`: la imagen **tal como la dio el motor**, antes de corregir los ojos. Solo se guarda si se aplicó alguna corrección. Se almacena con `variant_storage`, como las demás, y se borra con la versión.
-- `options["eye_fix"] = report` y `options["eye_fix_version"] = 1`.
+- `options["eye_fix"] = report` y `options["eye_fix_version"] = 2` (la versión 2 oscurece también el iris). Las versiones corregidas con un método anterior cuentan como «por corregir» (salvo las caras ajustadas a mano) y se vuelven a corregir desde `raw_key`, en un lote o en la tarea nocturna.
 - Si la referencia de una persona cambia (ΔE > 5 respecto a la que se usó, que va en `report`), las versiones afectadas se vuelven a corregir **desde `raw_key`** en la tarea nocturna. Nunca se corrige sobre algo ya corregido.
 
 ### En la vista de la foto
@@ -147,6 +152,7 @@ Comando `python manage.py eye_colors` en el `worker`:
 - `--measure`: mide todas las caras válidas que faltan y recalcula las referencias. Saca un resumen por persona: etiqueta, muestras, `confident`.
 - `--fix-existing [--dry-run] [--person ID] [--limit N]`: vuelve a corregir las versiones coloreadas por corregir. Como no tienen `raw_key`, la primera vez se guarda la imagen actual como `raw_key` y se corrige a partir de ella. `--dry-run` solo cuenta cuántas versiones y caras se cambiarían, y cuántas se saltan y por qué.
 - `--report PERSONA ruta.jpg` (id o nombre): hoja de contacto con los recortes de ojos medidos, su color corregido de dominante y la referencia final. Sirve para revisar a ojo antes de corregir en masa.
+- `--debug VERSIÓN ruta.png`: lo que la corrección haría en los ojos de una versión, sin guardar nada. Imagen con cada ojo antes, después y su máscara (círculo del iris en rojo, píxeles que cambian en verde), y por cada ojo su radio, los píxeles cubiertos y el Lab de antes y de después.
 
 Orden recomendado: `--measure`, después `--report` de 2 o 3 personas que conozcas bien, después `--fix-existing --dry-run` y, por último, `--fix-existing`. Lo mismo se puede hacer desde el módulo de Administración (apartado 7).
 
@@ -333,7 +339,7 @@ Por defecto se ordenan primero las personas **«Poco fiable»** con más version
 - **Máscara**, con un ojo sintético (círculo de color sobre fondo blanco, párpados dibujados): cubre el iris y excluye la pupila, los brillos y el párpado. Un ojo cerrado, un iris pequeño o una malla fuera de la cara se descartan.
 - **Dominante**: un ojo marrón con una dominante naranja (sumada o por canal) añadida a toda la imagen se mide como marrón (ΔE < 5 respecto al real).
 - **Referencia**: la mediana ponderada da más peso a las recientes; se descarta lo que se aleja mucho; se respetan las reglas de `confident`; una referencia `manual` no se recalcula; no hay muestras de bebés ni de versiones coloreadas; una pupila roja descarta la muestra.
-- **Corrección**: L no cambia; a y b cambian solo dentro de la máscara; una cara sin persona, sin referencia o `disabled` no cambia; un ojo ya cercano a la referencia no se toca; una excepción guarda la versión sin corregir.
+- **Corrección**: un iris claro se oscurece hacia la L de la referencia conservando su textura y sus brillos, con el límite del 65 % y la intensidad; uno más oscuro no se aclara; nada cambia fuera de la máscara; el mismo tono pero mucho más claro no cuenta como «ya se parecía»; una cara sin persona, sin referencia o `disabled` no cambia; un ojo ya cercano a la referencia no se toca; una excepción guarda la versión sin corregir.
 - **Integración**: `_save_variant` con un motor simulado guarda `raw_key` y `eye_fix`; las versiones restauradas no se corrigen; las guardadas desde `web` las corrige el worker; una referencia que cambia vuelve a corregir desde `raw_key`.
 - **Malla**: `mesh.py` da los mismos puntos que antes con el servicio común; con el retrato de prueba, los iris salen junto a los ojos de YuNet, también con la cabeza inclinada.
 - **Permisos**: un usuario no administrador no ve «Ojos» y recibe 403 en todas las rutas del módulo, de la hoja y de las imágenes; sin sesión, al login.

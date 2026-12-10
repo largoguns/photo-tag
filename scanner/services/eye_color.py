@@ -2,8 +2,9 @@
 
 Colorizing invents the colour of the eyes. Each person's colour is measured on their
 colour photos (`measure_face`, `reference`) and, after any engine colours a photo, `fix`
-puts it back: only a and b of the iris change, L stays, so the texture and the light of
-the iris are the photo's own.
+puts it back: the iris takes the reference's a and b, and a light iris is darkened
+towards the reference's L (scaled, so its texture stays; never lightened). Only the iris
+changes; its highlights and the pupil keep their light.
 
 Colours are OpenCV's 8-bit Lab: L 0–255, a and b centred on 128. Distances (ΔE) use
 L in CIE units (L·100/255) and a, b as they are.
@@ -94,6 +95,9 @@ SHARPNESS_REF = 300.0  # Face.sharpness at which a face counts as fully sharp
 BABY_SAMPLE_YEARS = 3
 BABY_FIX_YEARS = 2
 CHROMA_SCALE = (0.4, 1.2)
+# A light iris is darkened towards the reference's L (what makes eyes look light or dark),
+# at most down to 35 % of its light: never flat black, still apart from the pupil.
+LIGHT_MIN_GAIN = 0.35
 PICKED_L = (30.0, 70.0)  # CIE L of a picked colour, so the iris is never grey
 REFERENCE_CHANGED = 5.0  # ΔE: versions corrected with the old one are corrected again
 
@@ -602,27 +606,44 @@ class Target:
     manual: bool = False
 
 
+def light_gain(current_l, reference_l, intensity=1.0):
+    """The factor for the iris's L: towards the reference's, never lighter, at most down to
+    LIGHT_MIN_GAIN, and only part of the way with a lower intensity."""
+    if current_l <= reference_l or current_l <= 0:
+        return 1.0
+    gain = max(reference_l / current_l, LIGHT_MIN_GAIN)
+    return 1.0 - min(1.0, float(intensity)) * (1.0 - gain)
+
+
 def recolor(lab, eye, colour, intensity=1.0, check_close=True):
-    """Put `colour`'s a and b in the iris, scaled by each pixel's light. Returns the ΔE
-    corrected, or None if the engine's colour was already close."""
+    """Put `colour` in the iris: its L scaled towards the reference's (the texture stays,
+    it is never lightened) and its a and b, scaled by each pixel's new light. Returns the
+    ΔE corrected, or None if the engine's colour was already close."""
     x0, y0, x1, y1 = eye.roi
     roi = lab[y0:y1, x0:x1].astype(np.float32)
-    l_ref = max(float(colour[0]), 1.0)
-    factor = np.clip(roi[..., 0] / l_ref, *CHROMA_SCALE) * float(intensity)
-    new_a = 128.0 + (float(colour[1]) - 128.0) * factor
-    new_b = 128.0 + (float(colour[2]) - 128.0) * factor
     hard = eye.hard
     if not hard.any():
         return None
-    now = np.median(roi[hard][:, 1:], axis=0)
-    wanted = np.array([np.median(new_a[hard]), np.median(new_b[hard])])
-    corrected = float(np.hypot(*(now - wanted)))
+    l_ref = max(float(colour[0]), 1.0)
+    current = np.median(roi[hard], axis=0)
+    gain = light_gain(float(current[0]), l_ref, intensity)
+    new_l = roi[..., 0] * gain
+    factor = np.clip(new_l / l_ref, *CHROMA_SCALE) * float(intensity)
+    new_a = 128.0 + (float(colour[1]) - 128.0) * factor
+    new_b = 128.0 + (float(colour[2]) - 128.0) * factor
+    wanted = (np.median(new_l[hard]), np.median(new_a[hard]), np.median(new_b[hard]))
+    corrected = delta_e(current, wanted)
     if check_close and corrected < ALREADY_CLOSE:
         return None
-    mask = eye.soft
+    # Fully inside the iris, feathered only outwards (no lighter ring at its edge); the
+    # highlights keep all their light.
+    mask = np.where(hard, 1.0, eye.soft).astype(np.float32)
+    highlights = eye.circle & ~eye.pupil & ~hard
+    light_mask = np.where(highlights, 0.0, mask)
+    roi[..., 0] = roi[..., 0] * (1 - light_mask) + new_l * light_mask
     roi[..., 1] = roi[..., 1] * (1 - mask) + new_a * mask
     roi[..., 2] = roi[..., 2] * (1 - mask) + new_b * mask
-    lab[y0:y1, x0:x1, 1:] = np.clip(np.round(roi[..., 1:]), 0, 255).astype(np.uint8)
+    lab[y0:y1, x0:x1] = np.clip(np.round(roi), 0, 255).astype(np.uint8)
     return corrected
 
 
@@ -647,7 +668,7 @@ def _entry(target, applied, reason="", corrected=None):
 
 def fix(image, targets, min_radius=None, mesh=None):
     """Correct the eyes of a coloured image (BGR). Returns (image, report): a new image
-    only changed in a and b inside the irises, and one entry per face."""
+    only changed inside the irises, and one entry per face."""
     min_radius = settings.EYE_MIN_IRIS_PX if min_radius is None else min_radius
     mesh = mesh or _mesh_points
     lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)

@@ -201,14 +201,15 @@ def target_for(box, lab, **extra):
     return eye_color.Target(1, 1, box, lab=lab, **extra)
 
 
-def test_the_correction_keeps_l_and_only_changes_the_iris():
+def test_a_darker_iris_is_never_lightened_and_only_the_iris_changes():
     image, box, points = synthetic_face(BROWN, radius=14)
     blue = eye_color.EYE_PRESETS[eye_color.BLUE]
     fixed, report = eye_color.fix(image, [target_for(box, blue)], mesh=lambda *_: points)
     assert report[0]["applied"] and report[0]["delta_e"] > 6
     before = cv2.cvtColor(image, cv2.COLOR_BGR2LAB).astype(int)
     after = cv2.cvtColor(fixed, cv2.COLOR_BGR2LAB).astype(int)
-    # L stays (a BGR round trip may move it by a unit or two).
+    # The brown iris is darker than blue's reference: its L stays (a BGR round trip may
+    # move it by a unit or two).
     assert np.abs(after[..., 0] - before[..., 0]).max() <= 3
     changed = np.abs(after[..., 1:] - before[..., 1:]).max(axis=2) > 3
     lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)
@@ -219,6 +220,51 @@ def test_the_correction_keeps_l_and_only_changes_the_iris():
     assert changed.any() and not (changed & ~allowed).any()
     measured = eye_color.measure_face(fixed, box, points, min_radius=6)
     assert eye_color.label_for(measured.lab) in (eye_color.BLUE, eye_color.GRAY)
+
+
+LIGHT_GREY_BLUE = (190, 180, 168)  # BGR: the light iris an engine may give dark eyes
+
+
+def test_a_light_iris_is_darkened_towards_the_reference_keeping_its_texture():
+    image, box, points = synthetic_face(LIGHT_GREY_BLUE, radius=14)
+    dark_brown = eye_color.EYE_PRESETS[eye_color.DARK_BROWN]
+    fixed, report = eye_color.fix(image, [target_for(box, dark_brown)], mesh=lambda *_: points)
+    assert report[0]["applied"]
+    lab_before = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)
+    lab_after = cv2.cvtColor(fixed, cv2.COLOR_BGR2LAB)
+    for eye in [r.eye for r in eye_color.locate_eyes(lab_before, box, points, 3)]:
+        x0, y0, x1, y1 = eye.roi
+        before = lab_before[y0:y1, x0:x1, 0].astype(float)
+        after = lab_after[y0:y1, x0:x1, 0].astype(float)
+        gain = eye_color.light_gain(np.median(before[eye.hard]), dark_brown[0])
+        assert gain < 0.6
+        assert np.median(after[eye.hard]) == pytest.approx(
+            np.median(before[eye.hard]) * gain, abs=4
+        )
+        # The texture is scaled, not flattened.
+        assert np.std(after[eye.hard]) == pytest.approx(np.std(before[eye.hard]) * gain, abs=2)
+        # The highlights keep their light.
+        highlights = eye.circle & ~eye.pupil & ~eye.hard
+        assert highlights.any()
+        assert np.median(after[highlights]) >= np.median(before[highlights]) - 6
+    measured = eye_color.measure_face(fixed, box, points, min_radius=6)
+    assert eye_color.label_for(measured.lab) in (eye_color.DARK_BROWN, eye_color.BROWN)
+
+
+def test_the_intensity_darkens_only_part_of_the_way():
+    assert eye_color.light_gain(200, 70) == pytest.approx(0.35)
+    assert eye_color.light_gain(140, 70) == pytest.approx(0.5)
+    assert eye_color.light_gain(140, 70, intensity=0.5) == pytest.approx(0.75)
+    assert eye_color.light_gain(60, 70) == 1.0  # never lighter
+    assert eye_color.light_gain(140, 70, intensity=1.2) == pytest.approx(0.5)
+
+
+def test_same_hue_but_much_lighter_is_not_already_close():
+    image, box, points = synthetic_face(LIGHT_GREY_BLUE, radius=14)
+    measured = eye_color.measure_face(image, box, points, min_radius=6)
+    darker = (measured.lab[0] * 0.5, measured.lab[1], measured.lab[2])
+    fixed, report = eye_color.fix(image, [target_for(box, darker)], mesh=lambda *_: points)
+    assert report[0]["applied"] and fixed is not image
 
 
 def test_an_eye_already_close_is_left_alone():

@@ -32,7 +32,9 @@ from scanner.services import eye_color, face_mesh, images
 
 logger = logging.getLogger(__name__)
 
-VERSION = 1  # options["eye_fix_version"]
+# options["eye_fix_version"]. 2: a light iris is darkened towards the reference's L too;
+# versions corrected with 1 are corrected again (from the engine's image).
+VERSION = 2
 
 # Reasons a batch skips a face, besides those of eye_color (no image work needed).
 MANUAL = "manual"
@@ -484,6 +486,7 @@ def analyse(variants, redo=False, redo_manual=False, refs=None):
         if options.get("eye_fix_removed") and not redo:
             continue
         report = {e.get("face_id"): e for e in options.get("eye_fix") or [] if isinstance(e, dict)}
+        outdated = bool(report) and (options.get("eye_fix_version") or 0) < VERSION
         to_fix, skipped = 0, {}
         for face in faces_by_photo.get(variant.photo_id, []):
             person = _person_of(face)
@@ -497,7 +500,7 @@ def analyse(variants, redo=False, redo_manual=False, refs=None):
             if reason:
                 skipped[reason] = skipped.get(reason, 0) + 1
                 continue
-            stale = face_needs(entry, person_id, row, "")
+            stale = outdated or face_needs(entry, person_id, row, "")
             if entry and entry.get("reason") in IMAGE_REASONS and not stale:
                 # The image did not allow it with this same reference: it still won't.
                 skipped[entry["reason"]] = skipped.get(entry["reason"], 0) + 1

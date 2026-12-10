@@ -174,7 +174,7 @@ def test_saving_a_coloured_version_corrects_the_eyes(mono, person, admin_user):
     blue_reference(person)
     variant = save_colorized(mono, admin_user)
     assert variant.raw_key and variant.raw_key != variant.image_key
-    assert variant.options["eye_fix_version"] == 1
+    assert variant.options["eye_fix_version"] == eye_colors.VERSION
     entry = variant.options["eye_fix"][0]
     assert entry["applied"] and entry["person_id"] == person.pk and not entry["manual"]
     assert iris_label(variant) in (eye_color.BLUE, eye_color.GRAY)
@@ -480,6 +480,19 @@ def test_pending_matches_the_summary_and_administration(mono, person, admin_user
     page = client.get(reverse("admin_home")).content.decode()
     assert "1 versión con ojos por corregir" in page
     assert "1 versión por corregir" in page  # the row of «Imagen e IA»
+
+
+def test_versions_corrected_with_an_older_method_are_corrected_again(mono, person):
+    blue_reference(person)
+    variant = save_colorized(mono)
+    assert eye_colors.pending_variants() == []
+    options = dict(variant.options) | {"eye_fix_version": 1}
+    PhotoVariant.objects.filter(pk=variant.pk).update(options=options)
+    assert [v.pk for v in eye_colors.pending_variants()] == [variant.pk]
+    # A face adjusted by hand stays as it was.
+    manual = [dict(e, manual=True) for e in options["eye_fix"]]
+    PhotoVariant.objects.filter(pk=variant.pk).update(options=options | {"eye_fix": manual})
+    assert eye_colors.pending_variants() == []
 
 
 # --- Screens and permissions ------------------------------------------------------------
