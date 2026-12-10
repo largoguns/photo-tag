@@ -354,18 +354,22 @@ def run_pending(now=None, limit=PER_TICK):
     engine = text_ai.get_engine()
     if engine is None:
         return 0
+    from catalog.services import anecdote_mood
+
     if not anecdotes.game_enabled():
         # Story mode: titles instead of game questions (those stay pending, unused).
         from catalog.services import anecdote_title
 
-        return anecdote_title.run_pending(engine, row, now, limit)
-    done = 0
-    for anecdote in due(now)[:limit]:
-        result = generate(anecdote, engine, row, now)
-        if result in ("budget", "limit", "paused", "transient"):
-            break  # the next turn tries again
-        done += result in ("ready", "failed")
-    return done
+        done = anecdote_title.run_pending(engine, row, now, limit)
+    else:
+        done = 0
+        for anecdote in due(now)[:limit]:
+            result = generate(anecdote, engine, row, now)
+            if result in ("budget", "limit", "paused", "transient"):
+                break  # the next turn tries again
+            done += result in ("ready", "failed")
+    # The tones, in both modes (they pick the videos' music).
+    return done + anecdote_mood.run_pending(engine, row, now, limit)
 
 
 def missing():

@@ -107,7 +107,7 @@ def selection(anecdote, seconds=None):
 
 def fingerprint(anecdote, items=None, style="riddle"):
     """What the video was made from (4.2): narration and text, question (title in a
-    story), protagonists, related photo and era, the photos and the style. A riddle's
+    story), protagonists, related photo and era, the photos, the tone and the style. A riddle's
     has no style or title: the videos made before the styles stay up to date."""
     items = selection(anecdote) if items is None else items
     data = {
@@ -119,6 +119,8 @@ def fingerprint(anecdote, items=None, style="riddle"):
         "era": [anecdote.era_year, anecdote.era_precision],
         "photos": [item.pk for item in items],
     }
+    if anecdote.mood:  # only when there is one: the videos made before tones stay up to date
+        data["mood"] = anecdote.mood
     if style != "riddle":
         from catalog.services import anecdote_title
 

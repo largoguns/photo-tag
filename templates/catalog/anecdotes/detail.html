@@ -33,10 +33,14 @@
     {% if anecdote.narration_status == "processing" %}<p class="muted" role="status">{% translate "Preparando la narración…" %}</p>
     {% elif anecdote.narration_status == "failed" %}<p class="message message-warning" role="status">{% translate "No se ha podido preparar la narración. Se volverá a intentar esta noche." %}</p>{% endif %}
     {% if state.can_listen %}<audio class="anecdote-narration-audio" controls preload="none" src="{% url 'anecdote_narration_audio' anecdote.pk %}"></audio>{% endif %}
-    {% if state.far_from_told %}<p class="message message-warning" role="status">{% translate "El texto es bastante distinto de lo que contaste; el vídeo llevará subtítulos aproximados." %}</p>{% endif %}
+    {% if state.far_from_told %}<div class="message message-warning anecdote-far-from-told stack" role="status">
+      <p>{% translate "El texto es bastante distinto de lo que contaste; el vídeo llevará subtítulos aproximados." %}</p>
+      {% if state.can_use_told %}<div class="actions"><button type="button" class="button tonal small" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_form' %}?pk={{ anecdote.pk }}&amp;from_narration=1" hx-target="#anecdote-sheet-body">{% icon "record_voice_over" %}{% translate "Usar lo que contaste como texto" %}</button></div>{% endif %}
+    </div>{% endif %}
     <div class="actions"><button type="button" class="button text" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_narrate_form' anecdote.pk %}" hx-target="#anecdote-sheet-body">{% icon "mic" %}{% translate "Volver a narrar" %}</button></div>
     {% endif %}
 
+    {% if state.mood %}<p class="muted anecdote-mood-line">{% icon "music_note" %}<span>{{ state.mood }}{% if state.mood_without_songs %} — {% translate "sin canciones; se usará la música de respaldo" %}{% if user.is_catalog_admin %} · <a href="{% url 'music_admin' %}">{% translate "Ir a la música" %}</a>{% endif %}{% endif %}</span></p>{% endif %}
     <div class="anecdote-video-controls stack">
       {% if state.job %}
       <p role="status">{% if state.job.status == "running" %}{% blocktranslate with progress=state.job.progress %}Generando el vídeo… {{ progress }} %{% endblocktranslate %}{% else %}{% translate "El vídeo está en cola." %}{% endif %}</p>

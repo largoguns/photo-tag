@@ -1692,6 +1692,14 @@ class Anecdote(models.Model):
     )
     title_text_hash = models.CharField(max_length=64, blank=True)
     title_prompt_version = models.PositiveSmallIntegerField(null=True, blank=True)
+    # Its tone (docs/spec/anecdote-videos.md, 3.5): the name_key of one of ANECDOTE_MOODS,
+    # a music tag that picks the video's song. Guessed by the text AI from the text with
+    # everyone hidden (`mood_text_hash`: from which text) or chosen by the author.
+    mood = models.CharField(max_length=60, blank=True)
+    mood_source = models.CharField(
+        max_length=10, choices=QuestionSource.choices, default=QuestionSource.AI
+    )
+    mood_text_hash = models.CharField(max_length=64, blank=True)
     # The narration (docs/spec/anecdote-videos.md): the processed audio in the archive (as
     # a voice story's), its words with times ([{"w", "s", "e"}]) and the text they were
     # aligned with. A new recording waits in `narration_incoming` (with its words, if web
@@ -1705,6 +1713,10 @@ class Anecdote(models.Model):
         db_index=True,
     )
     narration_words = models.JSONField(null=True, blank=True)
+    # What stt understood, with its punctuation (1.3, «Usar lo que contaste»); the text of
+    # an upload waits in `narration_incoming_text` until the worker processes it.
+    narration_transcript = models.TextField(blank=True)
+    narration_incoming_text = models.TextField(blank=True)
     narration_text_hash = models.CharField(max_length=64, blank=True)
     narration_incoming = models.CharField(max_length=200, blank=True)
     narration_incoming_words = models.JSONField(null=True, blank=True)

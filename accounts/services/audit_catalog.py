@@ -37,6 +37,7 @@ EVENTS = {
     "anecdote.edit": ("catalog", _("Anécdota editada")),
     "anecdote.delete": ("catalog", _("Anécdota borrada")),
     "anecdote.narrate": ("catalog", _("Anécdota narrada")),
+    "anecdote.text_from_narration": ("catalog", _("Texto de la anécdota cambiado por lo contado")),
     "anecdote.hide_from_quiz": ("catalog", _("Anécdota sacada del juego (o devuelta)")),
     "anecdote.report": ("catalog", _("Aviso de protagonistas incorrectos")),
     "anecdote.report_resolve": ("catalog", _("Aviso de una anécdota resuelto")),

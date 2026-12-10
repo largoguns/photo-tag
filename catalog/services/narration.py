@@ -397,6 +397,62 @@ def far_from_told(anecdote):
     return not alignment_for(anecdote).good
 
 
+def _transcript(text, words):
+    """What stt heard: its text, or its words joined."""
+    text = " ".join(str(text or "").split())
+    if text:
+        return text
+    return " ".join(str(word.get("w", "")).strip() for word in words or () if word.get("w"))
+
+
+def _catalog_terms(anecdote):
+    """{term: spelling}: the names of the protagonists and of the people of the catalogue,
+    each word of them and the nicknames, as the catalogue writes them."""
+    from catalog.models import Person, PersonNickname
+
+    people = list(anecdote.protagonists.all())
+    ids = {person.pk for person in people}
+    people += list(Person.objects.exclude(pk__in=ids).filter(merged_into__isnull=True))
+    nicknames = {}
+    for person_id, nickname in PersonNickname.objects.values_list("person_id", "text"):
+        nicknames.setdefault(person_id, []).append(nickname)
+    spelling = {}
+    for person in people:
+        for term in anecdotes.terms_for(person, nicknames.get(person.pk, [])):
+            spelling.setdefault(term, term)
+    return spelling
+
+
+def transcript_as_text(anecdote):
+    """«Usar lo que contaste como texto»: what was heard, with the names of the catalogue
+    spelled as the catalogue does («Maribí» → «Mariví»), the spaces tidied, a capital at
+    the start and a full stop at the end."""
+    raw = " ".join(str(anecdote.narration_transcript or "").split())
+    if not raw:
+        return ""
+    words = [{"w": word} for word in raw.split(" ")]
+    spelling = _catalog_terms(anecdote)
+    out = [word["w"] for word in words]
+    known = {normalize(term) for term in spelling}
+    for first, last, term in reversed(find_terms_in_words(words, spelling)):
+        heard = [normalize(word) for word in out[first : last + 1]]
+        parts = [normalize(part) for part in WORD.findall(term)]
+        if heard == parts:
+            pass  # the same name: only its spelling (accents, capitals) changes
+        elif last == first and heard[0] in known:
+            continue  # another name of the catalogue («María» is not «Mario»)
+        elif not all(_capitalised(word) for word in out[first : last + 1]):
+            continue  # an ordinary word close to a name («casa» is not «Casas»)
+        tail = re.sub(r"^.*?([^\w]*)$", r"\1", out[last])
+        head = re.sub(r"^([^\w]*).*$", r"\1", out[first])
+        out[first : last + 1] = [head + spelling[term] + tail]
+    text = " ".join(out)
+    text = text[:1].upper() + text[1:]
+    if text[-1] not in ".!?…":
+        text += "."
+    return text
+
+
 # ---------------------------------------------------------------------------
 # Uploading (web)
 # ---------------------------------------------------------------------------
@@ -477,12 +533,14 @@ def attach(anecdote, upload):
     Anecdote.objects.filter(pk=anecdote.pk).update(
         narration_incoming=upload.incoming_name,
         narration_incoming_words=upload.words,
+        narration_incoming_text=upload.text or "",
         narration_status=Status.PROCESSING,
         narration_error="",
         narration_failed_at=None,
     )
     anecdote.narration_incoming = upload.incoming_name
     anecdote.narration_incoming_words = upload.words
+    anecdote.narration_incoming_text = upload.text or ""
     anecdote.narration_status = Status.PROCESSING
     upload.delete()  # the file now belongs to the anecdote
     if previous and previous != upload.incoming_name:
@@ -516,7 +574,7 @@ def purge_uploads(now=None):
 
 
 def _process(anecdote):
-    """(key, seconds, words): the archive's audio and, if missing, its words."""
+    """(key, seconds, words, text): the archive's audio, its words and what was heard."""
     archive.ensure_writable()
     source = story_storage.incoming_path(anecdote.narration_incoming)
     key = story_storage.new_key()
@@ -529,20 +587,20 @@ def _process(anecdote):
         if seconds < 0.5:
             raise ValueError("no sound left after trimming the silences")
         # The silences trimmed move the times: the words are always those of this audio.
-        words = None
+        words, text = None, ""
         if settings.STT_URL:
             try:
-                words = _transcribe(
+                text, words = _transcribe(
                     converted,
                     settings.ANECDOTE_NARRATION_MAX_SECONDS,
                     timeout=WORKER_TRANSCRIBE_TIMEOUT,
-                )[1]
+                )
             except stt.SttError as exc:
                 logger.info("event=narration_words_later anecdote=%s error=%s", anecdote.pk, exc)
         partial = target.with_name(f".{target.name}.partial")
         partial.write_bytes(converted.read_bytes())
         partial.replace(target)
-    return key, seconds, words
+    return key, seconds, words, text
 
 
 def process_pending(limit=3, now=None):
@@ -570,7 +628,7 @@ def process_pending(limit=3, now=None):
 
 def _process_one(anecdote, now):
     try:
-        key, seconds, words = _process(anecdote)
+        key, seconds, words, text = _process(anecdote)
     except Exception as exc:
         logger.exception("event=narration_failed anecdote=%s", anecdote.pk)
         with translation.override(settings.LANGUAGE_CODE):
@@ -592,6 +650,8 @@ def _process_one(anecdote, now):
             narration_text_hash=text_hash(anecdote.text) if words is not None else "",
             narration_incoming="",
             narration_incoming_words=None,
+            narration_transcript=_transcript(text, words) or anecdote.narration_incoming_text,
+            narration_incoming_text="",
             narration_error="",
             narration_failed_at=None,
         )
@@ -612,15 +672,17 @@ def _process_one(anecdote, now):
 def _words_later(anecdote):
     """`stt` was not there when it was processed: its words now."""
     try:
-        words = _transcribe(
+        text, words = _transcribe(
             story_storage.path(anecdote.narration_key),
             settings.ANECDOTE_NARRATION_MAX_SECONDS,
             timeout=WORKER_TRANSCRIBE_TIMEOUT,
-        )[1]
+        )
     except (stt.SttError, ValueError, OSError):
         return False
     Anecdote.objects.filter(pk=anecdote.pk).update(
-        narration_words=words, narration_text_hash=text_hash(anecdote.text)
+        narration_words=words,
+        narration_text_hash=text_hash(anecdote.text),
+        narration_transcript=_transcript(text, words) or anecdote.narration_transcript,
     )
     return True
 

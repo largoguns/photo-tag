@@ -50,9 +50,14 @@ class Music:
 
     @property
     def info(self):
-        return {**self.credits, "id": self.song_id} if self.credits else None
+        if not self.credits:
+            return None
+        return {**self.credits, "id": self.song_id, **(self.reason or {})}
 
     song_id: str = ""
+    # Why the automatic music chose it (anecdotes, 3.5): {"reason": "mood", "mood": …},
+    # {"reason": "fallback", "tag": …} or {"reason": "general"}.
+    reason: dict | None = None
 
 
 def _previous_song(job):
@@ -77,6 +82,7 @@ def _music(job, workdir, style, selection):
     """Choose and download the song of the job (10.2–10.5). Never fails the video."""
     options = job.options or {}
     choice = str(options.get("music") or "none")
+    reason = None
     if choice == "none":
         return Music()
     found = music_library.library()
@@ -85,7 +91,8 @@ def _music(job, workdir, style, selection):
     if choice == "auto":
         if style is None:  # an anecdote: its length is the voice's (anecdote-videos.md)
             natural = float(options.get("natural_seconds") or 60)
-            song = anecdote_song(found, natural, _previous_song(job))
+            mood = job.anecdote.mood if job.anecdote_id else ""
+            song, reason = anecdote_song(found, natural, _previous_song(job), mood)
         else:
             natural = timing.natural_seconds(style, selection, options)
             song = music_library.automatic_song(
@@ -125,16 +132,40 @@ def _music(job, workdir, style, selection):
     if style is not None and options.get("fit_to_music", True) and seconds:
         hold = timing.fit_hold(style, selection, seconds, options=options)
     credits = {"title": song.title, "artist": song.artist, "license": licence}
-    return Music(path=path, credits=credits, hold=hold, song_id=song.id)
+    return Music(path=path, credits=credits, hold=hold, song_id=song.id, reason=reason)
 
 
-def anecdote_song(found, natural, avoid_id=None):
-    """The first of VIDEO_ANECDOTE_MUSIC_TAGS with songs; else the usual automatic music
-    (anecdote-videos.md, 3.5)."""
+def anecdote_music(found, mood=""):
+    """Where the automatic music of an anecdote comes from (anecdote-videos.md, 3.5), in
+    order: the tag of its tone, the first of VIDEO_ANECDOTE_MUSIC_TAGS with songs, the
+    general list. → (reason, tag name): "mood", "fallback", "general" or "none"."""
+    from catalog.services import anecdote_mood
+
+    name = anecdote_mood.name_of(mood)
+    if name and found.by_tag.get(music_library.normalize(name)):
+        return "mood", name
     for tag in settings.VIDEO_ANECDOTE_MUSIC_TAGS:
         if found.by_tag.get(music_library.normalize(tag)):
-            return music_library.automatic_song(found, None, natural, avoid_id, tags=[tag])
-    return music_library.automatic_song(found, None, natural, avoid_id)
+            return "fallback", tag
+    if found.general or found.shareable or any(found.by_tag.values()):
+        return "general", ""
+    return "none", ""
+
+
+def anecdote_song(found, natural, avoid_id=None, mood=""):
+    """(song, why) for an anecdote's automatic music: among the candidates of
+    `anecdote_music`, the closest in length and not the last one."""
+    reason, tag = anecdote_music(found, mood)
+    if reason in ("mood", "fallback"):
+        song = music_library.automatic_song(found, None, natural, avoid_id, tags=[tag])
+    else:
+        song = music_library.automatic_song(found, None, natural, avoid_id)
+    why = {"reason": reason}
+    if reason == "mood":
+        why["mood"] = mood
+    elif reason == "fallback":
+        why["tag"] = tag
+    return song, (why if song is not None else None)
 
 
 class _Watch:

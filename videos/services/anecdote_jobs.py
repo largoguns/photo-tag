@@ -28,32 +28,52 @@ PAUSES = (3, 5, 8)
 FORMATS = (canvas.LANDSCAPE, canvas.VERTICAL)
 
 
-def _listed(items):
-    """«a, b y c» (and «a and b» in English)."""
-    items = list(items)
-    if len(items) < 2:
-        return "".join(items)
-    return _("%(first)s y %(last)s") % {"first": ", ".join(items[:-1]), "last": items[-1]}
-
-
 def music_warning(found):
-    """What the video form warns about the automatic music (3.7): the anecdote tags
-    without songs, or no songs at all. Nothing when Navidrome does not answer (the form
-    says so on its own)."""
-    from videos.services import music
+    """What the video form warns about the automatic music (3.7): no songs at all.
+    Nothing when Navidrome does not answer (the form says so on its own); where a song
+    would come from is `music_explanation`."""
+    from videos.services import runner
+
+    if not found.available or runner.anecdote_music(found)[0] != "none":
+        return ""
+    return _("No hay canciones: el vídeo saldrá sin música.")
+
+
+def music_explanation(anecdote, found):
+    """What «Automática» will do for this anecdote (3.5, 3.7): «Una canción de
+    «Divertido», el tono de la anécdota.», or why it falls back."""
+    from catalog.services import anecdote_mood
+    from videos.services import runner
 
     if not found.available:
         return ""
-    tags = settings.VIDEO_ANECDOTE_MUSIC_TAGS
-    if any(found.by_tag.get(music.normalize(tag)) for tag in tags):
-        return ""
-    if found.general or found.shareable or any(found.by_tag.values()):
-        if not tags:
-            return ""
-        return _("Las etiquetas %(tags)s no tienen canciones; se usará la lista general.") % {
-            "tags": _listed(tags)
-        }
-    return _("No hay canciones: el vídeo saldrá sin música.")
+    reason, tag = runner.anecdote_music(found, anecdote.mood)
+    mood = anecdote_mood.name_of(anecdote.mood)
+    if reason == "mood":
+        return _("Una canción de «%(tag)s», el tono de la anécdota.") % {"tag": tag}
+    if reason == "fallback":
+        if mood:
+            return _("Una canción de «%(tag)s»: «%(mood)s» no tiene canciones.") % {
+                "tag": tag,
+                "mood": mood,
+            }
+        return _("Una canción de «%(tag)s».") % {"tag": tag}
+    if reason == "general":
+        if mood:
+            return _("Una canción de la lista general: «%(mood)s» no tiene canciones.") % {
+                "mood": mood
+            }
+        return _("Una canción de la lista general.")
+    return ""
+
+
+def mood_without_songs(anecdote, found):
+    """The anecdote's tone has no songs (and Navidrome answers): the fallback is used."""
+    from videos.services import runner
+
+    if not anecdote.mood or not found.available:
+        return False
+    return runner.anecdote_music(found, anecdote.mood)[0] != "mood"
 
 
 class AlreadyHasVideo(Exception):

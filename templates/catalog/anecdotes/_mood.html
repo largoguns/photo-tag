@@ -1,0 +1,10 @@
+{% load i18n %}{# «Tono» (docs/spec/anecdote-videos.md, 3.5): it picks the music of the video. #}
+<div class="field anecdote-mood">
+  <label for="anecdote-mood">{% translate "Tono" %}</label>
+  <select id="anecdote-mood" name="mood" aria-describedby="anecdote-mood-tip">
+    <option value="">{% translate "La IA lo elegirá" %}</option>
+    {% for key, name in mood_choices %}<option value="{{ key }}"{% if mood_value == key %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    <option value="none"{% if mood_value == "none" %} selected{% endif %}>{% translate "Sin tono" %}</option>
+  </select>
+  <p class="muted" id="anecdote-mood-tip">{% if mood_now %}{{ mood_now }}. {% endif %}{% translate "Elige la música de su vídeo." %}</p>
+</div>

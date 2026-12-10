@@ -4,6 +4,15 @@
   {% csrf_token %}
   {% if anecdote %}<input type="hidden" name="pk" value="{{ anecdote.pk }}">{% endif %}
   <input type="hidden" name="next" value="{{ next }}">
+  {% if from_narration %}<input type="hidden" name="from_narration" value="1">
+  <div class="message anecdote-from-narration stack" role="status">
+    <p>{% translate "Este es el texto de lo que contaste. Revísalo y guarda. Tu texto anterior no se pierde hasta que guardes." %}</p>
+    {% if previous_text %}<details class="anecdote-previous-text">
+      <summary>{% translate "Ver el texto anterior" %}</summary>
+      <textarea readonly rows="5" aria-label="{% translate 'Texto anterior' %}">{{ previous_text }}</textarea>
+    </details>{% endif %}
+  </div>
+  {% endif %}
 
   <fieldset class="plain-fieldset stack anecdote-protagonists">
     <legend>{% translate "Protagonistas" %}</legend>
@@ -25,6 +34,7 @@
     <textarea id="anecdote-text" name="text" rows="6" minlength="{{ text_min }}" maxlength="{{ text_max }}" required data-counter aria-describedby="anecdote-tip anecdote-count">{{ text }}</textarea>
     <div class="anecdote-text-tools">
       {% if can_dictate %}{% include "catalog/anecdotes/_dictate.html" %}{% endif %}
+      {% if transcript_available and not from_narration %}<button type="button" class="button text small anecdote-use-told" hx-get="{% url 'anecdote_form' %}?pk={{ anecdote.pk }}&amp;from_narration=1" hx-target="#anecdote-sheet-body">{% icon "record_voice_over" %}{% translate "Usar lo que contaste" %}</button>{% endif %}
       <p class="muted anecdote-count" id="anecdote-count" data-counter-for="anecdote-text" aria-live="polite">{{ text|length }} / {{ text_max }}</p>
     </div>
     {% if anecdote_game %}<p class="muted" id="anecdote-tip">{% translate "Escríbela para que se pueda adivinar: no hace falta poner los nombres de los protagonistas; si los pones, se ocultarán en el juego." %}</p>{% else %}<p class="muted" id="anecdote-tip">{% translate "Cuéntala con sus nombres: se verá tal cual." %}</p>{% endif %}
@@ -34,7 +44,7 @@
   {% if not anecdote_game %}{% include "catalog/anecdotes/_title.html" %}
   {% elif anecdote or question_value or errors.question %}{% include "catalog/anecdotes/_question.html" %}{% endif %}
 
-  <details class="panel anecdote-more"{% if era_year or told_by or photo or errors.era or errors.told_by %} open{% endif %}>
+  <details class="panel anecdote-more"{% if era_year or told_by or photo or mood_value or errors.era or errors.told_by %} open{% endif %}>
     <summary>{% translate "Más detalles (opcional)" %}</summary>
     <div class="stack">
       <fieldset class="plain-fieldset stack">
@@ -72,6 +82,7 @@
         </div>
         {% if errors.photo %}<p class="field-error" role="alert">{{ errors.photo }}</p>{% endif %}
       </fieldset>
+      {% include "catalog/anecdotes/_mood.html" %}
     </div>
   </details>
 

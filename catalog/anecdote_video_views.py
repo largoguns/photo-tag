@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 
 from catalog import presenters
 from catalog.models import AnecdoteSeen, Person
-from catalog.services import anecdote_people, anecdotes, narration, story_storage
+from catalog.services import anecdote_mood, anecdote_people, anecdotes, narration, story_storage
 from videos.http import ranged_file_response
 from videos.services import anecdote_jobs, music, queue
 from videos.services.sources import anecdote as video_source
@@ -188,7 +188,12 @@ def video_state(user, anecdote):
         "can_make": can_make,
         "outdated": can_make and anecdote_jobs.outdated(anecdote),
         "far_from_told": can_make and narration.far_from_told(anecdote),
+        "can_use_told": can_make and bool(anecdote.narration_transcript.strip()),
         "can_listen": narration.can_listen(user, anecdote),
+        "mood": can_make and anecdote_mood.describe(anecdote),
+        "mood_without_songs": can_make
+        and bool(anecdote.mood)
+        and anecdote_jobs.mood_without_songs(anecdote, music.library()),
     }
 
 
@@ -254,6 +259,7 @@ def anecdote_video_form(request, pk):
             return redirect(back)
     missing = video_source.missing(anecdote)
     music_context = _music_context(None, values.get("music"))
+    found = music.library()
     context = {
         "anecdote": anecdote,
         "has_video": has_video,
@@ -265,7 +271,8 @@ def anecdote_video_form(request, pk):
         "missing": missing,
         "missing_message": video_source.missing_message(missing),
         "headline": video_source.question_for(anecdote) or "",
-        "music_warning": anecdote_jobs.music_warning(music.library()),
+        "music_warning": anecdote_jobs.music_warning(found),
+        "music_explanation": anecdote_jobs.music_explanation(anecdote, found),
         "anecdote_game": anecdotes.game_enabled(),
     } | music_context
     return render(request, "catalog/anecdotes/video_form.html", context, status=status)

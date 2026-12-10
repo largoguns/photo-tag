@@ -249,12 +249,14 @@ def create(user, **values):
     anecdote.protagonists.set(protagonists)
     audit.log(user, "anecdote.create", anecdote, protagonists=[p.pk for p in protagonists])
     _award_or_revoke(anecdote)
-    # Its title (and game question) come later from the worker: publishing never waits for
-    # the AI. Only the one of the current mode is asked for; the other stays pending.
-    from catalog.services import anecdote_question, anecdote_title
+    # Its title (and game question) and its tone come later from the worker: publishing
+    # never waits for the AI. Only the title or the question of the current mode is asked
+    # for; the other stays pending.
+    from catalog.services import anecdote_mood, anecdote_question, anecdote_title
 
     anecdote_question.queue(anecdote)
     anecdote_title.queue(anecdote)
+    anecdote_mood.queue(anecdote)
     return anecdote
 
 
@@ -269,10 +271,11 @@ def edit(user, anecdote, **values):
     anecdote.protagonists.set(protagonists)
     audit.log(user, "anecdote.edit", anecdote, protagonists=[p.pk for p in protagonists])
     _award_or_revoke(anecdote)
-    from catalog.services import anecdote_question, anecdote_title
+    from catalog.services import anecdote_mood, anecdote_question, anecdote_title
 
     anecdote_question.text_changed(anecdote)
     anecdote_title.text_changed(anecdote)
+    anecdote_mood.text_changed(anecdote)
     from catalog.services import narration
 
     narration.realign(anecdote)  # the subtitles follow the new text (anecdote-videos.md)

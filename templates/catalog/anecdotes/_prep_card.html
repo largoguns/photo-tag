@@ -20,5 +20,7 @@
     {% elif anecdote.prep_state == "question" %}
     <span class="chip anecdote-prep-chip">{% icon "help" %}{% if anecdote.game %}{% translate "Falta la pregunta" %}{% else %}{% translate "Falta el título" %}{% endif %}</span>
     {% endif %}
+    {% if anecdote.far_from_told %}<span class="chip anecdote-prep-chip anecdote-prep-warning">{% icon "warning" %}{% translate "El texto es bastante distinto de lo que contaste" %}</span>
+    <button type="button" class="button tonal small" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_form' %}?pk={{ anecdote.pk }}&amp;from_narration=1" hx-target="#anecdote-sheet-body">{% icon "record_voice_over" %}{% translate "Usar lo que contaste como texto" %}</button>{% endif %}
   </div>
 </li>

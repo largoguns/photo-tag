@@ -12,6 +12,8 @@
   <input type="hidden" name="teller" value="{% if told_by %}person{% else %}me{% endif %}">
   {% if told_by %}<input type="hidden" name="told_by_id" value="{{ told_by.pk }}">{% endif %}
   {% if photo %}<input type="hidden" name="photo" value="{{ photo.pk }}">{% endif %}
+  {% if mood_value is not None %}<input type="hidden" name="mood" value="{{ mood_value }}">{% endif %}
+  {% if from_narration %}<input type="hidden" name="from_narration" value="1">{% endif %}
   {% if narration_upload %}<input type="hidden" name="narration_upload" value="{{ narration_upload.pk }}">{% endif %}
 
   {% if anecdote_game %}

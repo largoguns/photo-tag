@@ -39,12 +39,12 @@
       <div class="video-music-modes" role="radiogroup" aria-labelledby="video-music-title">
         <label class="checkbox"><input type="radio" name="music" value="none"{% if values.music == "none" or not music_available %} checked{% endif %}>{% translate "Sin música" %}</label>
         {% if music_has_songs %}
-        <label class="checkbox"><input type="radio" name="music" value="auto"{% if values.music == "auto" %} checked{% endif %}><span class="video-music-mode"><span>{% translate "Automática" %}</span><span class="muted video-music-hint">{% translate "PhotoTag elige una canción de las etiquetas de las anécdotas" %}</span></span></label>
+        <label class="checkbox"><input type="radio" name="music" value="auto"{% if values.music == "auto" %} checked{% endif %}><span class="video-music-mode"><span>{% translate "Automática" %}</span><span class="muted video-music-hint">{% if music_explanation %}{{ music_explanation }}{% else %}{% translate "PhotoTag elige una canción de las etiquetas de las anécdotas" %}{% endif %}</span></span></label>
         {% include "videos/_music_choice.html" %}
         {% endif %}
       </div>
       {% if not music_available %}<p class="muted video-music-note">{% translate "La música de Navidrome no está disponible ahora." %}</p>{% endif %}
-      {% if music_warning %}<p class="message message-warning video-music-note" role="status">{{ music_warning }}{% if user.is_staff %} <a href="{% url 'music_admin' %}">{% translate "Ir a la música" %}</a>{% endif %}</p>{% endif %}
+      {% if music_warning %}<p class="message message-warning video-music-note" role="status">{{ music_warning }}{% if user.is_catalog_admin %} <a href="{% url 'music_admin' %}">{% translate "Ir a la música" %}</a>{% endif %}</p>{% endif %}
     </section>
   </div>
   <div class="video-submit" id="video-submit">

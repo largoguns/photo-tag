@@ -433,10 +433,16 @@ ANECDOTE_GAME = env_bool("ANECDOTE_GAME", False)
 ANECDOTE_NAME_COVER = env("ANECDOTE_NAME_COVER", "tone").strip().lower()
 if ANECDOTE_NAME_COVER not in ("tone", "mute"):
     ANECDOTE_NAME_COVER = "tone"
+# The tones of an anecdote (docs/spec/anecdote-videos.md, 3.5): each one is a music tag of
+# the same name, guessed by the text AI or chosen by hand, and picks the video's music.
+ANECDOTE_MOODS = [
+    mood.strip()
+    for mood in env("ANECDOTE_MOODS", "Divertido,Emotivo,Nostálgico,Tierno,Aventura").split(",")
+    if mood.strip()
+]
+# The fallback music tags when the tone has no songs, tried in order.
 VIDEO_ANECDOTE_MUSIC_TAGS = [
-    tag.strip()
-    for tag in env("VIDEO_ANECDOTE_MUSIC_TAGS", "Anécdota,Divertido,Emotivo").split(",")
-    if tag.strip()
+    tag.strip() for tag in env("VIDEO_ANECDOTE_MUSIC_TAGS", "Anécdota").split(",") if tag.strip()
 ]
 NAVIDROME_URL = env("NAVIDROME_URL", "").rstrip("/")
 NAVIDROME_USER = env("NAVIDROME_USER", "")

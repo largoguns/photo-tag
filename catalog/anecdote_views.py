@@ -11,9 +11,11 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required
+from accounts.services import audit
 from catalog import presenters
 from catalog.models import Anecdote, AnecdoteSeen, EventType, PhotoEvent
 from catalog.services import (
+    anecdote_mood,
     anecdote_question,
     anecdote_title,
     anecdotes,
@@ -109,6 +111,21 @@ def _video_rows(user, revealed, chosen, person=None):
     return rows
 
 
+def _mood_lines(rows, user):
+    """The ⋮ menu of the video cards, for the author and the administrators: «Tono: …»
+    and whether that tone has no songs (Navidrome's library is cached)."""
+    from videos.services import anecdote_jobs, music
+
+    found = None
+    for anecdote in rows:
+        anecdote.editable = anecdotes.can_change(user, anecdote)
+        anecdote.mood_line = anecdote.editable and anecdote_mood.describe(anecdote)
+        anecdote.mood_without_songs = False
+        if anecdote.mood_line:
+            found = found or music.library()
+            anecdote.mood_without_songs = anecdote_jobs.mood_without_songs(anecdote, found)
+
+
 def _preparing(user):
     """«En preparación»: the user's anecdotes without a video (every one for an
     administrator), with the chip that says what they are waiting for."""
@@ -121,6 +138,9 @@ def _preparing(user):
         anecdote.prep_job = job
         anecdote.headline = anecdote_title.headline(anecdote)
         anecdote.game = anecdotes.game_enabled()
+        anecdote.far_from_told = bool(
+            anecdote.narration_transcript.strip()
+        ) and narration.far_from_told(anecdote)
     return rows
 
 
@@ -164,10 +184,10 @@ def anecdote_list(request):
     videos = list(rows[start : start + VIDEO_PAGE + 1])
     more = len(videos) > VIDEO_PAGE
     videos = videos[:VIDEO_PAGE]
+    _mood_lines(videos, user)
     for anecdote in videos:
         anecdote.is_new = game and anecdote.pk not in revealed
         anecdote.headline = anecdote_title.headline(anecdote)
-        anecdote.editable = anecdotes.can_change(user, anecdote)
     if not game:
         _card_people(videos)
     more_query = {"filter": chosen} if chosen else {}
@@ -228,8 +248,25 @@ def _form_context(request, values=None, anecdote=None, errors=None):
         | _question_context(anecdote, values.get("question"))
         | _title_context(anecdote, values.get("title"))
         | _tell_context(request, values)
-        | {"anecdote_game": anecdotes.game_enabled()}
+        | _mood_context(anecdote, values.get("mood"))
+        | {
+            "anecdote_game": anecdotes.game_enabled(),
+            "from_narration": values.get("from_narration", False),
+            "previous_text": values.get("previous_text", ""),
+            "transcript_available": anecdote is not None
+            and bool(anecdote.narration_transcript.strip()),
+        }
     )
+
+
+def _mood_context(anecdote, posted=None):
+    """The «Tono» field (docs/spec/anecdote-videos.md, 3.5): the tones, the chosen one
+    and, for an AI tone, which one it is now."""
+    value = anecdote_mood.form_value(anecdote) if posted is None else posted
+    now = ""
+    if anecdote is not None and anecdote.mood_source != Anecdote.QuestionSource.AUTHOR:
+        now = anecdote_mood.describe(anecdote)
+    return {"mood_choices": anecdote_mood.moods(), "mood_value": value, "mood_now": now}
 
 
 def _tell_context(request, values):
@@ -319,6 +356,10 @@ def anecdote_form(request):
             "told_by": anecdote.told_by,
             "photo": anecdote.photo,
         }
+        if request.GET.get("from_narration") and anecdote.narration_transcript.strip():
+            values["text"] = narration.transcript_as_text(anecdote)
+            values["previous_text"] = anecdote.text
+            values["from_narration"] = True
     else:
         ids = request.GET.getlist("person")
         photo_id = request.GET.get("photo", "")
@@ -372,6 +413,8 @@ def anecdote_save(request):
     posted = _posted(request)
     question = _posted_question(request)
     title = _posted_title(request)
+    mood = request.POST.get("mood") if "mood" in request.POST else None
+    from_narration = anecdote is not None and request.POST.get("from_narration") == "1"
     teller_missing = request.POST.get("teller") == "person" and not posted["told_by_id"]
     upload = None
     if anecdote is None:
@@ -396,7 +439,10 @@ def anecdote_save(request):
             "era_precision": posted["era_precision"],
             "question": question,
             "title": title,
+            "mood": mood,
             "narration_upload": upload,
+            "from_narration": from_narration,
+            "previous_text": anecdote.text if from_narration else "",
         }
         errors = {field: messages_[0] for field, messages_ in exc.message_dict.items()}
         context = _form_context(request, partial, anecdote, errors)
@@ -405,7 +451,10 @@ def anecdote_save(request):
     values_with_question = values | {
         "question": question,
         "title": title,
+        "mood": mood,
         "narration_upload": upload,
+        "from_narration": from_narration,
+        "previous_text": anecdote.text if from_narration else "",
     }
     if request.POST.get("action") == "edit":
         return render(
@@ -437,12 +486,16 @@ def anecdote_save(request):
         narration.attach(anecdote, upload)
         messages.success(request, _("Anécdota publicada."))
     else:
+        old_text = anecdote.text
         anecdotes.edit(request.user, anecdote, **values)
+        if from_narration and anecdote.text != old_text:
+            audit.log(request.user, "anecdote.text_from_narration", anecdote)
         if anecdotes.open_reports(anecdote).exists():
             anecdotes.correct(request.user, anecdote, [p.pk for p in protagonists])
         messages.success(request, _("Anécdota guardada."))
     anecdote_question.apply_posted(request.user, anecdote, question, protagonists, before)
     anecdote_title.apply_posted(request.user, anecdote, title, before_title)
+    anecdote_mood.apply_posted(request.user, anecdote, mood)
     response = HttpResponse(status=204)
     response["HX-Redirect"] = reverse("anecdote_detail", args=[anecdote.pk])
     return response
