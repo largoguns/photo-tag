@@ -2918,3 +2918,7 @@ dialog.celebration::backdrop { background: #111318; }
 @media (max-width: 599px) {
   .usage-question-answers .button { flex: 1 1 100%; justify-content: center; }
 }
+
+/* Administración → IA de texto: question over its engine and date. */
+.text-ai-recent { display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
+.text-ai-recent p { margin: 0; overflow-wrap: anywhere; }

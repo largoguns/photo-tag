@@ -39,6 +39,12 @@ def ai_admin(request):
 
 
 @admin_required
+def text_ai_card(request):
+    """The text engine's card alone: it refreshes itself while «Probar» is waiting."""
+    return render(request, "catalog/admin/_text_ai.html", {"text_ai": text_ai.panel()})
+
+
+@admin_required
 @require_POST
 def text_ai_test(request):
     """«Probar» of the text engine: the worker sends the fixed example on its next turn."""

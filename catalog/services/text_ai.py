@@ -30,6 +30,7 @@ ROW = "text"
 Pause = AiProviderStatus.Pause
 
 # The fixed example «Probar» sends (already masked): touches no anecdote.
+TEST_WAIT = timedelta(minutes=3)
 TEST_COUNT = 3
 TEST_TEXT = (
     "Volvían de fiesta ███, ███ y yo. Al entrar en la cocina vieron que había una empanada de "
@@ -321,9 +322,15 @@ def panel(now=None):
     requests and the last questions."""
     from catalog.models import Anecdote
 
+    now = now or timezone.now()
     row = AiProviderStatus.objects.filter(provider=ROW).first()
     info = (row.models_info or {}) if row else {}
     reason, message = paused(row, now) if row else ("", "")
+    test_pending = bool(
+        row
+        and row.check_requested_at
+        and (row.checked_at is None or row.check_requested_at > row.checked_at)
+    )
     if row is None or not row.configured:
         state = "off"
     elif reason:
@@ -340,11 +347,9 @@ def panel(now=None):
         "today": requests_today(now),
         "daily_max": info.get("daily_max", 0),
         "test": info.get("test"),
-        "test_pending": bool(
-            row
-            and row.check_requested_at
-            and (row.checked_at is None or row.check_requested_at > row.checked_at)
-        ),
+        "test_pending": test_pending,
+        # The worker has not answered in 3 minutes: it is stopped or stuck.
+        "test_stale": test_pending and row.check_requested_at < now - TEST_WAIT,
         "recent": list(
             Anecdote.objects.filter(
                 question_source=Anecdote.QuestionSource.AI,

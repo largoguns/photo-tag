@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 12:52+0100\n"
+"POT-Creation-Date: 2026-12-10 13:13+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -961,23 +961,23 @@ msgstr "Reprocessing “%(name)s”: it will take a few seconds."
 msgid "Personas fusionadas en «%(name)s»."
 msgstr "People merged into “%(name)s”."
 
-#: catalog/ai_edit_views.py:46
+#: catalog/ai_edit_views.py:52
 msgid "Prueba pedida: el resultado sale aquí en menos de un minuto."
 msgstr "Test requested: the result shows up here in less than a minute."
 
-#: catalog/ai_edit_views.py:54
+#: catalog/ai_edit_views.py:60
 msgid "La IA de texto vuelve a funcionar."
 msgstr "The text AI is working again."
 
-#: catalog/ai_edit_views.py:62
+#: catalog/ai_edit_views.py:68
 msgid "Comprobación pedida: el resultado sale aquí en un minuto."
 msgstr "Check requested: the result shows here within a minute."
 
-#: catalog/ai_edit_views.py:70
+#: catalog/ai_edit_views.py:76
 msgid "La IA de Google vuelve a funcionar."
 msgstr "Google AI is working again."
 
-#: catalog/ai_edit_views.py:83
+#: catalog/ai_edit_views.py:89
 msgid "Guardada como versión de la foto."
 msgstr "Kept as a version of the photo."
 
@@ -4104,7 +4104,7 @@ msgstr "The recording is too big."
 msgid "La grabación está vacía."
 msgstr "The recording is empty."
 
-#: catalog/services/text_ai.py:290 templates/catalog/admin/_text_ai.html:6
+#: catalog/services/text_ai.py:291 templates/catalog/admin/_text_ai.html:6
 msgid "Desactivada"
 msgstr "Off"
 
@@ -6033,7 +6033,7 @@ msgstr[1] "and %(counter)s more"
 msgid "Entendido"
 msgstr "Got it"
 
-#: templates/_whats_new_entry.html:8 templates/catalog/admin/_text_ai.html:23
+#: templates/_whats_new_entry.html:8 templates/catalog/admin/_text_ai.html:24
 #: templates/catalog/home/_usage_question.html:30
 msgid "Probar"
 msgstr "Try"
@@ -9005,15 +9005,21 @@ msgid "%(seconds)s s"
 msgstr "%(seconds)s s"
 
 #: templates/catalog/admin/_text_ai.html:22
+msgid ""
+"El worker no ha hecho la prueba en 3 minutos: mira si está en marcha y su "
+"registro."
+msgstr "The worker has not run the test in 3 minutes: check that it is running and look at its log."
+
+#: templates/catalog/admin/_text_ai.html:23
 msgid "Prueba pedida: el worker la hace en menos de un minuto."
 msgstr "Test requested: the worker runs it in less than a minute."
 
-#: templates/catalog/admin/_text_ai.html:24 templates/catalog/admin/ai.html:14
+#: templates/catalog/admin/_text_ai.html:25 templates/catalog/admin/ai.html:14
 #: templates/videos/_music_progress.html:11
 msgid "Reanudar"
 msgstr "Resume"
 
-#: templates/catalog/admin/_text_ai.html:27
+#: templates/catalog/admin/_text_ai.html:28
 msgid "Últimas preguntas"
 msgstr "Latest questions"
 

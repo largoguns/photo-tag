@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 from django.core.management import call_command
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
 
 from accounts.models import Role
 from catalog.models import AiProviderStatus, AiUsage, Anecdote, Person
@@ -432,3 +432,23 @@ def test_redo_ai_only_old_ai_questions(free, family, capsys):
     assert own.question == "¿Quién vació la nevera?" and own.question_status == State.READY
     assert new.question == QUESTION
     assert STORY in old.text
+
+
+def test_the_card_refreshes_itself_while_the_test_waits(client, free):
+    import datetime
+
+    client.force_login(make_user("admin", Role.ADMIN))
+    client.post(reverse("admin_text_ai_test"))
+    card = client.get(reverse("admin_text_ai_card")).content.decode()
+    assert 'hx-trigger="every 3s"' in card
+    # A worker that does not answer in 3 minutes is said, and the polling stops.
+    AiProviderStatus.objects.filter(provider="text").update(
+        check_requested_at=timezone.now() - datetime.timedelta(minutes=4)
+    )
+    card = client.get(reverse("admin_text_ai_card")).content.decode()
+    assert "every 3s" not in card
+    assert "El worker no ha hecho la prueba en 3 minutos" in card
+    free.answers = [QUESTION]
+    anecdote_question.run_pending()
+    card = client.get(reverse("admin_text_ai_card")).content.decode()
+    assert QUESTION in card and "every 3s" not in card
