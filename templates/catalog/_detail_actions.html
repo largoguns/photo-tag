@@ -1,0 +1,25 @@
+{% load i18n catalog_tags %}
+{# The single action bar of a detail page (docs/spec/event-detail-redesign.md, 3): the main #}
+{# action and, for administrators, «Administrar ▾». Include with primary_url, primary_label, #}
+{# primary_icon, admin_actions (key, title, help, icon, tone, sheet) and admin_title. #}
+<div class="detail-actions{% if admin_actions %} has-admin{% endif %}">
+  <a class="button primary detail-primary" href="{{ primary_url }}">{% icon primary_icon %}<span>{{ primary_label }}</span></a>
+  {% if admin_actions %}
+  <details class="admin-menu menu-host">
+    <summary class="button detail-admin" aria-haspopup="menu">{% icon "tune" %}<span>{% translate "Administrar" %}</span>{% icon "keyboard_arrow_down" %}</summary>
+    <div class="menu menu-sheet-sm" role="menu" aria-label="{{ admin_title }}">
+      <div class="sheet-handle menu-sheet-handle" aria-hidden="true"></div>
+      <div class="menu-sheet-header">
+        <h2>{{ admin_title }}</h2>
+        <button type="button" class="button text icon-only" data-close-menu aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button>
+      </div>
+      {% for action in admin_actions %}
+      <button type="button" class="menu-item menu-item-rich" role="menuitem" data-open-sheet="{{ action.sheet }}" data-action="{{ action.key }}" aria-haspopup="dialog">
+        <span class="menu-item-icon tone-{{ action.tone }}">{% icon action.icon %}</span>
+        <span class="menu-item-text"><span class="menu-item-title">{{ action.title }}</span><span class="menu-item-help">{{ action.help }}</span></span>
+      </button>
+      {% endfor %}
+    </div>
+  </details>
+  {% endif %}
+</div>

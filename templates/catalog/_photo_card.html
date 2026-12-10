@@ -7,5 +7,6 @@
          alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}{% for event in photo.events.all %}{% if forloop.first %} — {% else %}, {% endif %}{{ event.event_type }}{% endfor %}" loading="lazy"
          width="{{ photo.width }}" height="{{ photo.height }}">
     <span class="badge status-{{ photo.status }}">{{ photo.get_status_display }}</span>
+    {% if mono_ids and photo.pk in mono_ids %}<span class="photo-mark">{% translate "B/N" %}</span>{% endif %}
   </a>
 </li>

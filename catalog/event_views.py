@@ -1,10 +1,13 @@
 """Event page: the photos of one event (accepted type + description) and its videos."""
 
+from urllib.parse import quote
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
@@ -60,49 +63,135 @@ def event_detail(request, type_pk):
         raise Http404
     years = found.years
     from catalog import presenters
-    from catalog.services import event_people, vetoes
+    from catalog.services import avatars, covers, event_people, vetoes
 
     protagonists = event_people.existing(event_type, found.title)
+    # The persons the event belongs to («Boda de Luis y Ana»), without vetoed ones, each
+    # with the face of their page for the chip.
+    shown = [p for p in protagonists if not vetoes.is_vetoed(request.user, p)]
+    faces = avatars.avatar_faces([p.pk for p in shown])
+    for person in shown:
+        person.face_id = faces.get(person.pk)
     is_admin = request.user.is_catalog_admin
+    everything = found.photos + found.duplicates
+    colorize_batch = (
+        # Colorize the monochrome photos of the event (docs/spec/colorize.md 4.3).
+        colorize_admin_views.batch_form_context(
+            everything, found.title, {"event_type": event_type.pk, "d": found.title}, request.user
+        )
+        if is_admin
+        else None
+    )
+    restore_batch = (
+        # Restore them (docs/spec/restore.md).
+        colorize_admin_views.restore_form_context(
+            everything, found.title, {"event_type": event_type.pk, "d": found.title}, request.user
+        )
+        if is_admin
+        else None
+    )
+    rename_types = _rename_types(event_type) if is_admin else None
     return render(
         request,
         "catalog/event_detail.html",
         {
-            # The persons the event belongs to («Boda de Luis y Ana»), without vetoed ones.
-            "protagonists": [p for p in protagonists if not vetoes.is_vetoed(request.user, p)],
+            "protagonists": shown,
+            "cover_photos": covers.cover_images(covers.cover_photos(found.photos), request.user),
             "subjects": protagonists,
             "people_json": presenters.people_json(user=request.user) if is_admin else None,
             "event_type": event_type,
             "description": found.title,
-            "photos": _with_events(event_source.in_order(found.photos + found.duplicates)),
+            "photos": _with_events(event_source.in_order(everything)),
             "year_from": years[0] if years else None,
             "year_to": years[-1] if years else None,
+            "meta": _facts_line(years, len(everything)),
+            "video_url": reverse("new_event_video", args=[event_type.pk])
+            + f"?d={quote(found.title)}",
             "videos": listing.for_event(event_type, found.title),
-            "rename_types": _rename_types(event_type) if is_admin else None,
-            # Colorize the monochrome photos of the event (docs/spec/colorize.md 4.3).
-            "colorize_batch": (
-                colorize_admin_views.batch_form_context(
-                    found.photos + found.duplicates,
-                    found.title,
-                    {"event_type": event_type.pk, "d": found.title},
-                    request.user,
-                )
-                if is_admin
-                else None
+            "rename_types": rename_types,
+            "colorize_batch": colorize_batch,
+            "restore_batch": restore_batch,
+            # «Administrar ▾» (docs/spec/event-detail-redesign.md, 3).
+            "admin_actions": (
+                admin_actions(rename_types, colorize_batch, restore_batch) if is_admin else []
             ),
-            # Restore them (docs/spec/restore.md).
-            "restore_batch": (
-                colorize_admin_views.restore_form_context(
-                    found.photos + found.duplicates,
-                    found.title,
-                    {"event_type": event_type.pk, "d": found.title},
-                    request.user,
-                )
-                if is_admin
-                else None
-            ),
+            # «B/N» marks: monochrome photos without a colour version, for administrators.
+            "mono_ids": _monochrome_ids(everything) if is_admin else set(),
         },
     )
+
+
+def _facts_line(years, count):
+    """«1984–2002 · 17 fotos»: under the title on phones, after the chips on desktop."""
+    parts = []
+    if years:
+        first, last = years[0], years[-1]
+        parts.append(str(first) if first == last else f"{first}–{last}")
+    parts.append(ngettext("%(counter)s foto", "%(counter)s fotos", count) % {"counter": count})
+    return " · ".join(parts)
+
+
+def admin_actions(rename_types, colorize_batch, restore_batch):
+    """The actions of the «Administrar» menu that are available, in their order: each one
+    opens its sheet. `tone` picks the colours of its icon (accent-* in app.css)."""
+    actions = []
+    if rename_types:
+        actions.append(
+            {
+                "key": "rename",
+                "title": _("Cambiar nombre"),
+                "help": _("Tipo, nombre y de quién es"),
+                "icon": "edit",
+                "tone": "primary",
+                "sheet": "sheet-rename",
+            }
+        )
+    count = (colorize_batch or {}).get("batch_count")
+    if count:
+        actions.append(
+            {
+                "key": "colorize",
+                "title": ngettext(
+                    "Colorear %(counter)s monocroma", "Colorear %(counter)s monocromas", count
+                )
+                % {"counter": count},
+                "help": _("Las fotos en blanco y negro o sepia"),
+                "icon": "palette",
+                "tone": "tertiary",
+                "sheet": "sheet-colorize-batch",
+            }
+        )
+    restore = restore_batch or {}
+    count = restore.get("batch_count") or restore.get("ai_count")
+    if count:
+        actions.append(
+            {
+                "key": "restore",
+                "title": ngettext(
+                    "Restaurar %(counter)s foto", "Restaurar %(counter)s fotos", count
+                )
+                % {"counter": count},
+                "help": _("Arañazos, motas y colores apagados"),
+                "icon": "wand_stars",
+                "tone": "amber",
+                "sheet": "sheet-restore-batch",
+            }
+        )
+    return actions
+
+
+def _monochrome_ids(photos):
+    """Pks of the monochrome photos (sepia, grey or tinted) that have no colour version."""
+    from catalog.models import PhotoVariant
+    from catalog.services.colorize_jobs import MONOCHROME
+
+    ids = [photo.pk for photo in photos if photo.color_mode in MONOCHROME]
+    coloured = set(
+        PhotoVariant.objects.filter(photo_id__in=ids, kind=PhotoVariant.Kind.COLORIZED).values_list(
+            "photo_id", flat=True
+        )
+    )
+    return set(ids) - coloured
 
 
 def _rename_types(current):

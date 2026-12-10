@@ -1,0 +1,19 @@
+{% load i18n catalog_tags %}
+{# Cover and title of a detail page (docs/spec/event-detail-redesign.md, 1). Include inside #}
+{# .detail-head with back_url, back_label, back_text, title, meta, cover_photos and, without #}
+{# photos, cover_icon. One <h1>: over the cover on phones, below it on desktop (CSS only). #}
+<div class="detail-back-row"><a class="detail-back-link" href="{{ back_url }}">{% icon "arrow_back" %}<span>{{ back_text }}</span></a></div>
+<div class="detail-cover" data-count="{{ cover_photos|length }}">
+  <a class="detail-back" href="{{ back_url }}" aria-label="{{ back_label }}" title="{{ back_label }}">{% icon "arrow_back" %}</a>
+  {% for cover in cover_photos %}
+  <img src="{{ cover.small }}" srcset="{{ cover.srcset }}"
+       sizes="{% if forloop.first %}66vw{% else %}33vw{% endif %}"
+       alt="" width="{{ cover.photo.width }}" height="{{ cover.photo.height }}"{% if not forloop.first %} loading="lazy"{% endif %}>
+  {% empty %}
+  <span class="detail-cover-empty" aria-hidden="true">{% icon cover_icon|default:"photo_library" %}</span>
+  {% endfor %}
+</div>
+<div class="detail-title">
+  <h1>{{ title }}</h1>
+  {% if meta %}<p class="detail-meta">{{ meta }}</p>{% endif %}
+</div>
