@@ -18,7 +18,8 @@ from videos.models import VideoJob
 from videos.services import anecdote_jobs, anecdote_video, auto, queue, runner, storage
 from videos.services.sources import anecdote as source
 
-pytestmark = pytest.mark.django_db
+# The game as it was: with ANECDOTE_GAME on (story mode: test_anecdote_story_mode.py).
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("anecdote_game")]
 FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
 TEXT = "Aly se comió la empanada entera. Luego Aly dijo que había sido el perro del vecino."
 State = Anecdote.QuestionStatus

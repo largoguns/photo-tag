@@ -250,6 +250,7 @@ def test_week_faces(album, alice, bob):
     assert home.together()["week_faces"] == 1
 
 
+@pytest.mark.usefixtures("anecdote_game")
 def test_games_hooks(album, alice, bob):
     people, photos, pending = album
     cards = {card["key"]: card for card in home.games(alice)}

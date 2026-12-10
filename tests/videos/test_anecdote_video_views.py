@@ -17,7 +17,8 @@ from tests.conftest import make_user
 from tests.videos.conftest import make_photo
 from videos.models import VideoJob
 
-pytestmark = pytest.mark.django_db
+# The game as it was: with ANECDOTE_GAME on (story mode: test_anecdote_story_mode.py).
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("anecdote_game")]
 State = Anecdote.QuestionStatus
 TEXT = "Aly se comió la empanada entera. Luego Aly dijo que había sido el perro del vecino."
 

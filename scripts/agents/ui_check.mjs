@@ -37,7 +37,7 @@ async function findIssues(page) {
     if (document.documentElement.scrollWidth > vw + 1) found.push(`horizontal scroll (${document.documentElement.scrollWidth}px > ${vw}px)`);
     for (const el of document.querySelectorAll("body *")) {
       const style = getComputedStyle(el);
-      if (style.display === "none" || style.visibility === "hidden" || el.closest("dialog:not([open]), [hidden], .filter-bar, .event-type-strip, .anecdote-prep-strip, .visually-hidden, .skip-link, .tree-stage, [data-tree], .leaflet-container, [data-viewer-stage]")) continue;
+      if (style.display === "none" || style.visibility === "hidden" || el.closest("dialog:not([open]), [hidden], .filter-bar, .event-type-strip, .video-row, .anecdote-prep-strip, .visually-hidden, .skip-link, .tree-stage, [data-tree], .leaflet-container, [data-viewer-stage]")) continue;
       // Visually hidden on purpose (an accessible label clipped to nothing).
       if (style.clip === "rect(0px, 0px, 0px, 0px)") continue;
       const r = el.getBoundingClientRect();
@@ -157,6 +157,7 @@ async function videoCreatorFlows(page, variant, problems) {
     }
     await page.goto(base + found.event, { waitUntil: "networkidle" });
     if (await page.locator('[data-open-sheet="sheet-rename"]').count()) {
+      await page.click(".admin-menu > summary"); // «Administrar ▾» holds it
       await page.click('[data-open-sheet="sheet-rename"]');
       await page.waitForSelector("#sheet-rename[open]");
       await page.waitForTimeout(300);
@@ -615,6 +616,59 @@ async function colorizeFlows(page, variant, problems) {
 
 // Colorize batches (docs/spec/colorize.md 4.3): the Coloreado admin screen, the batch sheet
 // of an event and the one of a gallery selection.
+// Event detail (docs/spec/event-detail-redesign.md): «Administrar ▾» as a dropdown on desktop
+// and a bottom sheet on phones; an item closes the menu and opens its sheet, and Escape, the
+// scrim (phones) or a tap outside close the menu.
+async function eventDetailFlows(page, variant, problems) {
+  const event = await page.evaluate(async () => {
+    const events = await (await fetch("/events/")).text();
+    let fallback = null;
+    for (const match of events.matchAll(/href="(\/events\/\d+\/\?d=[^"]+)"/g)) {
+      const url = match[1].replace(/&amp;/g, "&");
+      const html = await (await fetch(url)).text();
+      if (html.includes("admin-menu") && html.includes("detail-videos")) return url;
+      fallback = fallback || (html.includes("admin-menu") ? url : null);
+    }
+    return fallback;
+  });
+  if (!event) { problems.push({ variant: variant.name, url: "event-detail", issues: ["no event with the admin menu"] }); return; }
+  const fail = (width, name, issue) => problems.push({ variant: variant.name, width, url: `event-detail-${name}`, issues: [issue] });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-event-detail-${name}.png`), fullPage: name === "page" });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `event-detail-${name}`, issues });
+    };
+    await page.goto(base + event, { waitUntil: "networkidle" });
+    await check("page");
+    if ((await page.locator("h1").count()) !== 1) fail(width, "page", "not exactly one h1");
+    await page.click(".admin-menu > summary");
+    await page.waitForTimeout(250);
+    await check("menu");
+    const menu = await page.locator(".admin-menu .menu").evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { position: getComputedStyle(el).position, bottom: r.bottom, width: r.width, rows: [...el.querySelectorAll(".menu-item")].map((i) => i.getBoundingClientRect().height) };
+    });
+    if (width < 600 && (menu.position !== "fixed" || Math.abs(menu.bottom - 844) > 1)) fail(width, "menu", `not a bottom sheet: ${JSON.stringify(menu)}`);
+    if (width >= 600 && Math.round(menu.width) !== 340) fail(width, "menu", `dropdown is ${menu.width}px wide`);
+    if (menu.rows.some((h) => h < (width < 600 ? 68 : 60))) fail(width, "menu", `rows too short: ${menu.rows}`);
+    await page.keyboard.press("Escape");
+    if (await page.locator(".admin-menu[open]").count()) fail(width, "menu", "Escape does not close the menu");
+    await page.click(".admin-menu > summary");
+    if (width < 600) await page.mouse.click(195, 80); // the scrim
+    else await page.mouse.click(20, 860);
+    if (await page.locator(".admin-menu[open]").count()) fail(width, "menu", "a tap outside does not close the menu");
+    await page.click(".admin-menu > summary");
+    const sheet = await page.locator(".admin-menu .menu-item").first().getAttribute("data-open-sheet");
+    await page.locator(".admin-menu .menu-item").first().click();
+    await page.waitForTimeout(300);
+    if (await page.locator(".admin-menu[open]").count()) fail(width, "menu", "opening a sheet leaves the menu open");
+    if (!(await page.locator(`#${sheet}[open]`).count())) fail(width, "menu", `${sheet} did not open`);
+    await check("sheet");
+  }
+}
+
 async function colorizeBatchFlows(page, variant, problems) {
   const event = await page.evaluate(async () => {
     const events = await (await fetch("/events/")).text();
@@ -635,6 +689,7 @@ async function colorizeBatchFlows(page, variant, problems) {
     await check("admin");
     if (event) {
       await page.goto(base + event, { waitUntil: "networkidle" });
+      await page.click(".admin-menu > summary");
       await page.click('[data-open-sheet="sheet-colorize-batch"]');
       await page.waitForTimeout(200);
       await check("event-sheet");
@@ -942,10 +997,37 @@ async function anecdotesFlows(page, variant, problems) {
     try {
       await page.waitForSelector("#anecdote-sheet .quiz-anecdote", { timeout: 5000 });
     } catch (error) { fail("no preview"); continue; }
-    if (!(await page.locator("#anecdote-sheet .quiz-anecdote-text").innerText()).includes("███")) fail("the preview shows the name");
-    if (!(await page.locator("#anecdote-sheet [data-anecdote-question]").count())) fail("no game question in the preview");
+    // Story mode (ANECDOTE_GAME=false, the default): the whole text with its title block;
+    // game mode: the names hidden and the game question.
+    const story = (await page.locator("#anecdote-sheet #anecdote-title").count()) > 0;
+    const previewText = await page.locator("#anecdote-sheet .quiz-anecdote-text").innerText();
+    if (story) {
+      if (previewText.includes("███")) fail("the story preview hides a name");
+      if (!(await page.locator("#anecdote-sheet .anecdote-story-preview .chips li").count())) fail("no protagonists in the story preview");
+    } else {
+      if (!previewText.includes("███")) fail("the preview shows the name");
+      if (!(await page.locator("#anecdote-sheet [data-anecdote-question]").count())) fail("no game question in the preview");
+    }
     await check("anecdote-preview");
     await page.keyboard.press("Escape");
+
+    if (story) {
+      // The page of an anecdote, whole, and «Cambiar título» opening the edit sheet.
+      await page.goto(`${base}/anecdotes/`, { waitUntil: "networkidle" });
+      const detail = page.locator('.anecdote-card-menu a[href$="/"]').first();
+      if (await detail.count()) {
+        await page.goto(base + (await detail.getAttribute("href")), { waitUntil: "networkidle" });
+        await check("anecdote-detail");
+        const change = page.locator('button[hx-get*="focus=title"]').first();
+        if (await change.count()) {
+          await change.click();
+          await page.waitForSelector("#anecdote-sheet[open] #anecdote-title-input", { timeout: 5000 }).catch(() => fail("«Cambiar título» did not open"));
+          await check("anecdote-change-title");
+          await page.keyboard.press("Escape");
+        } else fail("no «Cambiar título» on the anecdote page");
+      }
+      continue;  // no anecdote quiz in story mode
+    }
 
     // The quiz, as Pablo: the demo user's visits to person pages take those anecdotes
     // out of their quiz for 30 days (on purpose).
@@ -1966,7 +2048,7 @@ for (const variant of variants) {
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
     thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
-    photoView: photoViewFlows, eyes: eyeFlows,
+    photoView: photoViewFlows, eyes: eyeFlows, eventDetail: eventDetailFlows,
   };
   if (onlyPages.length) {
     // Only these pages (and the flows in UI_FLOWS, if any): a change that touches a few screens.

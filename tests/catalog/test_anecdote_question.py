@@ -20,7 +20,8 @@ from scanner.services import text_ai as engines
 from scanner.services.ai_edit import base
 from tests.conftest import make_user
 
-pytestmark = pytest.mark.django_db
+# The game as it was: with ANECDOTE_GAME on (story mode: test_anecdote_story_mode.py).
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("anecdote_game")]
 
 STORY = (
     "Volvían de fiesta Josefa y Luis y al entrar en la cocina vieron una empanada de carne "

@@ -100,6 +100,13 @@ def image_cache_dir(settings, tmp_path):
 
 
 @pytest.fixture
+def anecdote_game(settings):
+    """The anecdote game on (docs/spec/anecdotes.md): the quiz, the questions, the hidden
+    names and the riddle videos. Off by default (story mode)."""
+    settings.ANECDOTE_GAME = True
+
+
+@pytest.fixture
 def data_dirs(settings, tmp_path):
     """Point every data directory at a fresh temporary tree."""
     settings.DATA_DIR = tmp_path

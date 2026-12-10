@@ -25,7 +25,8 @@ from catalog.services.names import name_key
 from gamification.models import Achievement, ScoreEvent
 from tests.conftest import make_user
 
-pytestmark = pytest.mark.django_db
+# The game as it was: with ANECDOTE_GAME on (story mode: test_anecdote_story_mode.py).
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("anecdote_game")]
 
 STORY = (
     "En la boda de la prima se quedó encerrada en el baño durante una hora y nadie la oía "

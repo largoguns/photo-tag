@@ -259,6 +259,7 @@ def spanish():
         yield
 
 
+@pytest.mark.usefixtures("anecdote_game")
 def test_the_free_engine_saves_who_answered_and_spends_no_budget(free, family, caplog):
     anecdote = write(make_user("alicia"), family)
     free.answers = [QUESTION]
@@ -278,6 +279,7 @@ def test_the_free_engine_saves_who_answered_and_spends_no_budget(free, family, c
     assert "empanada" not in line  # never what is sent nor what comes back
 
 
+@pytest.mark.usefixtures("anecdote_game")
 def test_the_daily_maximum_of_the_free_engine(free, family, settings):
     settings.TEXT_AI_DAILY_MAX = 1
     author = make_user("alicia")
@@ -291,6 +293,7 @@ def test_the_daily_maximum_of_the_free_engine(free, family, settings):
     assert text_ai.panel()["today"] == 1
 
 
+@pytest.mark.usefixtures("anecdote_game")
 def test_a_403_pauses_only_the_text_engine_until_resumed(free, family):
     anecdote = write(make_user("alicia"), family)
     free.answers = [base.AuthError("OmniRoute ha rechazado la clave (HTTP 403).")]
@@ -392,6 +395,7 @@ def test_only_administrators(client, free):
     assert client.post(reverse("admin_text_ai_test")).status_code == 302  # to the login
 
 
+@pytest.mark.usefixtures("anecdote_game")
 def test_the_paid_requests_list_leaves_out_the_free_engine(client, free, family):
     write(make_user("alicia"), family)
     free.answers = [QUESTION]
