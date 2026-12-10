@@ -111,7 +111,12 @@ En la ficha de la persona, sección **«Color de ojos»**, solo para administrad
   - En Lab, dentro de la máscara:
     - **L se acerca a la de la referencia** si el iris es más claro que ella: cada píxel se multiplica por `g = max(L_ref / L_mediana, 0,35)`, así que se conserva la textura y como mucho se oscurece un 65 %. Con una intensidad menor del 100 %, solo parte del camino: `1 − intensidad × (1 − g)`. **Nunca se aclara**: un iris más oscuro que la referencia conserva su L. Los brillos y la pupila conservan su luz.
     - a y b pasan a ser los de la referencia, **escalados según la luminosidad** (ya corregida) de cada píxel: `croma = croma_ref × clamp(L / L_ref, 0.4, 1.2)`. Las zonas oscuras del iris quedan menos saturadas, como en la realidad.
-    - **Dónde se aplica**: el círculo del iris sin la pupila (que es el negro con el que se mide la dominante) y sin lo que es mucho más claro que el iris (L más de 35 por encima de su mediana): los brillos reales y el blanco del ojo cuando el círculo se sale del iris. Dentro, el cambio es completo, así que no queda un anillo más claro en el borde ni motas claras; hacia fuera se difumina en proporción al tamaño del iris (σ = 0,12 × radio, mínimo 0,8 px), para que el borde no quede escalonado. Lo protegido no se difumina: su propio borde ya está en la foto.
+    - **Dónde se aplica**: el círculo del iris menos lo que conserva su luz. Lo «claro» es lo que tiene L más de 35 por encima de la mediana del iris. Conservan su luz:
+      - el blanco del ojo cuando el círculo se sale del iris: las zonas claras que tocan el borde del círculo;
+      - los brillos reales: zonas claras del interior que llegan a L 140 (en 8 bits). Una mota algo más clara del iris no es un brillo y se oscurece con el resto, conservando su textura;
+      - la pupila, solo donde es más oscura que el iris, porque es el negro con el que se mide la dominante. Si la malla la coloca algo desplazada, el iris que cae debajo se cambia igualmente.
+
+      Dentro, el cambio es completo, así que no queda un anillo más claro en el borde ni motas claras; hacia fuera se difumina en proporción al tamaño del iris (σ = 0,12 × radio, mínimo 0,8 px), para que el borde no quede escalonado. Lo protegido no se difumina: su propio borde ya está en la foto.
   - Si en un ojo el iris que dejó el motor ya está a menos de ΔE 6 de lo que se pondría (contando L, a y b), no se toca.
 
 Por qué L también: lo que hace que unos ojos se vean claros u oscuros es sobre todo la luminosidad. Con solo a y b, unos ojos marrón oscuro que el motor dejó claros seguían viéndose gris azulado (comprobado en el NAS con `eye_colors --debug`).
@@ -128,7 +133,7 @@ Por qué L también: lo que hace que unos ojos se vean claros u oscuros es sobre
 ### Guardar el original del motor
 
 - `PhotoVariant.raw_key`: la imagen **tal como la dio el motor**, antes de corregir los ojos. Solo se guarda si se aplicó alguna corrección. Se almacena con `variant_storage`, como las demás, y se borra con la versión.
-- `options["eye_fix"] = report` y `options["eye_fix_version"] = 3` (la versión 2 oscurece también el iris; la 3 respeta el blanco del ojo, los brillos y la pupila, y difumina el borde hacia fuera). Las versiones corregidas con un método anterior cuentan como «por corregir» (salvo las caras ajustadas a mano) y se vuelven a corregir desde `raw_key`, en un lote o en la tarea nocturna.
+- `options["eye_fix"] = report` y `options["eye_fix_version"] = 3` (la versión 2 oscurece también el iris; la 3 respeta el blanco del ojo, los brillos y la pupila, y difumina el borde hacia fuera; la 4 oscurece también las motas claras del iris). Las versiones corregidas con un método anterior cuentan como «por corregir» (salvo las caras ajustadas a mano) y se vuelven a corregir desde `raw_key`, en un lote o en la tarea nocturna.
 - Si la referencia de una persona cambia (ΔE > 5 respecto a la que se usó, que va en `report`), las versiones afectadas se vuelven a corregir **desde `raw_key`** en la tarea nocturna. Nunca se corrige sobre algo ya corregido.
 
 ### En la vista de la foto

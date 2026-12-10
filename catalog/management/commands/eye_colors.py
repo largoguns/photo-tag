@@ -205,7 +205,7 @@ class Command(BaseCommand):
                     f"  eye r {eye.radius:.1f}px · circle {int(eye.circle.sum())}px · "
                     f"changed {int(changed.sum())}px "
                     f"({changed.sum() / max(1, eye.circle.sum()):.0%}, "
-                    f"{int((changed & ~eye.circle).sum())} of them outside the circle) · "
+                    f"edge feathered over {int(((mask > 0.05) & ~eye.circle).sum())}px) · "
                     f"kept light {int(kept.sum())}px · "
                     f"Lab before {np.round(before, 1).tolist()} after {np.round(after, 1).tolist()}"
                 )

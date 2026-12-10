@@ -256,9 +256,12 @@ def test_the_change_spares_the_white_of_the_eye_the_highlights_and_the_pupil():
     yy, xx = np.mgrid[:size, :size]
     distance = np.hypot(xx - centre, yy - centre)
     lightness = np.full((size, size), 200.0, np.float32)  # the white of the eye
-    lightness[distance <= radius - 2] = 110.0  # the real iris, smaller than its circle
+    lightness[distance <= radius - 2] = 60.0  # the real iris, smaller than its circle
     lightness[distance <= 3] = 15.0  # pupil
     lightness[14:16, 24:26] = 250.0  # a highlight
+    lightness[23:25, 15:17] = 110.0  # a lighter fleck of the iris, not a highlight
+    lightness[20:24, 11:13] = 60.0  # iris where the pupil was placed a little off
+    pupil = (distance <= 3) | ((yy >= 20) & (yy < 24) & (xx >= 11) & (xx < 13))
     eye = eye_color.Eye(
         center=(centre, centre),
         radius=radius,
@@ -266,14 +269,16 @@ def test_the_change_spares_the_white_of_the_eye_the_highlights_and_the_pupil():
         soft=np.zeros((size, size), np.float32),
         hard=(distance <= radius - 2) & (distance > 3),
         circle=distance <= radius,
-        pupil=distance <= 3,
+        pupil=pupil,
         sclera=distance > radius,
     )
-    mask = eye_color.change_mask(lightness, eye, 110.0)
-    iris = (lightness == 110.0) & eye.circle
+    mask = eye_color.change_mask(lightness, eye, 60.0)
+    iris = (lightness == 60.0) & eye.circle
     assert (mask[iris] == 1.0).all()  # full inside: no lighter ring nor specks
     assert (mask[lightness >= 200] == 0).all()  # the white of the eye and the highlight
-    assert (mask[eye.pupil] == 0).all()
+    assert (mask[lightness == 110.0] == 1.0).all()  # a fleck is darkened with the rest
+    assert (mask[distance <= 3] == 0).all()  # the real pupil, darker than the iris
+    assert (mask[pupil & (lightness == 60.0)] == 1.0).all()
 
 
 def test_the_intensity_darkens_only_part_of_the_way():

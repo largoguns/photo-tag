@@ -102,6 +102,7 @@ LIGHT_MIN_GAIN = 0.35
 # highlights or the white of the eye and keep their light and colour; the edge is
 # feathered over this fraction of the iris radius.
 BRIGHT_DELTA = 35.0
+HIGHLIGHT_MIN_L = 140.0  # a light spot inside the iris is a real highlight from here
 EDGE_SOFTNESS = 0.12
 PICKED_L = (30.0, 70.0)  # CIE L of a picked colour, so the iris is never grey
 REFERENCE_CHANGED = 5.0  # ΔE: versions corrected with the old one are corrected again
@@ -620,24 +621,43 @@ def light_gain(current_l, reference_l, intensity=1.0):
     return 1.0 - min(1.0, float(intensity)) * (1.0 - gain)
 
 
+def _light_to_keep(lightness, eye, iris_l):
+    """The light pixels that keep their light (see change_mask)."""
+    bright = (lightness > iris_l + BRIGHT_DELTA).astype(np.uint8)
+    count, labels = cv2.connectedComponents(bright, connectivity=8)
+    if count <= 1:
+        return np.zeros(lightness.shape, bool)
+    index = labels.ravel()
+    inside = np.bincount(index, weights=eye.circle.ravel(), minlength=count)
+    sizes = np.bincount(index, minlength=count)
+    peak = np.zeros(count)
+    np.maximum.at(peak, index, lightness.ravel())
+    # Reaching outside the circle: the white of the eye (or the skin) it spills onto.
+    keep = (inside < sizes) | (peak >= HIGHLIGHT_MIN_L)
+    keep[0] = False
+    return keep[labels]
+
+
 def change_mask(lightness, eye, iris_l):
-    """Where the iris changes (0–1): the iris circle without the pupil and without what is
-    much lighter than the iris (real highlights, and the white of the eye if the circle
-    spills onto it). Full inside, so no lighter ring at its edge, and feathered outwards in
-    proportion to the iris's size, so the edge has no steps."""
-    bright = lightness > iris_l + BRIGHT_DELTA
-    keep = bright | eye.pupil
+    """Where the iris changes (0–1): the iris circle without what must keep its light,
+    full inside, so no lighter ring nor specks, and feathered outwards in proportion to
+    the iris's size, so the edge has no steps. What keeps its light:
+    - the white of the eye where the circle spills onto it: what is much lighter than the
+      iris and touches the circle's edge;
+    - real highlights: a light spot inside that reaches HIGHLIGHT_MIN_L (a lighter fleck
+      of the iris is darkened with the rest, keeping its texture);
+    - the pupil, only where it is darker than the iris: it is the black that measuring
+      the eyes relies on, and a pupil placed a little off must not leave iris untouched.
+    """
+    keep = _light_to_keep(lightness, eye, iris_l) | (eye.pupil & (lightness < iris_l))
     region = eye.circle & ~keep
     if not region.any():
         return np.zeros(lightness.shape, np.float32)
     sigma = max(0.8, EDGE_SOFTNESS * float(eye.radius))
     feathered = cv2.GaussianBlur(region.astype(np.float32), (0, 0), sigma)
     mask = np.maximum(feathered, region.astype(np.float32))  # full up to the iris's edge
-    # What is light keeps its light, inside (highlights) and around (the white of the eye,
-    # where the feathered edge would otherwise reach). Not blurred: a soft protection
-    # would leave a lighter ring on the iris pixels next to the white of the eye and to
-    # the highlights; their own edge is already there.
-    # The pupil stays as it is: it is the black that measuring the eyes relies on.
+    # Not blurred: a soft protection would leave a lighter ring on the iris pixels next to
+    # the white of the eye and to the highlights; their own edge is already there.
     mask[keep] = 0.0
     return np.clip(mask, 0.0, 1.0).astype(np.float32)
 
