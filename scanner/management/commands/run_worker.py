@@ -17,6 +17,7 @@ from catalog.services import (
     colorize_engines,
     colorize_jobs,
     external_versions,
+    eye_fix_jobs,
     family_sites,
     feature_usage,
     home,
@@ -475,6 +476,38 @@ def build_scheduler():
         id="family_sites",
         **common,
     )
+    # Eye colour (docs/spec/eye-color.md): the «Ojos» tool's jobs often (milliseconds per
+    # face), a batch a few versions per round behind them, «Medir de nuevo» when asked,
+    # and at night new samples and references, versions to correct again and old previews.
+    scheduler.add_job(
+        job(eye_fix_jobs.run_tool_jobs, needs_archive=True),
+        "interval",
+        seconds=settings.EYE_FIX_POLL_SECONDS,
+        id="eye_fix_tool",
+        **common,
+    )
+    scheduler.add_job(
+        job(eye_fix_jobs.run_batch_chunk, needs_archive=True),
+        "interval",
+        seconds=max(settings.EYE_FIX_POLL_SECONDS, 10),
+        id="eye_fix_batches",
+        **common,
+    )
+    scheduler.add_job(
+        job(eye_fix_jobs.run_measure_requests, needs_archive=True),
+        "interval",
+        seconds=30,
+        id="eye_measure",
+        **common,
+    )
+    scheduler.add_job(
+        job(eye_fix_jobs.nightly, needs_archive=True),
+        "cron",
+        hour=3,
+        minute=50,
+        id="eye_colors_nightly",
+        **common,
+    )
     # Versions made outside (docs/spec/external-versions.md): a light queue.
     scheduler.add_job(
         job(external_versions.run_next, needs_archive=True),
@@ -496,6 +529,7 @@ class Command(BaseCommand):
         text_ai.warn_configuration()  # a text engine asked for but not configured is said
         family_sites.recover_interrupted()
         external_versions.recover_interrupted()
+        eye_fix_jobs.recover_interrupted()
         mobile_batches.recover()
         job(storage.check)()  # the archive's state before anything else uses it
         ai_edit_jobs.refresh_status(force=True)

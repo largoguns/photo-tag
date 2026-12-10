@@ -276,6 +276,12 @@ RESTORE_AI_FACE_MAX = int(env("RESTORE_AI_FACE_MAX", "20"))
 RESTORE_AI_MAX_SECONDS = int(env("RESTORE_AI_MAX_SECONDS", "1200"))
 RESTORE_AI_HOURS = env("RESTORE_AI_HOURS", "1-7")
 RESTORE_AI_NIGHTLY_MAX = int(env("RESTORE_AI_NIGHTLY_MAX", "60"))
+# Eye colour of the coloured versions (docs/spec/eye-color.md): local, in the worker.
+EYE_COLOR_FIX = env_bool("EYE_COLOR_FIX", True)
+EYE_MIN_IRIS_PX = float(env("EYE_MIN_IRIS_PX", "3"))
+EYE_SAMPLE_MIN_IRIS_PX = float(env("EYE_SAMPLE_MIN_IRIS_PX", "6"))
+EYE_FIX_POLL_SECONDS = int(env("EYE_FIX_POLL_SECONDS", "5"))
+EYE_FIX_BATCH_CHUNK = int(env("EYE_FIX_BATCH_CHUNK", "20"))
 # Restoring and colorizing with Google's AI (docs/spec/ai-editing-gemini.md): a paid,
 # optional engine. Only the worker gets these; without a key the engine does not exist.
 GEMINI_API_KEY = env("GEMINI_API_KEY", "")

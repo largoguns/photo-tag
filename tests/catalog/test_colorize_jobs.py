@@ -139,11 +139,17 @@ def test_a_job_stores_the_colorized_variant(mono, alice):
     assert job.status == Status.DONE and job.finished_at and job.error == ""
     variant = job.variant
     assert variant.photo == mono and variant.kind == PhotoVariant.Kind.COLORIZED
-    assert variant.engine == "fake" and variant.options == {
-        "saturation": 1.2,
-        "clean": True,
-        "skin": True,
-    }
+    assert (
+        variant.engine == "fake"
+        and variant.options.items()
+        >= {
+            "saturation": 1.2,
+            "clean": True,
+            "skin": True,
+        }.items()
+    )
+    # The eyes were looked at (docs/spec/eye-color.md): faces without a person, untouched.
+    assert variant.options["eye_fix_version"] == 1 and variant.raw_key == ""
     assert variant.created_by == alice
     assert variant.image_key.startswith("colorized/") and variant.image_key.endswith(".jpg")
     path = variant_storage.path(variant.image_key)
@@ -164,11 +170,15 @@ def test_regenerating_with_the_same_engine_replaces_the_variant(mono, alice, bob
     second = run(bob, mono, saturation=1.5).variant
 
     assert PhotoVariant.objects.count() == 1 and second.pk == first.pk
-    assert second.created_by == bob and second.options == {
-        "saturation": 1.5,
-        "clean": True,
-        "skin": True,
-    }
+    assert (
+        second.created_by == bob
+        and second.options.items()
+        >= {
+            "saturation": 1.5,
+            "clean": True,
+            "skin": True,
+        }.items()
+    )
     assert second.image_key != first.image_key
     assert FileCleanup.objects.filter(kind=FileCleanup.Kind.PHOTO, name=first.image_key).exists()
 

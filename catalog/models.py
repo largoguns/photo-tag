@@ -1040,6 +1040,9 @@ class PhotoVariant(models.Model):
     )
     created_at = models.DateTimeField(default=timezone.now)
     image_key = models.CharField(max_length=255)
+    # The image as the engine gave it, before the eyes were corrected (eye-color.md, 3):
+    # every correction starts from it. Empty while no correction was applied.
+    raw_key = models.CharField(max_length=255, blank=True)
     size = models.PositiveBigIntegerField(default=0)  # image plus thumbnails, in bytes
 
     class Meta:
@@ -2148,3 +2151,188 @@ class UsageQuestion(models.Model):
 
     def __str__(self):
         return f"{self.feature} → {self.answer or '…'}"
+
+
+# ---------------------------------------------------------------------------
+# Eye colour (docs/spec/eye-color.md)
+# ---------------------------------------------------------------------------
+
+
+class PersonEyeColor(models.Model):
+    """The eye colour of a person: measured on their colour photos or chosen by hand. The
+    coloured versions take it after the engine (scanner/services/eye_color.py)."""
+
+    class Label(models.TextChoices):
+        DARK_BROWN = "dark_brown", _("Marrón oscuro")
+        BROWN = "brown", _("Marrón")
+        HAZEL = "hazel", _("Avellana")
+        GREEN = "green", _("Verde")
+        BLUE = "blue", _("Azul")
+        GRAY = "gray", _("Gris")
+
+    class Source(models.TextChoices):
+        AUTO = "auto", _("Automático")
+        MANUAL = "manual", _("A mano")
+
+    person = models.OneToOneField(Person, on_delete=models.CASCADE, related_name="eye_color")
+    # OpenCV's 8-bit Lab (0–255; a and b centred on 128).
+    l = models.FloatField(null=True, blank=True)  # noqa: E741
+    a = models.FloatField(null=True, blank=True)
+    b = models.FloatField(null=True, blank=True)
+    label = models.CharField(max_length=12, choices=Label.choices, blank=True)
+    source = models.CharField(max_length=8, choices=Source.choices, default=Source.AUTO)
+    samples = models.PositiveIntegerField(default=0)
+    spread = models.FloatField(null=True, blank=True)
+    confident = models.BooleanField(default=False)
+    disabled = models.BooleanField(_("no corregir los ojos de esta persona"), default=False)
+    # The automatic value, kept while a manual one is in use («Volver al automático»).
+    auto = models.JSONField(default=dict, blank=True)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f"{self.person_id}: {self.label or '-'} ({self.source})"
+
+    @property
+    def has_color(self):
+        return self.l is not None and self.a is not None and self.b is not None
+
+    @property
+    def lab(self):
+        return (self.l, self.a, self.b) if self.has_color else None
+
+
+class EyeSample(models.Model):
+    """One face measured for the eye colour of its person, kept even when discarded so it
+    is not measured again."""
+
+    face = models.OneToOneField(Face, on_delete=models.CASCADE, related_name="eye_sample")
+    # The person of the face when it was measured: a face given to someone else counts
+    # for its new person (and makes both references be calculated again).
+    person = models.ForeignKey(
+        Person, null=True, blank=True, on_delete=models.SET_NULL, related_name="eye_samples"
+    )
+    l = models.FloatField(null=True, blank=True)  # noqa: E741
+    a = models.FloatField(null=True, blank=True)
+    b = models.FloatField(null=True, blank=True)
+    weight = models.FloatField(default=0)
+    radius = models.FloatField(default=0)  # iris radius in photo pixels (the larger eye)
+    taken_on = models.DateField(null=True, blank=True)
+    # Box of both eyes in photo pixels [x, y, w, h], for the crops of the person's page.
+    eyes_box = models.JSONField(null=True, blank=True)
+    image_version = models.PositiveIntegerField(default=0)
+    rejected_reason = models.CharField(max_length=30, blank=True)
+    note = models.CharField(max_length=60, blank=True)
+    measured_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-weight", "pk"]
+
+    def __str__(self):
+        return f"face {self.face_id}: {self.rejected_reason or 'ok'}"
+
+
+class EyeFixBatch(models.Model):
+    """A batch of eye corrections of coloured versions (docs/spec/eye-color.md, 7)."""
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", _("En cola")
+        RUNNING = "running", _("En marcha")
+        PAUSED = "paused", _("En pausa")
+        DONE = "done", _("Terminado")
+        CANCELLED = "cancelled", _("Cancelado")
+        FAILED = "failed", _("Falló")
+
+    OPEN_STATUSES = (Status.QUEUED, Status.RUNNING, Status.PAUSED)
+
+    scope = models.JSONField(default=dict, blank=True)
+    options = models.JSONField(default=dict, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.QUEUED)
+    total = models.PositiveIntegerField(default=0)
+    done_count = models.PositiveIntegerField(default=0)
+    changed_faces = models.PositiveIntegerField(default=0)
+    skipped_faces = models.PositiveIntegerField(default=0)
+    errors = models.PositiveIntegerField(default=0)
+    # What the batch is undoing: «Deshacer todo el lote» runs as jobs of the same batch.
+    undoing = models.BooleanField(default=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"eye batch {self.pk} {self.status}"
+
+    @property
+    def is_open(self):
+        return self.status in self.OPEN_STATUSES
+
+
+class EyeFixJob(models.Model):
+    """One version to correct: from the «Ojos» tool (with a preview), from a batch or
+    after a version is saved (applied directly). Only the worker writes the images."""
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", _("En cola")
+        RUNNING = "running", _("Calculando")
+        PREVIEW = "preview", _("Vista previa")
+        APPLIED = "applied", _("Aplicado")
+        DISCARDED = "discarded", _("Descartado")
+        FAILED = "failed", _("Falló")
+
+    class Action(models.TextChoices):
+        FIX = "fix", "fix"
+        REMOVE = "remove", "remove"  # «Quitar ajustes»: back to the engine's image
+        UNDO = "undo", "undo"  # «Deshacer» of a batch: back to the image before it
+
+    variant = models.ForeignKey(PhotoVariant, on_delete=models.CASCADE, related_name="eye_jobs")
+    batch = models.ForeignKey(
+        EyeFixBatch, null=True, blank=True, on_delete=models.CASCADE, related_name="jobs"
+    )
+    action = models.CharField(max_length=8, choices=Action.choices, default=Action.FIX)
+    faces = models.JSONField(default=list, blank=True)
+    save_reference = models.JSONField(default=list, blank=True)
+    # Batches and versions just saved are applied without a preview; the tool's jobs wait
+    # for «Aplicar» (apply_requested).
+    apply_directly = models.BooleanField(default=False)
+    apply_requested = models.BooleanField(default=False)
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.QUEUED, db_index=True
+    )
+    preview_key = models.CharField(max_length=255, blank=True)
+    report = models.JSONField(default=dict, blank=True)
+    error = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def __str__(self):
+        return f"eye job {self.pk} {self.action} {self.status}"
+
+
+class EyeMeasureRun(models.Model):
+    """«Medir de nuevo todas las caras» from Administration: the worker runs it and tells
+    whoever asked."""
+
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    summary = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"eye measure {self.pk}"

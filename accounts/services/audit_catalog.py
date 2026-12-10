@@ -64,6 +64,14 @@ EVENTS = {
     "restore.request": ("photos", _("Restauración pedida")),
     "restore.cancel": ("photos", _("Restauración cancelada")),
     "restore.now": ("photos", _("Restauración con IA adelantada")),
+    # Eye colour (docs/spec/eye-color.md).
+    "eye_color.manual": ("photos", _("Color de ojos elegido a mano")),
+    "eye_color.auto": ("photos", _("Color de ojos vuelto al automático")),
+    "eye_color.disabled": ("photos", _("Corrección de ojos desactivada (o activada)")),
+    "eye_fix.apply": ("photos", _("Ojos ajustados en una foto")),
+    "eye_fix.remove": ("photos", _("Ajustes de ojos quitados")),
+    "eye_fix.batch": ("photos", _("Corrección de ojos por lotes lanzada")),
+    "eye_fix.batch_undo": ("photos", _("Corrección de ojos por lotes deshecha")),
     # Versions made outside (docs/spec/external-versions.md).
     "external.export": ("photos", _("Foto sacada para editarla fuera")),
     "external.upload": ("photos", _("Versiones hechas fuera subidas")),
