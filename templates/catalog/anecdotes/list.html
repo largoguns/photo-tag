@@ -25,12 +25,22 @@
       <li><a class="chip{% if chosen == 'mine' %} selected{% endif %}" href="?filter=mine"{% if chosen == 'mine' %} aria-current="true"{% endif %}>{% translate "Mías" %}</a></li>
       {% if not anecdote_game %}<li class="anecdote-filter-person">
         {% if chosen_person %}<a class="chip selected" href="{% url 'anecdote_list' %}" aria-current="true" aria-label="{% blocktranslate with name=chosen_person.shown_name %}Quitar el filtro: de {{ name }}{% endblocktranslate %}">{% blocktranslate with name=chosen_person.shown_name %}De {{ name }}{% endblocktranslate %}{% icon "close" %}</a>
-        {% else %}<form method="get" action="{% url 'anecdote_list' %}" class="combobox anecdote-person-filter" data-anecdote-person-filter>
-          <input type="hidden" name="person" value="" data-person-value>
-          <input type="text" id="anecdote-filter-person" class="chip" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="anecdote-filter-person-list"
-                 data-person-combobox data-person-existing aria-label="{% translate 'Anécdotas de una persona' %}" placeholder="{% translate 'De…' %}">
-          <ul class="combobox-list" id="anecdote-filter-person-list" role="listbox" hidden></ul>
-        </form>{% endif %}
+        {% else %}<details class="menu-host anecdote-person-menu">
+          <summary class="chip" aria-haspopup="dialog">{% icon "person" %}<span>{% translate "De…" %}</span>{% icon "keyboard_arrow_down" %}</summary>
+          <div class="menu menu-sheet-sm anecdote-person-pick" role="dialog" aria-label="{% translate 'Anécdotas de una persona' %}">
+            <div class="sheet-handle menu-sheet-handle" aria-hidden="true"></div>
+            <div class="menu-sheet-header">
+              <h2>{% translate "Anécdotas de…" %}</h2>
+              <button type="button" class="button text icon-only" data-close-menu aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button>
+            </div>
+            <form method="get" action="{% url 'anecdote_list' %}" class="combobox anecdote-person-filter" data-anecdote-person-filter>
+              <input type="hidden" name="person" value="" data-person-value>
+              <input type="text" id="anecdote-filter-person" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="anecdote-filter-person-list"
+                     data-person-combobox data-person-existing aria-label="{% translate 'Anécdotas de una persona' %}" placeholder="{% translate 'Busca a una persona' %}">
+              <ul class="combobox-list" id="anecdote-filter-person-list" role="listbox" hidden></ul>
+            </form>
+          </div>
+        </details>{% endif %}
       </li>{% endif %}
     </ul>
   </div>
