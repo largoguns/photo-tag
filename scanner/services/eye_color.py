@@ -98,6 +98,11 @@ CHROMA_SCALE = (0.4, 1.2)
 # A light iris is darkened towards the reference's L (what makes eyes look light or dark),
 # at most down to 35 % of its light: never flat black, still apart from the pupil.
 LIGHT_MIN_GAIN = 0.35
+# What changes in the iris: pixels this much lighter than its median (8-bit L) are
+# highlights or the white of the eye and keep their light and colour; the edge is
+# feathered over this fraction of the iris radius.
+BRIGHT_DELTA = 35.0
+EDGE_SOFTNESS = 0.12
 PICKED_L = (30.0, 70.0)  # CIE L of a picked colour, so the iris is never grey
 REFERENCE_CHANGED = 5.0  # ΔE: versions corrected with the old one are corrected again
 
@@ -615,6 +620,28 @@ def light_gain(current_l, reference_l, intensity=1.0):
     return 1.0 - min(1.0, float(intensity)) * (1.0 - gain)
 
 
+def _change_mask(lightness, eye, iris_l):
+    """Where the iris changes (0–1): the iris circle without the pupil and without what is
+    much lighter than the iris (real highlights, and the white of the eye if the circle
+    spills onto it). Full inside, so no lighter ring at its edge, and feathered outwards in
+    proportion to the iris's size, so the edge has no steps."""
+    bright = lightness > iris_l + BRIGHT_DELTA
+    keep = bright | eye.pupil
+    region = eye.circle & ~keep
+    if not region.any():
+        return np.zeros(lightness.shape, np.float32)
+    sigma = max(0.8, EDGE_SOFTNESS * float(eye.radius))
+    feathered = cv2.GaussianBlur(region.astype(np.float32), (0, 0), sigma)
+    mask = np.maximum(feathered, region.astype(np.float32))  # full up to the iris's edge
+    # What is light keeps its light, inside (highlights) and around (the white of the eye,
+    # where the feathered edge would otherwise reach). Not blurred: a soft protection
+    # would leave a lighter ring on the iris pixels next to the white of the eye and to
+    # the highlights; their own edge is already there.
+    # The pupil stays as it is: it is the black that measuring the eyes relies on.
+    mask[keep] = 0.0
+    return np.clip(mask, 0.0, 1.0).astype(np.float32)
+
+
 def recolor(lab, eye, colour, intensity=1.0, check_close=True):
     """Put `colour` in the iris: its L scaled towards the reference's (the texture stays,
     it is never lightened) and its a and b, scaled by each pixel's new light. Returns the
@@ -635,12 +662,8 @@ def recolor(lab, eye, colour, intensity=1.0, check_close=True):
     corrected = delta_e(current, wanted)
     if check_close and corrected < ALREADY_CLOSE:
         return None
-    # Fully inside the iris, feathered only outwards (no lighter ring at its edge); the
-    # highlights keep all their light.
-    mask = np.where(hard, 1.0, eye.soft).astype(np.float32)
-    highlights = eye.circle & ~eye.pupil & ~hard
-    light_mask = np.where(highlights, 0.0, mask)
-    roi[..., 0] = roi[..., 0] * (1 - light_mask) + new_l * light_mask
+    mask = _change_mask(roi[..., 0], eye, float(current[0]))
+    roi[..., 0] = roi[..., 0] * (1 - mask) + new_l * mask
     roi[..., 1] = roi[..., 1] * (1 - mask) + new_a * mask
     roi[..., 2] = roi[..., 2] * (1 - mask) + new_b * mask
     lab[y0:y1, x0:x1] = np.clip(np.round(roi), 0, 255).astype(np.uint8)

@@ -32,9 +32,11 @@ from scanner.services import eye_color, face_mesh, images
 
 logger = logging.getLogger(__name__)
 
-# options["eye_fix_version"]. 2: a light iris is darkened towards the reference's L too;
-# versions corrected with 1 are corrected again (from the engine's image).
-VERSION = 2
+# options["eye_fix_version"]. 2: a light iris is darkened towards the reference's L too.
+# 3: the white of the eye and real highlights keep their light, the pupil is left alone
+# and the edge is feathered outwards. Older versions are corrected again (from the
+# engine's image).
+VERSION = 3
 
 # Reasons a batch skips a face, besides those of eye_color (no image work needed).
 MANUAL = "manual"

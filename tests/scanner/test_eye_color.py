@@ -251,6 +251,31 @@ def test_a_light_iris_is_darkened_towards_the_reference_keeping_its_texture():
     assert eye_color.label_for(measured.lab) in (eye_color.DARK_BROWN, eye_color.BROWN)
 
 
+def test_the_change_spares_the_white_of_the_eye_the_highlights_and_the_pupil():
+    size, centre, radius = 41, 20, 10
+    yy, xx = np.mgrid[:size, :size]
+    distance = np.hypot(xx - centre, yy - centre)
+    lightness = np.full((size, size), 200.0, np.float32)  # the white of the eye
+    lightness[distance <= radius - 2] = 110.0  # the real iris, smaller than its circle
+    lightness[distance <= 3] = 15.0  # pupil
+    lightness[14:16, 24:26] = 250.0  # a highlight
+    eye = eye_color.Eye(
+        center=(centre, centre),
+        radius=radius,
+        roi=(0, 0, size, size),
+        soft=np.zeros((size, size), np.float32),
+        hard=(distance <= radius - 2) & (distance > 3),
+        circle=distance <= radius,
+        pupil=distance <= 3,
+        sclera=distance > radius,
+    )
+    mask = eye_color._change_mask(lightness, eye, 110.0)
+    iris = (lightness == 110.0) & eye.circle
+    assert (mask[iris] == 1.0).all()  # full inside: no lighter ring nor specks
+    assert (mask[lightness >= 200] == 0).all()  # the white of the eye and the highlight
+    assert (mask[eye.pupil] == 0).all()
+
+
 def test_the_intensity_darkens_only_part_of_the_way():
     assert eye_color.light_gain(200, 70) == pytest.approx(0.35)
     assert eye_color.light_gain(140, 70) == pytest.approx(0.5)
