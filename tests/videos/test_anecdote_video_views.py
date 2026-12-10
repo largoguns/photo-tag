@@ -356,7 +356,9 @@ def test_why_a_video_has_no_music_only_for_its_author_and_administrators(client,
     assert notice not in client.get(reverse("anecdote_list")).content.decode()
 
 
-def test_the_video_form_warns_when_the_anecdote_tags_have_no_songs(client, aly, monkeypatch):
+def test_the_video_form_warns_only_without_any_song(client, aly, monkeypatch):
+    """Without songs in the fallback tags, «Automática» says it takes one of the general
+    list (3.7); the warning is only for no songs at all."""
     from videos.services import anecdote_jobs, music
 
     song = music.Song(id="s1", title="T", artist="A", duration=60)
@@ -366,7 +368,8 @@ def test_the_video_form_warns_when_the_anecdote_tags_have_no_songs(client, aly, 
     anecdote = narrated(author, [aly])
     client.force_login(author)
     page = client.get(reverse("anecdote_video_form", args=[anecdote.pk])).content.decode()
-    assert "Las etiquetas Anécdota, Divertido y Emotivo no tienen canciones" in page
+    assert "Una canción de la lista general." in page
+    assert "no tienen canciones" not in page
     assert "Ir a la música" not in page  # only administrators may go there
     tagged = music.Library(available=True, by_tag={music.normalize("Divertido"): [song]})
     assert anecdote_jobs.music_warning(tagged) == ""

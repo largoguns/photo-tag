@@ -516,6 +516,9 @@ def test_initial_tags_and_links():
         "Sevillanas",
         "Anécdota",  # docs/spec/anecdote-videos.md (VIDEO_ANECDOTE_MUSIC_TAGS)
         "Divertido",
+        "Nostálgico",  # the tones (3.5, ANECDOTE_MOODS)
+        "Tierno",
+        "Aventura",
     ]
     assert tag("Chill out").instrumental_only and tag("Sevillanas").jamendo_search == "sevillanas"
     links = {t.name: music.event_type_tags(t) for t in EventType.objects.all()}

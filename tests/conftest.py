@@ -99,6 +99,19 @@ def image_cache_dir(settings, tmp_path):
     settings.CACHE_DIR = tmp_path / "cache"
 
 
+@pytest.fixture(autouse=True)
+def _no_moods(settings):
+    """No anecdote tones unless a test asks for them (`moods`): the text AI is not asked
+    for them and the other tests keep their exact calls."""
+    settings.ANECDOTE_MOODS = []
+
+
+@pytest.fixture
+def moods(settings):
+    """The default tones (docs/spec/anecdote-videos.md, 3.5)."""
+    settings.ANECDOTE_MOODS = ["Divertido", "Emotivo", "Nostálgico", "Tierno", "Aventura"]
+
+
 @pytest.fixture
 def anecdote_game(settings):
     """The anecdote game on (docs/spec/anecdotes.md): the quiz, the questions, the hidden
