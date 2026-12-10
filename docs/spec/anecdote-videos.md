@@ -334,7 +334,7 @@ En la página de la anécdota, para el autor y los administradores:
 - **Sin vídeo**: «Crear vídeo» abre el formulario (3.7) y lo encola. Una anécdota sin narración, sin foto o con la pregunta `pending` muestra el botón desactivado con el motivo.
 - **Con vídeo**: «Rehacer el vídeo» abre el mismo formulario. Al enviarlo aparece la confirmación **«Ya hay un vídeo de esta anécdota. El nuevo lo sustituirá cuando esté listo. ¿Seguir?»**, con «Sustituir» y «Cancelar».
   - La confirmación también se comprueba en el servidor: el POST lleva `replace=1`, y sin él, con vídeo existente, se responde 409. La vista vuelve a pedir la confirmación.
-- **Con un trabajo en cola o en marcha**: el botón queda desactivado («Generando el vídeo… N %») y se ofrece «Cancelar».
+- **Con un trabajo en cola o en marcha**: el botón queda desactivado («Generando el vídeo… N %») y se ofrece «Cancelar». El estado se vuelve a pedir cada 3 s (`anecdote_video_status`), también en la tarjeta de «En preparación» («Generando… N %»), y al terminar el trabajo la página se recarga para enseñar el vídeo y sus avisos.
 - Se aplica el límite de una tarea manual por usuario a la vez y la cola única de vídeos (8.2 de vídeos). La generación manual va por delante de la automática.
 
 ### Arreglar el sonido de los vídeos que ya existen
@@ -386,7 +386,7 @@ Una rejilla de **tarjetas de vídeo**, una por anécdota **con vídeo**, de la m
   - debajo, el **título** o la **pregunta** (2 líneas como mucho); en modo historia, los **protagonistas** (chips pequeños con la cara, como mucho 3, y «+N»); la época y «Contada por …»;
   - en modo juego, un punto de color «Nuevo» si quien mira no lo ha visto hasta la solución.
 - **Al tocarla**, se abre el reproductor: un `<dialog>` a pantalla completa en móvil y centrado y grande en escritorio. Tiene los controles nativos y, debajo, «Contada por …» y la época.
-  - Al cerrarlo después de la solución, aparecen los protagonistas (chips con cara) y la anécdota completa, con un enlace a la foto relacionada.
+  - Al cerrarlo después de la solución, aparecen los protagonistas (chips con cara) y la anécdota completa, con un enlace a la foto relacionada. Si se cierra después de la solución pero antes del final, el primer «Cerrar» (o Esc, o tocar fuera) para y oculta el vídeo y los muestra; el segundo cierra.
   - En modo historia, al cerrarlo se ven siempre el texto completo, los protagonistas y la foto relacionada.
 - En modo juego, **nunca se ven los protagonistas en la tarjeta** (ni chips ni caras) salvo en las anécdotas ya completas para quien mira.
 - **Filtros** (chips encima de la rejilla): «Mías» y, en modo historia, **«De…»** (un buscador de persona que deja las anécdotas en las que es protagonista; respeta los vetos); en modo juego, «Sin ver» (las que quien mira no ha visto hasta la solución) en lugar de «De…».
