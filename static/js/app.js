@@ -114,10 +114,10 @@
     });
   }, { passive: true });
 
-  // Menus in a <details> (the user menu, «Administrar ▾»): close when tapping outside, on
-  // their scrim (the <details> itself, as a bottom sheet on phones), on their close button
-  // or pressing Escape.
-  const OPEN_MENUS = ".user-menu[open], details.menu-host[open]";
+  // Menus in a <details> (the user menu, «Administrar ▾», the ⋮ of an anecdote video): close
+  // when tapping outside (so opening another one closes the first), on their scrim (the
+  // <details> itself, as a bottom sheet on phones), on their close button or pressing Escape.
+  const OPEN_MENUS = ".user-menu[open], details.menu-host[open], details.anecdote-card-menu[open]";
   document.addEventListener("click", (event) => {
     document.querySelectorAll(OPEN_MENUS).forEach((menu) => {
       const closer = event.target.closest && event.target.closest("[data-close-menu]");
@@ -126,6 +126,13 @@
       }
     });
   });
+  // A menu with a search field (Galería → Anécdotas, «De…»): ready to type when it opens.
+  document.addEventListener("toggle", (event) => {
+    const menu = event.target;
+    if (!menu.open || !menu.matches || !menu.matches("details.menu-host")) return;
+    const field = menu.querySelector("input[type=text]");
+    if (field) field.focus();
+  }, true);
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     document.querySelectorAll(OPEN_MENUS).forEach((menu) => {
