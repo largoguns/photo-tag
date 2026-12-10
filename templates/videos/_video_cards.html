@@ -1,19 +1,20 @@
 {% load i18n catalog_tags video_tags %}
-<ul class="video-grid">
+{# layout="row": a swipeable row on phones and four columns on desktop (detail pages, #}
+{# docs/spec/event-detail-redesign.md, 5); without it, the usual grid. #}
+<ul class="video-grid{% if layout == 'row' %} video-row{% endif %}">
   {% for video in videos %}
   <li class="video-card">
     <a href="{% url 'video_detail' video.pk %}">
       <span class="video-thumb">
         {% if video.status == "done" %}<img src="{% url 'video_thumbnail' video.pk %}?v={{ video.thumbnail_version }}" alt="" loading="lazy" width="640" height="{{ video.thumbnail_height }}">
-        <span class="video-play" aria-hidden="true">{% icon "play_circle" %}</span>
+        <span class="video-play" aria-hidden="true"><span class="video-play-circle">{% icon "play_arrow" %}</span></span>
         {% else %}<span class="video-thumb-status">{% icon "movie" %}<span>{{ video.get_status_display }}{% if video.status == "running" %} · {{ video.progress }} %{% endif %}</span></span>{% endif %}
         {% if video.duration_seconds %}<span class="video-duration">{{ video.duration_seconds|video_duration }}</span>{% endif %}
         {% if video.is_new or video.stale %}<span class="video-badges">{% if video.is_new %}<span class="badge ok">{% translate "Nuevo" %}</span>{% endif %}{% if video.stale %}<span class="badge warn">{% translate "Desactualizado" %}</span>{% endif %}</span>{% endif %}
       </span>
       <span class="video-card-text">
         <strong>{{ video.title }}</strong>
-        <span class="muted">{{ video.get_style_display }}{% if video.year_from %} · {% if video.year_from == video.year_to %}{{ video.year_from }}{% else %}{{ video.year_from }}–{{ video.year_to }}{% endif %}{% endif %}</span>
-        <span class="muted">{% if video.origin == "auto" %}{% translate "Automático" %}{% else %}{{ video.requested_by|default:"—" }}{% endif %} · {{ video.created_at|date:"SHORT_DATE_FORMAT" }}</span>
+        <span class="muted">{% if video.origin == "auto" %}{% translate "Automático" %}{% else %}{{ video.get_style_display }}{% endif %} · {% blocktranslate with when=video.created_at|ago %}hace {{ when }}{% endblocktranslate %}</span>
       </span>
     </a>
   </li>
