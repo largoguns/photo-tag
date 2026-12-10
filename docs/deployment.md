@@ -347,6 +347,15 @@ Las preguntas del juego pueden salir de un servidor compatible con OpenAI de la 
 
 **Si falla.** «En pausa: OmniRoute ha rechazado la clave (HTTP 403)…»: revisa `TEXT_AI_API_KEY` y que la clave tenga permiso para el combo, y pulsa «Reanudar». «Configuración del motor»: el modelo o combo no existe en OmniRoute. Los cortes y los «demasiadas peticiones» se reintentan solos.
 
+## 7k. Anécdotas narradas y su vídeo
+
+Las anécdotas nuevas se cuentan en voz alta ([anécdotas narradas](spec/anecdote-videos.md)). Con el servicio `stt` (apartado 7i) la grabación se pasa a texto con los tiempos de cada palabra; sin él, se publica igual y el `worker` la transcribe cuando `stt` vuelva.
+
+1. Nada obligatorio en Portainer: las variables tienen valores por defecto. Si quieres cambiarlas, en el stack: `ANECDOTE_NARRATION_MIN_SECONDS` (`10`), `ANECDOTE_NARRATION_MAX_SECONDS` y `STT_MAX_SECONDS` (`240`), `ANECDOTE_VIDEO_PAUSE_SECONDS` (`5`), `VIDEO_ANECDOTE_AUTO_PER_NIGHT` (`3`) y `VIDEO_ANECDOTE_MUSIC_TAGS` (`Anécdota,Divertido,Emotivo`). El `worker` necesita `STT_URL` (ya viene en el `docker-compose.yml`).
+2. Al desplegar, la migración crea las etiquetas de música que falten («Anécdota», «Divertido») vacías: en Administración → Música, asígnales canciones (o mete canciones en las playlists «PhotoTag – Anécdota» y «PhotoTag – Divertido» de Navidrome). Sin canciones en ninguna, los vídeos usan la música automática de siempre.
+3. Las anécdotas que ya existían no tienen narración: Administración → Anécdotas → «Sin narrar» las lista, y sus autores ven «Narrarla» en Galería → Anécdotas.
+4. Los vídeos se hacen de noche, en la ventana de `VIDEO_AUTO_WINDOW`, como mucho 3 por noche, o a mano desde la página de cada anécdota. Ocupan poco y nunca se borran solos: su total sale en Vídeos → Administración → «Espacio» como «Anécdotas».
+
 ## 7h. IA de Google (Gemini): restaurar y colorear de pago
 
 [Restaurar y colorear con IA de Google](spec/ai-editing-gemini.md) usa los modelos de imagen de Gemini («Nano Banana») con saldo **prepagado**. Es opcional: sin clave, PhotoTag funciona igual y no muestra nada de esto.

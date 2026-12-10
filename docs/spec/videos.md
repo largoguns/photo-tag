@@ -244,6 +244,10 @@ Una tarea nocturna (ventana configurable, por defecto de 02:00 a 06:00, `VIDEO_A
 
 Los vídeos automáticos usan los estilos por defecto de su fuente, color natural, música automática (10.2) y «Ajustar a la música».
 
+### 9.5 Vídeos de anécdotas
+
+Fuente `anecdote` (`VideoJob.anecdote`, estilo «Adivinanza»): el vídeo de una [anécdota narrada](anecdote-videos.md), con portada con la pregunta, la narración con las caras de los protagonistas difuminadas y sus nombres tapados por un pitido, una cuenta atrás y la solución. **Uno por anécdota** (`Anecdote.video` e índice único parcial sobre los trabajos activos): uno nuevo solo sustituye al anterior cuando termina bien, y rehacerlo a mano pide confirmación (`replace=1`; sin ella, 409). De noche se hacen como mucho `VIDEO_ANECDOTE_AUTO_PER_NIGHT`, después de los de cumpleaños, y nunca se sustituye uno existente. No entran en la limpieza por espacio (8.4) y no salen en la pantalla «Vídeos»: están en Galería → Anécdotas.
+
 ## 10. Música desde Navidrome
 
 ### 10.1 Integración

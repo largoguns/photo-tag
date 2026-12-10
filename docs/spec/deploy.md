@@ -70,7 +70,10 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `TEXT_AI_API_KEY` | worker | (vacía) — clave del servidor de texto, **secreta** |
 | `TEXT_AI_REASONING_EFFORT` / `TEXT_AI_TIMEOUT` / `TEXT_AI_DAILY_MAX` | worker | `low` / `30` / `200` (peticiones al día con `openai`) |
 | `HOST_MODELS_DIR` / `REMOTE_MODELS_DIR` | models, worker, web | (obligatoria) / `/data/models` |
-| `STT_URL` / `STT_MAX_SECONDS` | web | `http://stt:8000` / `180` ([dictar anécdotas](anecdote-voice-and-question.md); vacía: sin «Dictar») |
+| `STT_URL` / `STT_MAX_SECONDS` | web, worker | `http://stt:8000` / `240` ([dictar anécdotas](anecdote-voice-and-question.md) y [narrarlas](anecdote-videos.md); vacía: sin «Dictar» y la narración se transcribe más tarde) |
+| `ANECDOTE_NARRATION_MIN_SECONDS` / `ANECDOTE_NARRATION_MAX_SECONDS` | web, worker | `10` / `240` ([anécdotas narradas](anecdote-videos.md)) |
+| `ANECDOTE_VIDEO_PAUSE_SECONDS` / `VIDEO_ANECDOTE_AUTO_PER_NIGHT` | worker | `5` / `3` (pausa de la cuenta atrás y vídeos de anécdotas por noche) |
+| `VIDEO_ANECDOTE_MUSIC_TAGS` | worker | `Anécdota,Divertido,Emotivo` (etiquetas de la música de los vídeos de anécdotas) |
 | `STT_MEM_LIMIT` / `STT_THREADS` | stt | `1500m` / `2` |
 | `WORKER_MEM_LIMIT` | worker (`mem_limit`) | `4g` (si algo se dispara, Docker detiene el `worker` y no el NAS) |
 | `TZ` | todos | `Europe/Madrid` |

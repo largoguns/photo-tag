@@ -35,10 +35,12 @@ Un servicio nuevo en `docker-compose.yml` que usa la imagen de `web` (`pull_poli
 - `restart: unless-stopped` y un `healthcheck` sobre `/health`.
 - **Opcional**: perfil `stt` en `COMPOSE_PROFILES`. Si el servicio no está o no responde a `/health`, el botón de dictar **no aparece**. `web` lo comprueba con una caché de 60 s.
 
+> **Cambio** ([anécdotas narradas](anecdote-videos.md)): las anécdotas nuevas se cuentan en voz alta en el paso «Cuéntala» y la narración se guarda; «Dictar» queda solo al editar. `stt` devuelve además las palabras con sus tiempos (`words`) y el máximo pasa a 240 s.
+
 ### Flujo en la hoja «Contar una anécdota»
 
 1. Junto al área de texto aparece un botón **«Dictar»** (icono `mic`, ≥ 44 px). Al pulsarlo pide permiso de micrófono y empieza a grabar. Se reutiliza la grabación de las historias (`MediaRecorder`, el mismo código de `app.js` que usa `_story_sheet.html`, sacado a una función común).
-2. Mientras graba se ve el contador de tiempo y el botón **«Parar»**. Hay un **máximo de 3 minutos** (`STT_MAX_SECONDS`, 180), y al llegar para solo.
+2. Mientras graba se ve el contador de tiempo y el botón **«Parar»**. Hay un **máximo de 4 minutos** (`STT_MAX_SECONDS`, 240), y al llegar para solo.
 3. Al parar aparece «Pasando a texto…» con indicador de progreso. El audio sube a `POST /anecdotes/dictate/`, que exige sesión y CSRF y tiene un tamaño máximo. Ahí `web`:
    - lo convierte con `ffmpeg` a WAV de 16 kHz mono en un fichero temporal;
    - llama a `stt` (timeout de 60 s);

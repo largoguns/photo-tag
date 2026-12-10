@@ -6,6 +6,8 @@
 
 Toda familia tiene sus anécdotas: «la que se quedó encerrada en el baño en la boda de la prima», «los dos que se perdieron en la Feria del 88». Se quiere poder **contarlas por escrito asociadas a una o varias personas** y convertirlas en un **minijuego**: leer la anécdota y adivinar quiénes son sus protagonistas.
 
+> **Anécdotas narradas** ([anécdotas narradas y su vídeo](anecdote-videos.md)): cada anécdota nueva se cuenta en voz alta; las escritas antes se pueden narrar («Narrarla»). La página `/anecdotes/` es ahora la pestaña Galería → Anécdotas, con los vídeos, y cada anécdota tiene su página `/anecdotes/<id>/`.
+
 A diferencia de las [historias contadas](voice-stories.md), una anécdota no va ligada a una foto sino a **personas**, y está escrita para que se pueda jugar con ella.
 
 ## Conceptos

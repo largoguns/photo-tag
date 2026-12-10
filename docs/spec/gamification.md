@@ -21,6 +21,7 @@ Para animar a la familia a subir, proponer y votar. **Solo participan los colabo
 | Historia contada ([historias contadas](voice-stories.md); audio de 20 s o texto de 200 caracteres, una por foto) | 10 |
 | Foto de hoy alineada ([antes y ahora](then-and-now.md), una por foto antigua) | 15 |
 | Anécdota publicada ([anécdotas](anecdotes.md); 100 caracteres o más, como mucho 3 al día; se retira si se borra) | 10 |
+| Anécdota narrada ([anécdotas narradas](anecdote-videos.md); con la narración lista, una vez por anécdota: 15 en total con la de publicarla) | +5 |
 | Alguien acierta tu anécdota en el quiz (como mucho 5 por anécdota) | 1 |
 
   No cuenta el +1 automático del autor. Rechazar no resta, pero baja el **acierto** (aceptadas / cerradas). Si una propuesta aceptada la sustituye después otra, sus puntos se retiran; al borrar una foto se retiran los de la foto, sus propuestas y sus votos. Un fallo al puntuar nunca interrumpe la votación ni el procesado.
