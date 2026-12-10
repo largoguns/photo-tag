@@ -2,7 +2,8 @@
 section 5). Run it in the worker, which has the models and writes the images.
 
 Recommended order: --measure, then --report of two or three persons you know well, then
---fix-existing --dry-run and, last, --fix-existing.
+--fix-existing --dry-run and, last, --fix-existing. --debug VERSION PATH shows what the
+correction does to one version's eyes (masks, colour before and after), without saving.
 """
 
 import cv2
@@ -11,7 +12,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from catalog.models import EyeFixJob, Person, PhotoVariant
 from catalog.services import eye_colors, eye_fix_jobs
-from scanner.services import eye_color, images
+from scanner.services import eye_color, face_mesh, images
 
 ROW_HEIGHT = 96
 SWATCH = 96
@@ -29,10 +30,20 @@ class Command(BaseCommand):
         parser.add_argument(
             "--report", nargs=2, metavar=("PERSON", "PATH"), help="Contact sheet of a person."
         )
+        parser.add_argument(
+            "--debug",
+            nargs=2,
+            metavar=("VERSION", "PATH"),
+            help="What the correction does to a version's eyes (nothing is saved).",
+        )
 
     def handle(self, *args, **options):
-        if not (options["measure"] or options["fix_existing"] or options["report"]):
-            raise CommandError("Use --measure, --fix-existing or --report PERSON PATH.")
+        if not any(options[k] for k in ("measure", "fix_existing", "report", "debug")):
+            raise CommandError(
+                "Use --measure, --fix-existing, --report PERSON PATH or --debug VERSION PATH."
+            )
+        if options["debug"]:
+            self.debug(*options["debug"])
         if options["measure"]:
             self.measure()
         if options["report"]:
@@ -141,3 +152,76 @@ class Command(BaseCommand):
                 cv2.FONT_HERSHEY_SIMPLEX, 0.42, (0, 0, 0), 1,
             )  # fmt: skip
         return canvas
+
+    def debug(self, version, path):
+        """Each eye of each face, from the engine's image: the crop before and after the
+        correction and, on the right, the iris circle (red) and the pixels that get the
+        colour (green). The numbers say why a change may be hard to see."""
+        variant = PhotoVariant.objects.select_related("photo").filter(pk=version).first()
+        if variant is None:
+            raise CommandError(f"No version {version!r}")
+        source = eye_fix_jobs._read(variant.raw_key or variant.image_key)
+        wanted = eye_colors.targets(
+            variant.photo, source.shape, previous=(variant.options or {}).get("eye_fix")
+        )
+        lab = cv2.cvtColor(source, cv2.COLOR_BGR2LAB)
+        fixed, report = eye_color.fix(source, wanted)
+        fixed_lab = cv2.cvtColor(fixed, cv2.COLOR_BGR2LAB)
+        self.stdout.write(f"version {variant.pk} · image {source.shape[1]}x{source.shape[0]}")
+        rows = []
+        for target, entry in zip(wanted, report, strict=True):
+            self.stdout.write(
+                f"face {target.face_id} person {target.person_id} mode {target.mode} "
+                f"lab {target.lab} → applied {entry['applied']} {entry['reason']} "
+                f"dE {entry['delta_e']}"
+            )
+            if target.lab is None:
+                continue
+            if target.circles:
+                found = [eye_color.manual_eye(lab, circle) for circle in target.circles]
+            else:
+                points = face_mesh.points_for_face(source, target.box)
+                if points is None:
+                    self.stdout.write("  no mesh")
+                    continue
+                found = eye_color.locate_eyes(lab, target.box, points, 0)
+            for result in found:
+                eye = result.eye
+                if eye is None:
+                    self.stdout.write(f"  eye discarded: {result.reason}")
+                    continue
+                x0, y0, x1, y1 = eye.roi
+                before = np.median(lab[y0:y1, x0:x1][eye.hard], axis=0) if eye.hard.any() else []
+                after = (
+                    np.median(fixed_lab[y0:y1, x0:x1][eye.hard], axis=0) if eye.hard.any() else []
+                )
+                self.stdout.write(
+                    f"  eye r {eye.radius:.1f}px · circle {int(eye.circle.sum())}px · "
+                    f"coloured {int(eye.hard.sum())}px "
+                    f"({eye.hard.sum() / max(1, eye.circle.sum()):.0%}) · "
+                    f"Lab before {np.round(before, 1).tolist()} after {np.round(after, 1).tolist()}"
+                )
+                rows.append(self._debug_row(source, fixed, eye))
+        if not rows:
+            raise CommandError("No eye to show.")
+        width = max(row.shape[1] for row in rows)
+        sheet = np.vstack([np.pad(r, ((0, 4), (0, width - r.shape[1]), (0, 0))) for r in rows])
+        if not cv2.imwrite(path, sheet):
+            raise CommandError(f"Could not write {path}")
+        self.stdout.write(f"→ {path}")
+
+    def _debug_row(self, source, fixed, eye, size=200):
+        x0, y0, x1, y1 = eye.roi
+        marked = source[y0:y1, x0:x1].copy()
+        marked[eye.circle] = (0.5 * marked[eye.circle] + [0, 0, 127]).astype(np.uint8)
+        marked[eye.hard] = (0.5 * marked[eye.hard] + [0, 127, 0]).astype(np.uint8)
+        crops = [source[y0:y1, x0:x1], fixed[y0:y1, x0:x1], marked]
+        scale = size / max(1, y1 - y0)
+        return np.hstack(
+            [
+                cv2.resize(
+                    c, (max(1, int(c.shape[1] * scale)), size), interpolation=cv2.INTER_NEAREST
+                )
+                for c in crops
+            ]
+        )

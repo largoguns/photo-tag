@@ -1,6 +1,6 @@
 {% load i18n catalog_tags %}
 {# The batch in progress; refreshes itself while it runs. #}
-<div id="eye-current"{% if current %} hx-get="{% url 'admin_eye_progress' %}" hx-trigger="every 4s" hx-swap="outerHTML"{% endif %}>
+<div id="eye-current"{% if current %} hx-get="{% url 'admin_eye_progress' %}" hx-trigger="every 4s" hx-target="this" hx-swap="outerHTML"{% endif %}>
   {% if current %}
   <div class="card stack eye-batch current">
     <p><strong>{% if current.undoing %}{% translate "Deshaciendo el lote" %}{% else %}{% translate "Corrección en marcha" %}{% endif %}</strong> · {{ current.get_status_display }}</p>

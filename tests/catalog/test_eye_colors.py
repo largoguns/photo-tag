@@ -281,6 +281,8 @@ def test_a_preview_with_a_face_left_untouched_shows_its_status(variant, person, 
         {"faces": json.dumps([{"face_id": face.pk, "mode": "skip"}])},
     )
     assert response.status_code == 200
+    # Its own target: inside #photo-workspace it would replace the whole photo.
+    assert 'hx-target="this"' in response.content.decode()
     eye_fix_jobs.run_tool_jobs()
     job = EyeFixJob.objects.get()
     assert job.status == Status.PREVIEW
@@ -556,3 +558,17 @@ def test_collaborators_get_403_and_anonymous_users_the_login(variant, alice, cli
         assert getattr(client, method)(url).status_code == 403, url
     page = client.get(reverse("photo_detail", args=[variant.photo_id]) + "?v=color")
     assert b"data-eye-open" not in page.content
+
+
+def test_the_debug_sheet_shows_each_eye_before_and_after(variant, person, tmp_path):
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    blue_reference(person)
+    out, path = StringIO(), tmp_path / "debug.png"
+    call_command("eye_colors", "--debug", str(variant.pk), str(path), stdout=out)
+    text = out.getvalue()
+    assert "applied True" in text and "coloured" in text and "Lab before" in text
+    sheet = cv2.imread(str(path))
+    assert sheet is not None and sheet.shape[0] >= 200
