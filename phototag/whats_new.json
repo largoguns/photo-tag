@@ -262,5 +262,20 @@
       "url": "/events/",
       "label": {"es": "Ir a Eventos", "en": "Go to Events"}
     }
+  },
+  {
+    "seq": 21,
+    "id": "anecdote-mood-and-transcript",
+    "date": "2026-12-10",
+    "icon": "music_note",
+    "title": {"es": "Música según el tono de cada anécdota", "en": "Music that suits each anecdote"},
+    "body": {
+      "es": "Cada anécdota tiene un tono (divertido, emotivo, nostálgico, tierno o de aventura) que elige la música de su vídeo. Lo propone la IA, y si la anécdota es tuya puedes cambiarlo en «Editar», dentro de «Más detalles». Y si el texto no se parece a lo que contaste, en la página de la anécdota tienes «Usar lo que contaste como texto».",
+      "en": "Each anecdote has a tone (fun, moving, nostalgic, tender or adventure) that picks the music of its video. The AI suggests it, and if the anecdote is yours you can change it in «Edit», under «More details». And if the text does not match what you told, the anecdote's page has «Use what you told as the text»."
+    },
+    "link": {
+      "url": "/anecdotes/",
+      "label": {"es": "Ir a Anécdotas", "en": "Go to Anecdotes"}
+    }
   }
 ]

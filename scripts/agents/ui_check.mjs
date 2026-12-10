@@ -1018,6 +1018,7 @@ async function anecdotesFlows(page, variant, problems) {
     }
     await page.click("#anecdote-sheet .anecdote-more > summary");
     await page.waitForTimeout(500);  // the protagonist's photos
+    if (!(await page.locator("#anecdote-sheet #anecdote-mood").isVisible())) fail("no «Tono» in «Más detalles»");
     await check("tell-step3");
     // «Atrás» keeps everything.
     await page.click('#anecdote-sheet [data-tell-step="3"] [data-tell-back]');
@@ -1056,6 +1057,19 @@ async function anecdotesFlows(page, variant, problems) {
           await page.keyboard.press("Escape");
         } else fail("no «Cambiar título» on the anecdote page");
       }
+      // «Usar lo que contaste como texto» (anecdote-videos.md, 1.3): the warning with its
+      // button on the page, and «Editar» with the transcript, the note and the old text.
+      await page.goto(`${base}/anecdotes/`, { waitUntil: "networkidle" });
+      const told = page.locator('.anecdote-prep-card:has(button[hx-get*="from_narration"]) a.anecdote-prep-link').first();
+      if (await told.count()) {
+        await page.goto(base + (await told.getAttribute("href")), { waitUntil: "networkidle" });
+        await check("anecdote-far-from-told");
+        await page.locator('.anecdote-far-from-told button[hx-get*="from_narration"]').click();
+        await page.waitForSelector("#anecdote-sheet[open] .anecdote-from-narration", { timeout: 5000 }).catch(() => fail("«Usar lo que contaste» did not open «Editar»"));
+        await page.click("#anecdote-sheet .anecdote-previous-text > summary");
+        await check("anecdote-from-narration");
+        await page.keyboard.press("Escape");
+      } else fail("no anecdote with «Usar lo que contaste como texto» (seed one far from what was told)");
       continue;  // no anecdote quiz in story mode
     }
 

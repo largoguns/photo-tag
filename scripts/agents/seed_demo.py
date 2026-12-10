@@ -755,6 +755,7 @@ def seed_anecdote_video():
             narration_seconds=round(0.8 + len(words) * 0.4, 1),
             narration_status=Anecdote.NarrationStatus.READY,
             narration_words=words,
+            narration_transcript=" ".join(w["w"] for w in words),
         )
         anecdote.refresh_from_db()
         if video_source.missing(anecdote) == video_source.NO_PHOTO and anecdote.era_year:
@@ -787,7 +788,39 @@ def seed_anecdote_video():
         notice="No hay canciones en las playlists: el vídeo se generó sin música.",
         options={"format": "landscape", "pause": 5, "reveal_at": 26.0},
     )
-    Anecdote.objects.filter(pk=anecdote.pk).update(video=job)
+    Anecdote.objects.filter(pk=anecdote.pk).update(video=job, mood="divertido", mood_text_hash="x")
+    seed_far_from_told(exclude=anecdote.pk)
+
+
+def seed_far_from_told(exclude):
+    """A narrated anecdote whose text is far from what was told, with the protagonist's
+    name misheard: «Usar lo que contaste como texto» (anecdote-videos.md, 1.3)."""
+    from catalog.services import narration
+
+    anecdote = (
+        Anecdote.objects.filter(narration_status=Anecdote.NarrationStatus.READY)
+        .exclude(pk=exclude)
+        .order_by("-pk")
+        .first()
+    )
+    if anecdote is None or not anecdote.protagonists.exists():
+        return
+    first = anecdote.protagonists.first().display_name.split()[0]
+    misheard = first[:-1] + ("b" if first[-1] != "b" else "c")
+    told = (
+        f"Pues aquel verano {misheard} cogió la escalera del abuelo y se fue derecho al "
+        "tejado del corral porque decía que lo mejor estaba arriba y claro, se quedó allí "
+        "sentado hasta que vino la tía a buscarlo"
+    )
+    words = [
+        {"w": word, "s": round(0.4 + i * 0.4, 2), "e": round(0.7 + i * 0.4, 2)}
+        for i, word in enumerate(told.split())
+    ]
+    Anecdote.objects.filter(pk=anecdote.pk).update(
+        narration_words=words,
+        narration_transcript=told,
+        narration_text_hash=narration.text_hash(anecdote.text),
+    )
 
 
 def seed_stories(demo, maria):
