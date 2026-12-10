@@ -12,9 +12,10 @@
     <dl class="video-facts">
       <div><dt>{% translate "Automáticos" %}</dt><dd>{{ auto_bytes|filesizeformat }} / {{ auto_limit|filesizeformat }}</dd></div>
       <div><dt>{% translate "Manuales" %}</dt><dd>{{ manual_bytes|filesizeformat }}</dd></div>
+      <div><dt>{% translate "Anécdotas" %}</dt><dd>{{ anecdote_bytes|filesizeformat }}</dd></div>
       {% if free_percent is not None %}<div><dt>{% translate "Libre en disco" %}</dt><dd>{{ free_percent }} %</dd></div>{% endif %}
     </dl>
-    <p class="muted">{% translate "Si los automáticos llegan a su límite, se borra el menos visto (o el más antiguo). Los manuales nunca se borran solos." %}</p>
+    <p class="muted">{% translate "Si los automáticos llegan a su límite, se borra el menos visto (o el más antiguo). Los manuales y los de anécdotas nunca se borran solos." %}</p>
   </section>
   <section class="card stack" aria-labelledby="video-auto-title">
     <h2 id="video-auto-title">{% translate "Vídeos automáticos" %}</h2>

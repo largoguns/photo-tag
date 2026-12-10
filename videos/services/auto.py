@@ -109,6 +109,7 @@ def _deletable(exclude=()):
     """Finished automatic videos, least watched first, then oldest."""
     return (
         VideoJob.objects.filter(origin=VideoJob.Origin.AUTO, status=VideoJob.Status.DONE)
+        .exclude(source_type=Source.ANECDOTE)  # never deleted for space (anecdote-videos.md)
         .exclude(pk__in=list(exclude))
         .annotate(plays=Count("views"))
         .order_by("plays", "created_at", "pk")
@@ -121,7 +122,7 @@ def make_room(needed, keep=()):
     Returns True if they fit. Manual videos are never touched.
     """
     limit = settings.VIDEO_AUTO_MAX_BYTES
-    used = storage.used_bytes(VideoJob.Origin.AUTO)
+    used = storage.used_bytes(VideoJob.Origin.AUTO, exclude_anecdotes=True)
     for job in _deletable(keep):
         if used + needed <= limit:
             break
@@ -334,15 +335,24 @@ def tick(now=None):
     autos = VideoJob.objects.filter(origin=VideoJob.Origin.AUTO)
     if autos.filter(status__in=VideoJob.ACTIVE_STATUSES).exists():
         return None  # one at a time
-    tonight = autos.filter(created_at__gte=night).exclude(status=VideoJob.Status.CANCELLED)
-    if tonight.count() >= settings.VIDEO_AUTO_MAX_PER_NIGHT:
-        return None
     # Birthdays first: tomorrow's (or today's, after midnight) are ready in the morning.
-    from videos.services import birthdays
+    from videos.services import anecdote_jobs, birthdays
 
-    job = birthdays.queue_next(now, video_settings)
+    tonight = (
+        autos.filter(created_at__gte=night)
+        .exclude(status=VideoJob.Status.CANCELLED)
+        .exclude(source_type=Source.ANECDOTE)  # they have their own maximum
+    )
+    if tonight.count() < settings.VIDEO_AUTO_MAX_PER_NIGHT:
+        job = birthdays.queue_next(now, video_settings)
+        if job is not None:
+            return job
+    # Then the anecdotes without a video (anecdote-videos.md, 4.1), before the rest.
+    job = anecdote_jobs.queue_next(night)
     if job is not None:
         return job
+    if tonight.count() >= settings.VIDEO_AUTO_MAX_PER_NIGHT:
+        return None
     for candidate in candidates(video_settings):
         job = enqueue(candidate)
         if job is not None:
@@ -358,6 +368,11 @@ def tick(now=None):
 
 def after_done(job):
     """Runner hook: replace the outdated video and keep within the space limit."""
+    if job.source_type == Source.ANECDOTE:  # one per anecdote, never cleaned up for space
+        from videos.services import anecdote_jobs
+
+        anecdote_jobs.after_done(job)
+        return
     if job.replaces_id:
         VideoJob.objects.filter(pk=job.replaces_id, origin=VideoJob.Origin.AUTO).delete()
     if job.origin == VideoJob.Origin.AUTO:

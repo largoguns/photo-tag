@@ -160,6 +160,8 @@ def source_url(job):
     if job.source_type == VideoJob.SourceType.EVENT and job.event_type_id:
         url = reverse("event_detail", args=[job.event_type_id])
         return f"{url}?{urlencode({'d': job.event_description})}"
+    if job.source_type == VideoJob.SourceType.ANECDOTE and job.anecdote_id:
+        return reverse("anecdote_detail", args=[job.anecdote_id])
     return None
 
 

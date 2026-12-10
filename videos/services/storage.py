@@ -51,11 +51,16 @@ def delete(key):
         path(key).unlink(missing_ok=True)
 
 
-def used_bytes(origin=None):
-    """Bytes taken by finished videos, optionally of one origin (manual or auto)."""
+def used_bytes(origin=None, exclude_anecdotes=False, source_type=None):
+    """Bytes taken by finished videos, optionally of one origin (manual or auto), without
+    the anecdotes' (out of the automatic space limit) or of one source only."""
     from videos.models import VideoJob
 
     jobs = VideoJob.objects.exclude(video_key="")
     if origin:
         jobs = jobs.filter(origin=origin)
+    if exclude_anecdotes:
+        jobs = jobs.exclude(source_type=VideoJob.SourceType.ANECDOTE)
+    if source_type:
+        jobs = jobs.filter(source_type=source_type)
     return jobs.aggregate(total=Sum("video_size"))["total"] or 0

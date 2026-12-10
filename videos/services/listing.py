@@ -10,17 +10,27 @@ from videos.models import VideoJob, VideoView
 
 
 def _visible(user=None):
-    """Not cancelled; without the videos of persons `user` vetoed (docs/spec/vetoes.md)."""
+    """Not cancelled; without the videos of persons `user` vetoed (docs/spec/vetoes.md).
+    Anecdote videos have their own place, Galería → Anécdotas (docs/spec/anecdote-videos.md)."""
     from catalog.services import vetoes
 
-    jobs = VideoJob.objects.exclude(status=VideoJob.Status.CANCELLED).select_related("requested_by")
+    jobs = (
+        VideoJob.objects.exclude(status=VideoJob.Status.CANCELLED)
+        .exclude(source_type=VideoJob.SourceType.ANECDOTE)
+        .select_related("requested_by")
+    )
     return vetoes.hide(jobs, user, field="person")
 
 
 def hidden_from(user, job):
-    """True when `job` is a video of a person `user` vetoed."""
+    """True when `job` is a video of a person `user` vetoed, or of an anecdote with a
+    protagonist they vetoed."""
     from catalog.services import vetoes
 
+    if job.anecdote_id is not None:
+        from catalog.services import anecdotes
+
+        return not anecdotes.visible_for(user).filter(pk=job.anecdote_id).exists()
     return job.person_id is not None and job.person_id in vetoes.vetoed_ids(user)
 
 

@@ -402,9 +402,11 @@ def video_admin(request):
             "waiting": list(queue.queued()),
             "running": jobs.filter(status=VideoJob.Status.RUNNING).first(),
             "history": list(jobs.exclude(status__in=VideoJob.ACTIVE_STATUSES)[:30]),
-            "auto_bytes": storage.used_bytes(VideoJob.Origin.AUTO),
+            "auto_bytes": storage.used_bytes(VideoJob.Origin.AUTO, exclude_anecdotes=True),
             "auto_limit": settings.VIDEO_AUTO_MAX_BYTES,
-            "manual_bytes": storage.used_bytes(VideoJob.Origin.MANUAL),
+            "manual_bytes": storage.used_bytes(VideoJob.Origin.MANUAL, exclude_anecdotes=True),
+            # Never cleaned up automatically (docs/spec/anecdote-videos.md, 4.4).
+            "anecdote_bytes": storage.used_bytes(source_type=VideoJob.SourceType.ANECDOTE),
             "free_percent": round(100 * ratio) if ratio is not None else None,
             "suspended": auto.suspended(),
             "auto_enabled": settings.VIDEO_AUTO_ENABLED,
