@@ -155,8 +155,8 @@ class Command(BaseCommand):
 
     def debug(self, version, path):
         """Each eye of each face, from the engine's image: the crop before and after the
-        correction and, on the right, the iris circle (red) and the pixels that get the
-        colour (green). The numbers say why a change may be hard to see."""
+        correction and, on the right, the iris circle (red) and how much each pixel changes
+        (green). The numbers say why a change may be hard to see."""
         variant = PhotoVariant.objects.select_related("photo").filter(pk=version).first()
         if variant is None:
             raise CommandError(f"No version {version!r}")
@@ -191,17 +191,25 @@ class Command(BaseCommand):
                     self.stdout.write(f"  eye discarded: {result.reason}")
                     continue
                 x0, y0, x1, y1 = eye.roi
-                before = np.median(lab[y0:y1, x0:x1][eye.hard], axis=0) if eye.hard.any() else []
-                after = (
-                    np.median(fixed_lab[y0:y1, x0:x1][eye.hard], axis=0) if eye.hard.any() else []
-                )
+                if not eye.hard.any():
+                    self.stdout.write("  eye without iris pixels")
+                    continue
+                roi = lab[y0:y1, x0:x1]
+                iris_l = float(np.median(roi[eye.hard][:, 0]))
+                mask = eye_color.change_mask(roi[..., 0].astype(np.float32), eye, iris_l)
+                changed = mask >= 0.5
+                kept = eye.circle & ~eye.pupil & ~changed
+                before = np.median(roi[changed], axis=0) if changed.any() else []
+                after = np.median(fixed_lab[y0:y1, x0:x1][changed], axis=0) if changed.any() else []
                 self.stdout.write(
                     f"  eye r {eye.radius:.1f}px · circle {int(eye.circle.sum())}px · "
-                    f"coloured {int(eye.hard.sum())}px "
-                    f"({eye.hard.sum() / max(1, eye.circle.sum()):.0%}) · "
+                    f"changed {int(changed.sum())}px "
+                    f"({changed.sum() / max(1, eye.circle.sum()):.0%}, "
+                    f"{int((changed & ~eye.circle).sum())} of them outside the circle) · "
+                    f"kept light {int(kept.sum())}px · "
                     f"Lab before {np.round(before, 1).tolist()} after {np.round(after, 1).tolist()}"
                 )
-                rows.append(self._debug_row(source, fixed, eye))
+                rows.append(self._debug_row(source, fixed, eye, mask))
         if not rows:
             raise CommandError("No eye to show.")
         width = max(row.shape[1] for row in rows)
@@ -210,11 +218,12 @@ class Command(BaseCommand):
             raise CommandError(f"Could not write {path}")
         self.stdout.write(f"→ {path}")
 
-    def _debug_row(self, source, fixed, eye, size=200):
+    def _debug_row(self, source, fixed, eye, mask, size=200):
         x0, y0, x1, y1 = eye.roi
-        marked = source[y0:y1, x0:x1].copy()
-        marked[eye.circle] = (0.5 * marked[eye.circle] + [0, 0, 127]).astype(np.uint8)
-        marked[eye.hard] = (0.5 * marked[eye.hard] + [0, 127, 0]).astype(np.uint8)
+        marked = source[y0:y1, x0:x1].astype(np.float32)
+        marked[eye.circle] = 0.5 * marked[eye.circle] + [0, 0, 127]
+        weight = 0.6 * mask[..., None]
+        marked = (marked * (1 - weight) + np.array([0, 255, 0]) * weight).astype(np.uint8)
         crops = [source[y0:y1, x0:x1], fixed[y0:y1, x0:x1], marked]
         scale = size / max(1, y1 - y0)
         return np.hstack(

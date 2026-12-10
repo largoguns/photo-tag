@@ -269,7 +269,7 @@ def test_the_change_spares_the_white_of_the_eye_the_highlights_and_the_pupil():
         pupil=distance <= 3,
         sclera=distance > radius,
     )
-    mask = eye_color._change_mask(lightness, eye, 110.0)
+    mask = eye_color.change_mask(lightness, eye, 110.0)
     iris = (lightness == 110.0) & eye.circle
     assert (mask[iris] == 1.0).all()  # full inside: no lighter ring nor specks
     assert (mask[lightness >= 200] == 0).all()  # the white of the eye and the highlight

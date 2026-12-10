@@ -582,6 +582,6 @@ def test_the_debug_sheet_shows_each_eye_before_and_after(variant, person, tmp_pa
     out, path = StringIO(), tmp_path / "debug.png"
     call_command("eye_colors", "--debug", str(variant.pk), str(path), stdout=out)
     text = out.getvalue()
-    assert "applied True" in text and "coloured" in text and "Lab before" in text
+    assert "applied True" in text and "changed" in text and "Lab before" in text
     sheet = cv2.imread(str(path))
     assert sheet is not None and sheet.shape[0] >= 200

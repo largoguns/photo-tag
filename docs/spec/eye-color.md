@@ -152,7 +152,7 @@ Comando `python manage.py eye_colors` en el `worker`:
 - `--measure`: mide todas las caras válidas que faltan y recalcula las referencias. Saca un resumen por persona: etiqueta, muestras, `confident`.
 - `--fix-existing [--dry-run] [--person ID] [--limit N]`: vuelve a corregir las versiones coloreadas por corregir. Como no tienen `raw_key`, la primera vez se guarda la imagen actual como `raw_key` y se corrige a partir de ella. `--dry-run` solo cuenta cuántas versiones y caras se cambiarían, y cuántas se saltan y por qué.
 - `--report PERSONA ruta.jpg` (id o nombre): hoja de contacto con los recortes de ojos medidos, su color corregido de dominante y la referencia final. Sirve para revisar a ojo antes de corregir en masa.
-- `--debug VERSIÓN ruta.png`: lo que la corrección haría en los ojos de una versión, sin guardar nada. Imagen con cada ojo antes, después y su máscara (círculo del iris en rojo, píxeles que cambian en verde), y por cada ojo su radio, los píxeles cubiertos y el Lab de antes y de después.
+- `--debug VERSIÓN ruta.png`: lo que la corrección haría en los ojos de una versión, sin guardar nada. Imagen con cada ojo antes, después y su máscara (círculo del iris en rojo, más verde cuanto más cambia el píxel), y por cada ojo su radio, los píxeles que cambian (y cuántos caen fuera del círculo), los que conservan su luz y el Lab de antes y de después de los que cambian.
 
 Orden recomendado: `--measure`, después `--report` de 2 o 3 personas que conozcas bien, después `--fix-existing --dry-run` y, por último, `--fix-existing`. Lo mismo se puede hacer desde el módulo de Administración (apartado 7).
 

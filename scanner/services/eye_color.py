@@ -620,7 +620,7 @@ def light_gain(current_l, reference_l, intensity=1.0):
     return 1.0 - min(1.0, float(intensity)) * (1.0 - gain)
 
 
-def _change_mask(lightness, eye, iris_l):
+def change_mask(lightness, eye, iris_l):
     """Where the iris changes (0–1): the iris circle without the pupil and without what is
     much lighter than the iris (real highlights, and the white of the eye if the circle
     spills onto it). Full inside, so no lighter ring at its edge, and feathered outwards in
@@ -662,7 +662,7 @@ def recolor(lab, eye, colour, intensity=1.0, check_close=True):
     corrected = delta_e(current, wanted)
     if check_close and corrected < ALREADY_CLOSE:
         return None
-    mask = _change_mask(roi[..., 0], eye, float(current[0]))
+    mask = change_mask(roi[..., 0], eye, float(current[0]))
     roi[..., 0] = roi[..., 0] * (1 - mask) + new_l * mask
     roi[..., 1] = roi[..., 1] * (1 - mask) + new_a * mask
     roi[..., 2] = roi[..., 2] * (1 - mask) + new_b * mask
