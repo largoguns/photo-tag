@@ -261,6 +261,9 @@ def edit(user, anecdote, **values):
     from catalog.services import anecdote_question
 
     anecdote_question.text_changed(anecdote)
+    from catalog.services import narration
+
+    narration.realign(anecdote)  # the subtitles follow the new text (anecdote-videos.md)
     return anecdote
 
 
@@ -418,7 +421,7 @@ def _tell_author(anecdote):
         return
     if not NotificationSettings.for_user(author).anecdotes:
         return
-    url = f"{reverse('anecdote_list')}#anecdote-{anecdote.pk}"
+    url = reverse("anecdote_detail", args=[anecdote.pk])
     for subscription in PushSubscription.objects.filter(user=author):
         with translation.override(subscription.language):
             payload = payloads.build(

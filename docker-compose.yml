@@ -186,7 +186,10 @@ services:
       # Dictating anecdotes (docs/spec/anecdote-voice-and-question.md): the «stt» service
       # (profile stt). Without it, or while it does not answer, there is no «Dictar» button.
       STT_URL: ${STT_URL:-http://stt:8000}
-      STT_MAX_SECONDS: ${STT_MAX_SECONDS:-180}
+      # Narrated anecdotes (anecdote-videos.md): shortest and longest recording (s).
+      ANECDOTE_NARRATION_MIN_SECONDS: ${ANECDOTE_NARRATION_MIN_SECONDS:-10}
+      ANECDOTE_NARRATION_MAX_SECONDS: ${ANECDOTE_NARRATION_MAX_SECONDS:-240}
+      STT_MAX_SECONDS: ${STT_MAX_SECONDS:-240}
     volumes:
       - ${HOST_PHOTOS_DIR:?HOST_PHOTOS_DIR is required}:/data/photos:ro
       # Web uploads go straight to the inbox; the rest of scans stays worker-only.
@@ -265,6 +268,13 @@ services:
       TEXT_AI_REASONING_EFFORT: ${TEXT_AI_REASONING_EFFORT:-low}
       TEXT_AI_TIMEOUT: ${TEXT_AI_TIMEOUT:-30}
       TEXT_AI_DAILY_MAX: ${TEXT_AI_DAILY_MAX:-200}
+      # The narrations' word timings when web could not get them (anecdote-videos.md).
+      STT_URL: ${STT_URL:-http://stt:8000}
+      ANECDOTE_NARRATION_MAX_SECONDS: ${ANECDOTE_NARRATION_MAX_SECONDS:-240}
+      # Anecdote videos: the riddle's pause (s), how many a night and their music tags.
+      ANECDOTE_VIDEO_PAUSE_SECONDS: ${ANECDOTE_VIDEO_PAUSE_SECONDS:-5}
+      VIDEO_ANECDOTE_AUTO_PER_NIGHT: ${VIDEO_ANECDOTE_AUTO_PER_NIGHT:-3}
+      VIDEO_ANECDOTE_MUSIC_TAGS: ${VIDEO_ANECDOTE_MUSIC_TAGS:-Anécdota,Divertido,Emotivo}
       VIDEO_MAX_DURATION_SECONDS: ${VIDEO_MAX_DURATION_SECONDS:-300}
       # How close faces are in person videos (eye distance / width): 0.18 head and shoulders.
       VIDEO_FACE_EYE_DISTANCE: ${VIDEO_FACE_EYE_DISTANCE:-0.18}
@@ -350,7 +360,7 @@ services:
     environment:
       TZ: ${TZ:-Europe/Madrid}
       STT_THREADS: ${STT_THREADS:-2}
-      STT_MAX_SECONDS: ${STT_MAX_SECONDS:-180}
+      STT_MAX_SECONDS: ${STT_MAX_SECONDS:-240}
       STT_MODELS_DIR: /data/models
     volumes:
       - ${HOST_MODELS_DIR:?HOST_MODELS_DIR is required}:/data/models:ro

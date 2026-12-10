@@ -256,7 +256,10 @@ STORY_MAX_UPLOAD_MB = int(env("STORY_MAX_UPLOAD_MB", "30"))
 # Dictating anecdotes with the local `stt` service (docs/spec/anecdote-voice-and-question.md):
 # empty STT_URL, no «Dictar» button.
 STT_URL = env("STT_URL", "http://stt:8000")
-STT_MAX_SECONDS = int(env("STT_MAX_SECONDS", "180"))
+STT_MAX_SECONDS = int(env("STT_MAX_SECONDS", "240"))
+# Narrated anecdotes (docs/spec/anecdote-videos.md): every new one is told aloud.
+ANECDOTE_NARRATION_MIN_SECONDS = int(env("ANECDOTE_NARRATION_MIN_SECONDS", "10"))
+ANECDOTE_NARRATION_MAX_SECONDS = int(env("ANECDOTE_NARRATION_MAX_SECONDS", "240"))
 STT_MAX_UPLOAD_MB = int(env("STT_MAX_UPLOAD_MB", "15"))
 # Then and now (docs/spec/then-and-now.md): photos taken today from the same spot.
 NOW_INCOMING_DIR = INCOMING_DIR / "now"
@@ -413,6 +416,15 @@ VIDEO_AUTO_PERSON_MIN_YEARS = int(env("VIDEO_AUTO_PERSON_MIN_YEARS", "5"))
 VIDEO_AUTO_MAX_BYTES = int(env("VIDEO_AUTO_MAX_BYTES", str(2 * 1024**3)))
 VIDEO_CLEANUP_FREE_RATIO = float(env("VIDEO_CLEANUP_FREE_RATIO", "0.10"))
 VIDEO_AUTO_POLL_SECONDS = 300
+# Anecdote videos (docs/spec/anecdote-videos.md): the riddle's pause, how many a night and
+# the music tags tried in order.
+ANECDOTE_VIDEO_PAUSE_SECONDS = int(env("ANECDOTE_VIDEO_PAUSE_SECONDS", "5"))
+VIDEO_ANECDOTE_AUTO_PER_NIGHT = int(env("VIDEO_ANECDOTE_AUTO_PER_NIGHT", "3"))
+VIDEO_ANECDOTE_MUSIC_TAGS = [
+    tag.strip()
+    for tag in env("VIDEO_ANECDOTE_MUSIC_TAGS", "Anécdota,Divertido,Emotivo").split(",")
+    if tag.strip()
+]
 NAVIDROME_URL = env("NAVIDROME_URL", "").rstrip("/")
 NAVIDROME_USER = env("NAVIDROME_USER", "")
 NAVIDROME_PASSWORD = env("NAVIDROME_PASSWORD", "")

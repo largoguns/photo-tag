@@ -69,8 +69,9 @@ def available():
     return ok
 
 
-def to_wav(source, target):
-    """Whatever the browser recorded → WAV, 16 kHz, mono, cut at STT_MAX_SECONDS."""
+def to_wav(source, target, seconds=None):
+    """Whatever the browser recorded → WAV, 16 kHz, mono, cut at STT_MAX_SECONDS (or
+    `seconds`)."""
     try:
         subprocess.run(  # noqa: S603 (fixed arguments)
             [
@@ -87,7 +88,7 @@ def to_wav(source, target):
                 "-ar",
                 "16000",
                 "-t",
-                str(max_seconds()),
+                str(min(seconds or max_seconds(), max_seconds())),
                 "-f",
                 "wav",
                 str(target),
@@ -110,6 +111,12 @@ def wav_seconds(path):
 
 def transcribe_wav(path):
     """Text of a WAV file from the service. Raises Busy or Unavailable."""
+    return transcribe_wav_words(path)[0]
+
+
+def transcribe_wav_words(path, timeout=TRANSCRIBE_TIMEOUT):
+    """(text, words with times [{"w", "s", "e"}]) of a WAV file. Raises Busy or
+    Unavailable."""
     request = urllib.request.Request(  # noqa: S310 (our own service)
         _url("/transcribe"),
         data=Path(path).read_bytes(),
@@ -117,7 +124,7 @@ def transcribe_wav(path):
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=TRANSCRIBE_TIMEOUT) as response:  # noqa: S310
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
             data = json.loads(response.read().decode())
     except urllib.error.HTTPError as exc:
         if exc.code == 429:
@@ -126,7 +133,12 @@ def transcribe_wav(path):
     except (OSError, ValueError) as exc:  # no service, a timeout, a broken answer
         cache.delete(CACHE_KEY)
         raise Unavailable(type(exc).__name__) from None
-    return str(data.get("text") or "").strip()
+    words = [
+        {"w": str(w.get("w", "")), "s": float(w.get("s", 0)), "e": float(w.get("e", 0))}
+        for w in data.get("words") or []
+        if isinstance(w, dict) and w.get("w")
+    ]
+    return str(data.get("text") or "").strip(), words
 
 
 def transcribe_upload(upload):

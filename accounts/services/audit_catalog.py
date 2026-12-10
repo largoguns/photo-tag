@@ -36,6 +36,7 @@ EVENTS = {
     "anecdote.create": ("catalog", _("Anécdota publicada")),
     "anecdote.edit": ("catalog", _("Anécdota editada")),
     "anecdote.delete": ("catalog", _("Anécdota borrada")),
+    "anecdote.narrate": ("catalog", _("Anécdota narrada")),
     "anecdote.hide_from_quiz": ("catalog", _("Anécdota sacada del juego (o devuelta)")),
     "anecdote.report": ("catalog", _("Aviso de protagonistas incorrectos")),
     "anecdote.report_resolve": ("catalog", _("Aviso de una anécdota resuelto")),
@@ -320,7 +321,7 @@ def _target_text_and_url(entry, targets):
             return obj.label, reverse("admin_colorize")
         if kind == "catalog.anecdote":
             text = _("Anécdota %(id)s") % {"id": obj.pk}
-            return str(text), f"{reverse('anecdote_list')}#anecdote-{obj.pk}"
+            return str(text), reverse("anecdote_detail", args=[obj.pk])
     except NoReverseMatch:
         pass
     return str(obj), ""

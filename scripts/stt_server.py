@@ -4,7 +4,8 @@ anecdote-voice-and-question.md, part A).
 A minimal WSGI server (wsgiref, no framework) that loads NVIDIA Parakeet TDT 0.6B v3 (INT8
 ONNX for sherpa-onnx) once at start-up and answers:
 
-    POST /transcribe   16 kHz mono WAV → {"text": "…", "seconds": 12.3}
+    POST /transcribe   16 kHz mono WAV → {"text": "…", "seconds": 12.3,
+                       "words": [{"w": "empanada", "s": 12.4, "e": 12.9}, …]}
     GET  /health       200 once the model is loaded
 
 One transcription at a time: another one meanwhile gets 429. Only on the internal
@@ -27,7 +28,7 @@ from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 logger = logging.getLogger("stt")
 
 SAMPLE_RATE = 16000
-MAX_SECONDS = int(os.environ.get("STT_MAX_SECONDS", "180"))
+MAX_SECONDS = int(os.environ.get("STT_MAX_SECONDS", "240"))
 # A WAV of MAX_SECONDS (16-bit mono) and a margin; anything bigger is refused unread.
 MAX_BYTES = (MAX_SECONDS + 10) * SAMPLE_RATE * 2 + 1024
 PREFIX = "stt_parakeet_tdt_0.6b_v3_"
@@ -39,8 +40,31 @@ FILES = {
 }
 
 
+WORD_START = ("\u2581", " ")  # SentencePiece's «▁» (or a space) opens a word
+
+
 class BadWav(ValueError):
     pass
+
+
+def words_from_tokens(tokens, timestamps, seconds):
+    """The tokens of a transducer result joined into words with their times (docs/spec/
+    anecdote-videos.md, 1.5): a word starts at its first token and ends where the next word
+    starts (or at the end of the audio)."""
+    words = []
+    for token, start in zip(tokens, timestamps, strict=False):
+        piece = str(token)
+        opens = piece.startswith(WORD_START) or not words
+        piece = piece.lstrip("".join(WORD_START))
+        if opens:
+            if piece:
+                words.append({"w": piece, "s": round(float(start), 2)})
+        elif piece:
+            words[-1]["w"] += piece
+    for index, word in enumerate(words):
+        end = words[index + 1]["s"] if index + 1 < len(words) else seconds
+        word["e"] = round(max(word["s"], float(end)), 2)
+    return words
 
 
 def read_wav(data):
@@ -82,14 +106,23 @@ class Parakeet:
         )
 
     def transcribe(self, samples):
+        """(text, words with times)."""
         stream = self.recognizer.create_stream()
         stream.accept_waveform(SAMPLE_RATE, samples)
         self.recognizer.decode_stream(stream)
-        return stream.result.text.strip()
+        result = stream.result
+        seconds = len(samples) / SAMPLE_RATE
+        words = words_from_tokens(
+            list(getattr(result, "tokens", []) or []),
+            list(getattr(result, "timestamps", []) or []),
+            seconds,
+        )
+        return result.text.strip(), words
 
 
 def make_app(recognizer):
-    """The WSGI application around `recognizer` (anything with transcribe(samples))."""
+    """The WSGI application around `recognizer` (anything with transcribe(samples) →
+    (text, words))."""
     busy = threading.Lock()
 
     def respond(start_response, status, body):
@@ -125,11 +158,12 @@ def make_app(recognizer):
                 return respond(start_response, "400 Bad Request", {"error": str(exc)})
             del data
             started = time.monotonic()
-            text = recognizer.transcribe(samples)
+            text, words = recognizer.transcribe(samples)
             logger.info(
                 "event=transcribed seconds=%.1f took=%.1f", seconds, time.monotonic() - started
             )
-            return respond(start_response, "200 OK", {"text": text, "seconds": round(seconds, 1)})
+            body = {"text": text, "seconds": round(seconds, 1), "words": words}
+            return respond(start_response, "200 OK", body)
         except Exception:  # never the audio nor the text in the log
             logger.exception("event=transcribe_failed")
             return respond(start_response, "500 Internal Server Error", {"error": "failed"})

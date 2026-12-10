@@ -56,6 +56,7 @@ REASONS = {
     "then_now": _("Foto de antes y ahora"),
     "anecdote": _("Anécdota publicada"),
     "anecdote_guessed": _("Alguien acertó tu anécdota"),
+    "anecdote_narrated": _("Anécdota narrada"),
     "quiz_perfect_faces": _("Pleno en «¿Quién es?»"),
     "quiz_perfect_nicknames": _("Pleno en «Apodos»"),
     "quiz_perfect_dates": _("Pleno en «Fechas»"),

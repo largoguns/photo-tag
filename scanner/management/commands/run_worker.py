@@ -21,6 +21,7 @@ from catalog.services import (
     feature_usage,
     home,
     image_cache,
+    narration,
     person_deletion,
     restore_ai_jobs,
     stories,
@@ -148,6 +149,23 @@ def build_scheduler():
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,
         id="voice_stories",
+        **common,
+    )
+    # Narrated anecdotes (docs/spec/anecdote-videos.md, 1.2): processed like voice stories;
+    # the recordings nobody published go after a day.
+    scheduler.add_job(
+        job(narration.process_pending, needs_archive=True),
+        "interval",
+        seconds=settings.ROTATION_POLL_SECONDS,
+        id="anecdote_narrations",
+        **common,
+    )
+    scheduler.add_job(
+        job(narration.purge_uploads),
+        "cron",
+        hour=4,
+        minute=35,
+        id="anecdote_narration_uploads_purge",
         **common,
     )
     scheduler.add_job(

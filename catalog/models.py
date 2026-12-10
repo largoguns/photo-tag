@@ -1634,6 +1634,12 @@ class Anecdote(models.Model):
         READY = "ready", _("Lista")
         FAILED = "failed", _("Fallida")
 
+    class NarrationStatus(models.TextChoices):
+        NONE = "none", _("Sin narrar")
+        PROCESSING = "processing", _("Procesándose")
+        READY = "ready", _("Lista")
+        FAILED = "failed", _("Con error")
+
     text = models.TextField(_("anécdota"))
     protagonists = models.ManyToManyField(
         Person, related_name="anecdotes", verbose_name=_("protagonistas")
@@ -1671,6 +1677,32 @@ class Anecdote(models.Model):
     question_engine = models.CharField(max_length=120, blank=True)
     question_prompt_version = models.PositiveSmallIntegerField(null=True, blank=True)
     question_generated_at = models.DateTimeField(null=True, blank=True)
+    # The narration (docs/spec/anecdote-videos.md): the processed audio in the archive (as
+    # a voice story's), its words with times ([{"w", "s", "e"}]) and the text they were
+    # aligned with. A new recording waits in `narration_incoming` (with its words, if web
+    # got them) until the worker has processed it; the old one stays until then.
+    narration_key = models.CharField(max_length=200, blank=True)
+    narration_seconds = models.FloatField(null=True, blank=True)
+    narration_status = models.CharField(
+        max_length=10,
+        choices=NarrationStatus.choices,
+        default=NarrationStatus.NONE,
+        db_index=True,
+    )
+    narration_words = models.JSONField(null=True, blank=True)
+    narration_text_hash = models.CharField(max_length=64, blank=True)
+    narration_incoming = models.CharField(max_length=200, blank=True)
+    narration_incoming_words = models.JSONField(null=True, blank=True)
+    narration_error = models.CharField(max_length=300, blank=True)
+    narration_failed_at = models.DateTimeField(null=True, blank=True)
+    # Its riddle video (the current one: at most one, docs/spec/anecdote-videos.md, 4).
+    video = models.ForeignKey(
+        "videos.VideoJob",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -1679,6 +1711,10 @@ class Anecdote(models.Model):
 
     def __str__(self):
         return self.text[:60]
+
+    @property
+    def is_narrated(self):
+        return bool(self.narration_key)
 
     @property
     def era_label(self):
@@ -1730,6 +1766,7 @@ class AnecdoteSeen(models.Model):
         QUIZ = "quiz", _("Quiz")
         PAGE = "page", _("Página de anécdotas")
         PERSON = "person", _("Ficha de persona")
+        VIDEO = "video", _("Vídeo")
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="anecdotes_seen"
@@ -1746,6 +1783,24 @@ class AnecdoteSeen(models.Model):
 
     def __str__(self):
         return f"{self.user_id} → {self.anecdote_id}"
+
+
+class AnecdoteNarrationUpload(models.Model):
+    """A recording uploaded from «Cuéntala» (docs/spec/anecdote-videos.md, 1.1–1.2): waits
+    in the incoming folder, with what `stt` understood, until an anecdote is published with
+    it or 24 h go by (the nightly cleanup removes it)."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="narration_uploads"
+    )
+    incoming_name = models.CharField(max_length=200)
+    seconds = models.FloatField(default=0)
+    text = models.TextField(blank=True)
+    words = models.JSONField(null=True, blank=True)  # None: stt could not
+    created_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f"{self.user_id}: {self.incoming_name}"
 
 
 class AnecdoteGuess(models.Model):

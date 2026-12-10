@@ -4,6 +4,7 @@ and the minimal stt server (scripts/stt_server.py) with a fake recognizer."""
 
 import importlib.util
 import io
+import json
 import logging
 import subprocess
 import threading
@@ -171,10 +172,16 @@ def test_without_the_service_there_is_no_button(client, user):
 
 
 def test_with_the_service_the_button_is_there(client, user, monkeypatch):
+    """Editing keeps «Dictar»; new anecdotes are told out loud (anecdote-videos.md)."""
+    from catalog.models import Anecdote, Person
+
     monkeypatch.setattr(stt, "available", lambda: True)
-    page = client.get(reverse("anecdote_form")).content.decode()
+    person = Person.objects.create(display_name="Pepa")
+    anecdote = Anecdote.objects.create(author=user, text="x" * 60)
+    anecdote.protagonists.set([person])
+    page = client.get(reverse("anecdote_form") + f"?pk={anecdote.pk}").content.decode()
     assert "data-dictate" in page and "Dictar" in page
-    assert 'data-max-seconds="180"' in page
+    assert 'data-max-seconds="240"' in page
 
 
 def test_availability_is_asked_once_a_minute(monkeypatch, settings):
@@ -218,7 +225,7 @@ class FakeRecognizer:
         self.started.set()
         if self.gate is not None:
             self.gate.wait(5)
-        return "hola"
+        return "hola", [{"w": "hola", "s": 0.1, "e": 0.5}]
 
 
 def call(app, method, path, body=b""):
@@ -239,7 +246,11 @@ def test_the_server_health_and_a_short_wav():
     assert call(app, "GET", "/health")[0].startswith("200")
     status, body = call(app, "POST", "/transcribe", wav_bytes(0.5))
     assert status.startswith("200")
-    assert body.decode() == '{"text": "hola", "seconds": 0.5}'
+    assert json.loads(body) == {
+        "text": "hola",
+        "seconds": 0.5,
+        "words": [{"w": "hola", "s": 0.1, "e": 0.5}],
+    }
     assert recognizer.lengths == [8000]
     assert call(app, "POST", "/transcribe", wav_bytes(0.5, rate=44100))[0].startswith("400")
     assert call(app, "POST", "/transcribe", b"nope")[0].startswith("400")
@@ -311,5 +322,6 @@ def test_the_real_model_transcribes_spanish(tmp_path, settings):
         pytest.skip("no dictation model")
     recognizer = module.Parakeet(folder, threads=2)
     samples, _seconds = module.read_wav(wav_bytes(1.0))
-    assert isinstance(recognizer.transcribe(samples), str)
+    text, words = recognizer.transcribe(samples)
+    assert isinstance(text, str) and isinstance(words, list)
     assert Person.objects.count() == 0

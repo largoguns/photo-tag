@@ -284,7 +284,7 @@ def duration_of(path):
     return float(json.loads(result.stdout).get("format", {}).get("duration") or 0)
 
 
-def convert(source, target):
+def convert(source, target, seconds=None):
     """AAC in M4A, mono, 64 kbps, silences trimmed and loudness normalized."""
     subprocess.run(  # noqa: S603 (fixed arguments)
         [
@@ -307,7 +307,7 @@ def convert(source, target):
             "-b:a",
             "64k",
             "-t",
-            str(settings.STORY_MAX_SECONDS),
+            str(seconds or settings.STORY_MAX_SECONDS),
             "-movflags",
             "+faststart",
             str(target),
