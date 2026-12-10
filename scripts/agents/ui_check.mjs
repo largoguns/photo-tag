@@ -927,6 +927,36 @@ async function anecdotesFlows(page, variant, problems) {
     // video grid and the «Nueva anécdota» button.
     await page.goto(`${base}/anecdotes/`, { waitUntil: "networkidle" });
     await check("anecdotes-tab");
+    // A card's text never spills into the next card (a long protagonist's chip once did).
+    const spill = await page.evaluate(() => [...document.querySelectorAll(".anecdote-video-card")].some((card) => {
+      const text = card.querySelector(".video-card-text");
+      return text && text.getBoundingClientRect().width > card.getBoundingClientRect().width + 1;
+    }));
+    if (spill) fail("an anecdote card's text is wider than the card");
+    // Only one ⋮ menu open at a time: opening the second closes the first.
+    const menus = page.locator(".anecdote-card-menu > summary");
+    if (await menus.count() > 1) {
+      await menus.nth(0).click();
+      await menus.nth(1).click();
+      if (await page.locator(".anecdote-card-menu[open]").count() !== 1) fail("two ⋮ menus open at once");
+      await page.keyboard.press("Escape");
+      if (await page.locator(".anecdote-card-menu[open]").count()) fail("Escape did not close the ⋮ menu");
+    }
+    // «De…» (story mode): a chip that opens the person search; choosing someone filters.
+    const byPerson = page.locator(".anecdote-person-menu > summary");
+    if (await byPerson.count()) {
+      await byPerson.click();
+      await page.waitForTimeout(300);
+      if (!(await page.evaluate(() => document.activeElement && document.activeElement.id === "anecdote-filter-person"))) fail("the «De…» search is not focused");
+      const someone = await page.evaluate(() => JSON.parse(document.getElementById("people-data").textContent)[0].shown || "");
+      await page.locator("#anecdote-filter-person").pressSequentially(someone.slice(0, 3));
+      await page.waitForSelector("#anecdote-filter-person-list li", { timeout: 3000 }).catch(() => fail("no people in «De…»"));
+      await check("anecdote-filter-person");
+      await Promise.all([page.waitForNavigation(), page.locator("#anecdote-filter-person-list li").first().click()]);
+      if (!page.url().includes("person=")) fail("«De…» did not filter");
+      await check("anecdote-filter-chosen");
+      await page.goto(`${base}/anecdotes/`, { waitUntil: "networkidle" });
+    }
     // The player (3.6).
     if (await page.locator(".anecdote-video-open").count()) {
       await page.locator(".anecdote-video-open").first().click();
