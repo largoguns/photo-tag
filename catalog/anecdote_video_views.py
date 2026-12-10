@@ -15,7 +15,7 @@ from catalog import presenters
 from catalog.models import AnecdoteSeen, Person
 from catalog.services import anecdote_people, anecdotes, narration, story_storage
 from videos.http import ranged_file_response
-from videos.services import anecdote_jobs, queue
+from videos.services import anecdote_jobs, music, queue
 from videos.services.sources import anecdote as video_source
 
 
@@ -253,6 +253,7 @@ def anecdote_video_form(request, pk):
             messages.success(request, _("Vídeo en preparación. Puedes seguir usando la app."))
             return redirect(back)
     missing = video_source.missing(anecdote)
+    music_context = _music_context(None, values.get("music"))
     context = {
         "anecdote": anecdote,
         "has_video": has_video,
@@ -264,7 +265,8 @@ def anecdote_video_form(request, pk):
         "missing": missing,
         "missing_message": video_source.missing_message(missing),
         "headline": video_source.question_for(anecdote) or "",
-    } | _music_context(None, values.get("music"))
+        "music_warning": anecdote_jobs.music_warning(music.library()),
+    } | music_context
     return render(request, "catalog/anecdotes/video_form.html", context, status=status)
 
 

@@ -43,6 +43,7 @@
       <form method="post" action="{% url 'anecdote_video_cancel' anecdote.pk %}">{% csrf_token %}<button type="submit" class="button text">{% icon "close" %}{% translate "Cancelar" %}</button></form>
       {% elif state.video %}
       {% if state.outdated %}<p class="message message-warning" role="status">{% translate "Hay cambios desde que se hizo el vídeo." %}</p>{% endif %}
+      {% if state.video.notice %}<p class="message message-warning anecdote-video-notice" role="status">{{ state.video.notice }}</p>{% endif %}
       <div class="actions"><a class="button {% if state.outdated %}primary{% else %}tonal{% endif %}" href="{% url 'anecdote_video_form' anecdote.pk %}">{% icon "movie" %}{% translate "Rehacer el vídeo" %}</a></div>
       {% elif state.missing %}
       <div class="actions"><button type="button" class="button tonal" disabled aria-describedby="video-missing">{% icon "movie" %}{% translate "Crear vídeo" %}</button></div>

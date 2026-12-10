@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 14:52+0100\n"
+"POT-Creation-Date: 2026-12-10 17:54+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1038,7 +1038,7 @@ msgstr ""
 msgid "Vídeo en preparación. Puedes seguir usando la app."
 msgstr "Video being made. You can keep using the app."
 
-#: catalog/anecdote_video_views.py:277 videos/views.py:430
+#: catalog/anecdote_video_views.py:279 videos/views.py:430
 msgid "Vídeo cancelado."
 msgstr "Video cancelled."
 
@@ -1260,66 +1260,68 @@ msgstr "The calculated colour is used again."
 msgid "No se ha entendido el cambio."
 msgstr "The change was not understood."
 
-#: catalog/eye_views.py:348
+#: catalog/eye_views.py:349
 msgid "Se quitarán los ajustes de ojos en unos segundos."
 msgstr "The eye adjustments will be removed in a few seconds."
 
-#: catalog/eye_views.py:434
+#: catalog/eye_views.py:435
 msgid "Fiable"
 msgstr "Reliable"
 
-#: catalog/eye_views.py:435 templates/catalog/eyes/_person_section.html:11
+#: catalog/eye_views.py:436 templates/catalog/eyes/_person_section.html:11
 msgid "Poco fiable"
 msgstr "Unreliable"
 
-#: catalog/eye_views.py:436 catalog/models.py:342 catalog/models.py:2175
+#: catalog/eye_views.py:437 catalog/models.py:342 catalog/models.py:2175
 #: templates/catalog/eyes/admin.html:115 videos/models.py:361
 msgid "A mano"
 msgstr "By hand"
 
-#: catalog/eye_views.py:437
+#: catalog/eye_views.py:438
 msgid "Sin fotos en color"
 msgstr "No colour photos"
 
-#: catalog/eye_views.py:438
+#: catalog/eye_views.py:439
 msgid "Desactivado"
 msgstr "Turned off"
 
-#: catalog/eye_views.py:559 templates/catalog/eyes/admin.html:31
+#: catalog/eye_views.py:560 templates/catalog/eyes/admin.html:31
 msgid "Todas las versiones por corregir"
 msgstr "Every version to correct"
 
-#: catalog/eye_views.py:560 templates/catalog/eyes/admin.html:32
+#: catalog/eye_views.py:561 templates/catalog/eyes/admin.html:32
 msgid "De estas personas"
 msgstr "Of these people"
 
-#: catalog/eye_views.py:561 templates/catalog/eyes/admin.html:39
+#: catalog/eye_views.py:562 templates/catalog/eyes/admin.html:39
 msgid "De este evento"
 msgstr "Of this event"
 
-#: catalog/eye_views.py:562
+#: catalog/eye_views.py:563
 msgid "Las fotos seleccionadas"
 msgstr "The selected photos"
 
-#: catalog/eye_views.py:563
+#: catalog/eye_views.py:564
 msgid "Referencias que han cambiado"
 msgstr "References that changed"
 
-#: catalog/eye_views.py:573
+#: catalog/eye_views.py:574
 msgid "ajustada a mano"
 msgstr "adjusted by hand"
 
-#: catalog/eye_views.py:589
+#: catalog/eye_views.py:590
 msgid "Corrección lanzada. Puedes seguirla aquí."
 msgstr "Correction started. You can follow it here."
 
-#: catalog/eye_views.py:625
+#: catalog/eye_views.py:626
 msgid ""
 "Se medirán de nuevo todas las caras en segundo plano. Te avisaremos al "
 "terminar."
-msgstr "Every face will be measured again in the background. We will let you know when it is done."
+msgstr ""
+"Every face will be measured again in the background. We will let you know "
+"when it is done."
 
-#: catalog/eye_views.py:687
+#: catalog/eye_views.py:688
 msgid "Se deshará en unos segundos."
 msgstr "It will be undone in a few seconds."
 
@@ -2273,31 +2275,31 @@ msgstr "Something else"
 msgid "Sin respuesta"
 msgstr "No answer"
 
-#: catalog/models.py:2166 scanner/services/eye_color.py:61
+#: catalog/models.py:2166 scanner/services/eye_color.py:62
 msgid "Marrón oscuro"
 msgstr "Dark brown"
 
 #: catalog/models.py:2167 catalog/presenters.py:525
-#: scanner/services/eye_color.py:62
+#: scanner/services/eye_color.py:63
 msgid "Marrón"
 msgstr "Brown"
 
-#: catalog/models.py:2168 scanner/services/eye_color.py:63
+#: catalog/models.py:2168 scanner/services/eye_color.py:64
 msgid "Avellana"
 msgstr "Hazel"
 
 #: catalog/models.py:2169 catalog/presenters.py:521
-#: scanner/services/eye_color.py:64
+#: scanner/services/eye_color.py:65
 msgid "Verde"
 msgstr "Green"
 
 #: catalog/models.py:2170 catalog/presenters.py:522
-#: scanner/services/eye_color.py:65
+#: scanner/services/eye_color.py:66
 msgid "Azul"
 msgstr "Blue"
 
 #: catalog/models.py:2171 catalog/presenters.py:528
-#: scanner/services/eye_color.py:66
+#: scanner/services/eye_color.py:67
 msgid "Gris"
 msgstr "Grey"
 
@@ -3491,7 +3493,8 @@ msgstr "A correction is already running."
 msgid ""
 "Corrección de ojos terminada: %(photos)s, %(changed)s, %(skipped)s. "
 "Revísalas."
-msgstr "Eye correction finished: %(photos)s, %(changed)s, %(skipped)s. Review them."
+msgstr ""
+"Eye correction finished: %(photos)s, %(changed)s, %(skipped)s. Review them."
 
 #: catalog/services/eye_fix_jobs.py:660
 #, python-format
@@ -3525,7 +3528,8 @@ msgstr[1] "%(n)s people"
 #, python-format
 msgid ""
 "Medición de ojos terminada: %(persons)s, %(confident)s con color fiable."
-msgstr "Eye measuring finished: %(persons)s, %(confident)s with a reliable colour."
+msgstr ""
+"Eye measuring finished: %(persons)s, %(confident)s with a reliable colour."
 
 #: catalog/services/family_site_build.py:121
 #: templates/catalog/_colorized_panel.html:11
@@ -3955,21 +3959,25 @@ msgstr "A location cannot be merged with itself."
 msgid "Solo se pueden fusionar ubicaciones que no estén ya fusionadas."
 msgstr "Only locations that are not merged yet can be merged."
 
-#: catalog/services/narration.py:308 catalog/services/stt.py:148
+#: catalog/services/narration.py:361
+msgid "Hay muchos nombres tapados; revisa la narración."
+msgstr "Many names are covered; check the narration."
+
+#: catalog/services/narration.py:418 catalog/services/stt.py:148
 msgid "No ha llegado ninguna grabación."
 msgstr "No recording arrived."
 
-#: catalog/services/narration.py:317
+#: catalog/services/narration.py:427
 #, python-format
 msgid "La grabación es muy corta: cuéntala en al menos %(min)d segundos."
 msgstr "The recording is too short: tell it in at least %(min)d seconds."
 
-#: catalog/services/narration.py:465 catalog/services/stories.py:351
+#: catalog/services/narration.py:575 catalog/services/stories.py:351
 #: templates/catalog/_story_card.html:20
 msgid "No se ha podido procesar el audio."
 msgstr "The audio could not be processed."
 
-#: catalog/services/narration.py:467 catalog/services/stories.py:353
+#: catalog/services/narration.py:577 catalog/services/stories.py:353
 msgid "No se oye nada en el audio."
 msgstr "Nothing can be heard in the audio."
 
@@ -6019,47 +6027,47 @@ msgstr "Balanced"
 msgid "Hecha fuera"
 msgstr "Made outside"
 
-#: scanner/services/eye_color.py:114
+#: scanner/services/eye_color.py:124
 msgid "sin referencia"
 msgstr "no reference"
 
-#: scanner/services/eye_color.py:115 templates/catalog/eyes/admin.html:12
+#: scanner/services/eye_color.py:125 templates/catalog/eyes/admin.html:12
 msgid "poco fiable"
 msgstr "unreliable"
 
-#: scanner/services/eye_color.py:116
+#: scanner/services/eye_color.py:126
 msgid "desactivada"
 msgstr "turned off"
 
-#: scanner/services/eye_color.py:117
+#: scanner/services/eye_color.py:127
 msgid "bebé"
 msgstr "baby"
 
-#: scanner/services/eye_color.py:118
+#: scanner/services/eye_color.py:128
 msgid "ojo pequeño"
 msgstr "small eye"
 
-#: scanner/services/eye_color.py:119
+#: scanner/services/eye_color.py:129
 msgid "ojo cerrado"
 msgstr "closed eye"
 
-#: scanner/services/eye_color.py:120
+#: scanner/services/eye_color.py:130
 msgid "no se localizan los ojos"
 msgstr "eyes not found"
 
-#: scanner/services/eye_color.py:121
+#: scanner/services/eye_color.py:131
 msgid "ya tenía buen color"
 msgstr "colour was already good"
 
-#: scanner/services/eye_color.py:122
+#: scanner/services/eye_color.py:132
 msgid "sin tocar"
 msgstr "left alone"
 
-#: scanner/services/eye_color.py:123
+#: scanner/services/eye_color.py:133
 msgid "ojos rojos"
 msgstr "red eyes"
 
-#: scanner/services/eye_color.py:124
+#: scanner/services/eye_color.py:134
 msgid "error"
 msgstr "error"
 
@@ -6340,9 +6348,8 @@ msgstr "What's new in PhotoTag"
 #: templates/catalog/_person_sheets.html:36
 #: templates/catalog/_person_sheets.html:79
 #: templates/catalog/_photo_more_sheet.html:9
-#: templates/catalog/_photo_more_sheet.html:30
-#: templates/catalog/_photo_more_sheet.html:38
-#: templates/catalog/_photo_more_sheet.html:46
+#: templates/catalog/_photo_more_sheet.html:32
+#: templates/catalog/_photo_more_sheet.html:41
 #: templates/catalog/_photo_view_immersive.html:79
 #: templates/catalog/_photo_workspace.html:97
 #: templates/catalog/_photo_workspace.html:305
@@ -6355,8 +6362,9 @@ msgstr "What's new in PhotoTag"
 #: templates/catalog/anecdotes/_sheet.html:7
 #: templates/catalog/event_detail.html:39
 #: templates/catalog/event_detail.html:66
-#: templates/catalog/event_detail.html:78 templates/catalog/eyes/_tool.html:100
-#: templates/catalog/map.html:26 templates/catalog/person_detail.html:140
+#: templates/catalog/event_detail.html:78 templates/catalog/eyes/_sheet.html:7
+#: templates/catalog/eyes/_tool.html:100 templates/catalog/map.html:26
+#: templates/catalog/person_detail.html:140
 #: templates/catalog/person_detail.html:152 templates/catalog/tree.html:82
 #: templates/gamification/_celebration.html:8 templates/scanner/mobile.html:68
 #: templates/scanner/mobile.html:89 templates/videos/_music_sheet.html:8
@@ -6429,7 +6437,7 @@ msgstr "never"
 #: templates/catalog/admin/locations.html:21
 #: templates/catalog/anecdotes/_card.html:42
 #: templates/catalog/anecdotes/_preview.html:26
-#: templates/catalog/anecdotes/_video_cards.html:22
+#: templates/catalog/anecdotes/_video_cards.html:23
 #: templates/videos/music_admin.html:50
 msgid "Editar"
 msgstr "Edit"
@@ -6819,7 +6827,7 @@ msgstr ""
 #: templates/catalog/anecdotes/_narrate.html:15
 #: templates/catalog/anecdotes/_tell.html:37
 #: templates/catalog/anecdotes/detail.html:43
-#: templates/catalog/anecdotes/video_form.html:51
+#: templates/catalog/anecdotes/video_form.html:52
 #: templates/catalog/crop.html:73 templates/catalog/eyes/_current.html:17
 #: templates/catalog/now_align.html:24 templates/videos/_status.html:65
 #: templates/videos/music_tag_form.html:13
@@ -7555,8 +7563,8 @@ msgid "Estilo e intensidad"
 msgstr "Style and intensity"
 
 #: templates/catalog/_colorized_panel.html:38
-#: templates/catalog/_photo_more_sheet.html:37
 #: templates/catalog/_photo_view_immersive.html:60
+#: templates/catalog/eyes/_sheet.html:6
 msgid "Ojos"
 msgstr "Eyes"
 
@@ -7564,7 +7572,7 @@ msgstr "Eyes"
 #: templates/catalog/_restored_panel.html:30
 #: templates/catalog/anecdotes/_narrate.html:4
 #: templates/catalog/anecdotes/video_form.html:8
-#: templates/catalog/anecdotes/video_form.html:52
+#: templates/catalog/anecdotes/video_form.html:53
 msgid "Sustituir"
 msgstr "Replace"
 
@@ -7697,7 +7705,7 @@ msgstr "Remove all"
 
 #: templates/catalog/_event_sheet.html:31
 #: templates/catalog/_person_sheet.html:33
-#: templates/catalog/eyes/_status.html:22
+#: templates/catalog/eyes/_status.html:23
 msgid "Aplicar"
 msgstr "Apply"
 
@@ -8060,22 +8068,27 @@ msgid "De quién es"
 msgstr "Whose it is"
 
 #: templates/catalog/_photo_more_sheet.html:18
-#: templates/catalog/_photo_more_sheet.html:29
+#: templates/catalog/_photo_more_sheet.html:31
 #: templates/catalog/_photo_view_immersive.html:61
 msgid "Editar con IA"
 msgstr "Edit with AI"
 
 #: templates/catalog/_photo_more_sheet.html:20
-#: templates/catalog/_photo_more_sheet.html:45
+#: templates/catalog/_photo_more_sheet.html:40
 msgid "Subir versiones hechas fuera"
 msgstr "Upload versions made outside"
 
-#: templates/catalog/_photo_more_sheet.html:32
-#: templates/catalog/_photo_more_sheet.html:40
-#: templates/catalog/_photo_more_sheet.html:48
+#: templates/catalog/_photo_more_sheet.html:22
+#: templates/catalog/_photo_view_immersive.html:60
+msgid "Ajustar el color de los ojos"
+msgstr "Adjust the eye colour"
+
+#: templates/catalog/_photo_more_sheet.html:34
+#: templates/catalog/_photo_more_sheet.html:43
 #: templates/catalog/anecdotes/_player_dialog.html:7
 #: templates/catalog/anecdotes/_sheet.html:11
-#: templates/catalog/anecdotes/_video_cards.html:32
+#: templates/catalog/anecdotes/_video_cards.html:33
+#: templates/catalog/eyes/_sheet.html:9
 #: templates/catalog/person_detail.html:143
 msgid "Cargando…"
 msgstr "Loading…"
@@ -8174,10 +8187,6 @@ msgstr "Share or download the photo"
 #: templates/catalog/_photo_view_immersive.html:59
 msgid "Editar la catalogación de la foto"
 msgstr "Edit the photo's cataloguing"
-
-#: templates/catalog/_photo_view_immersive.html:60
-msgid "Ajustar el color de los ojos"
-msgstr "Adjust the eye colour"
 
 #: templates/catalog/_photo_view_immersive.html:64
 #: templates/catalog/_photo_workspace.html:161
@@ -9046,7 +9055,7 @@ msgstr "Tell an anecdote about this photo"
 #: templates/catalog/anecdotes/_video_cards.html:15
 #: templates/gamification/_quiz_anecdote.html:9
 #: templates/gamification/_quiz_anecdote.html:10
-#: videos/services/anecdote_video.py:501
+#: videos/services/anecdote_video.py:522
 #, python-format
 msgid "Contada por %(name)s"
 msgstr "Told by %(name)s"
@@ -11105,11 +11114,11 @@ msgid "Vídeo esta noche"
 msgstr "Video tonight"
 
 #: templates/catalog/anecdotes/_prep_card.html:12
-#: templates/catalog/anecdotes/detail.html:48
-#: templates/catalog/anecdotes/detail.html:52
+#: templates/catalog/anecdotes/detail.html:49
+#: templates/catalog/anecdotes/detail.html:53
 #: templates/catalog/anecdotes/video_form.html:2
 #: templates/catalog/anecdotes/video_form.html:6
-#: templates/catalog/anecdotes/video_form.html:54
+#: templates/catalog/anecdotes/video_form.html:55
 #: templates/catalog/event_detail.html:15
 #: templates/catalog/event_type_detail.html:10
 #: templates/catalog/person_detail.html:120 templates/videos/_submit.html:4
@@ -11195,7 +11204,7 @@ msgid "Cuéntala"
 msgstr "Tell it"
 
 #: templates/catalog/anecdotes/_tell.html:12
-#: videos/services/anecdote_video.py:82 videos/services/sources/anecdote.py:134
+#: videos/services/anecdote_video.py:98 videos/services/sources/anecdote.py:134
 msgid "¿Quiénes son?"
 msgstr "Who are they?"
 
@@ -11252,16 +11261,16 @@ msgstr "New"
 msgid "Más opciones"
 msgstr "More options"
 
-#: templates/catalog/anecdotes/_video_cards.html:23
+#: templates/catalog/anecdotes/_video_cards.html:24
 #: templates/catalog/anecdotes/detail.html:37
 msgid "Volver a narrar"
 msgstr "Narrate again"
 
-#: templates/catalog/anecdotes/_video_cards.html:24
-#: templates/catalog/anecdotes/detail.html:46
+#: templates/catalog/anecdotes/_video_cards.html:25
+#: templates/catalog/anecdotes/detail.html:47
 #: templates/catalog/anecdotes/video_form.html:2
 #: templates/catalog/anecdotes/video_form.html:6
-#: templates/catalog/anecdotes/video_form.html:54
+#: templates/catalog/anecdotes/video_form.html:55
 msgid "Rehacer el vídeo"
 msgstr "Remake the video"
 
@@ -11314,11 +11323,11 @@ msgstr "The video is queued."
 msgid "Hay cambios desde que se hizo el vídeo."
 msgstr "There are changes since the video was made."
 
-#: templates/catalog/anecdotes/detail.html:51
+#: templates/catalog/anecdotes/detail.html:52
 msgid "Su vídeo se hará esta noche, o puedes crearlo ahora."
 msgstr "Its video will be made tonight, or you can make it now."
 
-#: templates/catalog/anecdotes/detail.html:57
+#: templates/catalog/anecdotes/detail.html:58
 msgid "Escuchar la narración"
 msgstr "Listen to the narration"
 
@@ -11402,6 +11411,10 @@ msgstr "PhotoTag picks a song from the anecdote tags"
 #: templates/videos/_music_options.html:16
 msgid "La música de Navidrome no está disponible ahora."
 msgstr "Music from Navidrome is not available right now."
+
+#: templates/catalog/anecdotes/video_form.html:47
+msgid "Ir a la música"
+msgstr "Go to the music"
 
 #: templates/catalog/crop.html:11
 msgid "Hay un recorte pendiente de aplicar. Si guardas otro, lo sustituye."
@@ -11699,31 +11712,32 @@ msgid_plural "Se saltan %(counter)s caras:"
 msgstr[0] "%(counter)s face is skipped:"
 msgstr[1] "%(counter)s faces are skipped:"
 
-#: templates/catalog/eyes/_status.html:9
+#: templates/catalog/eyes/_status.html:10
 msgid "El NAS está ocupado con otra tarea; esto saldrá en cuanto termine."
-msgstr "The NAS is busy with another task; this will come as soon as it finishes."
+msgstr ""
+"The NAS is busy with another task; this will come as soon as it finishes."
 
-#: templates/catalog/eyes/_status.html:9
+#: templates/catalog/eyes/_status.html:10
 msgid "En cola…"
 msgstr "Queued…"
 
-#: templates/catalog/eyes/_status.html:11
+#: templates/catalog/eyes/_status.html:12
 msgid "Calculando…"
 msgstr "Calculating…"
 
-#: templates/catalog/eyes/_status.html:13
+#: templates/catalog/eyes/_status.html:14
 msgid "Aplicando…"
 msgstr "Applying…"
 
-#: templates/catalog/eyes/_status.html:15
+#: templates/catalog/eyes/_status.html:16
 msgid "Aplicado. Recargando la foto…"
 msgstr "Applied. Reloading the photo…"
 
-#: templates/catalog/eyes/_status.html:17
+#: templates/catalog/eyes/_status.html:18
 msgid "No se pudo calcular. Prueba otra vez."
 msgstr "It could not be calculated. Try again."
 
-#: templates/catalog/eyes/_status.html:19
+#: templates/catalog/eyes/_status.html:20
 #, python-format
 msgid "Vista previa lista: %(counter)s cara ajustada."
 msgid_plural "Vista previa lista: %(counter)s caras ajustadas."
@@ -11820,7 +11834,8 @@ msgstr "Clear marks"
 
 #: templates/catalog/eyes/_tool.html:93
 msgid "¿Quitar los ajustes de ojos? La versión vuelve a como la dejó el motor."
-msgstr "Remove the eye adjustments? The version goes back to how the engine left it."
+msgstr ""
+"Remove the eye adjustments? The version goes back to how the engine left it."
 
 #: templates/catalog/eyes/_tool.html:99
 msgid "Quitar ajustes"
@@ -12024,7 +12039,8 @@ msgstr "Everybody"
 #: templates/catalog/eyes/review.html:28
 msgid ""
 "¿Deshacer todo el lote? Todas sus versiones vuelven a como estaban antes."
-msgstr "Undo the whole batch? All its versions go back to how they were before."
+msgstr ""
+"Undo the whole batch? All its versions go back to how they were before."
 
 #: templates/catalog/eyes/review.html:30
 msgid "Deshacer todo el lote"
@@ -14599,28 +14615,46 @@ msgstr "“%(title)s”: trying again."
 msgid "Etiquetas de «%(title)s» guardadas."
 msgstr "Tags of “%(title)s” saved."
 
-#: videos/services/anecdote_jobs.py:80 videos/services/anecdote_jobs.py:105
+#: videos/services/anecdote_jobs.py:36
+#, python-format
+msgid "%(first)s y %(last)s"
+msgstr "%(first)s and %(last)s"
+
+#: videos/services/anecdote_jobs.py:53
+#, python-format
+msgid "Las etiquetas %(tags)s no tienen canciones; se usará la lista general."
+msgstr "The tags %(tags)s have no songs; the general list will be used."
+
+#: videos/services/anecdote_jobs.py:56
+msgid "No hay canciones: el vídeo saldrá sin música."
+msgstr "There are no songs: the video will have no music."
+
+#: videos/services/anecdote_jobs.py:108 videos/services/anecdote_jobs.py:133
 msgid "El vídeo de esta anécdota ya se está generando."
 msgstr "This anecdote's video is already being made."
 
-#: videos/services/anecdote_video.py:355
+#: videos/services/anecdote_remix.py:102
+msgid "La canción del vídeo ya no estaba: se ha puesto otra automática."
+msgstr "The video's song was gone: another one was chosen automatically."
+
+#: videos/services/anecdote_video.py:376
 msgid "¿Ya lo sabes?"
 msgstr "Do you know it yet?"
 
-#: videos/services/anecdote_video.py:428
+#: videos/services/anecdote_video.py:449
 msgid "Fueron…"
 msgstr "It was…"
 
-#: videos/services/anecdote_video.py:506 videos/services/montage.py:54
+#: videos/services/anecdote_video.py:527 videos/services/montage.py:54
 #, python-format
 msgid "Música: %(title)s — %(artist)s"
 msgstr "Music: %(title)s — %(artist)s"
 
-#: videos/services/anecdote_video.py:513 videos/services/montage.py:52
+#: videos/services/anecdote_video.py:534 videos/services/montage.py:52
 msgid "Creado con PhotoTag"
 msgstr "Made with PhotoTag"
 
-#: videos/services/anecdote_video.py:698 videos/services/montage.py:86
+#: videos/services/anecdote_video.py:796 videos/services/montage.py:86
 #, python-format
 msgid "El vídeo duraría %(duration)d s y el máximo es %(max)d s."
 msgstr "The video would last %(duration)d s and the maximum is %(max)d s."
@@ -14696,12 +14730,12 @@ msgstr ""
 msgid "No se pudo descargar la canción: el vídeo se generó sin música."
 msgstr "The song could not be downloaded: the video was made without music."
 
-#: videos/services/runner.py:292
+#: videos/services/runner.py:294
 #, python-format
 msgid "Se superó el tiempo máximo de %(seconds)d s."
 msgstr "The maximum time of %(seconds)d s was exceeded."
 
-#: videos/services/runner.py:298
+#: videos/services/runner.py:300
 #, python-format
 msgid "No se pudo generar el vídeo: %(error)s"
 msgstr "The video could not be generated: %(error)s"

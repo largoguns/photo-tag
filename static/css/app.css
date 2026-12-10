@@ -2577,6 +2577,7 @@ body.now-page .banner { display: none !important; }
 .anecdote-card-menu > summary { list-style: none; background: rgb(0 0 0 / .45); color: #fff; border-radius: 50%; }
 .anecdote-card-menu > summary::-webkit-details-marker { display: none; }
 .anecdote-card-menu .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; min-width: 13rem; }
+.anecdote-card-menu .anecdote-video-notice { margin: 0; padding: .5rem 1rem; max-width: 18rem; align-items: flex-start; }
 /* Two columns on the phone: the left card's menu opens towards the right. */
 @media (max-width: 839px) { .anecdote-video-card:nth-child(odd) .anecdote-card-menu .menu { right: auto; left: 0; } }
 .anecdote-video-more { grid-column: 1 / -1; text-align: center; }

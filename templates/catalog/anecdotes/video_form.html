@@ -44,6 +44,7 @@
         {% endif %}
       </div>
       {% if not music_available %}<p class="muted video-music-note">{% translate "La música de Navidrome no está disponible ahora." %}</p>{% endif %}
+      {% if music_warning %}<p class="message message-warning video-music-note" role="status">{{ music_warning }}{% if user.is_staff %} <a href="{% url 'music_admin' %}">{% translate "Ir a la música" %}</a>{% endif %}</p>{% endif %}
     </section>
   </div>
   <div class="video-submit" id="video-submit">

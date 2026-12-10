@@ -19,6 +19,7 @@
   <details class="anecdote-card-menu">
     <summary class="button text icon-only" aria-label="{% translate 'Más opciones' %}">{% icon "more_vert" %}</summary>
     <div class="menu">
+      {% if anecdote.video.notice %}<p class="menu-section-label anecdote-video-notice">{% icon "warning" %}<span>{{ anecdote.video.notice }}</span></p><div class="menu-divider"></div>{% endif %}
       <a class="menu-item" href="{% url 'anecdote_detail' anecdote.pk %}">{% icon "edit" %}<span>{% translate "Editar" %}</span></a>
       <button type="button" class="menu-item" data-open-sheet="anecdote-sheet" hx-get="{% url 'anecdote_narrate_form' anecdote.pk %}" hx-target="#anecdote-sheet-body">{% icon "mic" %}<span>{% translate "Volver a narrar" %}</span></button>
       <a class="menu-item" href="{% url 'anecdote_video_form' anecdote.pk %}?next={{ request.get_full_path|urlencode }}">{% icon "movie" %}<span>{% translate "Rehacer el vídeo" %}</span></a>

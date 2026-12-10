@@ -338,6 +338,42 @@ def test_the_page_says_why_there_is_no_video_and_when_it_is_outdated(client, aly
     assert "Rehacer el vídeo" not in page and "Hay cambios" not in page
 
 
+def test_why_a_video_has_no_music_only_for_its_author_and_administrators(client, aly):
+    author = make_user("autora")
+    anecdote = narrated(author, [aly])
+    job = with_video(anecdote)
+    notice = "No hay canciones en las playlists: el vídeo se generó sin música."
+    VideoJob.objects.filter(pk=job.pk).update(notice=notice)
+    detail = reverse("anecdote_detail", args=[anecdote.pk])
+    client.force_login(author)
+    assert notice in client.get(detail).content.decode()
+    assert notice in client.get(reverse("anecdote_list")).content.decode()  # its ⋮ menu
+    client.force_login(make_user("admin", role=Role.ADMIN))
+    assert notice in client.get(detail).content.decode()
+    client.force_login(make_user("bruno"))
+    assert notice not in client.get(detail).content.decode()
+    assert notice not in client.get(reverse("anecdote_list")).content.decode()
+
+
+def test_the_video_form_warns_when_the_anecdote_tags_have_no_songs(client, aly, monkeypatch):
+    from videos.services import anecdote_jobs, music
+
+    song = music.Song(id="s1", title="T", artist="A", duration=60)
+    general = music.Library(available=True, general=[song])
+    monkeypatch.setattr(music, "library", lambda *a, **k: general)
+    author = make_user("autora")
+    anecdote = narrated(author, [aly])
+    client.force_login(author)
+    page = client.get(reverse("anecdote_video_form", args=[anecdote.pk])).content.decode()
+    assert "Las etiquetas Anécdota, Divertido y Emotivo no tienen canciones" in page
+    assert "Ir a la música" not in page  # only administrators may go there
+    tagged = music.Library(available=True, by_tag={music.normalize("Divertido"): [song]})
+    assert anecdote_jobs.music_warning(tagged) == ""
+    empty = music.Library(available=True)
+    assert anecdote_jobs.music_warning(empty) == "No hay canciones: el vídeo saldrá sin música."
+    assert anecdote_jobs.music_warning(music.Library(available=False)) == ""
+
+
 def test_anecdote_videos_stay_out_of_the_videos_list(client, aly):
     anecdote = narrated(make_user("autora"), [aly])
     with_video(anecdote)

@@ -28,6 +28,34 @@ PAUSES = (3, 5, 8)
 FORMATS = (canvas.LANDSCAPE, canvas.VERTICAL)
 
 
+def _listed(items):
+    """«a, b y c» (and «a and b» in English)."""
+    items = list(items)
+    if len(items) < 2:
+        return "".join(items)
+    return _("%(first)s y %(last)s") % {"first": ", ".join(items[:-1]), "last": items[-1]}
+
+
+def music_warning(found):
+    """What the video form warns about the automatic music (3.7): the anecdote tags
+    without songs, or no songs at all. Nothing when Navidrome does not answer (the form
+    says so on its own)."""
+    from videos.services import music
+
+    if not found.available:
+        return ""
+    tags = settings.VIDEO_ANECDOTE_MUSIC_TAGS
+    if any(found.by_tag.get(music.normalize(tag)) for tag in tags):
+        return ""
+    if found.general or found.shareable or any(found.by_tag.values()):
+        if not tags:
+            return ""
+        return _("Las etiquetas %(tags)s no tienen canciones; se usará la lista general.") % {
+            "tags": _listed(tags)
+        }
+    return _("No hay canciones: el vídeo saldrá sin música.")
+
+
 class AlreadyHasVideo(Exception):
     """There is a video and the request did not say to replace it (HTTP 409)."""
 
