@@ -65,6 +65,10 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `GEMINI_BATCH_HOUR` / `GEMINI_BATCH_POLL_MINUTES` / `GEMINI_BATCH_TIMEOUT_HOURS` | worker | `1` / `15` / `36` (lote nocturno) |
 | `GEMINI_ALIGN_MIN` / `GEMINI_PRICES` | worker | `0.6` / (vacía: JSON para sustituir los precios) |
 | `GEMINI_TEXT_MODEL` | worker | `gemini-3.1-flash-lite` (pregunta del juego de las [anécdotas](anecdote-voice-and-question.md)) |
+| `TEXT_AI_ENGINE` | worker | `gemini` (`openai`: servidor compatible con OpenAI como OmniRoute; `off`: sin preguntas automáticas) |
+| `TEXT_AI_BASE_URL` / `TEXT_AI_MODEL` | worker | (vacías) — con `openai`: URL acabada en `/v1` y modelo o combo (`phototag`) |
+| `TEXT_AI_API_KEY` | worker | (vacía) — clave del servidor de texto, **secreta** |
+| `TEXT_AI_REASONING_EFFORT` / `TEXT_AI_TIMEOUT` / `TEXT_AI_DAILY_MAX` | worker | `low` / `30` / `200` (peticiones al día con `openai`) |
 | `HOST_MODELS_DIR` / `REMOTE_MODELS_DIR` | models, worker, web | (obligatoria) / `/data/models` |
 | `STT_URL` / `STT_MAX_SECONDS` | web | `http://stt:8000` / `180` ([dictar anécdotas](anecdote-voice-and-question.md); vacía: sin «Dictar») |
 | `STT_MEM_LIMIT` / `STT_THREADS` | stt | `1500m` / `2` |

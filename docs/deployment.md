@@ -328,7 +328,24 @@ Todos los modelos ONNX (detección y reconocimiento de caras, escenas, coloreado
 
 Variables: `STT_MEM_LIMIT` (1500m), `STT_THREADS` (2) y `STT_MAX_SECONDS` (180, la grabación más larga).
 
-La **pregunta del juego** de cada anécdota la propone la IA de Google (apartado siguiente) con `GEMINI_TEXT_MODEL` (`gemini-3.1-flash-lite`) dentro del mismo presupuesto: cuesta milésimas de céntimo por anécdota. Para las anécdotas que ya existían: consola de `phototag-worker-1` → `python manage.py anecdote_questions --dry-run` (cuántas faltan y cuánto costaría) y después sin `--dry-run`.
+La **pregunta del juego** de cada anécdota la propone la IA de texto: por defecto la de Google (apartado 7h) con `GEMINI_TEXT_MODEL` dentro del mismo presupuesto, o OmniRoute (apartado 7j). Para las anécdotas que ya existían: consola de `phototag-worker-1` → `python manage.py anecdote_questions --dry-run` (cuántas faltan) y después sin `--dry-run`.
+
+## 7j. IA de texto con OmniRoute
+
+Las preguntas del juego pueden salir de un servidor compatible con OpenAI de la red de casa, como OmniRoute, en lugar de la IA de Google. No gasta presupuesto; se limita con un máximo de peticiones al día.
+
+1. En OmniRoute, crea una clave de API solo para PhotoTag y un combo llamado `phototag` con los modelos que quieras que respondan.
+2. En Portainer → *Stacks* → `phototag` → *Environment variables*, añade:
+   - `TEXT_AI_ENGINE` = `openai`
+   - `TEXT_AI_BASE_URL` = `http://192.168.18.250:20128/v1`
+   - `TEXT_AI_MODEL` = `phototag`
+   - `TEXT_AI_API_KEY` = la clave del paso 1 (es secreta: solo aquí, nunca en el repositorio)
+3. *Update the stack*. En **Administración → IA** la tarjeta «IA de texto (preguntas de anécdotas)» dice «Disponible». Pulsa **«Probar»**: en menos de un minuto aparece una pregunta de ejemplo.
+4. Para rehacer con el motor nuevo las preguntas que propuso la IA (no las escritas a mano): consola de `phototag-worker-1` → `python manage.py anecdote_questions --redo-ai --dry-run` y después sin `--dry-run`.
+
+**Privacidad.** Lo que se envía es el texto de la anécdota con **todos** los nombres de la familia sustituidos por etiquetas, y el número de protagonistas; nunca fotos, nombres ni la clave en los registros. Aun así, OmniRoute lo reenvía a los proveedores que tenga en el combo (Groq, OpenRouter…), que reciben ese texto enmascarado: elige proveedores de los que te fíes.
+
+**Si falla.** «En pausa: OmniRoute ha rechazado la clave (HTTP 403)…»: revisa `TEXT_AI_API_KEY` y que la clave tenga permiso para el combo, y pulsa «Reanudar». «Configuración del motor»: el modelo o combo no existe en OmniRoute. Los cortes y los «demasiadas peticiones» se reintentan solos.
 
 ## 7h. IA de Google (Gemini): restaurar y colorear de pago
 

@@ -71,41 +71,43 @@ Comando `python manage.py stt_bench <fichero>` en `web`: transcribe el fichero e
 | `question_text_hash` | Hash del texto del que salió. Si el texto cambia y la pregunta es de la IA, se vuelve a `pending`. |
 | `question_attempts` | Peticiones a la IA hoy para esta anécdota (máximo 5 al día, contando «Proponer otra») |
 
+### Motor de texto (`scanner/services/text_ai/`, `catalog/services/text_ai.py`)
+
+`TEXT_AI_ENGINE` elige quién propone las preguntas:
+
+- **`openai`**: un servidor compatible con la API de OpenAI (`POST {TEXT_AI_BASE_URL}/chat/completions`), pensado para **OmniRoute** en la red de casa (`http://192.168.18.250:20128/v1`, modelo o combo `phototag` en `TEXT_AI_MODEL`, clave en `TEXT_AI_API_KEY`). Con biblioteca estándar (`urllib`), sin dependencias nuevas:
+  - cabecera `User-Agent: PhotoTag/…` obligatoria (OmniRoute responde 403 a la de `urllib`);
+  - `max_tokens` 600, `temperature` 0.7 y `reasoning_effort` = `TEXT_AI_REASONING_EFFORT`; si el servidor responde 400 mencionando `reasoning_effort`, se repite una vez sin él y se recuerda para ese modelo;
+  - de la respuesta se guardan, si vienen, `x-omniroute-provider`, `x-omniroute-model` y `x-omniroute-response-cost` (solo informativo);
+  - errores: 401/403 pausan el motor con «OmniRoute ha rechazado la clave (HTTP 403). Revisa TEXT_AI_API_KEY y los permisos de la clave»; 429, 5xx y timeouts se reintentan en la vuelta siguiente; un 400/404 de modelo inexistente pausa con «Configuración del motor»;
+  - no usa el presupuesto de pago: como mucho `TEXT_AI_DAILY_MAX` peticiones al día (200), contadas en `AiUsage` con proveedor `text` y coste 0.
+- **`gemini`**: `GEMINI_TEXT_MODEL` con el razonamiento al mínimo, dentro del presupuesto de la IA de pago (`ai_budget.reserve`/`charge`/`release`, operación `anecdote_question`). Precio en la tabla `PRICES` (sobrescribible con `GEMINI_PRICES`).
+- **`off`**: sin preguntas automáticas; el autor puede escribirlas.
+
+El motor de texto tiene su **propia pausa** (`AiProviderStatus` con `provider="text"`), independiente de la de imágenes; el `worker` la refresca y avisa en el registro si la configuración está incompleta. Nunca se registran la clave ni el texto enviado; cada petición deja una línea `event=anecdote_question anecdote=… engine=… provider=… model=… seconds=… tokens_in=… tokens_out=…`.
+
 ### Generación (worker)
 
 - Al **publicar** una anécdota, o al **editar su texto** cuando `question_source` no es `author`, queda en `pending`. **Publicar nunca espera a la IA.**
-- El worker, en su bucle habitual, coge las anécdotas en `pending` (como mucho 10 por vuelta) y por cada una:
-  1. **Reserva** en el presupuesto (`ai_budget.reserve`, operación `anecdote_question`). Si no cabe o el motor está en pausa, la deja en `pending` y no hace nada más.
-  2. Llama a **`GEMINI_TEXT_MODEL`** (por defecto `gemini-3.1-flash-lite`) con el razonamiento al mínimo que permita el modelo y una salida de unos 60 tokens como mucho. Al proveedor (`scanner/services/ai_edit/gemini.py` y la interfaz de `base.py`) se le añade un método `text(prompt) -> (texto, tokens_entrada, tokens_salida)`.
-  3. **Cobra** el coste real a partir de los tokens (`charge`), o **libera** la reserva si hubo error.
-  4. **Valida** el resultado:
-     - empieza por «¿» y acaba en «?»;
-     - tiene entre 3 y 90 caracteres;
-     - es una sola línea;
-     - `anecdotes.mask(pregunta, protagonistas)` no cambia nada (no hay nombres ni apodos de los protagonistas);
-     - no contiene el nombre visible de **ninguna** persona del catálogo.
+- El worker, en su bucle habitual, coge las anécdotas en `pending` (como mucho 10 por vuelta) y por cada una pide la pregunta al motor. Si no cabe en el presupuesto o el máximo diario, o el motor está en pausa, la deja en `pending`.
+- **Valida** el resultado:
+  - empieza por «¿» y acaba en «?»; entre 3 y 90 caracteres; una sola línea; como mucho 14 palabras;
+  - empieza por «¿Quién» o «¿Quiénes» (también «¿A quién…», «¿De quiénes…»);
+  - «quiénes» si hay varios protagonistas y «quién» si hay uno;
+  - `anecdotes.mask(pregunta, protagonistas)` no cambia nada y no contiene el nombre visible de **ninguna** persona del catálogo.
 
-     Si falla, **un reintento** con la instrucción de corrección. Si vuelve a fallar, queda en `failed`.
-- Precios: se añade el modelo de texto a la tabla `PRICES`, en USD por millón de tokens de entrada y de salida, con el precio vigente en `ai.google.dev/gemini-api/docs/pricing` y la fecha en un comentario. Se puede sobrescribir con `GEMINI_PRICES`, como los demás. Orientativo: unas 600 palabras de entrada y una línea de salida salen por **milésimas de céntimo** por anécdota.
-- En el panel «IA de pago» estas peticiones cuentan en el mismo presupuesto. En la lista de peticiones aparecen como «Preguntas de anécdotas».
+  Si falla, **un reintento** con la instrucción de corrección. Si vuelve a fallar, queda en `failed`. Las reglas de inicio, número y palabras no se aplican a las preguntas que escribe el autor.
+- Se guardan `question_engine` (p. ej. `openai:groq/openai/gpt-oss-120b`), `question_prompt_version` y `question_generated_at`.
 
-### Instrucciones para Gemini (`catalog/services/anecdote_question.py`, versionadas con `QUESTION_PROMPT_VERSION = 1`)
+### Instrucciones (`catalog/services/anecdote_question.py`, `QUESTION_PROMPT_VERSION = 2`)
 
-En español:
-
-> Eres quien escribe las preguntas de un juego familiar de anécdotas. Te paso una anécdota; los jugadores tendrán que adivinar quiénes son sus protagonistas. Escribe **una sola pregunta** corta (máximo 12 palabras), en español de España, que resuma de qué va la anécdota con gracia y despierte la curiosidad, como un titular.
->
-> Reglas:
-> - **No pongas ningún nombre propio, apodo ni pronombre que identifique a nadie** (ni «yo», ni «mamá», ni «la abuela», ni «los primos»). Usa «quién» o «quiénes».
-> - Usa «quiénes» si la anécdota tiene varios protagonistas (te digo cuántos).
-> - No reveles el desenlace si es la gracia de la historia.
-> - Responde solo con la pregunta, entre «¿» y «?», sin comillas ni nada más.
->
-> Ejemplo. Anécdota: «Volvían de fiesta… había una empanada de carne del tamaño de la bandeja del horno… la empanada no llegó viva al día siguiente…» (3 protagonistas) → ¿Quiénes se comieron una empanada entera?
-
-Se envía la anécdota **con los nombres ya ocultos** (`mask`) y el número de protagonistas. Así Google no recibe los nombres, y el modelo tampoco puede colarlos en la pregunta.
+Mensaje de sistema con las reglas (constante `SYSTEM`: una pregunta de máximo 10 palabras que empiece por «¿Quién» o «¿Quiénes» y cuente lo que hicieron, sin nombres ni palabras que identifiquen, concordancia de número, sin pronombres sin referente, dos ejemplos inventados; nunca una anécdota real de la familia como ejemplo). Mensaje de usuario: `Protagonistas: N.`, una línea en blanco y el texto **con todos los nombres del catálogo ocultos** (`anecdotes.mask_everyone`: los protagonistas y cualquier otra persona, por nombre completo, palabras del nombre y apodos).
 
 Instrucción de corrección para el reintento: «La pregunta anterior no cumplía: <motivo>. Vuelve a escribirla cumpliendo las reglas».
+
+### Administración → IA
+
+Tarjeta **«IA de texto (preguntas de anécdotas)»**: motor y modelo (nunca la URL completa ni la clave), estado («Disponible», «En pausa: <motivo>» con «Reanudar», o «Desactivada»), peticiones de hoy frente al máximo, las 5 últimas preguntas con su motor y fecha, y **«Probar»**: el `worker` envía en su vuelta siguiente un ejemplo fijo enmascarado y muestra la pregunta o el error. La lista «Últimas peticiones» de la IA de pago no incluye las del motor gratuito.
 
 ### Lo que ve el autor
 
@@ -130,6 +132,7 @@ Comando `python manage.py anecdote_questions` en el `worker`:
 - `--dry-run`: cuántas faltan y el coste estimado.
 - Sin opciones: las pone en `pending` y el bucle normal las procesa dentro del presupuesto.
 - `--limit N`.
+- `--redo-ai`: vuelve a poner en `pending` las preguntas propuestas por la IA con una versión anterior de las instrucciones (nunca las del autor). Con `--dry-run`, solo cuántas.
 
 ---
 
@@ -146,6 +149,10 @@ En `phototag/features.json`, `anecdote_dictation` (al pulsar «Dictar») y `anec
 | Variable | Servicio | Por defecto |
 |---|---|---|
 | `GEMINI_TEXT_MODEL` | worker | `gemini-3.1-flash-lite` |
+| `TEXT_AI_ENGINE` | worker | `gemini` (`openai`, `gemini` u `off`) |
+| `TEXT_AI_BASE_URL` / `TEXT_AI_MODEL` | worker | (vacías) |
+| `TEXT_AI_API_KEY` | worker | (vacía, **secreta**) |
+| `TEXT_AI_REASONING_EFFORT` / `TEXT_AI_TIMEOUT` / `TEXT_AI_DAILY_MAX` | worker | `low` / `30` / `200` |
 | `STT_MEM_LIMIT` | stt | `1500m` |
 | `STT_THREADS` | stt | `2` |
 | `STT_MAX_SECONDS` | web | `180` |
