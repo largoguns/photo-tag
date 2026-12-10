@@ -271,6 +271,25 @@ def test_preview_then_apply(variant, person, admin_user):
     assert not variant_storage.path(job.preview_key).exists()
 
 
+def test_a_preview_with_a_face_left_untouched_shows_its_status(variant, person, admin_user, client):
+    """«No tocar» leaves a reason for the face: the status (polled while the worker works)
+    must still render, or the sheet stays at «En cola…»."""
+    client.force_login(admin_user)
+    face = Face.objects.get(photo=variant.photo)
+    response = client.post(
+        reverse("eye_tool_preview", args=[variant.pk]),
+        {"faces": json.dumps([{"face_id": face.pk, "mode": "skip"}])},
+    )
+    assert response.status_code == 200
+    eye_fix_jobs.run_tool_jobs()
+    job = EyeFixJob.objects.get()
+    assert job.status == Status.PREVIEW
+    status = client.get(reverse("eye_tool_status", args=[job.pk]))
+    assert status.status_code == 200
+    assert 'data-eye-status="preview"' in status.content.decode()
+    assert client.get(reverse("eye_tool", args=[variant.photo_id])).status_code == 200
+
+
 def test_remove_adjustments_goes_back_to_the_engine(variant, person, admin_user):
     job = preview(admin_user, variant, person, save=False)
     eye_fix_jobs.request_apply(admin_user, job)

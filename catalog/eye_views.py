@@ -257,7 +257,8 @@ def _status(job):
             "changed": sum(1 for e in faces if e.get("applied")),
             "reasons": json.dumps(
                 {
-                    str(e.get("face_id")): eye_color.REASON_NAMES.get(e.get("reason"), "")
+                    # The names are lazy translations: json needs plain strings.
+                    str(e.get("face_id")): str(eye_color.REASON_NAMES.get(e.get("reason"), ""))
                     for e in faces
                     if not e.get("applied")
                 }
