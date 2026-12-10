@@ -310,9 +310,18 @@ def enqueue(candidate):
 
 
 def _cancel_waiting():
-    return VideoJob.objects.filter(
-        origin=VideoJob.Origin.AUTO, status=VideoJob.Status.QUEUED
-    ).update(status=VideoJob.Status.CANCELLED, finished_at=timezone.now())
+    """Outside the night, the night's waiting jobs go. Not the anecdote videos queued by
+    anecdote_videos_restyle: automatic only to go behind the manual ones, at any hour."""
+    waiting = VideoJob.objects.filter(origin=VideoJob.Origin.AUTO, status=VideoJob.Status.QUEUED)
+    # In Python: a JSON key compared in SQL leaves out the rows without it too.
+    ids = [
+        pk
+        for pk, options in waiting.values_list("pk", "options")
+        if not (options or {}).get("restyle")
+    ]
+    return VideoJob.objects.filter(pk__in=ids, status=VideoJob.Status.QUEUED).update(
+        status=VideoJob.Status.CANCELLED, finished_at=timezone.now()
+    )
 
 
 def tick(now=None):

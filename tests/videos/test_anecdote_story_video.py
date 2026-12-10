@@ -245,3 +245,22 @@ def test_restyle_queues_only_the_other_style_keeping_format_and_song(riddle_vide
     ready.refresh_from_db()
     assert ready.video_id == new.pk
     assert not VideoJob.objects.filter(pk=riddle_video.pk).exists()
+
+
+def test_restyled_videos_survive_the_day_clean_up(riddle_video, ready, settings):
+    """The night's tick cancels waiting automatic jobs outside its hours; not these."""
+    from videos.services import auto
+
+    settings.VIDEO_AUTO_ENABLED = False  # as outside the night window
+    job = anecdote_jobs.restyle(ready)
+    night = VideoJob.objects.create(
+        source_type=VideoJob.SourceType.EVENT_TYPE,
+        style="ken_burns",
+        title="noche",
+        origin=VideoJob.Origin.AUTO,
+    )
+    auto.tick()
+    job.refresh_from_db()
+    night.refresh_from_db()
+    assert job.status == VideoJob.Status.QUEUED and job.options["restyle"] is True
+    assert night.status == VideoJob.Status.CANCELLED

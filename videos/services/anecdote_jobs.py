@@ -264,14 +264,18 @@ def restyle_options(video):
 
 def restyle(anecdote):
     """Queue the anecdote's video again in the current style, as an automatic job (behind
-    the manual ones). The current video stays until the new one is done (after_done)."""
-    return create(
+    the manual ones) that the night's clean-up leaves alone (`restyle`). The current
+    video stays until the new one is done (after_done)."""
+    job = create(
         None,
         anecdote,
         restyle_options(anecdote.video),
         replace=True,
         origin=VideoJob.Origin.AUTO,
     )
+    job.options = dict(job.options or {}) | {"restyle": True}
+    VideoJob.objects.filter(pk=job.pk).update(options=job.options)
+    return job
 
 
 # ---------------------------------------------------------------------------
