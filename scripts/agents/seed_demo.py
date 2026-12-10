@@ -285,6 +285,7 @@ def main():
     seed_eye_colors(demo)
     seed_family_site(demo)
     seed_anecdotes(maria)
+    seed_anecdote_video()
     seed_home()
     print(
         f"Seeded {Photo.objects.count()} photos. Users: demo / maria / pablo / lucia, "
@@ -735,6 +736,60 @@ def seed_anecdotes(maria):
             )
 
 
+def seed_anecdote_video():
+    """The first anecdote, narrated and with a riddle video made without music
+    (docs/spec/anecdote-videos.md, 3.5): its author and the administrators see why, on
+    its page and in the ⋮ menu of Galería → Anécdotas."""
+    from videos.models import VideoJob
+    from videos.services import storage
+    from videos.services.sources import anecdote as video_source
+
+    chosen = None
+    for anecdote in Anecdote.objects.exclude(question="").order_by("pk"):
+        words = [
+            {"w": word, "s": round(0.4 + i * 0.4, 2), "e": round(0.7 + i * 0.4, 2)}
+            for i, word in enumerate(anecdote.text.split()[:40])
+        ]
+        Anecdote.objects.filter(pk=anecdote.pk).update(
+            narration_key="stories/demo-narration.m4a",
+            narration_seconds=round(0.8 + len(words) * 0.4, 1),
+            narration_status=Anecdote.NarrationStatus.READY,
+            narration_words=words,
+        )
+        anecdote.refresh_from_db()
+        if video_source.missing(anecdote) == video_source.NO_PHOTO and anecdote.era_year:
+            # The demo photos are not of the anecdotes' years: any year will do.
+            Anecdote.objects.filter(pk=anecdote.pk).update(era_year=None)
+            anecdote.refresh_from_db()
+        if not video_source.missing(anecdote):  # a photo of its protagonists: «Rehacer»
+            chosen = anecdote
+            break
+    anecdote = chosen or Anecdote.objects.exclude(question="").order_by("pk").first()
+    if anecdote is None:
+        return
+    video_key, thumbnail_key = storage.new_keys()
+    cover = np.full((360, 640, 3), (60, 40, 30), np.uint8)
+    cv2.putText(cover, "?", (290, 230), cv2.FONT_HERSHEY_SIMPLEX, 4, (255, 255, 255), 8)
+    target = storage.path(thumbnail_key)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(target), cover)
+    job = VideoJob.objects.create(
+        source_type=VideoJob.SourceType.ANECDOTE,
+        style=VideoJob.Style.ANECDOTE,
+        anecdote=anecdote,
+        title=anecdote.question,
+        status=VideoJob.Status.DONE,
+        progress=100,
+        video_key=video_key,
+        thumbnail_key=thumbnail_key,
+        duration_seconds=38.0,
+        finished_at=timezone.now(),
+        notice="No hay canciones en las playlists: el vídeo se generó sin música.",
+        options={"format": "landscape", "pause": 5, "reveal_at": 26.0},
+    )
+    Anecdote.objects.filter(pk=anecdote.pk).update(video=job)
+
+
 def seed_stories(demo, maria):
     """Voice stories (docs/spec/voice-stories.md): a recorded one told by the grandmother,
     a written one and one recorded by Demo, on the first complete photo. Without ffmpeg they
@@ -1090,9 +1145,13 @@ def seed_colorize_batch():
     extra = list(Photo.objects.order_by("pk")[4:10])  # after those of seed_color_modes()
     Photo.objects.filter(pk__in=[p.pk for p in extra]).update(color_mode=Photo.ColorMode.SEPIA)
     demo = User.objects.get(username="demo")
-    colorize_batches.create(
-        demo, Photo.objects.filter(pk__in=[p.pk for p in extra]), "Navidad 1985"
-    )
+    try:
+        colorize_batches.create(
+            demo, Photo.objects.filter(pk__in=[p.pk for p in extra]), "Navidad 1985"
+        )
+    except colorize_jobs.ColorizeError as exc:  # the demo goes on without the batch
+        print(f"Colorize batch skipped: {exc}")
+        return
     colorize_jobs.run_next()  # runs maria's queued job first, then feeds the batch
     colorize_jobs.run_next()
     colorize_jobs.run_next()
