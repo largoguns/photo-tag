@@ -81,8 +81,11 @@ def current(anecdote):
 
 
 def clean_options(data):
-    """Format, music and pause of the form (3.7)."""
+    """Format, music and pause of the form (3.7), and the style: the one given (a
+    «Rehacer» that keeps it), else the current mode's."""
     data = data or {}
+    style = data.get("style")
+    style = style if style in anecdote_video.STYLES else anecdote_video.default_style()
     fmt = data.get("format") if data.get("format") in FORMATS else canvas.LANDSCAPE
     try:
         pause = int(data.get("pause") or settings.ANECDOTE_VIDEO_PAUSE_SECONDS)
@@ -91,7 +94,10 @@ def clean_options(data):
     if pause not in PAUSES:
         pause = settings.ANECDOTE_VIDEO_PAUSE_SECONDS
     music = str(data.get("music") or "auto")
-    return {"format": fmt, "pause": pause, "music": music, "color": "natural"}
+    options = {"format": fmt, "pause": pause, "music": music, "color": "natural", "style": style}
+    if style == anecdote_video.STORY:
+        options.pop("pause")  # no countdown in a story
+    return options
 
 
 def create(user, anecdote, options=None, replace=False, origin=VideoJob.Origin.MANUAL):
@@ -111,7 +117,10 @@ def create(user, anecdote, options=None, replace=False, origin=VideoJob.Origin.M
     options = clean_options(options)
     items = source.selection(anecdote)
     seconds = anecdote_video.total_seconds(
-        anecdote.narration_seconds or 0, anecdote.protagonists.count(), options["pause"]
+        anecdote.narration_seconds or 0,
+        anecdote.protagonists.count(),
+        options.get("pause", 0),
+        options["style"],
     )
     options["natural_seconds"] = round(seconds, 1)
     try:
@@ -127,7 +136,7 @@ def create(user, anecdote, options=None, replace=False, origin=VideoJob.Origin.M
                 title=source.question_for(anecdote) or "",
                 year_from=anecdote.era_year,
                 year_to=anecdote.era_year,
-                source_fingerprint=source.fingerprint(anecdote, items),
+                source_fingerprint=source.fingerprint(anecdote, items, options["style"]),
             )
     except IntegrityError:
         raise queue.VideoQueueError(_("El vídeo de esta anécdota ya se está generando.")) from None
@@ -163,7 +172,9 @@ def outdated(anecdote):
     video = current(anecdote)
     if video is None:
         return False
-    return video.source_fingerprint != source.fingerprint(anecdote)
+    return video.source_fingerprint != source.fingerprint(
+        anecdote, style=anecdote_video.default_style()
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -174,17 +185,19 @@ def outdated(anecdote):
 def waiting():
     """Anecdotes ready for their first video, newest first."""
     active = VideoJob.objects.filter(anecdote=OuterRef("pk"), status__in=VideoJob.ACTIVE_STATUSES)
-    return (
+    rows = (
         Anecdote.objects.filter(
             video__isnull=True,
             narration_status=Anecdote.NarrationStatus.READY,
             narration_words__isnull=False,
         )
         .exclude(narration_key="")
-        .exclude(question_status=Anecdote.QuestionStatus.PENDING)
         .exclude(Exists(active))
         .order_by("-created_at", "-pk")
     )
+    if anecdotes.game_enabled():  # the riddle waits for its question; a story never waits
+        rows = rows.exclude(question_status=Anecdote.QuestionStatus.PENDING)
+    return rows
 
 
 def tonight_count(night):
@@ -214,6 +227,51 @@ def queue_next(night):
         logger.info("event=anecdote_video_queued anecdote=%s job=%s", anecdote.pk, job.pk)
         return job
     return None
+
+
+# ---------------------------------------------------------------------------
+# Restyling the existing videos (anecdotes.md story mode: anecdote_videos_restyle)
+# ---------------------------------------------------------------------------
+
+
+def restyle_rows():
+    """Anecdotes whose current video has another style than the mode's, oldest first."""
+    style = anecdote_video.default_style()
+    rows = (
+        Anecdote.objects.filter(
+            video__status=VideoJob.Status.DONE,
+            video__source_type=VideoJob.SourceType.ANECDOTE,
+        )
+        .exclude(video__video_key="")
+        .select_related("video")
+        .order_by("created_at", "pk")
+    )
+    return [a for a in rows if anecdote_video.style_of(a.video.options) != style]
+
+
+def restyle_options(video):
+    """The options of a «Rehacer el vídeo» in the current style that keeps the format and
+    the song of `video` (its chosen one, or the one the automatic music picked)."""
+    options = dict(video.options or {})
+    song = (video.music or {}).get("id")
+    return {
+        "format": options.get("format") or canvas.LANDSCAPE,
+        "pause": options.get("pause"),
+        "music": str(song) if song else str(options.get("music") or "auto"),
+        "style": anecdote_video.default_style(),
+    }
+
+
+def restyle(anecdote):
+    """Queue the anecdote's video again in the current style, as an automatic job (behind
+    the manual ones). The current video stays until the new one is done (after_done)."""
+    return create(
+        None,
+        anecdote,
+        restyle_options(anecdote.video),
+        replace=True,
+        origin=VideoJob.Origin.AUTO,
+    )
 
 
 # ---------------------------------------------------------------------------

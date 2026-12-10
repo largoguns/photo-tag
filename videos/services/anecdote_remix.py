@@ -117,7 +117,9 @@ def remix(anecdote, workdir):
     workdir = Path(workdir)
     plan = anecdote_video.make_plan(job)
     marks = anecdote_video.marks_for(plan)
-    total = anecdote_video.total_seconds(plan.seconds, len(plan.protagonists), plan.pause)
+    total = anecdote_video.total_seconds(
+        plan.seconds, len(plan.protagonists), plan.pause, plan.style
+    )
     song = _song(job, workdir)
     audio = anecdote_video.mix(workdir, plan, marks, total, song.path)
     output = workdir / "remixed.mp4"

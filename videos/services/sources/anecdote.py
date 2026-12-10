@@ -105,9 +105,10 @@ def selection(anecdote, seconds=None):
     return [scoring.photo_item(photo) for photo in chosen]
 
 
-def fingerprint(anecdote, items=None):
-    """What the video was made from (4.2): narration and text, question, protagonists,
-    related photo and era, and the photos."""
+def fingerprint(anecdote, items=None, style="riddle"):
+    """What the video was made from (4.2): narration and text, question (title in a
+    story), protagonists, related photo and era, the photos and the style. A riddle's
+    has no style or title: the videos made before the styles stay up to date."""
     items = selection(anecdote) if items is None else items
     data = {
         "narration": anecdote.narration_key,
@@ -118,13 +119,24 @@ def fingerprint(anecdote, items=None):
         "era": [anecdote.era_year, anecdote.era_precision],
         "photos": [item.pk for item in items],
     }
+    if style != "riddle":
+        from catalog.services import anecdote_title
+
+        data |= {"style": style, "title": anecdote_title.shown(anecdote)}
+        data.pop("question")
     raw = json.dumps(data, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
 def question_for(anecdote):
-    """The question shown (2): the anecdote's, or the game's instruction when there is
-    none; None while the AI is still proposing it (the video waits)."""
+    """What heads the video. In story mode, its title (the beginning of the text while
+    there is none: it never waits). In game mode, the question (2): the anecdote's, or the
+    game's instruction when there is none; None while the AI is still proposing it (the
+    video waits)."""
+    from catalog.services import anecdote_title, anecdotes
+
+    if not anecdotes.game_enabled():
+        return anecdote_title.shown(anecdote)
     State = Anecdote.QuestionStatus
     if anecdote.question_status == State.PENDING:
         return None

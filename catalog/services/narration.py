@@ -216,9 +216,10 @@ def _piece(text, start, end, next_start=None):
     return " ".join((text[start:end] + tail.rstrip()).split())
 
 
-def subtitles(alignment, text, protagonists):
+def subtitles(alignment, text, protagonists, masked=True):
     """The subtitles of the narration (3.4): with the times of their words when the text is
-    close to what was told; by sentences spread over the duration when it is not."""
+    close to what was told; by sentences spread over the duration when it is not. The
+    protagonists' names hidden unless `masked` is False (the story style)."""
     if not alignment.tokens:
         return []
     found = []
@@ -240,7 +241,8 @@ def subtitles(alignment, text, protagonists):
         limit = found[index + 1][0] if index + 1 < len(found) else max(end, alignment.seconds)
         found[index][1] = min(max(end, start + SUBTITLE_MIN_SECONDS), max(limit, end))
     return [
-        Subtitle(start, end, anecdotes.mask(piece, protagonists)) for start, end, piece in found
+        Subtitle(start, end, anecdotes.mask(piece, protagonists) if masked else piece)
+        for start, end, piece in found
     ]
 
 

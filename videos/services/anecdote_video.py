@@ -1,10 +1,15 @@
-"""The riddle video of a narrated anecdote (docs/spec/anecdote-videos.md, section 3).
+"""The video of a narrated anecdote (docs/spec/anecdote-videos.md, section 3), in one of
+two styles, kept in the job's `options["style"]`:
 
+- story (the default, docs/spec/anecdotes.md story mode):
+    Portada (4 s)  →  Narración (la voz + 1 s)  →  Final (4 s)  →  Créditos
+  Nothing hidden: the title on the cover, the photos as they are, the voice as it was told
+  and the whole text in the subtitles; at the end, the protagonists' faces and names.
+- riddle (only with ANECDOTE_GAME=true):
     Portada (4 s)  →  Narración (la voz + 1 s)  →  Pausa (cuenta atrás)  →  Solución  →  Créditos
-
-Nothing gives the protagonists away before the answer: their faces are blurred in the
-cover and the narration, their names are covered by a beep in the voice and hidden as
-«███» in the subtitles. The music goes down under the voice with an envelope computed from
+  Nothing gives the protagonists away before the answer: their faces are blurred in the
+  cover and the narration, their names are covered by a beep in the voice and hidden as
+  «███» in the subtitles. The music goes down under the voice with an envelope computed from
 the words (we know when there is talking), not detected in the signal.
 
 Frames are rendered with the common timeline (videos/services/timeline.py) and the audio
@@ -40,6 +45,9 @@ SOLUTION_PER_FACE = 1.5
 SOLUTION_HOLD = 1.0
 REVEAL_SECONDS = 4.0
 CREDITS_SECONDS = 3.0
+ENDING_SECONDS = 4.0  # story: the last photo with the protagonists
+STORY, RIDDLE = "story", "riddle"
+STYLES = (STORY, RIDDLE)
 FACE_GROW = 0.30  # the blurred box: the face box 30 % bigger, with a soft edge (3.3)
 SAMPLE_RATE = 48000
 # The tone over the protagonists' names (3.3): a fifth, soft, with a slight tremolo.
@@ -72,6 +80,19 @@ FFMPEG_TIMEOUT = 600
 # ---------------------------------------------------------------------------
 
 
+def default_style():
+    """story, or riddle with the anecdote game on."""
+    from catalog.services import anecdotes
+
+    return RIDDLE if anecdotes.game_enabled() else STORY
+
+
+def style_of(options):
+    """The style a job was (or will be) made with; jobs from before the styles: riddle."""
+    style = (options or {}).get("style")
+    return style if style in STYLES else RIDDLE
+
+
 @dataclass
 class Plan:
     anecdote: Anecdote
@@ -87,6 +108,11 @@ class Plan:
     pause: int = 5
     voice_spans: list | None = None  # (start, end) of each word; None: detect in the voice
     notice: str = ""  # for the job: e.g. too many names covered
+    style: str = RIDDLE
+
+    @property
+    def story(self):
+        return self.style == STORY
 
 
 def make_plan(job):
@@ -95,13 +121,24 @@ def make_plan(job):
     anecdote = Anecdote.objects.select_related("author", "told_by").get(pk=job.anecdote_id)
     protagonists = list(anecdote.protagonists.all())
     alignment = narration.alignment_for(anecdote)
-    question = source.question_for(anecdote) or _("¿Quiénes son?")
+    style = style_of(job.options)
+    story = style == STORY
+    if story:
+        from catalog.services import anecdote_title
+
+        question = anecdote_title.shown(anecdote)
+    else:
+        question = source.question_for(anecdote) or _("¿Quiénes son?")
     if anecdote.told_by_id:
         teller = anecdote.told_by.shown_name
     else:
         teller = anecdote.author.get_display_name() if anecdote.author else ""
     voice = story_storage.path(anecdote.narration_key) if anecdote.narration_key else None
-    beeps = narration.beeps(alignment, anecdote.text, protagonists, anecdote_id=anecdote.pk)
+    beeps = (
+        []
+        if story
+        else narration.beeps(alignment, anecdote.text, protagonists, anecdote_id=anecdote.pk)
+    )
     seconds = float(anecdote.narration_seconds or alignment.seconds or 0)
     words = [(float(w["s"]), float(w["e"])) for w in alignment.words]
     return Plan(
@@ -113,11 +150,14 @@ def make_plan(job):
         items=[engine.Item.from_json(data) for data in job.items or []],
         voice=voice,
         seconds=seconds,
-        subtitles=narration.subtitles(alignment, anecdote.text, protagonists),
+        subtitles=narration.subtitles(alignment, anecdote.text, protagonists, masked=not story),
         beeps=beeps,
-        pause=int((job.options or {}).get("pause") or settings.ANECDOTE_VIDEO_PAUSE_SECONDS),
+        pause=0
+        if story
+        else int((job.options or {}).get("pause") or settings.ANECDOTE_VIDEO_PAUSE_SECONDS),
         voice_spans=words or None,
-        notice=narration.beeps_notice(beeps, seconds),
+        notice="" if story else narration.beeps_notice(beeps, seconds),
+        style=style,
     )
 
 
@@ -125,10 +165,13 @@ def solution_seconds(count):
     return SOLUTION_INTRO + SOLUTION_PER_FACE * count + SOLUTION_HOLD + REVEAL_SECONDS
 
 
-def total_seconds(voice_seconds, protagonists, pause):
+def total_seconds(voice_seconds, protagonists, pause, style=RIDDLE):
     """The length of the video (fades between parts overlap)."""
     narration = FADE + voice_seconds + NARRATION_TAIL
-    parts = [COVER_SECONDS, narration, pause, solution_seconds(protagonists), CREDITS_SECONDS]
+    if style == STORY:
+        parts = [COVER_SECONDS, narration, ENDING_SECONDS, CREDITS_SECONDS]
+    else:
+        parts = [COVER_SECONDS, narration, pause, solution_seconds(protagonists), CREDITS_SECONDS]
     return sum(parts) - FADE * (len(parts) - 1)
 
 
@@ -253,9 +296,10 @@ def photo_plan(count, seconds):
 class _Photos:
     """The narration's photos, loaded once, blurred and prepared for Ken Burns."""
 
-    def __init__(self, items, ctx, protagonist_ids):
+    def __init__(self, items, ctx, protagonist_ids, blur=True):
         self.items = items
         self.ctx = ctx
+        self.blur = blur  # the story style shows the faces
         self.protagonists = set(protagonist_ids)
         photos = Photo.objects.in_bulk([item.pk for item in items])
         self.widths = {pk: photo.width for pk, photo in photos.items()}
@@ -271,6 +315,7 @@ class _Photos:
 
     def image(self, index, blurred=True):
         item = self.items[index]
+        blurred = blurred and self.blur
         key = (index, blurred)
         if key not in self.blurred_cache:
             image = self.ctx.load_image(item)
@@ -306,18 +351,23 @@ class _Photos:
 
 
 def cover_clip(plan, photos, ctx):
+    """The question (riddle) or the title (story) over the first photo, blurred and
+    darkened; the era and, in a story, who tells it."""
     canvas = ctx.canvas
     short = canvas.short_side
     lines = [text.Line(plan.question, short // 11, bold=True)]
     if plan.era:
         lines.append(text.Line(plan.era, short // 22, color=text.SOFT_WHITE))
+    if plan.story and plan.teller:
+        told = _("Contada por %(name)s") % {"name": plan.teller}
+        lines.append(text.Line(told, short // 24, color=text.SOFT_WHITE))
     background = photos.image(0) if plan.items else None
     return still(_lines_card(background, lines, canvas), COVER_SECONDS, name="cover")
 
 
 def narration_clip(plan, photos, ctx):
-    """Ken Burns of the blurred photos with fades of 0.6 s, and the subtitles. The voice
-    starts when the fade from the cover ends."""
+    """Ken Burns of the photos (blurred faces in a riddle) with fades of 0.6 s, and the
+    subtitles. The voice starts when the fade from the cover ends."""
     duration = FADE + plan.seconds + NARRATION_TAIL
     slots = photo_plan(len(plan.items), duration)
     overlays = [(s.start, s.end, _subtitle_overlay(s.text, ctx.canvas)) for s in plan.subtitles]
@@ -438,46 +488,46 @@ def _round_face(image, face, photo_width, diameter):
     return cv2.resize(crop, (diameter, diameter), interpolation=cv2.INTER_AREA)
 
 
-def solution_clip(plan, photos, ctx):
-    """«Fueron…», the faces in circles with their names one by one, then the related (or
-    first) photo without blur and a soft zoom."""
-    canvas = ctx.canvas
-    short = canvas.short_side
-    count = len(plan.protagonists)
-    background = photos.image(0, blurred=False) if plan.items else None
-    base = canvases.backdrop(background, canvas) if background is not None else canvas.blank(18)
-    intro = text.render([text.Line(_("Fueron…"), short // 12, bold=True)], canvas)
-    faces = best_faces(plan.protagonists, source._era_range(plan.anecdote))
-    gap = short // 30
-    diameter = int(min(short * 0.28, (canvas.width * 0.9 - gap * (count - 1)) / max(1, count)))
-    diameter = max(60, diameter)
-    row = count * diameter + (count - 1) * gap
-    left = (canvas.width - row) // 2
-    top = canvas.height // 2 - diameter // 2 - short // 20
-    portraits = []
-    for index, person in enumerate(plan.protagonists):
-        x = left + index * (diameter + gap)
-        face = faces.get(person.pk)
-        circle = None
-        if face is not None:
-            try:
-                image = ctx.load_image(engine.Item(engine.PHOTO, face.photo_id))
-                circle = _round_face(image, face, face.photo.width, diameter)
-            except (FileNotFoundError, OSError):
-                circle = None
-        name_size = max(16, short // 30)
-        name = text.render([text.Line(person.shown_name, name_size, bold=True)], canvas)
-        name.x = x + diameter // 2 - name.alpha.shape[1] // 2
-        name.y = top + diameter + name_size // 3
-        portraits.append((x, circle, name))
-    mask = np.zeros((diameter, diameter), np.float32)
-    cv2.circle(mask, (diameter // 2, diameter // 2), diameter // 2 - 1, 1.0, -1, cv2.LINE_AA)
-    mask = mask[..., None]
+class _Portraits:
+    """The protagonists' faces in circles, in a centred row, each with its name under it
+    (the best face of the era, 3.2)."""
 
-    def faces_frame(t):
-        frame = base.copy()
-        shown = int((t - SOLUTION_INTRO) / SOLUTION_PER_FACE) + 1
-        for x, circle, name in portraits[: max(0, shown)]:
+    def __init__(self, plan, ctx, diameter_share, top_at):
+        canvas = ctx.canvas
+        short = canvas.short_side
+        count = len(plan.protagonists)
+        faces = best_faces(plan.protagonists, source._era_range(plan.anecdote))
+        gap = short // 30
+        diameter = int(
+            min(short * diameter_share, (canvas.width * 0.9 - gap * (count - 1)) / max(1, count))
+        )
+        self.diameter = diameter = max(60, diameter)
+        row = count * diameter + (count - 1) * gap
+        left = (canvas.width - row) // 2
+        self.top = top = top_at(diameter)
+        self.items = []
+        for index, person in enumerate(plan.protagonists):
+            x = left + index * (diameter + gap)
+            face = faces.get(person.pk)
+            circle = None
+            if face is not None:
+                try:
+                    image = ctx.load_image(engine.Item(engine.PHOTO, face.photo_id))
+                    circle = _round_face(image, face, face.photo.width, diameter)
+                except (FileNotFoundError, OSError):
+                    circle = None
+            name_size = max(16, short // 30)
+            name = text.render([text.Line(person.shown_name, name_size, bold=True)], canvas)
+            name.x = x + diameter // 2 - name.alpha.shape[1] // 2
+            name.y = top + diameter + name_size // 3
+            self.items.append((x, circle, name))
+        mask = np.zeros((diameter, diameter), np.float32)
+        cv2.circle(mask, (diameter // 2, diameter // 2), diameter // 2 - 1, 1.0, -1, cv2.LINE_AA)
+        self.mask = mask[..., None]
+
+    def apply(self, frame, shown=None):
+        top, diameter, mask = self.top, self.diameter, self.mask
+        for x, circle, name in self.items[: len(self.items) if shown is None else max(0, shown)]:
             if circle is not None:
                 region = frame[top : top + diameter, x : x + diameter].astype(np.float32)
                 if region.shape[:2] == circle.shape[:2]:
@@ -495,6 +545,24 @@ def solution_clip(plan, photos, ctx):
             frame = name.apply(frame)
         return frame
 
+
+def solution_clip(plan, photos, ctx):
+    """«Fueron…», the faces in circles with their names one by one, then the related (or
+    first) photo without blur and a soft zoom."""
+    canvas = ctx.canvas
+    short = canvas.short_side
+    count = len(plan.protagonists)
+    background = photos.image(0, blurred=False) if plan.items else None
+    base = canvases.backdrop(background, canvas) if background is not None else canvas.blank(18)
+    intro = text.render([text.Line(_("Fueron…"), short // 12, bold=True)], canvas)
+    portraits = _Portraits(
+        plan, ctx, 0.28, lambda diameter: canvas.height // 2 - diameter // 2 - short // 20
+    )
+
+    def faces_frame(t):
+        shown = int((t - SOLUTION_INTRO) / SOLUTION_PER_FACE) + 1
+        return portraits.apply(base.copy(), shown)
+
     reveal_from = SOLUTION_INTRO + SOLUTION_PER_FACE * count + SOLUTION_HOLD
     reveal = None
     if background is not None:
@@ -511,6 +579,41 @@ def solution_clip(plan, photos, ctx):
         return ken_burns.compose(reveal, canvas, zoom, middle)
 
     return Clip(solution_seconds(count), render, fade_in=FADE, name="solution")
+
+
+def ending_clip(plan, photos, ctx):
+    """Story: the last photo, still with a very soft zoom, and the protagonists at the
+    bottom (faces in circles with their names), all at once."""
+    canvas = ctx.canvas
+    short = canvas.short_side
+    prepared = None
+    if plan.items:
+        prepared = ken_burns.prepare(photos.image(len(plan.items) - 1, blurred=False), canvas)
+    portraits = None
+    if plan.protagonists:
+        portraits = _Portraits(
+            plan,
+            ctx,
+            0.18,
+            lambda diameter: canvas.height - diameter - max(16, short // 30) * 2 - short // 16,
+        )
+    shade = np.linspace(0.0, 0.6, canvas.height // 2, dtype=np.float32)[:, None, None]
+    middle = (canvas.width / 2, canvas.height / 2)
+
+    def render(t):
+        if prepared is None:
+            frame = canvas.blank(18)
+        else:
+            zoom = 1.0 + 0.04 * ease_in_out(min(1.0, t / ENDING_SECONDS))
+            frame = ken_burns.compose(prepared, canvas, zoom, middle).copy()
+        if portraits is not None:
+            # A soft dark gradient at the bottom, so the names read over any photo.
+            bottom = frame[canvas.height - len(shade) :].astype(np.float32)
+            frame[canvas.height - len(shade) :] = (bottom * (1 - shade)).astype(np.uint8)
+            frame = portraits.apply(frame)
+        return frame
+
+    return Clip(ENDING_SECONDS, render, fade_in=FADE, name="ending")
 
 
 def credits_clip(plan, photos, ctx, music=None):
@@ -553,6 +656,14 @@ def marks_for(plan):
     cover_end = COVER_SECONDS
     narration_start = cover_end - FADE
     narration_end = narration_start + FADE + plan.seconds + NARRATION_TAIL
+    if plan.story:
+        ending_start = narration_end - FADE
+        return Marks(
+            voice_start=narration_start + FADE,
+            pause_start=0.0,
+            reveal_at=0.0,  # no solution: nothing marks it as seen
+            credits_start=ending_start + ENDING_SECONDS - FADE,
+        )
     pause_start = narration_end - FADE
     solution_start = pause_start + plan.pause - FADE
     credits_start = solution_start + solution_seconds(len(plan.protagonists)) - FADE
@@ -566,10 +677,20 @@ def marks_for(plan):
 
 def build(plan, ctx, music=None):
     """The timeline and when each part starts (for the audio and «visto»)."""
-    photos = _Photos(plan.items, ctx, [p.pk for p in plan.protagonists])
+    photos = _Photos(plan.items, ctx, [p.pk for p in plan.protagonists], blur=not plan.story)
     timeline = Timeline()
     timeline.add(cover_clip(plan, photos, ctx))
     narration_start = timeline.add(narration_clip(plan, photos, ctx))
+    if plan.story:
+        timeline.add(ending_clip(plan, photos, ctx))
+        credits_start = timeline.add(credits_clip(plan, photos, ctx, music))
+        marks = Marks(
+            voice_start=narration_start + FADE,
+            pause_start=0.0,
+            reveal_at=0.0,
+            credits_start=credits_start,
+        )
+        return timeline, marks
     pause_start = timeline.add(pause_clip(plan, photos, ctx))
     solution_start = timeline.add(solution_clip(plan, photos, ctx))
     credits_start = timeline.add(credits_clip(plan, photos, ctx, music))
@@ -741,8 +862,9 @@ def music_track(song, total, credits_start):
 
 
 def mix(workdir, plan, marks, total, song=None):
-    """The final audio (WAV): the voice with its covered names and the ticks over the
-    music, which goes down under the voice with `music_envelope`."""
+    """The final audio (WAV): the voice (with its covered names and the ticks in a riddle;
+    as it was told in a story) over the music, which goes down under the voice with
+    `music_envelope`."""
     workdir = Path(workdir)
     voice = decode(plan.voice) if plan.voice else np.zeros(1, np.float32)
     voice_path = write_wav(
