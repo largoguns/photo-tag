@@ -4,7 +4,8 @@
 
 Nothing gives the protagonists away before the answer: their faces are blurred in the
 cover and the narration, their names are covered by a beep in the voice and hidden as
-«███» in the subtitles. The voice ducks the music with ffmpeg's `sidechaincompress`.
+«███» in the subtitles. The music goes down under the voice with an envelope computed from
+the words (we know when there is talking), not detected in the signal.
 
 Frames are rendered with the common timeline (videos/services/timeline.py) and the audio
 is mixed apart, in a WAV the encoder only has to compress.
@@ -41,16 +42,29 @@ REVEAL_SECONDS = 4.0
 CREDITS_SECONDS = 3.0
 FACE_GROW = 0.30  # the blurred box: the face box 30 % bigger, with a soft edge (3.3)
 SAMPLE_RATE = 48000
-BEEP_HZ = 880
-BEEP_DBFS = -22
-BEEP_RAMP = 0.02
+# The tone over the protagonists' names (3.3): a fifth, soft, with a slight tremolo.
+TONE_HZ = (520, 780)
+TONE_DBFS = -30  # RMS of the whole tone
+TONE_RAMP = 0.04
+TREMOLO_HZ = 6
+TREMOLO_DEPTH = 0.2
 TICK_HZ = 1500
-MUSIC_RMS_DBFS = -20  # the music, before being ducked
+TICK_DBFS = -24  # peak: the countdown must not cover the music
+MUSIC_RMS_DBFS = -18  # the music's normal level
 MUSIC_CROSSFADE = 2.0
 MUSIC_FADE_IN = 1.0
+# Under the voice (3.5): the music goes down 14 dB in the voice zones (words closer than
+# 0.8 s joined, 0.2 s before and 0.4 s after), in 0.3 s, and back up in 0.6 s.
+MUSIC_UNDER_VOICE_DB = -14
+VOICE_JOIN = 0.8
+VOICE_BEFORE = 0.2
+VOICE_AFTER = 0.4
+DUCK_DOWN = 0.3
+DUCK_UP = 0.6
+# Without words (an old video): voice where 50 ms windows are above −40 dBFS.
+VOICE_WINDOW = 0.05
+VOICE_DBFS = -40
 FFMPEG_TIMEOUT = 600
-# Ducking: about −20 dB while the voice (−16 LUFS) speaks; back in 0.4 s (3.5).
-DUCKING = "sidechaincompress=threshold=0.001:ratio=20:attack=20:release=400:makeup=1"
 
 
 # ---------------------------------------------------------------------------
@@ -71,6 +85,8 @@ class Plan:
     subtitles: list = field(default_factory=list)
     beeps: list = field(default_factory=list)
     pause: int = 5
+    voice_spans: list | None = None  # (start, end) of each word; None: detect in the voice
+    notice: str = ""  # for the job: e.g. too many names covered
 
 
 def make_plan(job):
@@ -85,6 +101,9 @@ def make_plan(job):
     else:
         teller = anecdote.author.get_display_name() if anecdote.author else ""
     voice = story_storage.path(anecdote.narration_key) if anecdote.narration_key else None
+    beeps = narration.beeps(alignment, anecdote.text, protagonists, anecdote_id=anecdote.pk)
+    seconds = float(anecdote.narration_seconds or alignment.seconds or 0)
+    words = [(float(w["s"]), float(w["e"])) for w in alignment.words]
     return Plan(
         anecdote=anecdote,
         question=question,
@@ -93,10 +112,12 @@ def make_plan(job):
         protagonists=protagonists,
         items=[engine.Item.from_json(data) for data in job.items or []],
         voice=voice,
-        seconds=float(anecdote.narration_seconds or alignment.seconds or 0),
+        seconds=seconds,
         subtitles=narration.subtitles(alignment, anecdote.text, protagonists),
-        beeps=narration.beeps(alignment, anecdote.text, protagonists),
+        beeps=beeps,
         pause=int((job.options or {}).get("pause") or settings.ANECDOTE_VIDEO_PAUSE_SECONDS),
+        voice_spans=words or None,
+        notice=narration.beeps_notice(beeps, seconds),
     )
 
 
@@ -523,6 +544,24 @@ class Marks:
     pause_start: float
     reveal_at: float
     credits_start: float
+    notice: str = ""
+
+
+def marks_for(plan):
+    """The same Marks as `build`, from the parts' lengths only (no image is rendered):
+    remixing the audio of an existing video needs them (4)."""
+    cover_end = COVER_SECONDS
+    narration_start = cover_end - FADE
+    narration_end = narration_start + FADE + plan.seconds + NARRATION_TAIL
+    pause_start = narration_end - FADE
+    solution_start = pause_start + plan.pause - FADE
+    credits_start = solution_start + solution_seconds(len(plan.protagonists)) - FADE
+    return Marks(
+        voice_start=narration_start + FADE,
+        pause_start=pause_start + FADE,
+        reveal_at=solution_start + FADE,
+        credits_start=credits_start,
+    )
 
 
 def build(plan, ctx, music=None):
@@ -576,15 +615,26 @@ def _ramp(length):
     return np.linspace(0.0, 1.0, max(1, length), dtype=np.float32)
 
 
-def voice_track(voice, beeps, offset, total):
-    """The voice placed at `offset`, with each name replaced by a soft 880 Hz beep at
-    −22 dBFS with 20 ms ramps."""
+def name_tone(length):
+    """`length` samples of the tone that covers a name: 520 + 780 Hz with a 6 Hz tremolo
+    (±20 %), at −30 dBFS RMS."""
+    times = np.arange(length, dtype=np.float32) / SAMPLE_RATE
+    tone = sum(np.sin(2 * np.pi * hz * times) for hz in TONE_HZ)
+    tone = tone * (1 + TREMOLO_DEPTH * np.sin(2 * np.pi * TREMOLO_HZ * times))
+    # Two sines of amplitude A add up to an RMS of A; the tremolo adds √(1 + d²/2).
+    amplitude = 10 ** (TONE_DBFS / 20) / math.sqrt(1 + TREMOLO_DEPTH**2 / 2)
+    return (amplitude * tone).astype(np.float32)
+
+
+def voice_track(voice, beeps, offset, total, cover=None):
+    """The voice placed at `offset`, silenced under each name and, with
+    ANECDOTE_NAME_COVER=tone, covered by the soft tone (40 ms ramps)."""
+    cover = cover or settings.ANECDOTE_NAME_COVER
     track = np.zeros(int(total * SAMPLE_RATE) + 1, np.float32)
     start = int(offset * SAMPLE_RATE)
     end = min(len(track), start + len(voice))
     track[start:end] = voice[: end - start]
-    ramp = int(BEEP_RAMP * SAMPLE_RATE)
-    amplitude = 10 ** (BEEP_DBFS / 20)
+    ramp = int(TONE_RAMP * SAMPLE_RATE)
     for begin, finish in beeps:
         a = int((offset + begin) * SAMPLE_RATE)
         b = min(len(track), int((offset + finish) * SAMPLE_RATE))
@@ -595,18 +645,20 @@ def voice_track(voice, beeps, offset, total):
         if edge:
             envelope[:edge] = _ramp(edge)
             envelope[-edge:] = _ramp(edge)[::-1]
-        times = np.arange(b - a, dtype=np.float32) / SAMPLE_RATE
-        tone = amplitude * np.sin(2 * np.pi * BEEP_HZ * times) * envelope
-        track[a:b] = track[a:b] * (1 - envelope) + tone
+        covered = track[a:b] * (1 - envelope)
+        if cover == "tone":
+            covered = covered + name_tone(b - a) * envelope
+        track[a:b] = covered
     return track
 
 
 def tick_track(pause_start, pause, total):
-    """A tick each second of the countdown."""
+    """A tick each second of the countdown, with its peak at −24 dBFS."""
     track = np.zeros(int(total * SAMPLE_RATE) + 1, np.float32)
     length = int(0.04 * SAMPLE_RATE)
     times = np.arange(length, dtype=np.float32) / SAMPLE_RATE
-    click = 0.25 * np.sin(2 * np.pi * TICK_HZ * times) * np.exp(-times * 90)
+    click = np.sin(2 * np.pi * TICK_HZ * times) * np.exp(-times * 90)
+    click = click * (10 ** (TICK_DBFS / 20) / (np.abs(click).max() or 1.0))
     for second in range(pause):
         start = int((pause_start + second) * SAMPLE_RATE)
         end = min(len(track), start + length)
@@ -614,9 +666,56 @@ def tick_track(pause_start, pause, total):
     return track
 
 
+def voice_zones(spans):
+    """Where there is talking, for the music (3.5): the words joined when closer than
+    0.8 s, from 0.2 s before to 0.4 s after."""
+    zones = []
+    for start, end in sorted(spans):
+        if zones and start - zones[-1][1] < VOICE_JOIN:
+            zones[-1][1] = max(zones[-1][1], end)
+        else:
+            zones.append([start, end])
+    return [(start - VOICE_BEFORE, end + VOICE_AFTER) for start, end in zones]
+
+
+def detected_voice(voice):
+    """(start, end) of the voice where there are no words: 50 ms windows above −40 dBFS."""
+    window = int(VOICE_WINDOW * SAMPLE_RATE)
+    count = len(voice) // window
+    if not count:
+        return []
+    frames = voice[: count * window].reshape(count, window)
+    loud = np.sqrt(np.mean(frames**2, axis=1)) > 10 ** (VOICE_DBFS / 20)
+    spans, start = [], None
+    for index, on in enumerate(loud):
+        if on and start is None:
+            start = index
+        elif not on and start is not None:
+            spans.append((start * VOICE_WINDOW, index * VOICE_WINDOW))
+            start = None
+    if start is not None:
+        spans.append((start * VOICE_WINDOW, count * VOICE_WINDOW))
+    return spans
+
+
+def music_envelope(voice_spans, total, offset):
+    """The music's gain (per sample): 1, and −14 dB in the voice zones, going down in 0.3 s
+    from the zone's start and back up in 0.6 s from its end (linear in dB)."""
+    length = int(total * SAMPLE_RATE) + 1
+    db = np.zeros(length, np.float32)
+    times = np.arange(length, dtype=np.float32) / SAMPLE_RATE
+    for start, end in voice_zones(voice_spans):
+        start, end = start + offset, end + offset
+        down = np.clip((times - start) / DUCK_DOWN, 0.0, 1.0)
+        up = np.clip(1.0 - (times - end) / DUCK_UP, 0.0, 1.0)
+        zone = np.minimum(down, up) * MUSIC_UNDER_VOICE_DB
+        db = np.minimum(db, zone)
+    return (10 ** (db / 20)).astype(np.float32)
+
+
 def music_track(song, total, credits_start):
     """The song at a steady level, looped with a crossfade if it is shorter, faded in at
-    the start and out during the credits."""
+    the start and out during the second half of the credits."""
     samples = decode(song)
     length = int(total * SAMPLE_RATE) + 1
     if not len(samples):
@@ -635,15 +734,15 @@ def music_track(song, total, credits_start):
     track = track[:length].astype(np.float32)
     fade_in = int(MUSIC_FADE_IN * SAMPLE_RATE)
     track[:fade_in] *= _ramp(fade_in)[: len(track[:fade_in])]
-    out_start = int(credits_start * SAMPLE_RATE)
+    out_start = int((credits_start + CREDITS_SECONDS / 2) * SAMPLE_RATE)
     if out_start < length:
         track[out_start:] *= _ramp(length - out_start)[::-1]
     return track
 
 
 def mix(workdir, plan, marks, total, song=None):
-    """The final audio (WAV): voice with beeps and ticks over the music, which the voice
-    ducks with `sidechaincompress`."""
+    """The final audio (WAV): the voice with its covered names and the ticks over the
+    music, which goes down under the voice with `music_envelope`."""
     workdir = Path(workdir)
     voice = decode(plan.voice) if plan.voice else np.zeros(1, np.float32)
     voice_path = write_wav(
@@ -653,13 +752,12 @@ def mix(workdir, plan, marks, total, song=None):
     output = workdir / "mix.wav"
     args = [settings.FFMPEG_PATH, "-v", "error", "-nostdin", "-y"]
     if song is not None:
-        music_path = write_wav(workdir / "music.wav", music_track(song, total, marks.credits_start))
+        spans = plan.voice_spans if plan.voice_spans else detected_voice(voice)
+        music = music_track(song, total, marks.credits_start)
+        music *= music_envelope(spans, total, marks.voice_start)[: len(music)]
+        music_path = write_wav(workdir / "music.wav", music)
         args += ["-i", str(music_path), "-i", str(voice_path), "-i", str(ticks_path)]
-        graph = (
-            f"[1:a]asplit=2[control][voice];[0:a][control]{DUCKING}[ducked];"
-            "[ducked][voice][2:a]amix=inputs=3:normalize=0:duration=longest,"
-            "alimiter=limit=0.95[out]"
-        )
+        graph = "[0:a][1:a][2:a]amix=inputs=3:normalize=0:duration=longest,alimiter=limit=0.95[out]"
     else:
         args += ["-i", str(voice_path), "-i", str(ticks_path)]
         graph = "[0:a][1:a]amix=inputs=2:normalize=0:duration=longest,alimiter=limit=0.95[out]"
@@ -699,6 +797,7 @@ def render(job, workdir, load_image=None, watch_factory=None, song=None):
             % {"duration": round(total), "max": settings.VIDEO_MAX_DURATION_SECONDS}
         )
     audio = mix(workdir, plan, marks, total, song.path if song and song.path else None)
+    marks.notice = plan.notice
     video_path = Path(workdir) / "video.mp4"
     thumbnail_path = Path(workdir) / "video.jpg"
     watch = (watch_factory or runner._Watch)(job, timeline.frame_count, timeline.fps)

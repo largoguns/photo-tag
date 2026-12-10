@@ -189,6 +189,8 @@ def render(job, workdir, load_image=None):
         video_path, thumbnail_path, marks = anecdote_video.render(
             job, workdir, load_image, song=song
         )
+        if marks.notice:
+            song.notice = " ".join(filter(None, [song.notice, marks.notice]))
         options = dict(job.options or {}) | {"reveal_at": round(marks.reveal_at, 2)}
         VideoJob.objects.filter(pk=job.pk).update(options=options)
         job.options = options

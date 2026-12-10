@@ -156,6 +156,77 @@ def band_db(samples, frequency, rate=48000):
     return 20 * np.log10(spectrum[near].max() + 1e-9)
 
 
+def rms_db(samples):
+    return 20 * np.log10(np.sqrt(np.mean(np.square(samples))) + 1e-12)
+
+
+def test_the_name_tone_is_a_soft_fifth_without_880():
+    rate = anecdote_video.SAMPLE_RATE
+    tone = anecdote_video.name_tone(rate)  # one second
+    assert rms_db(tone) == pytest.approx(-30, abs=1)
+    assert band_db(tone, 520) > band_db(tone, 880) + 30
+    assert band_db(tone, 780) > band_db(tone, 880) + 30
+
+
+def test_the_voice_is_silenced_under_a_name_with_or_without_the_tone():
+    rate = anecdote_video.SAMPLE_RATE
+    voice = 0.1 * np.ones(3 * rate, np.float32)
+    toned = anecdote_video.voice_track(voice, [(1.0, 2.0)], 0.0, 3.0, cover="tone")
+    muted = anecdote_video.voice_track(voice, [(1.0, 2.0)], 0.0, 3.0, cover="mute")
+    middle = slice(int(1.2 * rate), int(1.8 * rate))
+    assert np.abs(muted[middle]).max() == 0
+    assert rms_db(toned[middle]) == pytest.approx(-30, abs=1)
+    assert muted[int(0.5 * rate)] == pytest.approx(0.1)
+
+
+def test_the_music_goes_down_14_db_in_the_voice_zones_with_its_ramps():
+    rate = anecdote_video.SAMPLE_RATE
+    # Words at 10–12 s and 12.5–14 s (joined: closer than 0.8 s); the zone is 9.8–14.4 s.
+    gain = anecdote_video.music_envelope([(10.0, 12.0), (12.5, 14.0)], 20.0, 0.0)
+
+    def db(t):
+        return 20 * np.log10(gain[int(t * rate)])
+
+    assert db(5) == pytest.approx(0) and db(18) == pytest.approx(0)
+    assert db(12.2) == pytest.approx(-14, abs=0.1)  # the gap between words stays down
+    assert db(9.8 + 0.15) == pytest.approx(-7, abs=0.2)  # halfway down (0.3 s)
+    assert db(14.4 + 0.3) == pytest.approx(-7, abs=0.2)  # halfway up (0.6 s)
+    assert db(14.4 + 0.6) == pytest.approx(0, abs=0.01)
+
+
+def test_a_synthetic_mix_keeps_the_music_audible_under_the_voice():
+    rate = anecdote_video.SAMPLE_RATE
+    rng = np.random.default_rng(3)
+    white = rng.standard_normal(25 * rate)
+    pink = np.fft.irfft(np.fft.rfft(white) / np.sqrt(np.arange(1, len(white) // 2 + 2)))
+    music = (pink * 10 ** (anecdote_video.MUSIC_RMS_DBFS / 20) / pink.std()).astype(np.float32)
+    voice = np.zeros(25 * rate, np.float32)
+    voice[10 * rate : 20 * rate] = (
+        0.1 * np.sqrt(2) * np.sin(2 * np.pi * 220 * np.arange(10 * rate) / rate)
+    )  # −20 dBFS
+    spans = anecdote_video.detected_voice(voice)
+    assert spans[0][0] == pytest.approx(10, abs=0.05)
+    assert spans[-1][1] == pytest.approx(20, abs=0.05)
+    ducked = music * anecdote_video.music_envelope(spans, 25.0, 0.0)[: len(music)]
+    quiet, loud = rms_db(ducked[12 * rate : 18 * rate]), rms_db(ducked[2 * rate : 8 * rate])
+    assert 12 <= loud - quiet <= 16
+    assert quiet > -40
+
+
+def test_too_many_names_covered_reach_the_job_notice(ready, monkeypatch, tmp_path):
+    job = anecdote_jobs.create(ready.author, ready)
+    marks = anecdote_video.Marks(4.0, 15.0, 20.0, 30.0, notice="Hay muchos nombres tapados.")
+    monkeypatch.setattr(runner, "_music", lambda *a: runner.Music(notice="Sin música."))
+    monkeypatch.setattr(anecdote_video, "render", lambda *a, **k: (None, None, marks))
+    _video, _thumbnail, song = runner.render(job, tmp_path)
+    assert song.notice == "Sin música. Hay muchos nombres tapados."
+
+
+def test_the_ticks_are_at_minus_24_dbfs():
+    ticks = anecdote_video.tick_track(0.0, 3, 3.0)
+    assert 20 * np.log10(np.abs(ticks).max()) == pytest.approx(-24, abs=0.1)
+
+
 @pytest.mark.video
 @pytest.mark.skipif(not FFMPEG, reason="ffmpeg not installed")
 def test_a_real_riddle_video(aly, data_dirs, videos_dir, tmp_path, settings):
@@ -186,17 +257,17 @@ def test_a_real_riddle_video(aly, data_dirs, videos_dir, tmp_path, settings):
     def window(start, end):
         return audio[int(start * rate) : int(end * rate)]
 
-    # The first «Aly» is a beep at 880 Hz; elsewhere in the narration, the voice (440 Hz).
+    # The first «Aly» is covered by the soft tone; elsewhere in the narration, the voice.
     alignment = narration.align(words_for(TEXT), TEXT, 8.0)
     first = alignment.tokens[0]
     beep = window(marks.voice_start + first.s, marks.voice_start + first.e)
-    assert band_db(beep, 880) > band_db(beep, 440)
+    assert band_db(beep, 520) > band_db(beep, 440)
     voice_part = window(marks.voice_start + 2.0, marks.voice_start + 2.6)
-    assert band_db(voice_part, 440) > band_db(voice_part, 880)
-    # The music ducks under the voice: at least 12 dB lower than in the pause.
+    assert band_db(voice_part, 440) > band_db(voice_part, 520)
+    # The music goes down about 14 dB under the voice, and is still heard.
     during = window(marks.voice_start + 3.0, marks.voice_start + 5.0)
     pause = window(marks.pause_start + 0.5, marks.pause_start + 2.5)
-    assert band_db(pause, 300) - band_db(during, 300) >= 12
+    assert 12 <= band_db(pause, 300) - band_db(during, 300) <= 16
     assert marks.reveal_at > marks.pause_start
 
 
