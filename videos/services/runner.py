@@ -60,6 +60,7 @@ def _previous_song(job):
     previous = (
         VideoJob.objects.filter(
             source_type=job.source_type,
+            anecdote_id=job.anecdote_id,
             person_id=job.person_id,
             event_type_id=job.event_type_id,
             event_description=job.event_description,
@@ -82,14 +83,18 @@ def _music(job, workdir, style, selection):
     if not found.available:
         return Music(notice=_("Navidrome no respondió: el vídeo se generó sin música."))
     if choice == "auto":
-        natural = timing.natural_seconds(style, selection, options)
-        song = music_library.automatic_song(
-            found,
-            job.event_type,
-            natural,
-            _previous_song(job),
-            tags=options.get("music_tags") or None,  # a birthday's (life-dates.md)
-        )
+        if style is None:  # an anecdote: its length is the voice's (anecdote-videos.md)
+            natural = float(options.get("natural_seconds") or 60)
+            song = anecdote_song(found, natural, _previous_song(job))
+        else:
+            natural = timing.natural_seconds(style, selection, options)
+            song = music_library.automatic_song(
+                found,
+                job.event_type,
+                natural,
+                _previous_song(job),
+                tags=options.get("music_tags") or None,  # a birthday's (life-dates.md)
+            )
         if song is None:
             return Music(
                 notice=_("No hay canciones en las playlists: el vídeo se generó sin música.")
@@ -117,10 +122,19 @@ def _music(job, workdir, style, selection):
     licence = probed["comment"][:120] if kind == music_library.SHAREABLE else ""
     licence = licence or music_library.licence_in(probed["comment"])
     hold = None
-    if options.get("fit_to_music", True) and seconds:
+    if style is not None and options.get("fit_to_music", True) and seconds:
         hold = timing.fit_hold(style, selection, seconds, options=options)
     credits = {"title": song.title, "artist": song.artist, "license": licence}
     return Music(path=path, credits=credits, hold=hold, song_id=song.id)
+
+
+def anecdote_song(found, natural, avoid_id=None):
+    """The first of VIDEO_ANECDOTE_MUSIC_TAGS with songs; else the usual automatic music
+    (anecdote-videos.md, 3.5)."""
+    for tag in settings.VIDEO_ANECDOTE_MUSIC_TAGS:
+        if found.by_tag.get(music_library.normalize(tag)):
+            return music_library.automatic_song(found, None, natural, avoid_id, tags=[tag])
+    return music_library.automatic_song(found, None, natural, avoid_id)
 
 
 class _Watch:
@@ -168,6 +182,17 @@ def thumbnail_frame(timeline):
 
 def render(job, workdir, load_image=None):
     """Render the job into workdir. Returns (video path, thumbnail path, Music)."""
+    if job.source_type == VideoJob.SourceType.ANECDOTE:
+        from videos.services import anecdote_video
+
+        song = _music(job, workdir, None, None)
+        video_path, thumbnail_path, marks = anecdote_video.render(
+            job, workdir, load_image, song=song
+        )
+        options = dict(job.options or {}) | {"reveal_at": round(marks.reveal_at, 2)}
+        VideoJob.objects.filter(pk=job.pk).update(options=options)
+        job.options = options
+        return video_path, thumbnail_path, song
     style = engine.STYLES.get(job.style)
     if style is None:
         raise ValueError(f"Unknown video style: {job.style}")

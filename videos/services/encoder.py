@@ -77,7 +77,9 @@ def audio_filter(video_duration, audio_duration):
     )
 
 
-def command(output, canvas, fps, duration, audio=None, audio_duration=None):
+def command(output, canvas, fps, duration, audio=None, audio_duration=None, af=None):
+    """ffmpeg's arguments. `af`: the audio filter (default: loudness and fades); "anull"
+    for an audio already mixed (anecdote videos)."""
     args = [
         settings.FFMPEG_PATH,
         "-hide_banner",
@@ -112,7 +114,7 @@ def command(output, canvas, fps, duration, audio=None, audio_duration=None):
     if audio:
         args += [
             "-af",
-            audio_filter(duration, audio_duration),
+            af or audio_filter(duration, audio_duration),
             "-c:a",
             "aac",
             "-b:a",
@@ -127,7 +129,8 @@ def command(output, canvas, fps, duration, audio=None, audio_duration=None):
 class Encoder:
     """Context manager: write BGR frames, get an MP4. Kills ffmpeg on any error."""
 
-    def __init__(self, output, canvas, fps, duration, audio=None, log_path=None):
+    def __init__(self, output, canvas, fps, duration, audio=None, log_path=None, af=None):
+        self.af = af
         self.output = Path(output)
         self.canvas = canvas
         self.fps = fps
@@ -141,7 +144,15 @@ class Encoder:
         audio_duration = probe(self.audio)["duration"] if self.audio else None
         self._log = self.log_path.open("wb")
         self.process = subprocess.Popen(
-            command(self.output, self.canvas, self.fps, self.duration, self.audio, audio_duration),
+            command(
+                self.output,
+                self.canvas,
+                self.fps,
+                self.duration,
+                self.audio,
+                audio_duration,
+                af=self.af,
+            ),
             stdin=subprocess.PIPE,
             stdout=subprocess.DEVNULL,
             stderr=self._log,

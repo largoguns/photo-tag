@@ -16,6 +16,9 @@ WHITE = (255, 255, 255, 255)
 SOFT_WHITE = (235, 235, 235, 255)
 SHADOW = (0, 0, 0, 170)
 LINE_SPACING = 0.35  # extra space between lines, relative to the font size
+# A hidden name («███», anecdote videos) is drawn as a bar, whatever the font has.
+MASK = "\u2588\u2588\u2588"
+MASK_STAND_IN = "MMMM"
 
 
 @lru_cache(maxsize=32)
@@ -57,12 +60,33 @@ class Overlay:
         return frame
 
 
+def length(line_font, text):
+    """Width of `text` in pixels, a hidden name counted as its bar."""
+    return line_font.getlength(text.replace(MASK, MASK_STAND_IN))
+
+
+def _draw(draw, xy, text, line_font, fill):
+    """Draw `text` at `xy`; each hidden name is a rounded bar of the text's height."""
+    x, y = xy
+    parts = text.split(MASK)
+    for index, part in enumerate(parts):
+        if part:
+            draw.text((x, y), part, font=line_font, fill=fill)
+            x += line_font.getlength(part)
+        if index < len(parts) - 1:
+            width = line_font.getlength(MASK_STAND_IN)
+            size = getattr(line_font, "size", 20)
+            top, bottom = y + size * 0.18, y + size * 0.98
+            draw.rounded_rectangle((x, top, x + width, bottom), radius=size * 0.12, fill=fill)
+            x += width
+
+
 def wrap(text, line_font, max_width):
     """Split `text` into lines no wider than `max_width` pixels (long words stay whole)."""
     words, lines, current = text.split(), [], ""
     for word in words:
         candidate = f"{current} {word}".strip()
-        if current and line_font.getlength(candidate) > max_width:
+        if current and length(line_font, candidate) > max_width:
             lines.append(current)
             current = word
         else:
@@ -89,7 +113,7 @@ def render(lines, canvas, align="center", anchor="middle", margin=0.06):
     pad = max((size for *_, size in rows), default=0) // 3 + 4
     heights = [size for *_, size in rows]
     block_height = sum(heights) + int(LINE_SPACING * sum(heights[1:]))
-    block_width = max((int(f.getlength(text)) for text, f, *_ in rows), default=0)
+    block_width = max((int(length(f, text)) for text, f, *_ in rows), default=0)
     width, height = block_width + 2 * pad, block_height + 2 * pad
 
     text_layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
@@ -97,11 +121,11 @@ def render(lines, canvas, align="center", anchor="middle", margin=0.06):
     draw, shadow = ImageDraw.Draw(text_layer), ImageDraw.Draw(shadow_layer)
     y = pad
     for text, line_font, color, size in rows:
-        line_width = line_font.getlength(text)
+        line_width = length(line_font, text)
         x = pad + ((block_width - line_width) / 2 if align == "center" else 0)
         offset = max(1, size // 18)
-        shadow.text((x + offset, y + offset), text, font=line_font, fill=SHADOW)
-        draw.text((x, y), text, font=line_font, fill=color)
+        _draw(shadow, (x + offset, y + offset), text, line_font, SHADOW)
+        _draw(draw, (x, y), text, line_font, color)
         y += size + int(LINE_SPACING * size)
     shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(max(1, pad // 4)))
     combined = Image.alpha_composite(shadow_layer, text_layer)

@@ -14,12 +14,14 @@ class VideoJob(models.Model):
         EVENT_TYPE = "event_type", _("Temática")
         PERSON_EVENT_TYPE = "person_event_type", _("Persona y temática")
         PERSON_PHOTOS = "person_photos", _("Todas las fotos de una persona")
+        ANECDOTE = "anecdote", _("Anécdota")
 
     class Style(models.TextChoices):
         YEARS = "years", _("Paso de los años")
         MORPH = "morph", _("Morphing")
         # Named by what it looks like: users do not know who Ken Burns is.
         KEN_BURNS = "ken_burns", _("Zoom y desplazamiento")
+        ANECDOTE = "anecdote", _("Adivinanza")
 
     class Origin(models.TextChoices):
         MANUAL = "manual", _("Manual")
@@ -44,6 +46,14 @@ class VideoJob(models.Model):
         "catalog.EventType", null=True, blank=True, on_delete=models.CASCADE, related_name="videos"
     )
     event_description = models.CharField(max_length=255, blank=True)
+    # A narrated anecdote's riddle video (docs/spec/anecdote-videos.md).
+    anecdote = models.ForeignKey(
+        "catalog.Anecdote",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="video_jobs",
+    )
 
     # What to render: style, options (section 8.1) and the selected items with chapters.
     style = models.CharField(_("estilo"), max_length=20, choices=Style.choices)
@@ -94,6 +104,14 @@ class VideoJob(models.Model):
     class Meta:
         ordering = ["-created_at", "-id"]
         indexes = [models.Index(fields=["status", "origin", "created_at"])]
+        constraints = [
+            # One anecdote, one job on its way at most (anecdote-videos.md, 4).
+            models.UniqueConstraint(
+                fields=["anecdote"],
+                condition=models.Q(status__in=["queued", "running"]),
+                name="one_active_job_per_anecdote",
+            )
+        ]
 
     def __str__(self):
         return gettext("Vídeo %(id)s (%(status)s)") % {
