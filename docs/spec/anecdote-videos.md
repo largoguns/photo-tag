@@ -118,7 +118,9 @@ El autor corrige la transcripción, pero los subtítulos y los pitidos necesitan
 
 ### 1.5 `stt` con tiempos
 
-`POST /transcribe` devuelve también `"words": [{"w", "s", "e"}]`. Los resultados de sherpa-onnx para transductores (Parakeet TDT) traen `tokens` y `timestamps`, y los tokens se juntan en palabras según el marcador de inicio de palabra del vocabulario. El final de una palabra es el inicio del primer token de la siguiente, o el final del audio. Esto **no cambia** el dictado de la [especificación anterior](anecdote-voice-and-question.md), que sigue usando solo `text`.
+`POST /transcribe` devuelve también `"words": [{"w", "s", "e"}]`. Los resultados de sherpa-onnx para transductores (Parakeet TDT) traen `tokens` y `timestamps`, y los tokens se juntan en palabras según el marcador de inicio de palabra del vocabulario. El final de una palabra es **su duración real**: el inicio de su último token más la duración de ese token (`durations`, que dan los modelos TDT como Parakeet). Si el resultado no la trae, se estima por sus letras: `min(inicio de la siguiente, s + 0,09 × letras + 0,12, s + 1,2)`. **Nunca** se alarga hasta la palabra siguiente: un nombre seguido de una pausa de 8 s «duraría» 8 s y el pitido la cubriría entera.
+
+Las palabras guardadas con el criterio antiguo (final = inicio de la siguiente) se corrigen **al leerlas** con la misma estimación (`narration.word_end`), así que no hay que volver a transcribir. `align()` usa estas duraciones; los subtítulos siguen apareciendo con la primera palabra y quitándose con la última, con el mínimo de 1,2 s. Esto **no cambia** el dictado de la [especificación anterior](anecdote-voice-and-question.md), que sigue usando solo `text`.
 
 ### 1.6 Reconocer a las personas de la narración
 
@@ -204,7 +206,13 @@ La duración máxima es la de la narración más unos 30 s, así que siempre cab
 ### 3.3 Sin destripar antes de la solución
 
 - **Caras.** En la portada y la narración, las caras activas de los protagonistas se **difuminan** con un desenfoque gaussiano fuerte sobre la caja de la cara, ampliada un 30 % y con borde suave. Las caras de los demás se ven, porque son pistas, igual que sus nombres en el texto. Si la caja de una cara está incompleta, se difumina lo que se ve.
-- **Voz.** Las palabras de la narración que corresponden a un nombre o apodo de un protagonista (las que `anecdotes.mask` taparía en el texto, situadas con `align`) se sustituyen por un **pitido suave**: 880 Hz a −22 dBFS, con 20 ms de entrada y salida, en el tramo de esa palabra más 60 ms por cada lado.
+- **Voz.** Los nombres y apodos de los protagonistas se tapan en la voz. Se buscan **en lo que se oye**, no solo en el texto corregido:
+  1. **En las palabras grabadas**: los términos de los protagonistas (nombre, apodos y cada palabra del nombre), los de varias palabras como palabras seguidas. La coincidencia es **aproximada** para lo que `stt` escribe distinto: misma inicial y `SequenceMatcher.ratio() ≥ 0,8` en términos de 4 letras o más («Mariví» ≈ «Maribí» sí; «Aly» ≈ «Ali» no), exacta en los de 3 o menos. Un nombre que también es palabra corriente («Rosa», «Pilar») solo cuenta si `stt` lo escribió con mayúscula.
+  2. **En el texto corregido**: las menciones cuyas palabras están emparejadas con palabras grabadas. Las palabras interpoladas no aportan nunca.
+
+  Cada tramo va del inicio de la primera palabra del nombre al final real de la última, con **40 ms** de margen a cada lado y **como mucho 1,5 s por mención** (si un nombre largo lo supera, se tapa su principio). Dos tramos solo se unen si los separan menos de 0,15 s. **No hay pitido por frase entera**: una mención que no se encuentra en lo grabado no se tapa, y se registra `event=anecdote_beep_missed anecdote=… term_hash=…` (sin el nombre). Si lo tapado supera el **15 %** de la narración, el vídeo se genera igualmente y el trabajo lleva el aviso «Hay muchos nombres tapados; revisa la narración».
+
+  Lo que suena (`ANECDOTE_NAME_COVER`): con `tone` (por defecto), la voz se silencia y suena un **tono suave**, dos senos de 520 y 780 Hz (una quinta) a −30 dBFS en total, con rampas de 40 ms y un trémolo de 6 Hz (±20 %). Con `mute`, solo silencio.
 - **Subtítulos.** Muestran el texto **oculto**, con `███` donde va un protagonista.
 - **Portada y créditos**: en la portada no sale ningún nombre. Los créditos van después de la solución.
 - Queda algo que no se puede evitar: la voz del narrador es reconocible, y «yo» dice que el narrador es protagonista. Se asume. En la hoja de grabar hay un consejo: «Si eres protagonista, puedes contarla en tercera persona para que cueste más adivinarla».
@@ -218,8 +226,13 @@ La duración máxima es la de la narración más unos 30 s, así que siempre cab
 ### 3.5 Sonido
 
 - La voz se normaliza a −16 LUFS (ya viene así de 1.2).
-- **Música**: una canción de las etiquetas `VIDEO_ANECDOTE_MUSIC_TAGS` (por defecto «Anécdota, Divertido, Emotivo», la primera con canciones). Si no hay ninguna, se usa la música automática de siempre. Si no hay música, el vídeo sale sin ella y con un aviso en el trabajo.
-- **Volumen de la música**: normal en la portada, la pausa, la solución y los créditos. **Durante la narración baja sola** cuando hay voz, con `sidechaincompress` de ffmpeg y la voz como señal de control (unos −20 dB con voz, recuperación en 0,4 s). Fundido de salida en los créditos.
+- **Música**: una canción de las etiquetas `VIDEO_ANECDOTE_MUSIC_TAGS` (por defecto «Anécdota, Divertido, Emotivo», la primera con canciones). Si no hay ninguna, se usa la música automática de siempre. Si no hay música, el vídeo sale sin ella y con un aviso en el trabajo, que el autor y los administradores ven en la página de la anécdota y en el menú `⋮` del vídeo. El formulario del vídeo avisa antes si las etiquetas no tienen canciones («… se usará la lista general») o si no hay ninguna («No hay canciones: el vídeo saldrá sin música»), con un enlace a la pantalla de música para los administradores.
+- **Volumen de la música**: normal (`MUSIC_RMS_DBFS`, −18 dBFS) en la portada, la pausa, la solución y los créditos. **Durante la narración baja con una envolvente calculada**: como se sabe cuándo se habla (las palabras con su duración real), no se detecta en la señal.
+  - Zonas de voz: los tramos de palabras unidos si los separan menos de 0,8 s, más 0,2 s antes y 0,4 s después.
+  - En ellas la música baja **14 dB** (`MUSIC_UNDER_VOICE_DB`), unos −32 dBFS: se oye, pero no molesta. Baja en 0,3 s y sube en 0,6 s.
+  - Sin palabras (un vídeo antiguo), las zonas salen de la propia voz: ventanas de 50 ms por encima de −40 dBFS.
+  - El tic-tac de la pausa está a −24 dBFS para no tapar la música.
+  - El fundido de salida empieza a mitad de los créditos.
 - La canción se repite con un fundido cruzado si es más corta que el vídeo. En este estilo **no hay** «Ajustar a la música»: la duración la manda la voz.
 - Audio AAC de 192 kbps, como en los demás vídeos.
 
@@ -286,6 +299,15 @@ En la página de la anécdota, para el autor y los administradores:
 - **Con un trabajo en cola o en marcha**: el botón queda desactivado («Generando el vídeo… N %») y se ofrece «Cancelar».
 - Se aplica el límite de una tarea manual por usuario a la vez y la cola única de vídeos (8.2 de vídeos). La generación manual va por delante de la automática.
 
+### Arreglar el sonido de los vídeos que ya existen
+
+`python manage.py anecdote_video_remix` (en el worker) vuelve a calcular **solo el audio** (pitidos y música) con las reglas actuales y lo sustituye en el MP4 **sin volver a codificar la imagen** (`ffmpeg -c:v copy`): son segundos por vídeo.
+
+- Usa la misma canción del vídeo, que se vuelve a descargar de Navidrome. Si ya no está, o el vídeo no tenía, elige una automática y lo anota en el aviso del trabajo. Si Navidrome no responde, no toca el vídeo, para no dejar sin música uno que la tenía.
+- `--dry-run` lista los vídeos con los segundos de pitido que tienen y los que tendrán, y su canción. `--anecdote ID` actúa solo sobre uno.
+- Sustituye el fichero del vídeo actual, así que pide confirmación («Se sustituirá el audio de N vídeos. ¿Seguir? [s/N]»), salvo con `--yes`.
+- El fichero nuevo se escribe aparte y solo cuando está completo sustituye al anterior, que va a `FileCleanup`. No cambian `source_fingerprint` ni `reveal_at`.
+
 ### 4.4 Espacio
 
 Los vídeos de anécdotas **no entran** en la limpieza automática por espacio (`VIDEO_AUTO_MAX_BYTES`): si se borraran, la tarea nocturna los volvería a generar. Ocupan poco, pero aparecen en la pantalla de almacenamiento como tipo «Anécdotas», con su total, para poder borrarlos a mano.
@@ -343,7 +365,7 @@ Si no hay ningún vídeo (y, para quien la ve, nada en preparación): «Aún no 
 
 ### Página de la anécdota
 
-La lista antigua de `/anecdotes/` desaparece, pero cada anécdota tiene su página, `/anecdotes/<id>/`: su tarjeta (completa o con los nombres ocultos, con «Adivinar», «Ver sin jugar», avisos y privacidad como hasta ahora), su vídeo si lo tiene y, para el autor y los administradores, el bloque **«Narración y vídeo»**: el estado de la narración, «Narrarla» o «Volver a narrar», el aviso de texto distinto de lo contado, el de «Hay cambios desde que se hizo el vídeo» y «Crear vídeo», «Rehacer el vídeo» o «Cancelar». Los avisos, la auditoría y las tarjetas enlazan a esta página. En escritorio, la anécdota y el bloque van en dos columnas.
+La lista antigua de `/anecdotes/` desaparece, pero cada anécdota tiene su página, `/anecdotes/<id>/`: su tarjeta (completa o con los nombres ocultos, con «Adivinar», «Ver sin jugar», avisos y privacidad como hasta ahora), su vídeo si lo tiene y, para el autor y los administradores, el bloque **«Narración y vídeo»**: el estado de la narración, «Narrarla» o «Volver a narrar», el aviso de texto distinto de lo contado, el de «Hay cambios desde que se hizo el vídeo», el de por qué el vídeo salió sin música (el aviso del trabajo) y «Crear vídeo», «Rehacer el vídeo» o «Cancelar». Los avisos, la auditoría y las tarjetas enlazan a esta página. En escritorio, la anécdota y el bloque van en dos columnas.
 
 «Crear vídeo» y «Rehacer el vídeo» abren una página con el formulario (formato, pausa y música, con el buscador de canciones de siempre). Si falta algo para el vídeo, el formulario dice qué.
 
@@ -360,6 +382,7 @@ Los vídeos de anécdotas no aparecen en la pantalla «Vídeos» ni en las noved
 | `ANECDOTE_VIDEO_PAUSE_SECONDS` | worker | `5` |
 | `VIDEO_ANECDOTE_AUTO_PER_NIGHT` | worker | `3` |
 | `VIDEO_ANECDOTE_MUSIC_TAGS` | worker | `Anécdota,Divertido,Emotivo` |
+| `ANECDOTE_NAME_COVER` | worker | `tone` (tono suave sobre los nombres) o `mute` (solo silencio) |
 
 Si las etiquetas no existen, se crean vacías al migrar, para que aparezcan en la pantalla de música y se les puedan asignar canciones.
 
@@ -387,20 +410,23 @@ Si las etiquetas no existen, se crean vacías al migrar, para que aparezcan en l
   - el audio se sirve solo a quien tiene la anécdota completa y nunca sin sesión;
   - al volver a narrar, la anterior se borra solo cuando la nueva está `ready`;
   - +15 puntos una sola vez.
-- **`stt`**: devuelve palabras con tiempos crecientes, con un reconocedor simulado que da tokens y tiempos.
+- **`stt`**: devuelve palabras con tiempos crecientes, con un reconocedor simulado que da tokens y tiempos; con `durations`, el final es el del último token más su duración; sin ellas, la estimación; una palabra seguida de una pausa de 8 s dura como mucho 1,2 s. `word_end` corrige igual las palabras guardadas con el criterio antiguo.
 - **Alineación**:
   - un texto idéntico empareja todo;
   - una palabra corregida se interpola;
-  - un texto muy distinto (< 0,6) pasa a subtítulos por frases, pitido por frase y aviso;
+  - un texto muy distinto (< 0,6) pasa a subtítulos por frases y aviso, pero solo pita los nombres que se oyen, nunca la frase;
   - cambiar el texto vuelve a alinear sin transcribir.
 - **Fotos**: el orden de 3.1, los duplicados fuera, el mínimo de 1 con su motivo, y el reparto de duraciones con pocas y con muchas fotos.
 - **Sin destripar**:
   - en la portada y la narración, los píxeles de las caras de los protagonistas están difuminados y los de los demás no (comparando con la foto, en una imagen sintética);
   - en la solución, sin difuminar;
-  - en el audio, el tramo de un nombre es el pitido (energía en 880 Hz) y el resto es la voz;
+  - en el audio, el tramo de un nombre es el tono (energía en 520 Hz) y el resto es la voz;
+  - pitidos: un nombre seguido de una pausa larga pita como mucho 1,5 s; un nombre corregido («Mariví» / «Maribí») pita en su sitio; uno que no se oye no pita y deja `anecdote_beep_missed`; las palabras interpoladas no aportan tramos; el aviso salta por encima del 15 %;
+  - el tono tiene energía en 520 y 780 Hz y nada en 880, a −30 dBFS ± 1; con `mute` no hay tono;
   - los subtítulos llevan `███`;
   - la miniatura es la portada.
-- **Sonido**: la música baja durante la voz (la energía media de la música con voz es al menos 12 dB menor que en la pausa).
+- **Sonido**: la envolvente baja 14 dB ± 1 en las zonas de voz, con sus rampas, y está a nivel normal fuera; en un mezclado sintético (voz a −20 dBFS en 10–20 s, música de ruido rosa), la música en 12–18 s está entre 12 y 16 dB por debajo de la de 2–8 s y por encima de −40 dBFS; el tic-tac está a −24 dBFS. El aviso del trabajo («sin música», «muchos nombres tapados») lo ven el autor y los administradores y nadie más; el formulario avisa si las etiquetas no tienen canciones.
+- **`anecdote_video_remix`**: `--dry-run` no cambia nada; sin `--yes` pide confirmación; el MP4 nuevo conserva la imagen (mismo número de fotogramas y mismo hash del flujo de vídeo) con el audio nuevo; el anterior se borra solo después; sin Navidrome no toca el vídeo.
 - **Generación**:
   - el índice único impide un segundo trabajo de la misma anécdota;
   - la tarea nocturna solo coge anécdotas sin vídeo y nunca sustituye;
