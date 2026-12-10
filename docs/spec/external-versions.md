@@ -114,6 +114,8 @@ Tarea de la cola ligera del `worker` (no espera a las pesadas), con progreso por
    - «Usarla para las dos»: la restaurada como `keep_tone(original, subida)` y la coloreada como la imagen alineada.
 6. Guardar la vista previa (o las dos) en la caché de vistas previas, hasta «Guardar».
 
+Al guardar una **coloreada**, como `web` no escribe imágenes, el `worker` le corrige el color de ojos de cada persona unos segundos después ([color de ojos](eye-color.md), apartado 3).
+
 ## Datos
 
 - `PhotoVariant` con **`engine=external`**:

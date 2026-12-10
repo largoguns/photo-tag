@@ -52,6 +52,10 @@ Las mascotas se etiquetan como cualquier persona del álbum, pero marcadas como 
   - el autocompletado de nombres y la hoja de personas de la galería marcan las mascotas con 🐾.
 - **[Quiz](quiz.md):** en «¿Quién es?» las mascotas solo se preguntan entre mascotas (y las personas entre personas); un grupo de menos de 4 no se pregunta.
 
+## Color de ojos
+
+Solo para administradores, y no en las mascotas: la ficha tiene la sección «Color de ojos», con el color medido en sus fotos en color (o elegido a mano), los recortes usados y la casilla «No corregir el color de ojos de esta persona». Se usa para corregir los ojos de las versiones coloreadas. Detalle en [color de ojos](eye-color.md).
+
 ## Vetar a una persona
 
 Desde el menú ⋮ de su ficha, cualquier usuario puede vetar a una persona solo para sí: deja de verla en toda la app y sus caras se le difuminan. Los vetos se quitan en Mi perfil → «Personas vetadas». Detalle en [vetar personas](vetoes.md).

@@ -82,6 +82,8 @@ Fijas, **en español**, **palabra por palabra** las dos que dieron buen resultad
 
 Lo que se guarda es **la imagen que devuelve Google tal cual**, como en el chat: solo se recoloca en el encuadre de la foto y se lleva a sus dimensiones exactas (ver «Encuadre»). No se mezcla con el original ni se toma solo el color, ni al restaurar ni al colorear. La hoja lo dice: «La IA de Google reconstruye la foto: puede cambiar detalles. El original no se toca.».
 
+La única excepción son **los ojos** de las coloreadas: después se les pone el color de ojos de cada persona ([color de ojos](eye-color.md)), y la imagen de Google tal cual se guarda en `raw_key` («Ver sin ajustar»). Las instrucciones no cambian.
+
 ### Restaurar y colorear: la conversación del chat
 
 En el chat, el paso 2 se escribe en la misma conversación, y la IA colorea **su propia restauración**. PhotoTag hace lo mismo por la API:

@@ -37,6 +37,7 @@ Una tarjeta con borde y fondo cálidos (tono ámbar oscuro), icono `warning` y e
 | Canciones con error | «3 canciones con error» | Música |
 | Vídeos automáticos en pausa | «Vídeos en pausa: disco casi lleno» | Vídeos |
 | IA de pago en pausa | «IA de pago en pausa» | IA de pago |
+| Ojos por corregir | «5 versiones con ojos por corregir» | Color de ojos ([color de ojos](eye-color.md)) |
 | Miniaturas pendientes | «12 fotos sin miniaturas» | (sin enlace: se generan solas) |
 | Avisos del archivo (solo superadmin) | El texto del aviso, p. ej. «4 ficheros sin subir a Drive», «Copia en los discos fallida» | Archivo y copias |
 
@@ -61,7 +62,7 @@ Cada bloque es una tarjeta con:
 |---|---|---|---|---|
 | **Revisión** | `fact_check` | `#ffb77c` / `#4a2c10` | «Lo que entra y lo que no encaja» | Escanear (`scanner`, si hay escáner), Cola de revisión (`inbox`), Fechas incoherentes (`event_busy`), Eventos sin protagonistas (`person_search`), Tratamientos en el nombre (`badge`), Anécdotas con avisos (`report`) |
 | **Catálogo** | `category` | `#83d5c6` / `#0e4740` | «Las piezas con las que se cataloga» | Tipos de evento (`label`), Ubicaciones (`location_on`), Fusionar personas (`merge`), Limpiar personas (`person_remove`), Umbrales de votación (`tune`) |
-| **Imagen e IA** | `wand_stars` | `#d0bcff` / `#3e2a73` | «Restaurar, colorear y versiones» | Coloreado y restauración (`palette`), IA de pago (`star_shine`, si está configurada), Miniaturas (`image`) |
+| **Imagen e IA** | `wand_stars` | `#d0bcff` / `#3e2a73` | «Restaurar, colorear y versiones» | Coloreado y restauración (`palette`), IA de pago (`star_shine`, si está configurada), Color de ojos (`visibility`), Miniaturas (`image`) |
 | **Vídeos y música** | `movie` | `#ffb0c8` / `#5a1d36` | «Recuerdos en movimiento» | Vídeos (`movie`), Música (`music_note`) |
 | **Compartir** | `share` | `#a9d78f` / `#25461a` | «Fuera de PhotoTag» | Webs para la familia (`public`) |
 | **Sistema** | `admin_panel_settings` | `#adc6ff` / `#173a7a` | «Copias, usuarios, auditoría y uso» (superadmin) · «Cómo se usa PhotoTag» (administradores) | Archivo y copias (`cloud_sync`), «Uso de funcionalidades» (`monitoring`; dato: «N candidatas a retirar», [uso de funcionalidades](feature-usage.md)), Usuarios (`manage_accounts`), Auditoría (`history`). Un administrador no superadmin solo ve «Uso de funcionalidades» |
@@ -81,6 +82,7 @@ Datos de cada fila (lo que hoy muestra cada tarjeta, en una línea):
 - **Umbrales de votación**: «N votos · N %».
 - **Coloreado y restauración**: «N versiones · tamaño»; insignia azul «N lotes en curso».
 - **IA de pago**: «gastado de presupuesto este mes»; insignia «En pausa».
+- **Color de ojos**: «N versiones por corregir» o «Todo al día»; con versiones por corregir, el chip de «Requiere atención».
 - **Miniaturas**: «Todas generadas» o «N fotos sin miniaturas: se están generando» (sin enlace; la fila no es un enlace y no lleva flecha).
 - **Vídeos**: «Cola, vídeos automáticos y espacio»; insignia «En pausa».
 - **Música**: «N canciones etiquetadas»; insignia «N con error».

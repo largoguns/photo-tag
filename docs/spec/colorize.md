@@ -108,6 +108,7 @@ Interfaz común `Colorizer` con una única operación: recibe la luminancia de l
 - Modelo `PhotoVariant`: foto original, tipo (`colorized`), motor, opciones, usuario que la generó, fecha y objetos almacenados.
 - Como mucho una variante coloreada por foto y motor. Regenerar con el mismo motor sustituye a la anterior.
 - Las variantes son **derivados regenerables**: un administrador puede borrarlas si falta espacio.
+- Antes de guardar una versión coloreada, se le pone a cada persona **su color de ojos** ([color de ojos](eye-color.md)); la imagen tal como la dio el motor queda en `PhotoVariant.raw_key`.
 
 ## 4. Interfaz
 
@@ -142,6 +143,7 @@ Interfaz común `Colorizer` con una única operación: recibe la luminancia de l
 
 - **Vídeos de recuerdos** ([videos.md](videos.md)): fuera de alcance por ahora. En el futuro, opción para usar las versiones coloreadas cuando existan.
 - **Chromecast**: se envía la versión que se esté viendo.
+- **Color de ojos** ([eye-color.md](eye-color.md)): toda versión coloreada, sea cual sea el motor, se corrige después con el color de ojos de cada persona.
 
 ## 6. Variables de entorno
 
