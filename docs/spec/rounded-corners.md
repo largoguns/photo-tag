@@ -1,7 +1,7 @@
 # Fotos con esquinas redondeadas: recortar sin perder imagen
 
 **Amplía:** [escaneo y recorte](scanner.md) (también «Ajuste manual del recorte») y [restaurar con IA](restore-ai.md), por LaMa.
-**Código:** `scanner/services/corners.py` (detectar y rellenar), `scanner/services/cropping.py` (la tapa del escaneo), `scanner/services/pipeline.py`, `scanner/services/recrop.py` y `scanner/services/corner_jobs.py` (relleno nocturno y «Recuperar bordes»).
+**Código:** `scanner/services/corners.py` (detectar y rellenar), `scanner/services/cropping.py` (la tapa del escaneo), `scanner/services/pipeline.py`, `scanner/services/recrop.py` y `scanner/services/corner_jobs.py` (relleno nocturno, `corners_refill` y «Recuperar bordes») y `scanner/services/corner_debug.py` (hoja de diagnóstico).
 
 ## Problema
 
@@ -19,27 +19,53 @@ Es lo que se hace **por defecto**. Por foto se puede cambiar a «Recortar»: el 
 
 ## 1. Detectar los huecos (`corners.find_gaps(crop, lid) -> Gaps`)
 
-Se ejecuta sobre el recorte enderezado **antes** del margen interior (`CROP_INSET_PX`); después la máscara se recorta igual que la imagen.
+Se ejecuta sobre el recorte enderezado **antes** del margen interior (`CROP_INSET_PX`); después la máscara se recorta igual que la imagen. Desde la versión 2 (`corners.VERSION`) las esquinas se buscan **por su forma** y no por el color del fondo: el redondeo se encuentra igual sobre la tapa blanca, sobre su sombra gris o sobre negro, y con el canto oscuro de la copia.
 
-- **La tapa del escaneo** (`cropping.lid_reference`, `Lid`): el nivel de gris y la saturación del blanco más claro del escaneo, los mismos que usa `_foreground_mask` para separar las fotos, y el color CIELAB del fondo fuera de las fotos (mediana de uno de cada 7 píxeles).
-- **Fondo dentro del recorte** (`cropping.lid_like`): tan claro como la tapa (gris ≥ tapa − `LID_MARGIN`) y sin color (saturación ≤ `max(MIN_TINT, tapa + TINT_MARGIN)`), con las mismas constantes que `cropping`.
-- **Huecos**: las regiones de fondo **conectadas con el borde** del recorte. Un blanco dentro de la foto (una camisa, el cielo quemado) que no toca el borde nunca es hueco. Una región que toca el borde solo cuenta si su color medio está a menos de **ΔE 6** del de la tapa (no confunde una pared blanca que llega al borde).
-- **Clasificación** de cada región:
-  - **esquina redondeada** (`rounded`): ocupa una sola esquina, su radio se estima con `r = √(área / (1 − π/4))` y su tramo a lo largo de cada uno de los dos bordes mide `r` ± 35 %;
-  - **tira de borde** (`strip`): a lo largo de un lado, con un grosor medio (área / longitud) de como mucho el 1 % de ese lado;
-  - **otro hueco de borde** (`other`): el resto (esquina rota…).
-- **Límites**: no se rellena si los huecos suman más de `CORNERS_MAX_AREA` (4 %) de la foto o una región pasa de `CORNERS_MAX_REGION` (2,5 %). El escaneo va a revisión con el motivo `corners_large` («Hay mucho fondo dentro del recorte: revisa el recorte»).
-- `Gaps`: la máscara (`uint8`), el radio medio de las esquinas redondeadas (o `None`), cuántas hay (0–4), el área total en tanto por uno y las regiones con su tipo.
+### Esquinas, por geometría (`corners.fit_corner(crop, corner) -> (radio, puntuación) | None`)
+
+- Ventana cuadrada en la esquina de lado `0,15 · min(ancho, alto)`. Se prueban radios desde 4 px, de 1 en 1, con el centro en `(r, r)` desde la esquina.
+- Por cada radio, 64 puntos del arco entre 0° y 90°: su **fuerza** es la mediana de la magnitud de Sobel sobre la luminosidad suavizada en esos puntos. Se queda el radio de mayor fuerza.
+- Se acepta solo si la fuerza es más de **2,5 veces** la mediana del gradiente de la ventana y el radio está entre el **1 % y el 12 %** del lado corto. Una esquina en ángulo recto no da radio y **no se toca**.
+- Dos comprobaciones más, porque con radios pequeños casi todo el arco cae a 1–2 px de los lados y una línea fina de tapa a lo largo de una esquina recta (un recorte algo holgado) parecería un arco:
+  - en el tramo central del arco (30°–60°), el color justo **fuera** del arco (hacia la esquina) y justo **dentro** difieren en más de ΔE 8 (puntos a ±20 % del radio, solo los que caen dentro del recorte);
+  - el arco **entra más en la diagonal** (`0,29 · r`) que las tiras rectas de fondo a lo largo de los dos lados, medidas lejos de la esquina, con 2 px de margen. Si no, son tiras, que el margen interior ya recorta.
+  Esta diferencia con la petición original se añadió tras ver la hoja de diagnóstico de una foto de esquinas rectas que salía con «r = 8 px».
+- **Coherencia** (`fit_corners`): con 3 o 4 esquinas ajustadas, la que se aleja más de un 35 % de la mediana de las otras se vuelve a ajustar dentro de ese ±35 %; si no se encuentra, se descarta (una esquina rota no arrastra a las demás y se trata como hueco por color).
+
+### Máscara de una esquina (`corners.corner_mask`)
+
+- Todo lo que queda **fuera del arco** en el cuadrado r × r, sea del color que sea.
+- Más una **banda hacia dentro** de `b = max(6 px, 0,6 % del lado corto)` (`band_width`): los píxeles a más de `r − b` del centro. Así se rellena también el canto de la copia y el borde suavizado del arco.
+
+### Huecos por color (tiras, esquinas rotas)
+
+- **La tapa del escaneo** (`cropping.lid_reference`, `Lid`): el nivel de gris y la saturación del blanco más claro del escaneo y el color CIELAB del fondo fuera de las fotos.
+- **Fondo dentro del recorte** (`cropping.lid_like`): tan claro como la tapa y sin color, con las mismas constantes que `cropping`.
+- **Huecos**: las regiones de fondo **conectadas con el borde** del recorte cuyo color medio está a menos de **ΔE 6** del de la tapa. Un blanco dentro de la foto nunca es hueco; una pared blanca que llega al borde con otro color, tampoco.
+- **Clasificación**: **tira de borde** (`strip`, a lo largo de un lado, de grosor medio de como mucho el 1 % del lado) y **otro hueco** (`other`: esquina rota o una esquina redondeada que no se pudo ajustar por geometría). Las regiones de una esquina ya ajustada por su arco no cuentan otra vez.
+- Las tiras se amplían 3 px (`STRIP_GROW`). Los otros huecos se amplían **la banda `b`** y se les suma la **sombra oscura** conectada (luminosidad L < 35 y poca saturación) que toca a la vez el hueco y el borde: la sombra de la esquina rota que no apoya en el cristal.
+
+### Banda del canto (`edge`)
+
+- Por cada lado, en tramos de 48 px, se compara la banda exterior `[0, b)` con la siguiente `[b, 2b)` (medianas de gris, sin los píxeles que ya son hueco ni su contorno). Si difieren más de 18 niveles (el canto oscuro o el blanco de la copia, o su sombra), esa banda de `b` px se añade al hueco. Una sola fila mezclada con la tapa en el filo no la activa.
+
+### Límites y resultado
+
+- No se rellena si los huecos suman más de `CORNERS_MAX_AREA` (4 %) de la foto, **contando las bandas**, o una región que no sea la del canto pasa de `CORNERS_MAX_REGION` (2,5 %). El escaneo va a revisión con el motivo `corners_large` («Hay mucho fondo dentro del recorte: revisa el recorte»).
+- `Gaps`: la máscara (`uint8`), el radio medio de las esquinas ajustadas (o `None`), cuántas hay (0–4), el área total, la banda `b` y las regiones (`rounded` con su esquina, radio y puntuación del arco; `strip`; `other`; `edge`).
 - Los escalones de 1–2 px que deja el borde de un recorte recto desaparecen con el margen interior: si tras él no queda hueco, no se hace nada.
 
-## 2. Rellenar (`corners.fill`)
+## 2. Rellenar (`corners.fill`), solo con LaMa
 
-- La máscara se **dilata 3 px**, para que el borde del hueco no deje una línea blanca. Solo cambian los píxeles de la máscara dilatada, más el borde suavizado de 2 px de LaMa.
-- **Con LaMa**: las cuatro esquinas van **en una sola pasada**, en un mosaico de 512 px con cada esquina de la foto (256 px a su resolución) en la misma esquina del mosaico, lejos de las juntas. Los huecos del resto de los lados (tiras en mitad de un lado) se rellenan con `restore_ai.fill_damage`, como los daños. El modelo se carga una vez por escaneo (`corners.Filler`) y se libera al acabar.
-- **Sin LaMa** (modelo no descargado u `onnxruntime` no disponible): `cv2.inpaint` con `INPAINT_TELEA`. Se anota `filled_with = "telea"` y una tarea nocturna (`corner_jobs.refill_telea`, 3:50) los **vuelve a rellenar con LaMa** cuando esté disponible: mismo recorte y caras, solo cambian las esquinas, sube `image_version` y las versiones se conservan.
-- **Caras cerca de un hueco**: si la máscara dilatada toca la caja de una cara detectada (ampliada un 10 %), se rellena igual y el escaneo va a revisión con el motivo `corners_face` («Una esquina rellenada toca una cara: revísala»). Las caras se detectan antes de rellenar.
-- **Monocromas** (sepia, monocromo tintado, blanco y negro): el relleno toma la luminosidad de LaMa con el tono propio de la foto (su mediana fuera de los huecos, `framing.keep_tone`), para que no meta color.
-- **Tiempo medido**: en el equipo de desarrollo (8 hilos, `COLORIZE_THREADS=3`), cargar LaMa tarda unos 2,4 s y cada pasada de 512 px unos 6–7 s, así que una foto con esquinas tarda unos **7 s** (un escaneo con dos fotos, 17 s). Las fotos sin huecos no pasan por el modelo. Queda medir el tiempo en el i3 del NAS.
+- **Solo con LaMa.** Ya no se usa TELEA: dejaba manchas «pintadas con rotulador». Solo cambian los píxeles de la máscara; nada fuera de ella.
+- **Sin LaMa** (modelo no descargado u `onnxruntime` no disponible): la foto se guarda **sin rellenar** y se anota `filled_with = "pending"` y `pending: true`. Los administradores ven en la foto «Esquinas pendientes de rellenar: falta el modelo de la IA local» y en la cola de revisión «Esquinas pendientes de rellenar». La tarea nocturna (`corner_jobs.refill_pending`, 3:50) las **rellena con LaMa** cuando esté disponible (también las que quedaron con TELEA en versiones anteriores): mismo recorte y caras, solo cambian las esquinas, sube `image_version` y las versiones se conservan.
+- **Contexto por esquina**: las cuatro esquinas van en **una sola pasada**, en un mosaico de 512 px con cada esquina en la misma esquina del mosaico (un cuarto de 256 px). La ventana de cada esquina mide `max(256, 3 · r)` px (`corner_side`) y se reduce a 256; si el hueco ocupa más del **35 %** de su cuarto, la ventana crece antes de reducirla. Los huecos del resto de los lados (tiras en mitad de un lado, el canto) se rellenan con `restore_ai.fill_damage`, como los daños.
+- **Sin sombra en el contexto**: antes de pasar a LaMa, los píxeles de la máscara se ponen del color medio de la banda de foto que queda justo dentro del hueco (`_neutral`), para que no se cuele ni la tapa ni la sombra ni el canto.
+- **Fundido**: el relleno se funde con lo de alrededor en **3 px hacia dentro** de la máscara.
+- El modelo se carga una vez por escaneo (`corners.Filler`) y se libera al acabar.
+- **Caras cerca de un hueco**: si la máscara toca la caja de una cara detectada (ampliada un 10 %), se rellena igual y el escaneo va a revisión con el motivo `corners_face` («Una esquina rellenada toca una cara: revísala»).
+- **Monocromas** (sepia, monocromo tintado, blanco y negro): el relleno toma la luminosidad de LaMa con el tono propio de la foto (`framing.keep_tone`), para que no meta color.
+- **Tiempo medido**: en el equipo de desarrollo, cargar LaMa tarda unos 2,4 s y cada pasada de 512 px unos 6–7 s. Queda medir el tiempo en el i3 del NAS.
 
 ## 3. Dónde se hace
 
@@ -53,7 +79,7 @@ Se ejecuta sobre el recorte enderezado **antes** del margen interior (`CROP_INSE
 | Campo | Descripción |
 |---|---|
 | `corners_mode` | `fill` (por defecto) o `crop` |
-| `corners` | JSON: `{"radius": 38, "rounded": 4, "area": 0.012, "filled_with": "lama"\|"telea"\|null, "version": 1}`, o vacío sin huecos. Además `large` si no se rellenó por exceso, `face` si un relleno al volver a recortar tocó una cara, `shrink` (px por lado en modo `crop`) y `full_rect` (el recorte completo antes de reducirlo) |
+| `corners` | JSON: `{"radius": 38, "rounded": 4, "area": 0.012, "filled_with": "lama"\|"pending"\|null, "version": 2}`, o vacío sin huecos (`"telea"` en fotos de versiones anteriores). `pending: true` mientras falta LaMa. Además `large` si no se rellenó por exceso, `face` si un relleno al volver a recortar tocó una cara, `shrink` (px por lado en modo `crop`) y `full_rect` (el recorte completo antes de reducirlo) |
 
 La imagen de la foto es la rellenada. El escaneo se conserva como siempre, así que el recorte sin rellenar se puede reconstruir en cualquier momento.
 
@@ -89,7 +115,21 @@ La fila solo aparece si hay propuestas («N fotos se pueden ampliar al recorte c
   - Antes de aplicar alguna con versiones se pide confirmación: «Se perderán N versiones, M de ellas hechas con la IA de pago. ¿Seguir?» (en el botón de cada una y, para las seleccionadas, en un paso de confirmación).
 - **Aplicar** usa el mismo camino que «Volver a recortar» (`pending_crop` con la geometría nueva, modo rellenar): mueve las caras, renueva las miniaturas y sube `image_version`. Queda en la auditoría (`photo.corners_recover`). **Descartar** no cambia nada.
 
-## 6. Variables
+## 6. Diagnóstico y volver a rellenar
+
+### Hoja de diagnóstico: `python manage.py corners_debug <id_foto> [ruta.jpg]` (en el `worker`)
+
+- Reconstruye desde el escaneo el recorte **sin rellenar** y, por cada esquina, pone en fila: el recorte original, la **máscara en rojo** con el **arco ajustado en verde** y su radio, y el **resultado de rellenarlo ahora**. Encima de cada fila, el radio y la puntuación del arco (o «no arc» y el tipo de hueco); en la cabecera, `filled_with` guardado y el de ahora, la banda y el área.
+- Por defecto se guarda en `CORNERS_PREVIEWS_DIR/debug/corners_<id>.jpg` (`/data/local/corners/debug/`). **Diferencia con la petición original** (`/data/tmp/corners_<id>.jpg`): `web` no monta `/data/tmp` y sí `/data/local` (solo lectura), que es donde puede leerla para mostrarla.
+- **Administración → Recuperar bordes**, sección «Diagnóstico de esquinas»: las últimas hojas generadas con «Ver diagnóstico · foto N» (`admin_corners_debug`, solo administradores, con sesión, sin caché) y el enlace a la foto. La sección se ve aunque no haya propuestas.
+
+### Volver a rellenar las fotos antiguas: `python manage.py corners_refill [--dry-run] [--photo ID] [--limit N]` (en el `worker`)
+
+- Toma las fotos rectangulares de escaneos con tapa, en modo rellenar, con `corners.version` menor que la actual (2) y sin `large`, y las rellena de nuevo con la detección actual y LaMa: **mismo recorte** (si el tamaño no coincide, no se guarda), sube `image_version`.
+- **No se descartan las versiones** (restauradas, coloreadas): siguen con sus esquinas antiguas. El comando lista las fotos que las tienen, para rehacerlas a mano si se quiere.
+- `--dry-run` solo cuenta (y avisa de las versiones). Sin LaMa, el comando no hace nada y lo dice.
+
+## 7. Variables
 
 | Variable | Servicio | Por defecto |
 |---|---|---|
@@ -98,7 +138,7 @@ La fila solo aparece si hay propuestas («N fotos se pueden ampliar al recorte c
 
 ## Pruebas
 
-- `tests/scanner/test_corners.py` (rápidas): detección (4 esquinas y su radio, camisa blanca, pared de otro color, foto girada 1°, demasiado fondo), relleno (sin tapa en las esquinas, nada fuera de la máscara, TELEA anotado, una sola pasada de LaMa, cara junto a una esquina, blanco y negro sin color) y modo «Recortar».
-- `tests/scanner/test_corners_scans.py` (`image`): escaneo con dos fotos redondeadas, móvil y foto suelta sin cambios, volver a recortar con cada modo y la casilla, el cambio de modo, «Ver sin rellenar», cola de revisión, `corners_recover` (propuesta, aplicar, versiones y confirmación, descartar, fila de Administración), relleno nocturno y LaMa real (se salta sin el modelo).
-- En las pruebas se rellena con TELEA (`tests/conftest.py`); la prueba de LaMa real lo vuelve a activar.
+- `tests/scanner/test_corners.py` (rápidas): detección (4 esquinas y su radio con su banda, camisa blanca, pared de otro color, foto girada 1°, demasiado fondo), `fit_corner` sobre tapa blanca, sombra gris, negro y con canto oscuro de 6 px (±2 px), esquina recta sin radio y sin tocar, coherencia, esquina rota con su sombra, canto oscuro rellenado, nada fuera de la máscara, pendiente sin LaMa, una sola pasada de LaMa, ventana que crece con un hueco grande (≤ 35 %), LaMa sin ver la sombra, cara junto a una esquina, blanco y negro sin color y modo «Recortar».
+- `tests/scanner/test_corners_scans.py` (`image`): escaneo con dos fotos redondeadas, móvil y foto suelta sin cambios, volver a recortar con cada modo, «Ver sin rellenar», cola de revisión, `corners_recover`, pendiente sin LaMa y relleno nocturno, `corners_refill` (recorte y versiones intactos, `--dry-run` sin cambios), `corners_debug` y su vista solo para administradores, y LaMa real (se salta sin el modelo).
+- En las pruebas, LaMa se sustituye por un relleno equivalente (`tests/conftest.py`); las de «sin LaMa» lo quitan y la de LaMa real lo vuelve a activar.
 - **Pendiente con fotos reales**: tres fotos con esquinas redondeadas (antes, recorte completo sin rellenar y rellenado) y el tiempo por foto en el NAS.
