@@ -43,10 +43,10 @@ En **4 fases, cada una un PR**, en este orden. Cada fase se puede desplegar sola
   3. un separador con el título **«Para ti»**: **Juegos** (`quiz_home`), **Preguntas** (`questions`, con su contador en un distintivo) y **Novedades** (`whats_new`, con un punto si hay sin ver);
   4. un separador con el título **«Administración»**, solo para administradores: **Escanear** (si `nav_scanner`) y **Administración** (con el número de avisos de «Requiere atención», si hay);
   5. **abajo del todo, la tarjeta del usuario**: avatar con su anillo de nivel, nombre y «Nivel 12 · Marrón ★». Abre el **mismo menú del avatar** de hoy, que conserva lo demás (cuenta, idioma, salir…).
-- Elemento activo: fondo `--md-secondary-container` y texto `--md-on-secondary-container`, con forma de píldora de 44 px de alto. Los demás, en `--md-on-surface-variant`, con un fondo suave al pasar el ratón.
+- Elemento activo: fondo `--md-secondary-container` y texto `--md-on-secondary-container`, con forma de píldora de 44 px de alto. Los demás, en `--md-on-surface-variant`, con un fondo suave al pasar el ratón. Se marca la sección de cada pantalla, también en las que cuelgan de ella: Galería en sus pestañas Fotos, Eventos y Anécdotas, en la foto y en el recorte; Escanear en la cola de revisión; Administración en sus pantallas.
 - Los enlaces de «Para ti» y «Administración» **se añaden al `<nav>`** con una clase `nav-extra`, oculta por debajo de 1200 px. En móvil e intermedio siguen en el menú del avatar, como hoy.
 - `body.has-nav` cambia el `padding-left` a `var(--drawer-w)` a partir de 1200 px.
-- **Pantallas de imagen** (foto, revisión de escaneos): la plantilla puede pedir el raíl plegado de iconos aunque haya sitio, con un bloque `{% block nav_compact %}` que añade `nav-compact` al `body`. Así la imagen gana 160 px.
+- **Todas las pantallas con el mismo menú**: también la foto y la revisión de escaneos muestran el menú lateral de 248 px; ninguna lo pliega al raíl de iconos, que se veía como el menú antiguo. El bloque `{% block nav_compact %}` de `base.html` sigue existiendo, pero ninguna pantalla lo usa.
 
 ### 1.2 Barra superior y buscador (≥ 1200 px)
 
@@ -115,7 +115,7 @@ Tablero «Galería».
 
 ### 2.2 Foto (≥ 1200 px)
 
-Tablero «Foto». Menú lateral plegado (`nav_compact`).
+Tablero «Foto». Menú lateral completo, como el resto.
 
 - **Zona central**, con fondo `#0c0d10` (más oscuro que la superficie), dividida en:
   - **arriba**: la cabecera «← Galería», el selector «Ver | Editar», «Foto 37 de 238», el estado y quién sale; debajo, **la barra de herramientas por grupos** (Catalogar · Encuadre · Mejorar ▾ · Salida, y Borrar a la derecha), la misma que en móvil va sobre la foto ([pantallas](screens.md), «Edición»);
@@ -197,7 +197,7 @@ Tablero «Quiz».
 
 ### 4.2 Revisión de escaneos (≥ 1200 px, administradores)
 
-Tablero «Revisión de escaneos». Menú plegado (`nav_compact`).
+Tablero «Revisión de escaneos». Menú lateral completo, como el resto.
 
 - **Tres columnas**:
   1. **Izquierda (300 px)**: «← Administración», el título «Cola de revisión», el resumen («3 escaneos · 11 recortes») y la **lista de escaneos pendientes**, cada uno con una miniatura del escaneo, la hora y los recortes con sus avisos. El actual va resaltado.
@@ -283,7 +283,7 @@ Textos nuevos de la interfaz («Para ti», «Buscar personas, eventos o lugares�
   - la línea de resumen («28 fotos · José Martín · Cumpleaños · 2000s») sustituye al contador; el **tamaño** es un deslizador de 5 pasos (120, 150, 180, 210 y 240 px de alto de fila) que comparte la altura guardada con el pellizco del móvil (`phototag:gallery-row-h`). Las filas ya respetaban la proporción de cada foto;
   - las pestañas Fotos | Eventos | Anécdotas se fijan en la barra superior en las tres pantallas. **Eventos** pasa a 4 columnas y con 1600 px de ancho como máximo; **Anécdotas** ya tenía 4 columnas. Sus filtros (buscar eventos y los chips de tipo; «Todas / Sin ver / Mías / De…») son pocos y siguen arriba, en línea: **no hay panel izquierdo** en esas dos pestañas.
 - **Foto** (`_photo_workspace.html`, la de catalogación; la vista inmersiva de las fotos completas no cambia):
-  - pide `nav-compact`; la zona de la foto es fija al desplazar, con fondo `#0c0d10`;
+  - con el menú lateral completo; la zona de la foto es fija al desplazar, con fondo `#0c0d10`. Si la zona de la foto mide menos de 820 px, «Compartir» y «Descargar» se quedan solo con su icono, y si la barra de herramientas aún no cabe, pasa a una segunda fila: nunca invade el panel;
   - arriba, «← Galería» (con los filtros), «Foto N de M · personas» y las herramientas: Dibujar cara, Contar su historia, Restaurar y Colorear (administradores), Descargar y «Más versiones y acciones». Esos botones están repetidos en la barra del panel, que en escritorio los oculta (`desk-dup`); los de girar, recortar, borrar y compartir siguen allí. Los dos «Dibujar cara» se marcan a la vez;
   - la **tira** sale del mismo recorrido que anterior/siguiente (`gallery.strip`, que también da «N de M»; anterior/siguiente se toman de ella, así que el recorrido se hace una vez por página): hasta 5 fotos antes y 5 después con la miniatura de 400 px. Si la foto ya no pasa los filtros, se dice «Foto 22» en lugar de «N de M»;
   - las flechas de anterior/siguiente se ven siempre;
@@ -309,7 +309,7 @@ Textos nuevos de la interfaz («Para ti», «Buscar personas, eventos o lugares�
   - teclado: el contenedor `data-quiz-keys` recibe el foco al cargar (solo si nadie lo tiene) y atiende **1–9** (botón u opción marcable) e **Intro** (Siguiente o Comprobar), fuera de campos de texto y desplegables. Debajo de las opciones, «Puedes responder con las teclas 1 a 4»;
   - en Emojis el arrastre **no está implementado**: se sigue eligiendo con los desplegables (el de «De pequeño a mayor» ya existía);
   - la página de juegos pasa a 3 columnas con el botón abajo.
-- **Revisión de escaneos** (`review_queue.html`, `nav_compact`):
+- **Revisión de escaneos** (`review_queue.html`):
   - izquierda (300 px): «N escaneos · M recortes» y la lista con la vista previa del escaneo, la hora, los recortes y los avisos (motivos de revisión, esquinas rellenadas y duplicados); `?scan=` elige el actual (por defecto el primero);
   - centro: la cabecera del escaneo (nombre, «Añadir foto», Reprocesar, Borrar), fecha y avisos, y la vista previa con los recortes numerados en su posición y ángulo (`crop_rect`), azules o ámbar si tienen aviso; el número selecciona el recorte;
   - derecha (360 px): los recortes con número, miniatura, nota, girar, «Ajustar el recorte» y Descartar/Borrar; abajo, fijos, «Aceptar los N» (lo mismo que «Marcar como correcto») y «Siguiente». Al aceptar, la cola vuelve a abrirse con el primero que queda;
