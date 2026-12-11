@@ -14,8 +14,6 @@ catalog/services/eye_fix_jobs.py.
 import logging
 
 import cv2
-import numpy as np
-from django.conf import settings
 from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
@@ -397,28 +395,6 @@ def correct(image, photo, plan=None, previous=None, redo_manual=False, mesh=None
     wanted = targets(photo, image.shape, plan, previous=previous, redo_manual=redo_manual)
     fixed, report = eye_color.fix(image, wanted, mesh=mesh)
     return fixed, report_entries(report, wanted)
-
-
-def fix_on_save(photo, data):
-    """A coloured version about to be saved (colorize_jobs._save_variant): its eyes
-    corrected. Returns (data to save, engine's data or None, options to add). A failure
-    never stops the version: it is saved as the engine made it."""
-    from scanner.services import colorize
-
-    if not settings.EYE_COLOR_FIX:
-        return data, None, {}
-    try:
-        image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
-        if image is None:
-            raise ValueError("unreadable image")
-        fixed, report = correct(image, photo)
-    except Exception as exc:
-        logger.exception("event=eye_fix_failed photo=%s", photo.pk)
-        return data, None, {"eye_fix": [], "eye_fix_version": VERSION, "eye_fix_error": str(exc)}
-    options = {"eye_fix": report, "eye_fix_version": VERSION}
-    if fixed is image:
-        return data, None, options
-    return colorize.encode_jpeg(fixed), data, options
 
 
 # ---------------------------------------------------------------------------

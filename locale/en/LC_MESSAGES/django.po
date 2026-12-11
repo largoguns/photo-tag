@@ -3,14 +3,14 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 22:00+0100\n"
+"POT-Creation-Date: 2026-12-11 23:49+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: accounts/apps.py:8 catalog/services/admin_home.py:579
+#: accounts/apps.py:8 catalog/services/admin_home.py:573
 #: templates/accounts/user_list.html:2 templates/accounts/user_list.html:6
 #: templates/base.html:66
 msgid "Usuarios"
@@ -157,7 +157,7 @@ msgstr "Notifications"
 msgid "Administración"
 msgstr "Administration"
 
-#: accounts/services/audit_catalog.py:27 catalog/services/admin_home.py:480
+#: accounts/services/audit_catalog.py:27 catalog/services/admin_home.py:474
 #: templates/base.html:62 templates/catalog/anecdotes/list.html:21
 #: templates/catalog/event_detail.html:21
 #: templates/catalog/event_type_detail.html:9
@@ -826,7 +826,7 @@ msgstr "%(name)s (no longer exists)"
 #: templates/catalog/admin/ai.html:82 templates/catalog/admin/corners.html:26
 #: templates/catalog/admin/incoherent_dates.html:11
 #: templates/catalog/admin/incoherent_dates.html:13
-#: templates/catalog/admin/review_queue.html:82
+#: templates/catalog/admin/review_queue.html:81
 #: templates/catalog/anecdotes/_photos.html:19 templates/catalog/photo.html:2
 #: templates/catalog/photo_view.html:3 templates/scanner/_scan_panel.html:24
 #: templates/videos/new_event.html:55 templates/videos/new_theme.html:59
@@ -1220,7 +1220,7 @@ msgstr "Marked to colorize with Google AI tonight."
 msgid "Versión en color borrada."
 msgstr "Colour version deleted."
 
-#: catalog/context_processors.py:113
+#: catalog/context_processors.py:117
 #, python-format
 msgid "Nivel %(number)s · %(belt)s"
 msgstr "Level %(number)s · %(belt)s"
@@ -2129,7 +2129,7 @@ msgstr "Colorize"
 #: templates/catalog/_photo_improve_menu.html:17
 #: templates/catalog/_photo_view_immersive.html:100
 #: templates/catalog/admin/colorize.html:62
-#: templates/catalog/admin/review_queue.html:97
+#: templates/catalog/admin/review_queue.html:96
 msgid "Restaurar"
 msgstr "Restore"
 
@@ -2456,8 +2456,8 @@ msgstr "do not correct this person's eyes"
 msgid "En marcha"
 msgstr "Running"
 
-#: catalog/models.py:2323 catalog/services/admin_home.py:422
-#: catalog/services/admin_home.py:482 templates/catalog/admin/ai.html:13
+#: catalog/models.py:2323 catalog/services/admin_home.py:416
+#: catalog/services/admin_home.py:476 templates/catalog/admin/ai.html:13
 #: templates/catalog/admin/ai.html:21 templates/videos/_music_progress.html:5
 #: videos/models.py:267
 msgid "En pausa"
@@ -2801,7 +2801,7 @@ msgstr "Network scanner: place the photos and press"
 
 #: catalog/services/admin_home.py:123
 #: templates/catalog/admin/review_queue.html:2
-#: templates/catalog/admin/review_queue.html:5
+#: templates/catalog/admin/review_queue.html:4
 msgid "Cola de revisión"
 msgstr "Review queue"
 
@@ -3050,78 +3050,71 @@ msgstr[1] "%(count)s versions to correct"
 msgid "Todo al día"
 msgstr "All up to date"
 
-#: catalog/services/admin_home.py:402
-#, python-format
-msgid "%(count)s versión con ojos por corregir"
-msgid_plural "%(count)s versiones con ojos por corregir"
-msgstr[0] "%(count)s version with eyes to correct"
-msgstr[1] "%(count)s versions with eyes to correct"
-
-#: catalog/services/admin_home.py:415 catalog/services/ai_edit_jobs.py:1188
+#: catalog/services/admin_home.py:409 catalog/services/ai_edit_jobs.py:1188
 #: templates/catalog/admin/ai.html:2 templates/catalog/admin/ai.html:4
 msgid "IA de pago"
 msgstr "Paid AI"
 
-#: catalog/services/admin_home.py:417
+#: catalog/services/admin_home.py:411
 #, python-format
 msgid "%(spent)s de %(budget)s este mes"
 msgstr "%(spent)s of %(budget)s this month"
 
-#: catalog/services/admin_home.py:423
+#: catalog/services/admin_home.py:417
 msgid "IA de pago en pausa"
 msgstr "Paid AI paused"
 
-#: catalog/services/admin_home.py:435 templates/catalog/admin/corners.html:2
+#: catalog/services/admin_home.py:429 templates/catalog/admin/corners.html:2
 #: templates/catalog/admin/corners.html:4
 msgid "Recuperar bordes"
 msgstr "Recover borders"
 
-#: catalog/services/admin_home.py:438
+#: catalog/services/admin_home.py:432
 #, python-format
 msgid "%(count)s foto se puede ampliar al recorte completo"
 msgid_plural "%(count)s fotos se pueden ampliar al recorte completo"
 msgstr[0] "%(count)s photo can be widened to the whole print"
 msgstr[1] "%(count)s photos can be widened to the whole print"
 
-#: catalog/services/admin_home.py:449
+#: catalog/services/admin_home.py:443
 msgid "Miniaturas"
 msgstr "Thumbnails"
 
-#: catalog/services/admin_home.py:453
+#: catalog/services/admin_home.py:447
 #, python-format
 msgid "%(count)s foto sin miniaturas: se está generando"
 msgid_plural "%(count)s fotos sin miniaturas: se están generando"
 msgstr[0] "%(count)s photo without thumbnails: being generated"
 msgstr[1] "%(count)s photos without thumbnails: being generated"
 
-#: catalog/services/admin_home.py:460
+#: catalog/services/admin_home.py:454
 msgid "Todas generadas"
 msgstr "All generated"
 
-#: catalog/services/admin_home.py:467
+#: catalog/services/admin_home.py:461
 #, python-format
 msgid "%(count)s foto sin miniaturas"
 msgid_plural "%(count)s fotos sin miniaturas"
 msgstr[0] "%(count)s photo without thumbnails"
 msgstr[1] "%(count)s photos without thumbnails"
 
-#: catalog/services/admin_home.py:475
+#: catalog/services/admin_home.py:469
 msgid "Imagen e IA"
 msgstr "Image and AI"
 
-#: catalog/services/admin_home.py:475
+#: catalog/services/admin_home.py:469
 msgid "Restaurar, colorear y versiones"
 msgstr "Restore, colourise and versions"
 
-#: catalog/services/admin_home.py:480
+#: catalog/services/admin_home.py:474
 msgid "Cola, vídeos automáticos y espacio"
 msgstr "Queue, automatic videos and space"
 
-#: catalog/services/admin_home.py:483
+#: catalog/services/admin_home.py:477
 msgid "Vídeos en pausa: disco casi lleno"
 msgstr "Videos paused: disk almost full"
 
-#: catalog/services/admin_home.py:488
+#: catalog/services/admin_home.py:482
 #: templates/catalog/anecdotes/video_form.html:38
 #: templates/videos/_music_options.html:5 templates/videos/_status.html:54
 #: templates/videos/music_admin.html:2 templates/videos/music_admin.html:4
@@ -3129,14 +3122,14 @@ msgstr "Videos paused: disk almost full"
 msgid "Música"
 msgstr "Music"
 
-#: catalog/services/admin_home.py:492
+#: catalog/services/admin_home.py:486
 #, python-format
 msgid "%(count)s canción etiquetada"
 msgid_plural "%(count)s canciones etiquetadas"
 msgstr[0] "%(count)s tagged song"
 msgstr[1] "%(count)s tagged songs"
 
-#: catalog/services/admin_home.py:501
+#: catalog/services/admin_home.py:495
 #, python-format
 msgctxt "songs"
 msgid "%(count)s con error"
@@ -3144,129 +3137,129 @@ msgid_plural "%(count)s con error"
 msgstr[0] "%(count)s with an error"
 msgstr[1] "%(count)s with errors"
 
-#: catalog/services/admin_home.py:509
+#: catalog/services/admin_home.py:503
 #, python-format
 msgid "%(count)s canción con error"
 msgid_plural "%(count)s canciones con error"
 msgstr[0] "%(count)s song with an error"
 msgstr[1] "%(count)s songs with errors"
 
-#: catalog/services/admin_home.py:516
+#: catalog/services/admin_home.py:510
 msgid "Vídeos y música"
 msgstr "Videos and music"
 
-#: catalog/services/admin_home.py:516
+#: catalog/services/admin_home.py:510
 msgid "Recuerdos en movimiento"
 msgstr "Memories in motion"
 
-#: catalog/services/admin_home.py:522
+#: catalog/services/admin_home.py:516
 #: templates/catalog/_photo_output_buttons.html:7
 #: templates/catalog/_photo_output_buttons.html:13
 #: templates/catalog/gallery.html:100
 msgid "Compartir"
 msgstr "Share"
 
-#: catalog/services/admin_home.py:524
+#: catalog/services/admin_home.py:518
 msgid "Fuera de PhotoTag"
 msgstr "Outside PhotoTag"
 
-#: catalog/services/admin_home.py:527
+#: catalog/services/admin_home.py:521
 #: templates/catalog/admin/family_sites.html:2
 #: templates/catalog/admin/family_sites.html:4
 msgid "Webs para la familia"
 msgstr "Websites for the family"
 
-#: catalog/services/admin_home.py:529
+#: catalog/services/admin_home.py:523
 msgid "Fotos y árbol de otra rama"
 msgstr "Photos and tree of another branch"
 
-#: catalog/services/admin_home.py:542 templates/accounts/user_form.html:8
+#: catalog/services/admin_home.py:536 templates/accounts/user_form.html:8
 #: templates/catalog/admin/usage.html:2 templates/catalog/admin/usage.html:5
 msgid "Uso de funcionalidades"
 msgstr "Feature usage"
 
-#: catalog/services/admin_home.py:544
+#: catalog/services/admin_home.py:538
 msgid "Qué se usa, quién y por qué no"
 msgstr "What is used, by whom and why not"
 
-#: catalog/services/admin_home.py:551
+#: catalog/services/admin_home.py:545
 #, python-format
 msgid "%(count)s candidata a retirar"
 msgid_plural "%(count)s candidatas a retirar"
 msgstr[0] "%(count)s candidate to retire"
 msgstr[1] "%(count)s candidates to retire"
 
-#: catalog/services/admin_home.py:561 templates/exporter/_backup_card.html:5
+#: catalog/services/admin_home.py:555 templates/exporter/_backup_card.html:5
 #: templates/exporter/archive.html:2 templates/exporter/archive.html:5
 msgid "Archivo y copias"
 msgstr "Archive and backups"
 
-#: catalog/services/admin_home.py:569
+#: catalog/services/admin_home.py:563
 #, python-format
 msgid "%(count)s aviso"
 msgid_plural "%(count)s avisos"
 msgstr[0] "%(count)s alert"
 msgstr[1] "%(count)s alerts"
 
-#: catalog/services/admin_home.py:581
+#: catalog/services/admin_home.py:575
 msgid "Altas, roles y contraseñas"
 msgstr "Accounts, roles and passwords"
 
-#: catalog/services/admin_home.py:585 templates/accounts/audit.html:2
+#: catalog/services/admin_home.py:579 templates/accounts/audit.html:2
 #: templates/accounts/audit.html:4
 msgid "Auditoría"
 msgstr "Audit"
 
-#: catalog/services/admin_home.py:587
+#: catalog/services/admin_home.py:581
 msgid "Todo lo que ha hecho cada usuario"
 msgstr "Everything each user has done"
 
-#: catalog/services/admin_home.py:594 catalog/services/admin_home.py:604
+#: catalog/services/admin_home.py:588 catalog/services/admin_home.py:598
 msgid "Sistema"
 msgstr "System"
 
-#: catalog/services/admin_home.py:596
+#: catalog/services/admin_home.py:590
 msgid "Copias, usuarios, auditoría y uso"
 msgstr "Backups, users, audit and usage"
 
-#: catalog/services/admin_home.py:606
+#: catalog/services/admin_home.py:600
 msgid "Cómo se usa PhotoTag"
 msgstr "How PhotoTag is used"
 
-#: catalog/services/admin_home.py:622 templates/exporter/_backup_card.html:49
+#: catalog/services/admin_home.py:616 templates/exporter/_backup_card.html:49
 msgid "La última copia local ha fallado"
 msgstr "The last local backup failed"
 
-#: catalog/services/admin_home.py:624 templates/exporter/_backup_card.html:51
+#: catalog/services/admin_home.py:618 templates/exporter/_backup_card.html:51
 msgid "La última copia externa ha fallado"
 msgstr "The last off-site backup failed"
 
-#: catalog/services/admin_home.py:636
+#: catalog/services/admin_home.py:630
 msgid "Drive sin comprobar"
 msgstr "Drive not checked yet"
 
-#: catalog/services/admin_home.py:640
+#: catalog/services/admin_home.py:634
 #, python-format
 msgid "%(count)s fichero por subir"
 msgid_plural "%(count)s ficheros por subir"
 msgstr[0] "%(count)s file to upload"
 msgstr[1] "%(count)s files to upload"
 
-#: catalog/services/admin_home.py:647
+#: catalog/services/admin_home.py:641
 msgid "Drive al día"
 msgstr "Drive up to date"
 
-#: catalog/services/admin_home.py:652
+#: catalog/services/admin_home.py:646
 #, python-format
 msgid "hoy %(time)s"
 msgstr "today %(time)s"
 
-#: catalog/services/admin_home.py:655
+#: catalog/services/admin_home.py:649
 #, python-format
 msgid "copia en los discos: %(when)s"
 msgstr "copy on the disks: %(when)s"
 
-#: catalog/services/admin_home.py:656
+#: catalog/services/admin_home.py:650
 msgid "Copias de la base de datos y archivo"
 msgstr "Database backups and archive"
 
@@ -3348,7 +3341,7 @@ msgstr "Refused by the provider: %(why)s"
 msgid "La IA de Google no devolvió respuesta."
 msgstr "Google AI gave no answer."
 
-#: catalog/services/ai_edit_jobs.py:1156 catalog/services/colorize_jobs.py:510
+#: catalog/services/ai_edit_jobs.py:1156 catalog/services/colorize_jobs.py:498
 #: catalog/services/family_sites.py:417 videos/services/queue.py:154
 msgid "Interrumpido al reiniciar el servicio."
 msgstr "Interrupted when the service restarted."
@@ -3615,7 +3608,7 @@ msgstr "It took too long and was stopped."
 msgid "No se pudo colorear la foto."
 msgstr "The photo could not be colorized."
 
-#: catalog/services/colorize_jobs.py:578
+#: catalog/services/colorize_jobs.py:566
 #, python-format
 msgid "Ya tienes %(count)s fotos restaurándose. Espera a que terminen."
 msgstr ""
@@ -3734,11 +3727,11 @@ msgstr "This preview can no longer be applied."
 msgid "Esta corrección ya no se puede deshacer."
 msgstr "This correction can no longer be undone."
 
-#: catalog/services/eye_fix_jobs.py:217 catalog/services/eye_fix_jobs.py:261
+#: catalog/services/eye_fix_jobs.py:228 catalog/services/eye_fix_jobs.py:272
 msgid "Ya hay una corrección en marcha."
 msgstr "A correction is already running."
 
-#: catalog/services/eye_fix_jobs.py:659
+#: catalog/services/eye_fix_jobs.py:670
 #, python-format
 msgid ""
 "Corrección de ojos terminada: %(photos)s, %(changed)s, %(skipped)s. "
@@ -3746,35 +3739,35 @@ msgid ""
 msgstr ""
 "Eye correction finished: %(photos)s, %(changed)s, %(skipped)s. Review them."
 
-#: catalog/services/eye_fix_jobs.py:660
+#: catalog/services/eye_fix_jobs.py:671
 #, python-format
 msgid "%(n)s foto"
 msgid_plural "%(n)s fotos"
 msgstr[0] "%(n)s photo"
 msgstr[1] "%(n)s photos"
 
-#: catalog/services/eye_fix_jobs.py:661
+#: catalog/services/eye_fix_jobs.py:672
 #, python-format
 msgid "%(n)s cara ajustada"
 msgid_plural "%(n)s caras ajustadas"
 msgstr[0] "%(n)s face adjusted"
 msgstr[1] "%(n)s faces adjusted"
 
-#: catalog/services/eye_fix_jobs.py:663
+#: catalog/services/eye_fix_jobs.py:674
 #, python-format
 msgid "%(n)s saltada"
 msgid_plural "%(n)s saltadas"
 msgstr[0] "%(n)s skipped"
 msgstr[1] "%(n)s skipped"
 
-#: catalog/services/eye_fix_jobs.py:683
+#: catalog/services/eye_fix_jobs.py:694
 #, python-format
 msgid "%(n)s persona"
 msgid_plural "%(n)s personas"
 msgstr[0] "%(n)s person"
 msgstr[1] "%(n)s people"
 
-#: catalog/services/eye_fix_jobs.py:686
+#: catalog/services/eye_fix_jobs.py:697
 #, python-format
 msgid ""
 "Medición de ojos terminada: %(persons)s, %(confident)s con color fiable."
@@ -4964,7 +4957,7 @@ msgstr "Add a photo from the scan"
 msgid "Volver"
 msgstr "Back"
 
-#: catalog/views.py:1235 templates/catalog/admin/review_queue.html:35
+#: catalog/views.py:1235 templates/catalog/admin/review_queue.html:34
 #: templates/scanner/_scan_panel.html:38
 msgid "Añadir foto"
 msgstr "Add photo"
@@ -6657,7 +6650,7 @@ msgstr "Previous"
 msgid "Página %(number)s de %(total)s"
 msgstr "Page %(number)s of %(total)s"
 
-#: templates/_pagination.html:5 templates/catalog/admin/review_queue.html:112
+#: templates/_pagination.html:5 templates/catalog/admin/review_queue.html:111
 #: templates/catalog/anecdotes/_tell.html:38
 #: templates/catalog/anecdotes/_tell.html:56
 #: templates/family_site/photo.html:20
@@ -7189,7 +7182,7 @@ msgstr "Cancel"
 #: templates/catalog/admin/locations.html:4
 #: templates/catalog/admin/merge.html:5
 #: templates/catalog/admin/people_cleanup.html:5
-#: templates/catalog/admin/review_queue.html:5
+#: templates/catalog/admin/review_queue.html:4
 #: templates/catalog/admin/thresholds.html:5
 #: templates/catalog/admin/unlinked_events.html:4
 #: templates/catalog/admin/usage.html:5 templates/catalog/eyes/admin.html:5
@@ -7960,8 +7953,8 @@ msgstr ""
 #: templates/catalog/_restored_panel.html:34
 #: templates/catalog/_story_card.html:55 templates/catalog/_story_card.html:57
 #: templates/catalog/admin/family_site_form.html:33
-#: templates/catalog/admin/review_queue.html:101
-#: templates/catalog/admin/review_queue.html:103
+#: templates/catalog/admin/review_queue.html:100
+#: templates/catalog/admin/review_queue.html:102
 #: templates/catalog/anecdotes/_card.html:45 templates/catalog/now_view.html:35
 #: templates/catalog/now_view.html:36 templates/videos/_status.html:69
 #: templates/videos/_status.html:70
@@ -8126,8 +8119,8 @@ msgstr "The AI changed the framing or the photo. Save it anyway?"
 #: templates/catalog/admin/_event_type_suggest.html:27
 #: templates/catalog/admin/_event_type_suggest.html:36
 #: templates/catalog/admin/corners.html:39
+#: templates/catalog/admin/review_queue.html:95
 #: templates/catalog/admin/review_queue.html:96
-#: templates/catalog/admin/review_queue.html:97
 #: templates/videos/music_preview.html:26
 msgid "Descartar"
 msgstr "Discard"
@@ -8499,7 +8492,7 @@ msgid "Esquinas redondeadas rellenadas (radio %(radius)s px)"
 msgstr "Rounded corners filled (radius %(radius)s px)"
 
 #: templates/catalog/_photo_corners.html:9
-#: templates/catalog/admin/review_queue.html:78
+#: templates/catalog/admin/review_queue.html:77
 msgid "Bordes rellenados"
 msgstr "Borders filled"
 
@@ -8599,7 +8592,7 @@ msgstr "Improve"
 
 #: templates/catalog/_photo_edit_toolbar.html:31
 #: templates/catalog/_photo_view_immersive.html:66
-#: templates/catalog/admin/review_queue.html:100
+#: templates/catalog/admin/review_queue.html:99
 msgid ""
 "¿Borrar esta foto? Se eliminan sus caras, propuestas y votos. No se puede "
 "deshacer."
@@ -9125,7 +9118,7 @@ msgstr ""
 "will be deleted."
 
 #: templates/catalog/_photo_workspace.html:430
-#: templates/catalog/admin/review_queue.html:37
+#: templates/catalog/admin/review_queue.html:36
 msgid "Reprocesar"
 msgstr "Reprocess"
 
@@ -9134,7 +9127,7 @@ msgid "Reprocesar escaneo"
 msgstr "Reprocess scan"
 
 #: templates/catalog/_photo_workspace.html:435
-#: templates/catalog/admin/review_queue.html:40
+#: templates/catalog/admin/review_queue.html:39
 msgid ""
 "¿Borrar el escaneo completo? Se borran todas sus fotos con sus caras, "
 "propuestas y votos. El original se aparta en scans/deleted."
@@ -9143,8 +9136,8 @@ msgstr ""
 "proposals and votes. The original is set aside in scans/deleted."
 
 #: templates/catalog/_photo_workspace.html:436
-#: templates/catalog/admin/review_queue.html:41
-#: templates/catalog/admin/review_queue.html:43
+#: templates/catalog/admin/review_queue.html:40
+#: templates/catalog/admin/review_queue.html:42
 msgid "Borrar escaneo"
 msgstr "Delete scan"
 
@@ -11243,33 +11236,33 @@ msgstr "There are no old provisional people."
 msgid "No hay candidatas: no sobra nadie."
 msgstr "No candidates: nobody is surplus."
 
-#: templates/catalog/admin/review_queue.html:12
+#: templates/catalog/admin/review_queue.html:11
 msgid "Escaneos pendientes"
 msgstr "Pending scans"
 
-#: templates/catalog/admin/review_queue.html:13
+#: templates/catalog/admin/review_queue.html:12
 #, python-format
 msgid "%(counter)s escaneo"
 msgid_plural "%(counter)s escaneos"
 msgstr[0] "%(counter)s scan"
 msgstr[1] "%(counter)s scans"
 
-#: templates/catalog/admin/review_queue.html:13
-#: templates/catalog/admin/review_queue.html:20
+#: templates/catalog/admin/review_queue.html:12
+#: templates/catalog/admin/review_queue.html:19
 #, python-format
 msgid "%(counter)s recorte"
 msgid_plural "%(counter)s recortes"
 msgstr[0] "%(counter)s crop"
 msgstr[1] "%(counter)s crops"
 
-#: templates/catalog/admin/review_queue.html:20
+#: templates/catalog/admin/review_queue.html:19
 #, python-format
 msgid "%(counter)s aviso"
 msgid_plural "%(counter)s avisos"
 msgstr[0] "%(counter)s notice"
 msgstr[1] "%(counter)s notices"
 
-#: templates/catalog/admin/review_queue.html:28
+#: templates/catalog/admin/review_queue.html:27
 msgid ""
 "Las fotos de un escaneo no aparecen en la galería ni se pueden catalogar "
 "hasta que lo marcas como correcto. Abre un recorte para ajustarlo con "
@@ -11278,7 +11271,7 @@ msgstr ""
 "A scan's photos do not appear in the gallery and cannot be catalogued until "
 "you mark it as correct. Open a crop to adjust it with «Crop» or turn it."
 
-#: templates/catalog/admin/review_queue.html:29
+#: templates/catalog/admin/review_queue.html:28
 msgid ""
 "Para rehacer los recortes de un escaneo, pulsa «Reprocesar»: se vuelve a "
 "recortar el original y se conservan los votos y los recortes manuales. Un "
@@ -11288,67 +11281,67 @@ msgstr ""
 "again and votes and manual crops are kept. A single crop is adjusted from "
 "the photo with “Crop”."
 
-#: templates/catalog/admin/review_queue.html:45
+#: templates/catalog/admin/review_queue.html:44
 msgid "Marcar como correcto"
 msgstr "Mark as correct"
 
-#: templates/catalog/admin/review_queue.html:49
+#: templates/catalog/admin/review_queue.html:48
 msgid "Reprocesando…"
 msgstr "Reprocessing…"
 
-#: templates/catalog/admin/review_queue.html:52
+#: templates/catalog/admin/review_queue.html:51
 #, python-format
 msgid "Procesado el %(date)s · hash %(hash)s"
 msgstr "Processed on %(date)s · hash %(hash)s"
 
-#: templates/catalog/admin/review_queue.html:56
+#: templates/catalog/admin/review_queue.html:55
 msgid "Sin dudas en la detección: comprueba que los recortes están bien."
 msgstr "No doubts in the detection: check that the crops are right."
 
-#: templates/catalog/admin/review_queue.html:62
+#: templates/catalog/admin/review_queue.html:61
 #, python-format
 msgid "Escaneo %(name)s"
 msgstr "Scan %(name)s"
 
-#: templates/catalog/admin/review_queue.html:66
+#: templates/catalog/admin/review_queue.html:65
 #, python-format
 msgid "Recorte %(number)s"
 msgstr "Crop %(number)s"
 
-#: templates/catalog/admin/review_queue.html:76
+#: templates/catalog/admin/review_queue.html:75
 #, python-format
 msgid "Recorte %(index)s"
 msgstr "Crop %(index)s"
 
-#: templates/catalog/admin/review_queue.html:77
+#: templates/catalog/admin/review_queue.html:76
 msgid "Esquinas pendientes de rellenar"
 msgstr "Corners waiting to be filled"
 
-#: templates/catalog/admin/review_queue.html:78
+#: templates/catalog/admin/review_queue.html:77
 #, python-format
 msgid "%(count)s esquina rellenada"
 msgid_plural "%(count)s esquinas rellenadas"
 msgstr[0] "%(count)s corner filled"
 msgstr[1] "%(count)s corners filled"
 
-#: templates/catalog/admin/review_queue.html:81
+#: templates/catalog/admin/review_queue.html:80
 #, python-format
 msgid "Posible duplicado de la foto %(id)s"
 msgstr "Possible duplicate of photo %(id)s"
 
-#: templates/catalog/admin/review_queue.html:84
+#: templates/catalog/admin/review_queue.html:83
 msgid "No es duplicado"
 msgstr "Not a duplicate"
 
-#: templates/catalog/admin/review_queue.html:91
+#: templates/catalog/admin/review_queue.html:90
 msgid "Girar a la derecha"
 msgstr "Rotate right"
 
-#: templates/catalog/admin/review_queue.html:93
+#: templates/catalog/admin/review_queue.html:92
 msgid "Ajustar el recorte"
 msgstr "Adjust the crop"
 
-#: templates/catalog/admin/review_queue.html:96
+#: templates/catalog/admin/review_queue.html:95
 msgid ""
 "¿Descartar este recorte? Dejará de aparecer en la galería. Se puede "
 "restaurar después."
@@ -11356,22 +11349,22 @@ msgstr ""
 "Discard this crop? It will stop appearing in the gallery. It can be restored "
 "later."
 
-#: templates/catalog/admin/review_queue.html:106
+#: templates/catalog/admin/review_queue.html:105
 msgid "No se detectó ninguna foto."
 msgstr "No photo was detected."
 
-#: templates/catalog/admin/review_queue.html:110
+#: templates/catalog/admin/review_queue.html:109
 #, python-format
 msgid "Aceptar el recorte"
 msgid_plural "Aceptar los %(counter)s"
 msgstr[0] "Accept the crop"
 msgstr[1] "Accept all %(counter)s"
 
-#: templates/catalog/admin/review_queue.html:114
+#: templates/catalog/admin/review_queue.html:113
 msgid "Teclas: A acepta, → pasa al siguiente y 1–9 eligen un recorte."
 msgstr "Keys: A accepts, → goes to the next one and 1–9 pick a crop."
 
-#: templates/catalog/admin/review_queue.html:118
+#: templates/catalog/admin/review_queue.html:117
 msgid "No hay escaneos pendientes de revisión."
 msgstr "No scans waiting for review."
 

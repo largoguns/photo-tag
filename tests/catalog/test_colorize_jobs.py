@@ -7,7 +7,7 @@ from django.core.exceptions import PermissionDenied
 
 from accounts.models import AuditLog
 from catalog.models import ColorizeJob, FileCleanup, Photo, PhotoVariant
-from catalog.services import colorize_jobs, eye_colors, variant_storage
+from catalog.services import colorize_jobs, variant_storage
 from scanner.services import colorize, deletion, images, recrop, rotation
 from tests.scanner.test_colorize import ConstantEngine
 from tests.scanner.test_recrop import scanned  # noqa: F401
@@ -148,8 +148,8 @@ def test_a_job_stores_the_colorized_variant(mono, alice):
             "skin": True,
         }.items()
     )
-    # The eyes were looked at (docs/spec/eye-color.md): faces without a person, untouched.
-    assert variant.options["eye_fix_version"] == eye_colors.VERSION and variant.raw_key == ""
+    # The eyes are left as the engine made them: corrected only by hand (eye-color.md, 3).
+    assert "eye_fix" not in variant.options and variant.raw_key == ""
     assert variant.created_by == alice
     assert variant.image_key.startswith("colorized/") and variant.image_key.endswith(".jpg")
     path = variant_storage.path(variant.image_key)

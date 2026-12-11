@@ -4,6 +4,7 @@ section 5). Run it in the worker, which has the models and writes the images.
 Recommended order: --measure, then --report of two or three persons you know well, then
 --fix-existing --dry-run and, last, --fix-existing. --debug VERSION PATH shows what the
 correction does to one version's eyes (masks, colour before and after), without saving.
+--undo-all [--dry-run] puts every coloured version back as its engine made it.
 """
 
 import cv2
@@ -28,6 +29,11 @@ class Command(BaseCommand):
         parser.add_argument("--person", type=int, help="Only this person (id).")
         parser.add_argument("--limit", type=int, help="At most this many versions.")
         parser.add_argument(
+            "--undo-all",
+            action="store_true",
+            help="Put every coloured version back as its engine made it (all eye corrections).",
+        )
+        parser.add_argument(
             "--report", nargs=2, metavar=("PERSON", "PATH"), help="Contact sheet of a person."
         )
         parser.add_argument(
@@ -38,10 +44,13 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        if not any(options[k] for k in ("measure", "fix_existing", "report", "debug")):
+        if not any(options[k] for k in ("measure", "fix_existing", "undo_all", "report", "debug")):
             raise CommandError(
-                "Use --measure, --fix-existing, --report PERSON PATH or --debug VERSION PATH."
+                "Use --measure, --fix-existing, --undo-all, --report PERSON PATH or "
+                "--debug VERSION PATH."
             )
+        if options["undo_all"]:
+            self.undo_all(options["dry_run"])
         if options["debug"]:
             self.debug(*options["debug"])
         if options["measure"]:
@@ -87,6 +96,32 @@ class Command(BaseCommand):
             if job.status == EyeFixJob.Status.FAILED:
                 self.stderr.write(f"version {pk}: {job.error}")
         self.stdout.write(f"done: {changed} faces corrected")
+
+    def undo_all(self, dry_run):
+        """Every version whose eyes were corrected (it keeps the engine's image in raw_key)
+        goes back to that image; open tool jobs and batches are dropped first, so nothing
+        corrects them again."""
+        versions = list(eye_fix_jobs.corrected_versions())
+        self.stdout.write(f"{len(versions)} versions with corrected eyes")
+        if dry_run:
+            return
+        stopped = eye_fix_jobs.stop_open_work()
+        if stopped:
+            self.stdout.write(f"stopped: {stopped} open jobs and batches")
+        undone = 0
+        for variant in versions:
+            job = EyeFixJob.objects.create(
+                variant=variant,
+                action=EyeFixJob.Action.REMOVE,
+                apply_directly=True,
+                status=EyeFixJob.Status.RUNNING,
+            )
+            job = eye_fix_jobs.run(job)
+            if job.status == EyeFixJob.Status.FAILED:
+                self.stderr.write(f"version {variant.pk}: {job.error}")
+            else:
+                undone += 1
+        self.stdout.write(f"done: {undone} versions back as their engine made them")
 
     def report(self, person_ref, path):
         person = Person.objects.filter(pk=int(person_ref) if person_ref.isdigit() else 0).first()

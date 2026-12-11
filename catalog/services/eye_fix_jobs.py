@@ -186,11 +186,22 @@ def request_undo(user, done):
     )
 
 
-def enqueue_after_save(variant):
-    """A coloured version saved by web: the worker corrects its eyes in a moment."""
-    if not settings.EYE_COLOR_FIX:
-        return None
-    return EyeFixJob.objects.create(variant=variant, apply_directly=True)
+def corrected_versions():
+    """The coloured versions whose image has corrected eyes: they keep the engine's in
+    raw_key (eye_colors --undo-all)."""
+    return PhotoVariant.objects.filter(kind=PhotoVariant.Kind.COLORIZED).exclude(raw_key="")
+
+
+def stop_open_work():
+    """Drop the tool's open jobs and cancel the open batches. Returns how many."""
+    now = timezone.now()
+    jobs = EyeFixJob.objects.filter(status__in=OPEN).update(
+        status=Status.DISCARDED, finished_at=now
+    )
+    batches = EyeFixBatch.objects.filter(status__in=EyeFixBatch.OPEN_STATUSES).update(
+        status=EyeFixBatch.Status.CANCELLED, finished_at=now
+    )
+    return jobs + batches
 
 
 # --- Batches ----------------------------------------------------------------------------
@@ -693,22 +704,11 @@ def run_measure_requests():
 
 
 def nightly(now=None):
-    """Worker job at night: new samples and references, the versions corrected with a
-    reference that has changed again (as a batch, to review and undo it like any other),
-    and the old previews."""
+    """Worker job at night: new samples and references, and the old previews. It never
+    corrects a version: that is done only by hand, with «Ojos» or a batch."""
     now = now or timezone.now()
     purge(now)
-    if not settings.EYE_COLOR_FIX:
-        return None
     eye_colors.measure_and_refresh()
-    if open_batch() is not None:
-        return None
-    changed = [
-        v.pk for v in eye_colors.pending_variants() if "eye_fix_version" in (v.options or {})
-    ]
-    if not changed:
-        return None
-    return create_batch(None, {"type": "variants", "variants": changed, "nightly": True})
 
 
 def purge(now=None):

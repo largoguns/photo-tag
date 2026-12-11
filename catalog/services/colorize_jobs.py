@@ -421,17 +421,11 @@ def _save_variant(job, data, kind=PhotoVariant.Kind.COLORIZED, stored=None):
     """Store the image and create the variant, or replace the one of the same engine.
     `stored`: (key, size) of an image already stored (a trial kept as a version, written
     by the worker: web cannot write to the photos volume)."""
-    from catalog.services import eye_colors
     from catalog.signals import key_in_use
 
+    # The eyes are left as the engine made them: their colour is corrected only by hand,
+    # with «Ojos» or a batch (docs/spec/eye-color.md, 3).
     options, raw_key, raw_size = dict(job.options or {}), "", 0
-    if kind == PhotoVariant.Kind.COLORIZED and stored is None:
-        # The real eye colour of each person (docs/spec/eye-color.md, 3): the engine's
-        # image is kept as raw_key when something changed.
-        data, raw_data, eye_options = eye_colors.fix_on_save(job.photo, data)
-        options.update(eye_options)
-        if raw_data is not None:
-            raw_key, raw_size = variant_storage.store(raw_data, kind)
     key, size = stored or variant_storage.store(data, kind)
     with transaction.atomic():
         previous = (
@@ -463,12 +457,6 @@ def _save_variant(job, data, kind=PhotoVariant.Kind.COLORIZED, stored=None):
                 pk=variant.pk
             ):
                 other.delete()
-    if kind == PhotoVariant.Kind.COLORIZED and stored is not None:
-        # Made in web (a version uploaded from outside, a trial kept): web cannot write
-        # images, so the worker corrects its eyes in a moment.
-        from catalog.services import eye_fix_jobs
-
-        eye_fix_jobs.enqueue_after_save(variant)
     return variant
 
 

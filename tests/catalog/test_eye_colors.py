@@ -3,12 +3,14 @@ correction when a coloured version is saved, the «Ojos» tool, batches, undoing
 may do it. The mesh is replaced by the synthetic eyes' own points."""
 
 import datetime
+import io
 import json
 from datetime import timedelta
 
 import cv2
 import numpy as np
 import pytest
+from django.core.management import call_command
 from django.urls import reverse
 from django.utils import timezone
 
@@ -59,7 +61,6 @@ def fake_mesh(image, box):
 @pytest.fixture(autouse=True)
 def mesh(monkeypatch, settings):
     monkeypatch.setattr(face_mesh, "points_for_face", fake_mesh)
-    settings.EYE_COLOR_FIX = True
 
 
 @pytest.fixture
@@ -104,11 +105,24 @@ def blue_reference(person):
     return eye_colors.set_manual(person, eye_color.EYE_PRESETS[eye_color.BLUE])
 
 
-def save_colorized(photo, user=None, iris=BROWN, engine="fake"):
-    """A coloured version as an engine made it: brown eyes."""
+def save_colorized(photo, user=None, iris=BROWN, engine="fake", fix=True):
+    """A coloured version as an engine made it (brown eyes) and, with `fix`, its eyes
+    corrected by hand as a batch does (saving never corrects them)."""
     image = paint(np.full((800, 1000, 3), SKIN, np.uint8), iris)
     job = ColorizeJob(photo=photo, engine=engine, requested_by=user, options={"saturation": 1})
-    return colorize_jobs._save_variant(job, colorize.encode_jpeg(image))
+    variant = colorize_jobs._save_variant(job, colorize.encode_jpeg(image))
+    return fix_now(variant) if fix else variant
+
+
+def fix_now(variant):
+    job = EyeFixJob.objects.create(
+        variant=variant, apply_directly=True, status=EyeFixJob.Status.RUNNING
+    )
+    eye_fix_jobs.run(job)
+    if job.status == EyeFixJob.Status.APPLIED:
+        job.delete()  # a correction of the past: no job of it is left around
+    variant.refresh_from_db()
+    return variant
 
 
 def iris_label(variant, key=None):
@@ -170,7 +184,16 @@ def mono(data_dirs, person):
     return new_photo(person, BROWN, mode=Photo.ColorMode.GRAYSCALE)
 
 
-def test_saving_a_coloured_version_corrects_the_eyes(mono, person, admin_user):
+def test_saving_a_coloured_version_leaves_the_eyes_alone(mono, person, admin_user):
+    """The eyes are corrected only by hand: saving keeps the engine's image as it is."""
+    blue_reference(person)
+    variant = save_colorized(mono, admin_user, fix=False)
+    assert variant.raw_key == "" and "eye_fix" not in variant.options
+    assert iris_label(variant) in (eye_color.BROWN, eye_color.DARK_BROWN)
+    assert not EyeFixJob.objects.exists()
+
+
+def test_correcting_a_coloured_version_by_hand(mono, person, admin_user):
     blue_reference(person)
     variant = save_colorized(mono, admin_user)
     assert variant.raw_key and variant.raw_key != variant.image_key
@@ -206,7 +229,7 @@ def test_restored_versions_are_not_corrected(mono, person):
     assert variant.raw_key == "" and "eye_fix" not in variant.options
 
 
-def test_a_failure_saves_the_version_as_the_engine_made_it(mono, person, monkeypatch):
+def test_a_failure_leaves_the_version_as_the_engine_made_it(mono, person, monkeypatch):
     blue_reference(person)
 
     def boom(*args, **kwargs):
@@ -214,22 +237,20 @@ def test_a_failure_saves_the_version_as_the_engine_made_it(mono, person, monkeyp
 
     monkeypatch.setattr(eye_color, "fix", boom)
     variant = save_colorized(mono)
-    assert variant.raw_key == "" and "mesh exploded" in variant.options["eye_fix_error"]
+    assert variant.raw_key == "" and "eye_fix" not in variant.options
+    assert "mesh exploded" in EyeFixJob.objects.get().error  # a failed job is kept
     assert iris_label(variant) in (eye_color.BROWN, eye_color.DARK_BROWN)
 
 
-def test_versions_saved_in_web_are_corrected_by_the_worker(mono, person, admin_user):
-    """External uploads and trials kept: web cannot write images."""
+def test_versions_saved_in_web_are_left_alone_too(mono, person, admin_user):
+    """External uploads and trials kept: no job corrects them on its own."""
     blue_reference(person)
     image = paint(np.full((800, 1000, 3), SKIN, np.uint8), BROWN)
     key, size = variant_storage.store(colorize.encode_jpeg(image))
     job = ColorizeJob(photo=mono, engine="external", requested_by=admin_user, options={})
     variant = colorize_jobs._save_variant(job, None, stored=(key, size))
-    assert variant.raw_key == "" and EyeFixJob.objects.filter(variant=variant).exists()
-    assert eye_fix_jobs.run_tool_jobs() == 1
-    variant.refresh_from_db()
-    assert variant.raw_key == key and variant.image_key != key
-    assert variant.options["eye_fix"][0]["applied"]
+    assert variant.raw_key == "" and variant.image_key == key
+    assert not EyeFixJob.objects.exists()
 
 
 # --- The «Ojos» tool --------------------------------------------------------------------
@@ -339,15 +360,16 @@ def test_the_intensity_and_choices_are_checked(variant, person):
 # --- Batches, the nightly job and undoing -----------------------------------------------
 
 
-def test_a_changed_reference_is_corrected_again_from_the_engine_image(mono, person):
+def test_a_changed_reference_is_corrected_again_only_by_hand(mono, person, admin_user):
     blue_reference(person)
     variant = save_colorized(mono)
     raw = variant.raw_key
     assert eye_colors.pending_variants() == []
     eye_colors.set_manual(person, eye_color.EYE_PRESETS[eye_color.GREEN])
     assert eye_colors.pending_variants() == [variant]
-    batch = eye_fix_jobs.nightly()
-    assert batch is not None and batch.created_by is None
+    eye_fix_jobs.nightly()  # measures, never corrects
+    assert not EyeFixBatch.objects.exists() and iris_label(variant) == eye_color.BLUE
+    batch = eye_fix_jobs.create_batch(admin_user, {"type": "all"})
     eye_fix_jobs.run_batch_chunk()
     variant.refresh_from_db()
     batch.refresh_from_db()
@@ -363,7 +385,6 @@ def test_faces_set_by_hand_are_respected(variant, person, admin_user):
     eye_fix_jobs.run_tool_jobs()
     blue_reference(person)
     assert eye_colors.pending_variants() == []
-    assert eye_fix_jobs.nightly() is None
     plan = eye_colors.plan_scope({"type": "all"}, {"redo": True})
     assert plan["faces"] == 0 and plan["skipped"] == {eye_colors.MANUAL: 1}
     plan = eye_colors.plan_scope({"type": "all"}, {"redo": True, "redo_manual": True})
@@ -478,8 +499,8 @@ def test_pending_matches_the_summary_and_administration(mono, person, admin_user
     assert eye_colors.summary()["pending"] == 1
     client.force_login(admin_user)
     page = client.get(reverse("admin_home")).content.decode()
-    assert "1 versión con ojos por corregir" in page
     assert "1 versión por corregir" in page  # the row of «Imagen e IA»
+    assert "ojos por corregir" not in page  # not a task: corrected only by hand
 
 
 def test_versions_corrected_with_an_older_method_are_corrected_again(mono, person):
@@ -588,3 +609,27 @@ def test_the_debug_sheet_shows_each_eye_before_and_after(variant, person, tmp_pa
     assert "applied True" in text and "changed" in text and "Lab before" in text
     sheet = cv2.imread(str(path))
     assert sheet is not None and sheet.shape[0] >= 200
+
+
+# --- Undoing every correction (eye_colors --undo-all) -------------------------------------
+
+
+def test_undo_all_puts_every_version_back_as_its_engine_made_it(mono, person, admin_user):
+    blue_reference(person)
+    variant = save_colorized(mono, admin_user)
+    engine_key = variant.raw_key
+    untouched = save_colorized(mono, admin_user, engine="other", fix=False)
+    open_job = EyeFixJob.objects.create(variant=untouched)
+    out = io.StringIO()
+    call_command("eye_colors", "--undo-all", "--dry-run", stdout=out)
+    assert "1 versions with corrected eyes" in out.getvalue()
+    assert PhotoVariant.objects.get(pk=variant.pk).raw_key == engine_key  # nothing changed
+
+    call_command("eye_colors", "--undo-all", stdout=io.StringIO())
+    variant.refresh_from_db()
+    assert variant.image_key == engine_key and variant.raw_key == ""
+    assert iris_label(variant) in (eye_color.BROWN, eye_color.DARK_BROWN)
+    assert variant.options["eye_fix_removed"]
+    open_job.refresh_from_db()
+    assert open_job.status == EyeFixJob.Status.DISCARDED
+    assert list(eye_fix_jobs.corrected_versions()) == []

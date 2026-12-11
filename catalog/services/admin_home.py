@@ -397,14 +397,8 @@ def build(user):
         else _("Todo al día"),
         reverse("admin_eye_color"),
     )
-    if eye_pending:
-        text = ngettext(
-            "%(count)s versión con ojos por corregir",
-            "%(count)s versiones con ojos por corregir",
-            eye_pending,
-        ) % {"count": eye_pending}
-        row.badges.append(Badge(text))
-        alert("image", text, row.url)
+    # No «Requiere atención» chip: the eyes are corrected only when an administrator
+    # decides, so versions not corrected are not a task (docs/spec/eye-color.md, 7).
     rows.append(row)
 
     ai_paid = ai_paid_card()
