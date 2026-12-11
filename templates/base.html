@@ -118,11 +118,11 @@
     {% if user.is_catalog_admin %}
     <p class="nav-section nav-extra" role="presentation">{% translate "Administración" %}</p>
     {% if nav_scanner %}
-    <a class="nav-item nav-extra" href="{% url 'scan' %}" {% if name == 'scan' %}aria-current="page"{% endif %}>
+    <a class="nav-item nav-extra" href="{% url 'scan' %}" {% if nav_section == 'scan' %}aria-current="page"{% endif %}>
       <span class="nav-indicator">{% icon "document_scanner" %}</span><span class="nav-label">{% translate "Escanear" %}</span>
     </a>
     {% endif %}
-    <a class="nav-item nav-extra" href="{% url 'admin_home' %}" {% if name == 'admin_home' %}aria-current="page"{% endif %}>
+    <a class="nav-item nav-extra" href="{% url 'admin_home' %}" {% if nav_section == 'admin' %}aria-current="page"{% endif %}>
       <span class="nav-indicator">{% icon "admin_panel_settings" %}</span><span class="nav-label">{% translate "Administración" %}</span>
       <span hx-get="{% url 'nav_admin_alerts' %}" hx-trigger="load[window.matchMedia('(min-width: 1200px)').matches]" hx-swap="outerHTML"></span>
     </a>

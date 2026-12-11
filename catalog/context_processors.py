@@ -3,7 +3,35 @@ from django.conf import settings
 from accounts.services.users import avatar_face_id
 
 # Pages under the «Galería» destination: photos and the «Eventos» screen with its pages.
-GALLERY_NAMES = ("gallery", "photo_detail", "events", "event_detail", "event_type_detail")
+# The left menu's item lit on each screen (desktop-layout.md, 1.1): its section, also on
+# the screens that hang from it (cropping a photo is still the gallery).
+GALLERY_NAMES = (
+    "gallery",
+    "photo_detail",
+    "events",
+    "event_detail",
+    "event_type_detail",
+    "crop_photo",
+    "now_align",
+)
+SCAN_NAMES = ("scan", "admin_review_queue", "add_scan_photo")
+# Administration outside /admin/: users, the audit log and the videos' and music's admin.
+ADMIN_NAMES = ("user_list", "user_create", "user_edit", "audit")
+ADMIN_PREFIXES = ("/admin/", "/videos/admin/")
+
+
+def nav_section(request, scanner):
+    """«scan» or «admin» when the screen belongs to the «Administración» part of the menu;
+    "" otherwise (the other items are lit by their own names)."""
+    match = getattr(request, "resolver_match", None)
+    name = match.url_name if match else ""
+    if name in SCAN_NAMES:
+        return "scan" if scanner else "admin"
+    if name in ADMIN_NAMES or request.path.startswith(ADMIN_PREFIXES):
+        return "admin"
+    return ""
+
+
 # Pages where the window of what's new waits for the next normal page (whats-new.md):
 # signing in, the forced password change, scanning and recording a story. The immersive
 # view and «antes y ahora» leave the app shell out, the window with it.
@@ -140,6 +168,7 @@ def navigation(request):
         # Browser events of the features (PhotoTag.track, docs/spec/feature-usage.md).
         "nav_usage": settings.USAGE_TRACKING,
         "gallery_names": GALLERY_NAMES,
+        "nav_section": nav_section(request, bool(settings.SCANNER_URL)),
         **whats_new_context(request, user, not user.must_change_password),
         **celebration_context(request, user, not user.must_change_password),
     }
