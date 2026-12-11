@@ -292,5 +292,29 @@
       "url": "/",
       "label": {"es": "Ir a Inicio", "en": "Go to Home"}
     }
+  },
+  {
+    "seq": 23,
+    "id": "quiz-eyes",
+    "date": "2026-12-11",
+    "icon": "visibility",
+    "title": {"es": "Dos juegos nuevos con miradas", "en": "Two new games with eyes"},
+    "body": {
+      "es": "En Juegos tienes «¿De quién son estos ojos?», donde solo se ven los ojos y hay que adivinar de quién son, y «De pequeño a mayor», donde emparejas la mirada de alguien de pequeño con la de mayor. Al acertar se abre la foto entera.",
+      "en": "Games now has «Whose eyes are these?», where only the eyes show and you guess whose they are, and «From child to grown-up», where you match someone's eyes as a child with their eyes as an adult. Once you answer, the whole photo opens."
+    },
+    "link": {"url": "/ranking/quiz/", "label": {"es": "Ir a Juegos", "en": "Go to Games"}}
+  },
+  {
+    "seq": 24,
+    "id": "desktop-layout",
+    "date": "2026-12-11",
+    "icon": "search",
+    "title": {"es": "PhotoTag en el ordenador, más cómodo", "en": "PhotoTag on the computer, easier to use"},
+    "body": {
+      "es": "En una pantalla grande, el menú está a la izquierda y arriba hay un buscador de personas, eventos y lugares (también con Ctrl K). La foto tiene una tira con las de al lado y su información en pestañas; la ficha de cada persona muestra su familia y con quién sale más; en el árbol, al pulsar a alguien ves sus fotos a la derecha; y en los juegos puedes responder con las teclas 1 a 4.",
+      "en": "On a big screen, the menu is on the left and at the top there is a search for people, events and places (also with Ctrl K). A photo has a strip with the ones next to it and its information in tabs; each person's page shows their family and who they appear with most; in the tree, clicking someone shows their photos on the right; and in the games you can answer with the keys 1 to 4."
+    },
+    "link": {"url": "/", "label": {"es": "Ir a Inicio", "en": "Go to Home"}}
   }
 ]
