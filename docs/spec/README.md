@@ -14,6 +14,7 @@ La especificación está dividida por capacidad: este índice recoge lo común a
 | [scanner.md](scanner.md) | `scanner` | Entrada y subidas, recorte de escaneos, orientación, duplicados, detección de caras, casos dudosos, `process_scans`, sugerencias de identidad (SFace), editor de recorte y perspectiva, huella de escena y rasgos de la copia |
 | [accounts.md](accounts.md) | `accounts` | Autenticación, contraseña genérica, roles, superadmin y gestión de usuarios |
 | [ui.md](ui.md) | — | Diseño responsive, Material 3, navegación, zoom, temas, idiomas, PWA, mensajes y confirmaciones |
+| [desktop-layout.md](desktop-layout.md) | — | Diseño de escritorio por fases: menú lateral, barra superior con buscador, tres tamaños de diálogo y la disposición de cada pantalla desde 1200 px |
 | [data-model.md](data-model.md) | `catalog` | Entidades y campos, tipos de propuesta y personas provisionales |
 | [voting.md](voting.md) | `catalog` | Reglas de votación, tipos de evento estándar, revisión del administrador de eventos y lugares, ubicaciones nuevas y foto catalogada |
 | [screens.md](screens.md) | `catalog` | Pantallas: Inicio, Galería (filtros, carga por bloques, búsqueda laxa, nombres, subir, etiquetar en lote, compartir, escanear, girar), vista de foto, Personas, Mi perfil y Administración |
@@ -22,6 +23,7 @@ La especificación está dividida por capacidad: este índice recoge lo común a
 | [notifications.md](notifications.md) | `notifications` | Avisos Web Push: tipos, resumen agrupado, horas de silencio, escaneos terminados |
 | [gamification.md](gamification.md) | `gamification` | Puntos, niveles, logros, retos, cinturón y ranking |
 | [quiz.md](quiz.md) | `gamification` | Quiz familiar: tipos, contrarreloj, flujo, puntos y logros |
+| [quiz-eyes.md](quiz-eyes.md) | `gamification`, `scanner` | Minijuegos de ojos: «¿De quién son estos ojos?» y «De pequeño a mayor», con franjas de ojos recortadas cada noche con la malla |
 | [people.md](people.md) | `catalog` | «Soy yo», honorífico y apodos (con emojis), mascotas |
 | [delete-persons.md](delete-persons.md) | `catalog` | Eliminar personas (solo administradores): impacto y bloqueos, papelera de 30 días con «Recuperar», caras descartadas que no se vuelven a sugerir y «Limpiar personas» con eliminación en lote |
 | [vetoes.md](vetoes.md) | `catalog`, `accounts` | Vetar personas: cada usuario deja de ver a quien elige (árbol, listas, quiz, vídeos) y sus caras se le difuminan |

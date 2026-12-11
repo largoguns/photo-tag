@@ -23,6 +23,7 @@ Todo se hace en el worker, con CPU y con modelos que ya tenemos. **No cuesta nad
 Ya tenemos **MediaPipe Face Mesh V2** (`face_landmarks.onnx`, 478 puntos). Sus puntos **468–477 son los dos iris**: el centro y cuatro puntos del borde de cada uno. También incluye el contorno de los párpados.
 
 - El modelo vive en un servicio común, **`scanner/services/face_mesh.py`**, que usan los vídeos (`videos/services/mesh.py`, con fotogramas ya alineados a la plantilla) y las fotos. `points_for_face(image, face)` construye el recorte de 256×256 a partir de los **dos ojos de YuNet** (`Face.landmarks`), con el criterio de `CROP_EYES` y `CROP_DOWN` y **girado con la línea de los ojos** (una cabeza inclinada se ve recta), y devuelve los 478 puntos en píxeles de la foto, o `None`.
+- La misma malla recorta cada noche las franjas de ojos de los [minijuegos de ojos](quiz-eyes.md) (`scanner/services/eye_crops.py`), con el mismo criterio de ojo cerrado (apertura menor que el 25 % del diámetro del iris).
 - El modelo solo está en el `worker` (carpeta de modelos del NAS): `web` nunca ejecuta la malla. Los recortes de ojos que sirve `web` se encuadran con los dos ojos de YuNet.
 - **Máscara del iris de cada ojo**:
   - un círculo con el centro y el radio medio de sus 4 puntos de borde;

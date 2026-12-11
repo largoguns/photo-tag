@@ -23,7 +23,7 @@ De arriba abajo:
 
 ### Requiere atención
 
-Una tarjeta con borde y fondo cálidos (tono ámbar oscuro), icono `warning` y el título «Requiere atención». Dentro, un **chip por cada aviso activo**, que enlaza a su pantalla:
+Una tarjeta con borde y fondo cálidos (tono ámbar oscuro), icono `warning` y el título «Requiere atención». Dentro, un **chip por cada aviso activo**, que enlaza a su pantalla. **En móvil (< 600 px) va plegada por defecto**, con el número de avisos junto al título, para no ocupar la pantalla; se despliega al tocarla. Desde 600 px se muestra abierta:
 
 | Aviso | Chip | Enlace |
 |---|---|---|

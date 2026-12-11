@@ -60,6 +60,7 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `RESTORE_AI_HOURS` / `RESTORE_AI_NIGHTLY_MAX` | web, worker | `1-7` / `60` (franja y máximo por noche de la cola nocturna) |
 | `EYE_COLOR_FIX` / `EYE_MIN_IRIS_PX` / `EYE_SAMPLE_MIN_IRIS_PX` | worker | `true` / `3` / `6` ([color de ojos](eye-color.md)) |
 | `EYE_FIX_POLL_SECONDS` / `EYE_FIX_BATCH_CHUNK` | worker | `5` / `20` (herramienta «Ojos» y lotes) |
+| `EYE_CROPS_PER_NIGHT` | worker | `500` (franjas de ojos recortadas cada noche, [minijuegos de ojos](quiz-eyes.md)) |
 | `EXTERNAL_VERSION_MAX_UPLOAD_MB` / `EXTERNAL_VERSION_MAX_PIXELS` / `EXTERNAL_VERSION_ALIGN_MIN` | web, worker | `25` / `40000000` / `0.6` ([versiones hechas fuera](external-versions.md)) |
 | `GEMINI_API_KEY` | worker | (vacía) — clave de la [IA de Google](ai-editing-gemini.md), **secreta**; vacía, el motor no existe |
 | `GEMINI_MODEL` / `GEMINI_MODEL_PRO` | worker | `gemini-3.1-flash-image` / `gemini-3-pro-image` (vacía: sin calidad «Máxima») |
@@ -105,6 +106,7 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `RCLONE_CONFIG_GDRIVE_TOKEN` | worker | Token de Google en JSON, una línea (**secreto**: solo en Portainer) |
 | `NOTIFY_IMAGE_TTL_HOURS` | web, worker | `72` (validez de las URLs firmadas de las imágenes de los avisos, [avisos enriquecidos](rich-notifications.md)) |
 | `QUIZ_ANECDOTES_MIN` | web, worker | `10` (anécdotas jugables necesarias para el tipo de quiz «Anécdotas», [anécdotas](anecdotes.md)) |
+| `QUIZ_EYES_SEEN_DAYS` | web | `60` (días antes de que una franja de ojos vista en un juego vuelva a salir, [minijuegos de ojos](quiz-eyes.md)) |
 | `IMAGE_CACHE_MAX_MB` | web, worker | `1024` (tamaño máximo de `/data/cache`; el worker borra lo menos usado al pasarse) |
 | `SW_IMAGE_CACHE_ENTRIES` | web | `1500` (imágenes que la app instalada guarda en el dispositivo) |
 
