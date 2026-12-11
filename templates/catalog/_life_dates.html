@@ -1,7 +1,7 @@
 {% load i18n catalog_tags %}
 {# Birth and death dates of a person (docs/spec/life-dates.md): accepted, open #}
 {# proposals with their votes and the form to propose one (day, month, year or decade). #}
-<details class="panel life-dates" id="life-dates"{% if life_proposals or not life_label %} open{% endif %}>
+<details class="panel life-dates" id="life-dates"{% if life_proposals %} open{% elif not life_label %} data-open-from="600"{% endif %}>
   <summary><span class="panel-title">{% icon "calendar_month" %}{% translate "Fechas" %}</span>{% if life_label %}<span class="muted">· {{ life_label }}</span>{% endif %}{% if life_proposals %}<span class="badge">{{ life_proposals|length }}</span>{% endif %}</summary>
   <div class="panel-body stack">
     {% if life_label %}<p>{% translate "Aceptadas:" %} <strong>{{ life_label }}</strong>{% if age_label %} · {{ age_label }}{% endif %}</p>{% endif %}

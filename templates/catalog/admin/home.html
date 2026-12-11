@@ -5,14 +5,18 @@
 <div class="admin-home">
 <h1>{% translate "Administración" %}</h1>
 {% if alerts %}
-<section class="admin-attention" aria-labelledby="admin-attention-title">
-  <h2 id="admin-attention-title">{% icon "warning" %}{% translate "Requiere atención" %}</h2>
+{# Folded on phones (it would take the whole screen); app.js opens it from 600 px. #}
+<details class="admin-attention" data-open-from="600">
+  <summary>
+    <h2 id="admin-attention-title">{% icon "warning" %}{% translate "Requiere atención" %}<span class="admin-attention-count">{{ alerts|length }}</span></h2>
+    {% icon "keyboard_arrow_down" %}
+  </summary>
   <ul class="admin-alerts">
     {% for alert in alerts %}
     <li>{% if alert.url %}<a class="admin-alert tone-{{ alert.tone }}" href="{{ alert.url }}">{{ alert.text }}</a>{% else %}<span class="admin-alert tone-{{ alert.tone }}">{{ alert.text }}</span>{% endif %}</li>
     {% endfor %}
   </ul>
-</section>
+</details>
 {% else %}
 <p class="admin-all-good" role="status">{% icon "check_circle" %}{% translate "Todo en orden" %}</p>
 {% endif %}
@@ -32,8 +36,8 @@
       <li>
         {% if row.url %}<a class="admin-row" href="{{ row.url }}" aria-label="{{ row.label }}">{% else %}<div class="admin-row">{% endif %}
           <span class="admin-row-icon">{% icon row.icon %}</span>
-          <span class="admin-row-text"><strong>{{ row.name }}</strong><span class="muted">{{ row.detail }}</span></span>
-          {% if row.badges %}<span class="admin-row-badges">{% for badge in row.badges %}<span class="admin-badge tone-{{ badge.tone }}">{{ badge.text }}</span>{% endfor %}</span>{% endif %}
+          <span class="admin-row-text"><strong>{{ row.name }}</strong><span class="muted">{{ row.detail }}</span>
+            {% if row.badges %}<span class="admin-row-badges">{% for badge in row.badges %}<span class="admin-badge tone-{{ badge.tone }}">{{ badge.text }}</span>{% endfor %}</span>{% endif %}</span>
           {% if row.url %}<span class="admin-row-arrow">{% icon "chevron_right" %}</span>{% endif %}
         {% if row.url %}</a>{% else %}</div>{% endif %}
       </li>
