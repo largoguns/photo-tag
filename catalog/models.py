@@ -116,8 +116,8 @@ class PhotoManager(models.Manager.from_queryset(PhotoQuerySet)):
 
 class Photo(models.Model):
     class Status(models.TextChoices):
-        PENDING = "pending", _("Pendiente")
-        IN_PROGRESS = "in_progress", _("En curso")
+        # «Por catalogar» also covers the old «En curso» (change-photo-status-merge.md).
+        PENDING = "pending", _("Por catalogar")
         CATALOGED = "cataloged", _("Catalogada")
 
     class DatePrecision(models.TextChoices):

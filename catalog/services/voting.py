@@ -256,9 +256,6 @@ def create_proposal(
     if kind == Kind.EVENT:
         details.update(event_action=event_action, target_event=getattr(target_event, "pk", None))
     audit.log(user, "proposal.create", proposal, **details)
-    if photo.status == Photo.Status.PENDING:
-        photo.status = Photo.Status.IN_PROGRESS
-        photo.save(update_fields=["status"])
     evaluate(proposal)
     proposal.refresh_from_db()
     return _settle_by_admin(user, proposal)
@@ -611,12 +608,7 @@ def is_cataloged(photo):
 
 
 def refresh_photo_status(photo, extra_fields=()):
-    if is_cataloged(photo):
-        status = Photo.Status.CATALOGED
-    elif photo.proposals.exists() or photo.faces.filter(person__isnull=False).exists():
-        status = Photo.Status.IN_PROGRESS
-    else:
-        status = Photo.Status.PENDING
+    status = Photo.Status.CATALOGED if is_cataloged(photo) else Photo.Status.PENDING
     photo.status = status
     photo.save(update_fields=["status", *extra_fields])
     return status

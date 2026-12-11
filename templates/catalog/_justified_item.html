@@ -22,9 +22,7 @@
     {% if photo.pending_my_vote %}
     <span class="jitem-status vote" title="{% translate 'Pendiente de mi voto' %}">{% icon "how_to_vote" _("Pendiente de mi voto") %}</span>
     {% elif photo.status == "pending" %}
-    <span class="jitem-status pending" title="{% translate 'Pendiente' %}">{% icon "pending" _("Pendiente") %}</span>
-    {% elif photo.status == "in_progress" %}
-    <span class="jitem-status in-progress" title="{% translate 'En curso' %}">{% icon "edit" _("En curso") %}</span>
+    <span class="jitem-status pending" title="{% translate 'Por catalogar' %}">{% icon "edit_note" _("Por catalogar") %}</span>
     {% endif %}
     {% if photo.has_color_variant %}
     <span class="jitem-color" title="{% translate 'Tiene versión en color' %}">{% icon "palette" _("Tiene versión en color") %}</span>

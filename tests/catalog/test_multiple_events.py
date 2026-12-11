@@ -122,7 +122,7 @@ def test_removing_goes_through_the_votes(photo, types, alice, bob):
     assert proposal.label() == "Quitar el evento Vacaciones — Benidorm"  # still reads well
 
 
-def test_removing_the_last_event_takes_the_photo_back_to_in_progress(photo, types, admin_user):
+def test_removing_the_last_event_takes_the_photo_back_to_pending(photo, types, admin_user):
     for face in photo.faces.all():
         face.person = Person.objects.create(display_name=f"P{face.pk}")
         face.save()
@@ -132,7 +132,7 @@ def test_removing_the_last_event_takes_the_photo_back_to_in_progress(photo, type
     (event,) = photo_events.events_of(photo)
     propose(admin_user, photo, event_action=Action.REMOVE, target_event=event)
     photo.refresh_from_db()
-    assert photo.status == Photo.Status.IN_PROGRESS
+    assert photo.status == Photo.Status.PENDING
 
 
 def test_change_and_remove_of_the_same_event_compete(photo, types, alice, bob, carol):

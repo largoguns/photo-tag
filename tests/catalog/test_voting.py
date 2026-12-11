@@ -43,7 +43,7 @@ def test_creating_a_proposal_counts_as_authors_vote(photo, alice):
     assert list(proposal.votes.values_list("user__username", "value")) == [("alice", 1)]
     assert Person.objects.get(display_name="Carmen", honorific="Abuela").is_provisional
     photo.refresh_from_db()
-    assert photo.status == Photo.Status.IN_PROGRESS
+    assert photo.status == Photo.Status.PENDING  # a proposal no longer moves it
 
 
 def test_two_users_voting_same_name_accept_it(photo, alice, bob):
@@ -193,7 +193,7 @@ def test_photo_becomes_cataloged_with_all_faces_and_event(photo, alice, bob, bod
     voting.cast_vote(bob, identity(alice, first, "Luis"), Vote.UP)
     voting.cast_vote(bob, identity(alice, second, "Ana"), Vote.UP)
     photo.refresh_from_db()
-    assert photo.status == Photo.Status.IN_PROGRESS
+    assert photo.status == Photo.Status.PENDING
 
     event = voting.create_proposal(
         alice, photo, Kind.EVENT, event_type=boda, value={"description": "Boda de Luis y Ana"}

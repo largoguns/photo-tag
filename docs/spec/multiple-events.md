@@ -62,7 +62,7 @@ Mismas reglas que siempre ([votación](voting.md)): crear la propuesta cuenta co
 - `remove`: el evento objetivo se borra y la propuesta que lo creó pasa a `superseded`.
 - Las propuestas abiertas que tenían como objetivo un evento que cambia o desaparece pasan a `superseded`.
 - Se limpian los tipos de evento y las personas provisionales que se quedan sin referencias.
-- Se registra el cambio de catalogación de la foto (`catalog_changed_at`) y se recalcula su estado (quitar el único evento la devuelve a «En curso»).
+- Se registra el cambio de catalogación de la foto (`catalog_changed_at`) y se recalcula su estado (quitar el único evento la devuelve a «Por catalogar»).
 
 **Concurrencia:** aceptar bloquea la foto y vuelve a comprobar las reglas. Si dejaron de cumplirse (otra propuesta llenó el último hueco, añadió ese tipo o su evento ya no está), la propuesta pasa a `superseded` en lugar de aceptarse.
 
@@ -136,7 +136,7 @@ El resumen al volver lo cuenta por separado («Evento: añadido en 8, 3 ya lo te
 1. A una foto con «Vacaciones en Benidorm» aceptado se le puede añadir «Cumpleaños de Ana», y tras la votación tiene los dos.
 2. Proponer otras «Vacaciones» en esa foto se presenta como cambio del evento de vacaciones, no como un tercer evento.
 3. Una foto puede tener a la vez «Cumpleaños de Ana» y «Cumpleaños de Luis».
-4. Quitar un evento pasa por votación; quitar el último devuelve la foto a «En curso».
+4. Quitar un evento pasa por votación; quitar el último devuelve la foto a «Por catalogar».
 5. Con el chip Evento en «Vacaciones» y «Cumpleaños», la galería muestra solo las fotos que tienen los dos.
 6. La foto aparece en la página de cada uno de sus eventos, y en sus vídeos.
 7. Las fotos y propuestas existentes siguen funcionando tras la migración, sin perder eventos, protagonistas ni votos.

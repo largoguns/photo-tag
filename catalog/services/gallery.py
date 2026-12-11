@@ -18,6 +18,9 @@ from catalog.services import voting
 BLOCK_SIZE = 120
 QUESTIONS_STATUS = "questions"  # «Estado» option: photos with open questions (5.17)
 
+# «En curso», merged into «Por catalogar» (docs/spec/change-photo-status-merge.md).
+LEGACY_IN_PROGRESS = "in_progress"
+
 
 def selected_people(params, user=None):
     """Active people chosen in the filter (merged ones resolved), without duplicates.
@@ -137,8 +140,11 @@ def gallery_queryset(params, user):
         )
         .order_by(F("date_value").desc(nulls_last=True), "decade_only", "-pk")
     )
-    if params.get("status") in Photo.Status.values:
-        photos = photos.filter(status=params["status"])
+    status = params.get("status")
+    if status == LEGACY_IN_PROGRESS:  # old links and bookmarks: «En curso» is now pending
+        status = Photo.Status.PENDING
+    if status in Photo.Status.values:
+        photos = photos.filter(status=status)
     elif params.get("status") == QUESTIONS_STATUS:
         photos = photos.filter(questions__status=Question.Status.OPEN).distinct()
     people = selected_people(params, user)
