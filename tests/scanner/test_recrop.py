@@ -522,3 +522,26 @@ def test_editor_is_limited_by_the_scan_not_the_view(client, scanned, admin_user)
     content = client.get(reverse("crop_photo", args=[scanned.pk])).content.decode()
     assert 'data-label-scan="Ver todo el escaneo"' in content
     assert 'data-label-photo="Ajustar a la foto"' in content
+
+
+def test_the_editor_goes_back_to_the_review_queue_when_opened_from_it(client, scanned, admin_user):
+    """Desktop review queue (docs/spec/desktop-layout.md, 4.2): «Ajustar el recorte»."""
+    client.force_login(admin_user)
+    back = reverse("admin_review_queue") + f"?scan={scanned.scan_id}"
+    url = (
+        reverse("crop_photo", args=[scanned.pk])
+        + "?next="
+        + back.replace("?", "%3F").replace("=", "%3D")
+    )
+    assert back.replace("&", "&amp;") in client.get(url).content.decode()
+    box = {
+        "x0": "10",
+        "y0": "10",
+        "x1": scanned.width - 10,
+        "y1": scanned.height - 10,
+        "angle": "0",
+    }
+    assert client.post(url, box).url == back
+    assert client.post(url.split("?")[0] + "?next=https://evil.example/", box).url == reverse(
+        "photo_detail", args=[scanned.pk]
+    )

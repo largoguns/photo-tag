@@ -70,3 +70,42 @@ def test_the_uploader_sees_it_is_pending_review(client, alice, uploaded):
 
     assert "Pendiente de revisión" in content
     assert "Ver fotos" not in content
+
+
+def test_desktop_queue_shows_one_scan_with_its_numbered_crops(
+    client, admin_user, alice, data_dirs, settings
+):
+    """Desktop review queue (docs/spec/desktop-layout.md, 4.2): the pending scans on the
+    left, the chosen one (the first by default) with its crops numbered over the scan."""
+    for size in ((800, 600), (640, 480)):
+        save_upload(alice, image_file(size=size), Upload.Kind.SINGLE)
+    settle_inbox(settings)
+    first, second = sorted(pipeline.process_inbox(), key=lambda s: s.processed_at, reverse=True)
+    Scan.objects.filter(pk__in=[first.pk, second.pk]).update(width=800, height=600)
+    Photo.objects.filter(scan=second).update(
+        crop_rect={"cx": 400, "cy": 300, "w": 400, "h": 300, "angle": 2.5}
+    )
+    client.force_login(admin_user)
+    url = reverse("admin_review_queue")
+    content = client.get(url).content.decode()
+    assert "2 escaneos · 2 recortes" in content and "data-review-keys" in content
+    assert f'class="card stack review-scan current" id="review-scan-{first.pk}"' in content
+    assert f'href="?scan={second.pk}" data-review-next' in content
+    assert "nav-compact" in content.split("<body", 1)[1].split(">", 1)[0]
+
+    content = client.get(url, {"scan": second.pk}).content.decode()
+    assert f'class="card stack review-scan current" id="review-scan-{second.pk}"' in content
+    assert "Aceptar el recorte" in content
+    photo = second.photos.get()
+    assert (
+        'data-review-card="1"' in content
+        and f'href="#review-photo-{photo.pk}" data-review-crop="1"' in content
+    )
+    mark = client.get(url, {"scan": second.pk}).context["current"].marks[0]
+    assert (mark["left"], mark["top"], mark["width"], mark["height"]) == (25, 25, 50, 50)
+    assert mark["number"] == 1 and mark["angle"] == 2.5
+
+    # Discarding from it keeps the chosen scan.
+    back = f"{url}?scan={second.pk}"
+    response = client.post(reverse("admin_photo_toggle_discard", args=[photo.pk]), {"next": back})
+    assert response.url == back

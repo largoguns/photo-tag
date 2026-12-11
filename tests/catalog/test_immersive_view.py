@@ -207,4 +207,8 @@ def test_the_colour_box_keeps_out_the_switch(client, colorized, alice):
 
 
 def content_has_one_switch(content):
+    # The desktop tab «Versiones» repeats it on purpose (docs/spec/desktop-layout.md, 2.2).
+    if 'id="photo-tabpanel-versions"' in content:
+        start = content.index('id="photo-tabpanel-versions"')
+        content = content[:start] + content[content.index("</section>", start) :]
     return content.count('class="segmented color-switch"') == 1

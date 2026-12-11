@@ -174,7 +174,7 @@ def test_finished_video_page_has_player_and_download(client, alice, carmen, vide
     assert "<video" in html and "playsinline" in html
     assert f'src="{reverse("video_file", args=[job.pk])}?v={job.video_version}"' in html
     assert reverse("video_download", args=[job.pk]) in html
-    assert "hx-trigger" not in html
+    assert 'hx-trigger="every' not in html  # no polling once finished
     assert "2:22" in html  # duration
 
     person_page = client.get(reverse("person_detail", args=[carmen.pk])).content.decode()

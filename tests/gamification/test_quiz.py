@@ -107,14 +107,24 @@ def play(user, kind, right=True, rng=None):
 def test_nothing_is_available_without_data(alice):
     for kind in Kind.values:
         info = quiz.availability(kind)
-        assert not info.ready and "0 de 10" in str(info.missing)
+        assert (
+            not info.ready
+            and "hay 0 " in str(info.missing)
+            and f"{info.need}." in str(info.missing)
+        )
         with pytest.raises(ValidationError):
             quiz.start(alice, kind)
 
 
-# Anecdotes depend on the player and have 4 to 8 options: tests/gamification/test_quiz_anecdotes.py.
+# Anecdotes depend on the player and have 4 to 8 options: tests/gamification/test_quiz_anecdotes.py;
+# the eye games need eye strips: tests/gamification/test_quiz_eyes.py.
 @pytest.mark.parametrize(
-    "kind", [kind for kind in Kind.values if kind not in (Kind.EMOJIS, Kind.ANECDOTES)]
+    "kind",
+    [
+        kind
+        for kind in Kind.values
+        if kind not in (Kind.EMOJIS, Kind.ANECDOTES, Kind.EYES, Kind.EYES_GROWN)
+    ],
 )
 def test_ten_questions_with_four_different_options(album, alice, kind):
     assert quiz.availability(kind).ready
@@ -233,6 +243,12 @@ def test_play_through_the_screens(client, album, alice):
     for number, question in enumerate(attempt.questions, start=1):
         page = client.get(response.url).content.decode()
         assert f"Pregunta {number} de 10" in page
+        # Desktop (desktop-layout.md 4.1): keys 1 to 4 read by the quiz container.
+        assert (
+            'data-quiz-keys tabindex="-1"' in page
+            and "Puedes responder con las teclas 1 a 4" in page
+        )
+        assert '<kbd class="quiz-key desk-only" aria-hidden="true">4</kbd>' in page
         assert '"answer"' not in page and "right" not in page.split('id="quiz-card"')[1]
         answered = client.post(
             reverse("quiz_answer", args=[attempt.pk]),

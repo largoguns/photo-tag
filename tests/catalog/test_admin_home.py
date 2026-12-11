@@ -35,6 +35,7 @@ def test_each_alert_is_a_chip_with_its_link(client, admin_user, photo):
     ]
     content = home(client)
     assert "Requiere atención" in content and "Todo en orden" not in content
+    assert '<details class="admin-attention" data-open-from="600">' in content  # folded on phones
     assert f'href="{reverse("admin_review_queue")}">1 escaneo por revisar</a>' in content
     assert 'aria-label="Cola de revisión, 1 pendiente"' in content
 

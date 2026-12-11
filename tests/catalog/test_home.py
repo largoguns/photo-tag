@@ -205,7 +205,10 @@ def test_birthdays_only_that_day_and_before_the_memory(album, alice, client):
     carmen.save()
     client.force_login(alice)
     html = client.get(reverse("home")).content.decode()
-    assert "Hoy cumple" in html and html.index('id="birthdays"') < html.index("home-memory")
+    assert "Hoy cumple" in html
+    # On desktop the birthdays go to the side column; the CSS order puts them first on mobile.
+    assert html.split('id="birthdays"', 1)[0].rsplit("home-slot", 1)[1].count('--o: 1"') == 1
+    assert html.split("home-memory", 1)[0].rsplit("home-slot", 1)[1].count('--o: 2"') == 1
     assert f"{reverse('gallery')}?person={carmen.pk}" in html  # no video: «Ver sus fotos»
     carmen.birth_date = today.replace(year=1941) + datetime.timedelta(days=3)
     carmen.save()
