@@ -523,7 +523,14 @@ button.option { width: 100%; border: 0; background: none; font: inherit; text-al
 .admin-home { max-width: 1280px; margin-inline: auto; display: flex; flex-direction: column; gap: 1rem; }
 .admin-home h1 { margin: 0; }
 .admin-attention { border: 1px solid var(--admin-attention-border); background: var(--admin-attention-bg); border-radius: var(--radius); padding: var(--space); }
-.admin-attention h2 { display: flex; align-items: center; gap: .5rem; font-size: 1.05rem; margin: 0 0 .5rem; color: var(--admin-review); }
+.admin-attention h2 { display: flex; align-items: center; gap: .5rem; font-size: 1.05rem; margin: 0; color: var(--admin-review); }
+.admin-attention > summary { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 44px; margin: -.5rem 0; cursor: pointer; list-style: none; color: var(--admin-review); }
+.admin-attention > summary::-webkit-details-marker { display: none; }
+.admin-attention > summary > .icon { flex: none; transition: transform .2s; }
+.admin-attention[open] > summary { margin-bottom: .25rem; }
+.admin-attention[open] > summary > .icon { transform: rotate(180deg); }
+.admin-attention-count { min-width: 1.5rem; height: 1.5rem; padding: 0 .4rem; border-radius: .75rem; display: inline-grid; place-items: center; background: var(--admin-attention-border); color: var(--md-on-surface); font-size: .8rem; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .admin-attention > summary > .icon { transition: none; } }
 .admin-alerts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .25rem .5rem; }
 .admin-alert { display: inline-flex; align-items: center; min-height: 36px; margin-block: 4px; padding: .25rem .85rem; border-radius: 999px; font-size: .875rem; font-weight: 500; text-decoration: none; }
 a.admin-alert { position: relative; }
@@ -555,8 +562,9 @@ a.admin-row:focus-visible { background: var(--md-surface-container); outline: 2p
 .admin-row-icon .icon { width: 22px; height: 22px; }
 .admin-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .admin-row-text .muted { font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.admin-row-badges { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-.admin-badge { padding: .15rem .55rem; border-radius: 8px; font-size: .75rem; font-weight: 500; white-space: nowrap; }
+/* Chips under the option's text, one per line, wrapping when long. */
+.admin-row-badges { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: .375rem; min-width: 0; }
+.admin-badge { max-width: 100%; padding: .15rem .55rem; border-radius: 8px; font-size: .75rem; font-weight: 500; overflow-wrap: anywhere; }
 .admin-row-arrow { flex: none; display: flex; color: var(--md-on-surface-variant); }
 .admin-activity { padding: var(--space); }
 .archive-sections { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); margin-top: .25rem; }

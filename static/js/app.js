@@ -5940,4 +5940,11 @@
       box.checked = event.target.checked && !box.hasAttribute("data-has-versions");
     });
   });
+  // Sections folded on phones and open on wider screens (e.g. «Requiere atención» in
+  // Administration): <details data-open-from="600">.
+  ready(() => {
+    document.querySelectorAll("details[data-open-from]").forEach((details) => {
+      if (window.matchMedia(`(min-width: ${details.dataset.openFrom}px)`).matches) details.open = true;
+    });
+  });
 })();
