@@ -62,6 +62,8 @@ EXCLUDED_VIEWS = frozenset(
         "admin_event_types",
         "admin_event_type_edit",
         "admin_event_type_review",
+        "admin_event_type_suggest",
+        "admin_event_type_suggest_status",
         "admin_locations",
         "admin_location_edit",
         "admin_location_review",

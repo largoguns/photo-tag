@@ -95,6 +95,10 @@ def accept(admin, entry, text=None, locality=None):
         entry.is_provisional = False
         entry.active = True
         entry.save(update_fields=["is_provisional", "active"])
+        if isinstance(entry, EventType):
+            from catalog.services import event_type_ai
+
+            event_type_ai.queue_name_en(entry)  # its English, by the AI
     if isinstance(entry, Location) and locality is not None:
         cleaned = locations.clean_locality(locality)
         if cleaned != entry.locality:

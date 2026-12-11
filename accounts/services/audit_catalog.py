@@ -140,6 +140,7 @@ EVENTS = {
     "push.unsubscribe": ("notifications", _("Avisos desactivados en un dispositivo")),
     "event_type.create": ("admin", _("Tipo de evento creado")),
     "event_type.update": ("admin", _("Tipo de evento modificado")),
+    "event_type.name_en_ai": ("admin", _("Nombre en inglés puesto por la IA")),
     "event_type.accept": ("admin", _("Evento nuevo aceptado")),
     "event_type.reject": ("admin", _("Evento nuevo rechazado")),
     "location.accept": ("admin", _("Lugar nuevo aceptado")),

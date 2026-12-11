@@ -1,0 +1,17 @@
+{% load i18n catalog_tags %}{# The event type form, with «Sugerir con IA» beside the name (docs/spec/events.md). #}
+{{ form.non_field_errors }}
+{% for field in form.hidden_fields %}{{ field }}{% endfor %}
+{% for field in form.visible_fields %}
+{% if field.name == "name" and ai_suggest %}
+<div class="ai-suggest-name">
+  <div{% with classes=field.css_classes %}{% if classes %} class="{{ classes }}"{% endif %}{% endwith %}>{{ field.as_field_group }}</div>
+  <button type="button" class="button tonal small ai-suggest-button" data-ai-suggest
+          hx-post="{% url 'admin_event_type_suggest' %}" hx-include="closest form"
+          hx-vals='{"event_type": "{{ event_type.pk|default:"" }}"}'
+          hx-target="next .ai-suggest" hx-swap="innerHTML"{% if not field.value %} disabled{% endif %}>{% icon "auto_awesome" %}<span>{% translate "Sugerir con IA" %}</span></button>
+</div>
+<div class="ai-suggest" aria-live="polite"></div>
+{% else %}
+<div{% with classes=field.css_classes %}{% if classes %} class="{{ classes }}"{% endif %}{% endwith %}>{{ field.as_field_group }}</div>
+{% endif %}
+{% endfor %}

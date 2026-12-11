@@ -16,7 +16,7 @@
   <form method="post" class="card stack">
     {% csrf_token %}
     <h2>{% translate "Nuevo tipo" %}</h2>
-    {{ form.as_div }}
+    {% include "catalog/admin/_event_type_fields.html" %}
     <button type="submit" class="button primary">{% translate "Añadir" %}</button>
   </form>
 </div>

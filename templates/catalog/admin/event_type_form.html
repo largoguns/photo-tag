@@ -6,7 +6,7 @@
 {% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
 <form method="post" class="card stack">
   {% csrf_token %}
-  {{ form.as_div }}
+  {% include "catalog/admin/_event_type_fields.html" %}
   <div class="actions">
     <button type="submit" class="button primary">{% translate "Guardar" %}</button>
     <a class="button" href="{% url 'admin_event_types' %}">{% translate "Cancelar" %}</a>

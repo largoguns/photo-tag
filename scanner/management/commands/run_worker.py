@@ -16,6 +16,7 @@ from catalog.services import (
     archive,
     colorize_engines,
     colorize_jobs,
+    event_type_ai,
     external_versions,
     eye_fix_jobs,
     family_sites,
@@ -466,6 +467,23 @@ def build_scheduler():
         "interval",
         seconds=20,
         id="anecdote_questions",
+        **common,
+    )
+    # Requests to the text engine left by `web` (docs/spec/events.md, «Sugerencias de la
+    # IA»): a light query every few seconds, a few per round; old ones deleted at night.
+    scheduler.add_job(
+        job(event_type_ai.run_pending),
+        "interval",
+        seconds=settings.TEXT_AI_POLL_SECONDS,
+        id="text_ai_requests",
+        **common,
+    )
+    scheduler.add_job(
+        job(event_type_ai.cleanup),
+        "cron",
+        hour=3,
+        minute=40,
+        id="text_ai_requests_cleanup",
         **common,
     )
     # Websites for the family (docs/spec/family-sites.md): a light queue, one at a time.

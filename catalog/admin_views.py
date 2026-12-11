@@ -20,9 +20,11 @@ from catalog.services import admin_home as admin_home_service
 from catalog.services import (
     catalog_review,
     event_people,
+    event_type_ai,
     geo,
     life_dates,
     person_details,
+    text_ai,
 )
 from catalog.services import locations as location_service
 from catalog.services.persons import merge_persons
@@ -162,6 +164,7 @@ def event_types(request):
     if request.method == "POST" and form.is_valid():
         event_type = form.save()
         audit.log(request.user, "event_type.create", event_type, name=event_type.name)
+        event_type_ai.queue_name_en(event_type)  # without English: the AI fills it in
         messages.success(
             request, _("Tipo de evento «%(name)s» creado.") % {"name": event_type.name}
         )
@@ -173,6 +176,7 @@ def event_types(request):
             "form": form,
             "event_types": EventType.objects.filter(is_provisional=False),
             "to_review": _with_example(catalog_review.pending_event_types()),
+            "ai_suggest": text_ai.available(),
         },
     )
 
@@ -238,8 +242,50 @@ def event_type_edit(request, pk):
         messages.success(request, _("Tipo de evento actualizado."))
         return redirect("admin_event_types")
     return render(
-        request, "catalog/admin/event_type_form.html", {"form": form, "event_type": event_type}
+        request,
+        "catalog/admin/event_type_form.html",
+        {"form": form, "event_type": event_type, "ai_suggest": text_ai.available()},
     )
+
+
+SUGGEST_TEMPLATE = "catalog/admin/_event_type_suggest.html"
+
+
+@admin_required
+@require_POST
+def event_type_suggest(request):
+    """«Sugerir con IA» (docs/spec/events.md): a request for the worker with the name
+    written now (not the saved one); the strip then asks for its state every 2 s."""
+    name = " ".join(request.POST.get("name", "").split())
+    event_type = request.POST.get("event_type", "")
+    context = {"event_type_pk": event_type if event_type.isdigit() else ""}
+    if not name:
+        return render(request, SUGGEST_TEMPLATE, context | {"state": "empty"})
+    if not text_ai.available():
+        return render(request, SUGGEST_TEMPLATE, context | {"state": event_type_ai.UNAVAILABLE})
+    try:
+        entry = event_type_ai.request(request.user, name)
+    except event_type_ai.TooMany:
+        return render(request, SUGGEST_TEMPLATE, context | {"state": "too_many"})
+    return render(request, SUGGEST_TEMPLATE, context | {"state": "waiting", "entry": entry})
+
+
+@admin_required
+def event_type_suggest_status(request, pk):
+    """The strip of one request: waiting, the suggestions against what the form holds now
+    (its fields come with the request, not saved), or why there are none."""
+    from catalog.models import TextAiRequest
+
+    entry = get_object_or_404(
+        TextAiRequest, pk=pk, kind=TextAiRequest.Kind.EVENT_TYPE, requested_by=request.user
+    )
+    pk_text = request.GET.get("event_type", "")
+    event_type = EventType.objects.filter(pk=pk_text).first() if pk_text.isdigit() else None
+    state = event_type_ai.state(entry)
+    context = {"state": state, "entry": entry, "event_type_pk": pk_text}
+    if state == "done":
+        context["rows"] = event_type_ai.rows(entry.result, request.GET, event_type)
+    return render(request, SUGGEST_TEMPLATE, context)
 
 
 def _with_photo_count(queryset):

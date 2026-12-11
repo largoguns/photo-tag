@@ -154,6 +154,16 @@ urlpatterns = [
     path("admin/event-types/", admin_views.event_types, name="admin_event_types"),
     path("admin/event-types/<int:pk>/", admin_views.event_type_edit, name="admin_event_type_edit"),
     path(
+        "admin/event-types/suggest/",
+        admin_views.event_type_suggest,
+        name="admin_event_type_suggest",
+    ),
+    path(
+        "admin/event-types/suggest/<int:pk>/",
+        admin_views.event_type_suggest_status,
+        name="admin_event_type_suggest_status",
+    ),
+    path(
         "admin/event-types/<int:pk>/review/",
         admin_views.event_type_review,
         name="admin_event_type_review",

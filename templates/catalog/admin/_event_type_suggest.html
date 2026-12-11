@@ -1,0 +1,38 @@
+{% load i18n %}{# «Sugerencias de la IA» of an event type (docs/spec/events.md): waiting, the three rows, or why not. Nothing is saved from here. #}
+{% if state == "waiting" %}
+<div class="ai-suggest-strip waiting" role="status"
+     hx-get="{% url 'admin_event_type_suggest_status' entry.pk %}?event_type={{ event_type_pk }}"
+     hx-trigger="every 2s" hx-include="closest form" hx-target="this" hx-swap="outerHTML">
+  <span class="ai-suggest-spinner" aria-hidden="true"></span>
+  <span>{% translate "Pidiendo sugerencias…" %}</span>
+</div>
+{% elif state == "done" %}
+<div class="ai-suggest-strip card">
+  <h3>{% translate "Sugerencias de la IA" %}</h3>
+  <ul class="ai-suggest-rows">
+    {% for row in rows %}
+    <li class="ai-suggest-row" data-ai-row>
+      <div class="ai-suggest-text">
+        {{ row.label }}: <strong>{{ row.shown|default:"—" }}</strong>
+        {% if row.now %}<span class="muted">{% blocktranslate with value=row.now %}(ahora: {{ value }}){% endblocktranslate %}</span>{% endif %}
+        {% if row.events %}<div class="ai-suggest-warning">{% blocktranslate count count=row.events %}Este tipo ya tiene {{ count }} evento: cambiarlo afecta a cómo se nombra.{% plural %}Este tipo ya tiene {{ count }} eventos: cambiarlo afecta a cómo se nombran.{% endblocktranslate %}</div>{% endif %}
+      </div>
+      <span class="ai-suggest-same muted"{% if not row.same %} hidden{% endif %}>✓ {% translate "Igual que ahora" %}</span>
+      {% if not row.same and row.value %}<button type="button" class="button small" data-ai-use="{{ row.field }}" data-ai-value="{{ row.value }}">{% translate "Usar" %}</button>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <div class="actions">
+    <button type="button" class="button primary small" data-ai-use-all>{% translate "Usar todas" %}</button>
+    <button type="button" class="button small" data-ai-dismiss>{% translate "Descartar" %}</button>
+  </div>
+</div>
+{% elif state != "empty" %}
+<div class="ai-suggest-strip error" role="alert">
+  {% if state == "unavailable" %}{% translate "La IA de texto no está disponible ahora" %}
+  {% elif state == "limit" %}{% translate "Se ha llegado al máximo de peticiones de IA de hoy" %}
+  {% elif state == "too_many" %}{% translate "Has pedido muchas sugerencias; prueba dentro de un rato" %}
+  {% else %}{% translate "No se han podido obtener sugerencias. Vuelve a intentarlo" %}{% endif %}
+  <button type="button" class="button small" data-ai-dismiss>{% translate "Descartar" %}</button>
+</div>
+{% endif %}

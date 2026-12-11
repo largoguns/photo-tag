@@ -2370,3 +2370,35 @@ class EyeMeasureRun(models.Model):
 
     def __str__(self):
         return f"eye measure {self.pk}"
+
+
+class TextAiRequest(models.Model):
+    """A request to the text engine asked from `web` and answered by the worker, which holds
+    the key (docs/spec/events.md, «Sugerencias de la IA»). Deleted after a day."""
+
+    class Kind(models.TextChoices):
+        EVENT_TYPE = "event_type", "event_type"  # «Sugerir con IA» in the event type form
+        EVENT_TYPE_NAME_EN = "event_type_name_en", "event_type_name_en"  # a new type's English
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "pending"
+        DONE = "done", "done"
+        FAILED = "failed", "failed"
+
+    kind = models.CharField(max_length=30, choices=Kind.choices)
+    payload = models.JSONField(default=dict, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    result = models.JSONField(default=dict, blank=True)
+    error = models.CharField(max_length=300, blank=True)
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        indexes = [models.Index(fields=["status", "created_at"])]
+
+    def __str__(self):
+        return f"text AI {self.kind} {self.pk}"

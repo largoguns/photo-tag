@@ -471,6 +471,9 @@ def _accept(proposal):
             if proposal.event_type.is_provisional:
                 proposal.event_type.is_provisional = False
                 proposal.event_type.save(update_fields=["is_provisional"])
+                from catalog.services import event_type_ai
+
+                event_type_ai.queue_name_en(proposal.event_type)  # its English, by the AI
     elif proposal.kind == Kind.LOCATION:
         photo.location = proposal.location
         if proposal.location.is_provisional:

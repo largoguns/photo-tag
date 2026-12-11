@@ -5789,4 +5789,39 @@
       form.querySelector('input[name="scope"][value="event"]').checked = true;
     }
   });
+  // «Sugerir con IA» in the event type form (docs/spec/events.md): only with a name; «Usar»
+  // fills that field in the browser (nothing is saved until «Guardar»).
+  document.addEventListener("input", (event) => {
+    if (!event.target.matches || !event.target.matches('input[name="name"]')) return;
+    const button = event.target.form && event.target.form.querySelector("[data-ai-suggest]");
+    if (button) button.disabled = !event.target.value.trim();
+  });
+
+  function useSuggestion(button) {
+    const form = button.closest("form");
+    const field = form && form.elements[button.dataset.aiUse];
+    if (!field) return;
+    field.value = button.dataset.aiValue;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+    const row = button.closest("[data-ai-row]");
+    if (row) row.querySelector(".ai-suggest-same").hidden = false;
+    button.remove();
+  }
+
+  document.addEventListener("click", (event) => {
+    const use = event.target.closest("[data-ai-use]");
+    if (use) { useSuggestion(use); return; }
+    const all = event.target.closest("[data-ai-use-all]");
+    if (all) {
+      const strip = all.closest(".ai-suggest-strip");
+      strip.querySelectorAll("[data-ai-use]").forEach(useSuggestion);
+      return;
+    }
+    const dismiss = event.target.closest("[data-ai-dismiss]");
+    if (dismiss) {
+      const box = dismiss.closest(".ai-suggest");
+      if (box) box.replaceChildren();
+    }
+  });
 })();

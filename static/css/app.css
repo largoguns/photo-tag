@@ -3364,3 +3364,20 @@ dialog.celebration::backdrop { background: #111318; }
 .eye-pair-crops figcaption { font-size: .8rem; color: var(--muted); }
 .eye-pair-name { margin: 0; }
 .eye-pair .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
+
+/* «Sugerir con IA» in the event type form (docs/spec/events.md) */
+.ai-suggest-name { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem .75rem; }
+.ai-suggest-name > div { flex: 1 1 14rem; min-width: 0; }
+.ai-suggest-button .icon { width: 1.125rem; height: 1.125rem; }
+.ai-suggest:empty { display: none; }
+.ai-suggest-strip { display: flex; flex-direction: column; gap: .75rem; }
+.ai-suggest-strip.waiting, .ai-suggest-strip.error { flex-direction: row; flex-wrap: wrap; align-items: center; padding: .75rem 1rem; border-radius: var(--radius); background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.ai-suggest-strip.error { background: var(--md-error-container); color: var(--md-on-error-container); justify-content: space-between; }
+.ai-suggest-strip h3 { margin: 0; font-size: 1rem; }
+.ai-suggest-spinner { width: 1.25rem; height: 1.25rem; border-radius: 50%; border: 3px solid currentColor; border-right-color: transparent; animation: color-spin 1s linear infinite; }
+.ai-suggest-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+.ai-suggest-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem; padding: .5rem 0; border-bottom: 1px solid var(--md-outline-variant); }
+.ai-suggest-row:last-child { border-bottom: 0; }
+.ai-suggest-text { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.ai-suggest-warning { margin-top: .25rem; font-size: .875rem; color: var(--md-error); }
+@media (prefers-reduced-motion: reduce) { .ai-suggest-spinner { animation: none; } }
