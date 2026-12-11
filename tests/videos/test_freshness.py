@@ -1,5 +1,8 @@
+import datetime
+
 import pytest
 from django.core.exceptions import PermissionDenied
+from django.utils import timezone
 
 from catalog.models import EventType, Face, Person, Photo, PhotoEvent
 from tests.videos.conftest import make_face, make_photo
@@ -86,8 +89,10 @@ def test_the_new_automatic_video_replaces_the_old_one_only_when_done(boda):
     (candidate,) = auto.candidates()
     old = auto.enqueue(candidate)
     VideoJob.objects.filter(pk=old.pk).update(status=Status.DONE)
+    make_photo(boda, WEDDING, year=1985)  # 2 of 8: a quarter more (videos.md, 9.2)
     make_photo(boda, WEDDING, year=1985)
-    (candidate,) = auto.candidates()
+    later = timezone.now() + datetime.timedelta(days=31)  # after the pause
+    (candidate,) = auto.candidates(now=later)
     new = auto.enqueue(candidate)
     assert new.replaces_id == old.pk
 

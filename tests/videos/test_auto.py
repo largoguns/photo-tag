@@ -75,8 +75,8 @@ def test_candidates_of_every_source(wedding, christmases, grandma, settings):
     assert set(found) == {"event", "event_type", "person"}
     assert found["event"].target["description"] == WEDDING
     assert found["person"].target["person"] == grandma
-    # Most new photos first: the wedding (8), then Rosa (5), then Christmas (3).
-    assert [c.source_type for c in auto.candidates()] == ["event", "person", "event_type"]
+    # Kind by kind, from tonight's turn (videos.md, 9): an event, a theme, a person.
+    assert [c.source_type for c in auto.candidates()] == ["event", "event_type", "person"]
 
 
 def test_minimums(wedding, christmases, grandma, settings):
@@ -117,9 +117,12 @@ def test_an_up_to_date_automatic_video_is_not_made_again(wedding):
     assert auto.candidates() == []
 
     boda, rows = wedding
-    make_photo(boda, WEDDING, year=1985)  # the event changes
-    (again,) = auto.candidates()
-    assert again.previous == job and again.new_photos == 1
+    for _ in range(5):
+        make_photo(boda, WEDDING, year=1985)  # the event changes enough…
+    assert auto.candidates() == []  # …but it waits VIDEO_AUTO_COOLDOWN_DAYS
+    later = timezone.now() + datetime.timedelta(days=31)
+    (again,) = auto.candidates(now=later)
+    assert again.previous == job and again.new_photos == 5
 
 
 def test_an_up_to_date_person_video_is_not_made_again(grandma, settings):
@@ -132,8 +135,10 @@ def test_an_up_to_date_person_video_is_not_made_again(grandma, settings):
     VideoJob.objects.filter(pk=job.pk).update(status=Status.DONE)
     assert [c for c in auto.candidates() if c.source_type == "person"] == []
 
-    make_face(grandma, 2000)  # the person changes: the new video replaces this one
-    (again,) = [c for c in auto.candidates() if c.source_type == "person"]
+    for year in (2000, 2001, 2002, 2003, 2004):  # the person changes: the new video
+        make_face(grandma, year)  # replaces this one, after the pause
+    later = timezone.now() + datetime.timedelta(days=31)
+    (again,) = [c for c in auto.candidates(now=later) if c.source_type == "person"]
     assert again.previous == job and auto.enqueue(again).replaces == job
 
 
