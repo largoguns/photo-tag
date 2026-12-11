@@ -224,13 +224,20 @@ En la interfaz se llama **«Zoom y desplazamiento»** («Zoom y desplazamiento p
 Una tarea nocturna (ventana configurable, por defecto de 02:00 a 06:00, `VIDEO_AUTO_WINDOW`) busca colecciones que cumplan los mínimos y no tengan vídeo automático vigente:
 
 - **Eventos** con al menos `VIDEO_EVENT_MIN_PHOTOS` fotos aceptadas.
-- **Temáticas** (tipos de evento) con fotos en al menos `VIDEO_THEME_MIN_YEARS` años distintos.
+- **Temáticas** (tipos de evento) con fotos en al menos `VIDEO_THEME_MIN_YEARS` años distintos, salvo los tipos con «Hacer vídeos automáticos de este tipo» desmarcado (`EventType.auto_theme_videos`; la migración lo desmarca en «Misceláneo», «Otros», «Varios» y «Sin clasificar»). A mano se pueden seguir haciendo, y los vídeos de sus eventos concretos no cambian.
 - **Personas** con al menos `VIDEO_AUTO_PERSON_MIN_YEARS` años distintos con cara válida (por defecto 5). Las combinadas (persona + tipo de evento) no se generan automáticamente.
 - **Cumpleaños** ([fechas de vida](life-dates.md)): la noche anterior al cumpleaños de una persona (nacimiento de precisión día, caras en al menos 3 años), un vídeo de paso de los años con la edad en cada fotograma, antes que los demás. Los vídeos de persona tienen la opción «Mostrar la edad»: el rótulo de cada fotograma dice «Tenía 29 años», «Tenía unos 30 años» si las fechas dejan margen o «Tenía meses».
 
 ### 9.2 Límites
 
-- Como máximo `VIDEO_AUTO_MAX_PER_NIGHT` vídeos por noche (por defecto 3), priorizando las colecciones con más fotos nuevas desde la última vez.
+- **Un vídeo por noche** (`VIDEO_AUTO_MAX_PER_NIGHT`, por defecto 1), **por turnos de tipo**: una noche un evento, la siguiente una temática y la otra una persona. El turno se guarda en `VideoSettings.auto_rotation` y solo avanza cuando se encola el vídeo de esa noche; si al tipo que le toca no le quedan candidatas, se usa el siguiente esa misma noche. Con un máximo mayor, los vídeos de la noche siguen el turno (uno de cada tipo antes de repetir).
+  - Los **cumpleaños** van primero y ocupan ese hueco si hay alguno esa noche; entonces el turno no avanza. Las **anécdotas** tienen su propio máximo (`VIDEO_ANECDOTE_AUTO_PER_NIGHT`).
+- **Pausa por fuente** (`VIDEO_AUTO_COOLDOWN_DAYS`, 30): una persona, un evento o una temática no recibe otro vídeo automático hasta pasados esos días desde el último, aunque tenga fotos nuevas.
+- **Cambios de verdad**: una fuente con vídeo solo se rehace con al menos `VIDEO_AUTO_MIN_NEW_PHOTOS` (5) fotos nuevas o un `VIDEO_AUTO_MIN_NEW_RATIO` (20 %) más que el anterior. Cambios de fecha o de capítulo sin fotos nuevas no bastan.
+- **Orden dentro de cada tipo**: primero las fuentes que nunca han tenido vídeo automático, luego más fotos nuevas, luego la que lleva más tiempo sin vídeo y, al final, un sorteo con la fecha como semilla para que en caso de empate no gane siempre la misma.
+- Los vídeos automáticos anteriores de una fuente se buscan sin mirar la clave `birthday` en SQL (en PostgreSQL, una clave JSON ausente da NULL y la exclusión se llevaba todos los de evento y temática, que se volvían a hacer cada noche); los de cumpleaños se apartan en Python.
+- Administración → Vídeos dice qué tipo empieza la próxima noche («Próxima noche: empieza por …») y, en cada vídeo automático, «Se podrá rehacer a partir del …». Si en la última semana se encoló dos veces la misma fuente con la misma huella, avisa: «Se ha repetido un vídeo automático; revisa los registros».
+- `python manage.py video_auto_dedupe [--dry-run] [--yes]` (worker) borra los vídeos automáticos repetidos: agrupa los terminados por fuente y, en cada grupo con la misma huella, conserva el más reciente. Sin `--yes` pide confirmación («Se borrarán N vídeos automáticos repetidos (X MB). ¿Seguir? [s/N]»). Nunca toca los manuales ni los de anécdotas.
 - La tarea se detiene al salir de la ventana horaria, aunque queden candidatos.
 - Se puede desactivar por completo (`VIDEO_AUTO_ENABLED`) o por tipo de fuente desde la administración.
 
@@ -326,7 +333,10 @@ Incluyen el título del vídeo, el rango de años, «Creado con PhotoTag» y, si
 | `VIDEO_JOB_TIMEOUT_SECONDS` | `900` | Tiempo máximo de una tarea |
 | `VIDEO_AUTO_ENABLED` | `true` | Activa la generación automática |
 | `VIDEO_AUTO_WINDOW` | `02:00-06:00` | Ventana horaria de la generación automática |
-| `VIDEO_AUTO_MAX_PER_NIGHT` | `3` | Vídeos automáticos máximos por noche |
+| `VIDEO_AUTO_MAX_PER_NIGHT` | `1` | Vídeos automáticos máximos por noche (por turnos de tipo) |
+| `VIDEO_AUTO_COOLDOWN_DAYS` | `30` | Días antes de que una misma fuente reciba otro vídeo automático |
+| `VIDEO_AUTO_MIN_NEW_PHOTOS` | `5` | Fotos nuevas que bastan para rehacer el vídeo automático de una fuente |
+| `VIDEO_AUTO_MIN_NEW_RATIO` | `0.2` | O esta proporción más de fotos que el vídeo anterior |
 | `VIDEO_AUTO_PERSON_MIN_YEARS` | `5` | Años distintos mínimos para un vídeo automático de persona |
 | `VIDEO_AUTO_MAX_BYTES` | `2147483648` | Espacio máximo para vídeos automáticos (2 GB) |
 | `VIDEO_CLEANUP_FREE_RATIO` | `0.10` | Espacio libre por debajo del cual se suspenden los vídeos automáticos |

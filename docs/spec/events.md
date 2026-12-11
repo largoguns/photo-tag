@@ -15,6 +15,7 @@ No hay una entidad «Evento»: un evento es la combinación del **tipo de evento
 Algunos tipos de evento son **de alguien**: cumpleaños, bautizos, comuniones (una persona) y bodas (dos personas). En ellos la descripción no se escribe: se forma con las personas elegidas, para que todas las fotos del mismo evento queden escritas igual y unidas a sus protagonistas.
 
 - **Tipos**: cada tipo de evento tiene el ajuste **«Protagonistas»**: ninguna (descripción libre), una persona o dos personas. Se edita en Administración → Tipos de evento. Por defecto, Cumpleaños, Bautizo y Comunión tienen una y Boda dos.
+- **Vídeos automáticos de la temática**: la casilla «Hacer vídeos automáticos de este tipo» (`auto_theme_videos`, marcada por defecto; desmarcada en «Misceláneo», «Otros», «Varios» y «Sin clasificar»). Sin ella no se hacen vídeos automáticos de la temática ([vídeos](videos.md), 9.1); a mano sí, y los de sus eventos siguen igual.
 - **Formulario**: al elegir uno de esos tipos (panel Evento de la foto, etiquetar en lote, «Cambiar nombre» del evento), la caja de descripción se cambia por una caja de persona («¿De quién es?») o dos («Primera persona», «Segunda persona»). Usan el mismo autocompletado de nombres que las caras: se elige de la lista, o se escribe un nombre nuevo, que crea una persona provisional como al identificar una cara. Debajo se ve cómo quedará: «Boda de Luis y Ana».
 - **Descripción**: el nombre del tipo y los nombres de las personas (sin honorífico): «Cumpleaños de Carmen», «Boda de Luis y Ana». El nombre del tipo va en español, como el resto de datos del catálogo. Un cumpleaños es **uno por persona**: «Cumpleaños de Carmen» agrupa todas sus fiestas; los años se ven en las fotos y en el vídeo «Carmen + Cumpleaños».
 - **Protagonistas guardados**: el evento aceptado de cada foto guarda quiénes son, en orden.
@@ -35,7 +36,7 @@ Algunos tipos de evento son **de alguien**: cumpleaños, bautizos, comuniones (u
 
 ## Acceso
 
-Dentro de **Galería**, con un selector **«Fotos | Eventos»** arriba (como «Personas | Mascotas» en Personas). La navegación conserva sus cinco destinos ([diseño responsive](ui.md)): en «Eventos» y en las páginas de un evento y de un tipo queda marcado el destino Galería. La flecha «Volver» de esas páginas lleva a «Eventos».
+Dentro de **Galería**, con un selector **«Fotos | Eventos»** arriba (como «Personas | Mascotas» en Personas). La navegación conserva sus cinco destinos ([diseño responsive](ui.md)): en «Eventos» y en las páginas de un evento y de un tipo queda marcado el destino Galería. La flecha «Volver» de esas páginas lleva a «Eventos» (la de un evento abierto desde el [recuerdo del día](home.md), a Inicio).
 
 ## Pantalla `/events/`
 
