@@ -182,6 +182,8 @@ def gallery(request):
         # The sheet's search also finds people by honorific and nicknames.
         person.search_text = " ".join([person.shown_name, *nicknames.get(person.pk, [])])
     chosen = gallery_service.selected_people(params, request.user)
+    for person in chosen:
+        person.avatar_id = avatars.get(person.pk)
     event_types = list(EventType.objects.filter(is_provisional=False))
     chosen_events = gallery_service.selected_event_types(params)
     location = gallery_service.selected_location(params)
@@ -194,6 +196,29 @@ def gallery(request):
         value = params.get(key, "")
         return next((label for option, label in options if str(option) == value), None)
 
+    # Desktop filter panel (docs/spec/desktop-layout.md, 2.1): photos per event type, in
+    # one query, and the summary line («238 fotos · Yolanda y Mamá · 1980s»).
+    from django.utils.text import get_text_list
+
+    event_counts = dict(
+        PhotoEvent.objects.filter(photo__in=Photo.objects.visible())
+        .values("event_type")
+        .annotate(n=Count("photo", distinct=True))
+        .values_list("event_type", "n")
+    )
+    for event_type in event_types:
+        event_type.photo_count = event_counts.get(event_type.pk, 0)
+    photo_count = sum(block.count for block in all_blocks)
+    summary = [ngettext("%(count)s foto", "%(count)s fotos", photo_count) % {"count": photo_count}]
+    if chosen:
+        summary.append(get_text_list([person.shown_name for person in chosen], _("y")))
+    if chosen_events:
+        summary.append(get_text_list([str(event_type) for event_type in chosen_events], _("y")))
+    if params.get("decade", "").isdigit():
+        summary.append(f"{params['decade']}s")
+    if location:
+        summary.append(location.name)
+
     return render(
         request,
         "catalog/gallery.html",
@@ -201,7 +226,9 @@ def gallery(request):
             "params": params,
             "blocks": all_blocks,
             "sections": gallery_service.sections(all_blocks),
-            "photo_count": sum(block.count for block in all_blocks),
+            "photo_count": photo_count,
+            "gallery_summary": " · ".join(summary),
+            "filter_events": [e for e in event_types if e.photo_count or e in chosen_events],
             "anchor": anchor,
             # Also what its photos carry (?g=…) to move in its order (screens.md).
             "query": gallery_service.filters_query(params),

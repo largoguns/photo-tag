@@ -3632,3 +3632,104 @@ dialog.celebration::backdrop { background: #111318; }
   .container.wide:not(.tree-main):not(.map-page) { max-width: 1600px; }
 }
 
+/* ---- Gallery (≥ 1200, desktop-layout.md 2.1): filter panel, summary, tabs in the bar ---- */
+.gallery-filters, .gallery-summary { display: none; }
+@media (min-width: 1200px) {
+  main.container:has(.gallery-layout) { max-width: none; padding-inline: 1.5rem 3.5rem; }
+  .gallery-layout { display: grid; grid-template-columns: 272px minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+  #gallery-body .filter-bar, #gallery-body .gallery-count { display: none; }
+  /* Tabs Fotos | Eventos | Anécdotas in the top bar (events and anecdotes too). */
+  body.has-nav main .gallery-tabs {
+    position: fixed; z-index: 57; top: .75rem; left: calc(var(--drawer-w) + 1.5rem); width: 22rem; margin: 0;
+  }
+  body.has-nav main:has(.gallery-tabs) { padding-top: 1.5rem; }
+  main.container:has(.gallery-tabs):not(:has(.gallery-layout)) { max-width: 1600px; }
+
+  .gallery-filters {
+    display: flex; flex-direction: column; gap: 1.25rem; position: sticky; top: calc(var(--top-bar-h) + .5rem);
+    max-height: calc(100dvh - var(--top-bar-h) - 1rem); overflow-y: auto; overscroll-behavior: contain;
+    padding: 1rem; border-radius: var(--radius); background: var(--md-surface-container-low); border: 1px solid var(--md-outline-variant);
+  }
+  .gallery-filters-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 44px; }
+  .gallery-filters h2 { margin: 0; font-size: 1.1rem; }
+  .gallery-filter { display: flex; flex-direction: column; gap: .5rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+  .gallery-filter h3, .gallery-filter legend {
+    margin: 0 0 .25rem; padding: 0; font-size: .75rem; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--md-on-surface-variant);
+  }
+  .gallery-filter-form { display: flex; flex-direction: column; gap: 1.25rem; }
+  .filter-people-chosen { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .375rem; }
+  .filter-people-chosen .chip { min-height: 36px; max-width: 100%; }
+  .filter-people-chosen .chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .filter-people-chosen img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+  .filter-people-search { width: 100%; height: 44px; border-radius: 22px; padding: 0 1rem; }
+  .filter-people-list { list-style: none; margin: 0; padding: .25rem 0; border-radius: 12px; background: var(--md-surface-container); }
+  .filter-people-list a { display: flex; align-items: center; gap: .625rem; min-height: 44px; padding: 0 .75rem; color: var(--md-on-surface); text-decoration: none; }
+  .filter-people-list a:hover, .filter-people-list a:focus-visible { background: color-mix(in srgb, var(--md-on-surface) 8%, transparent); }
+  .filter-people-list img, .filter-people-list .avatar-mini { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex: none; }
+  .filter-people-list span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .filter-decades { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .375rem; }
+  .filter-decade {
+    display: grid; place-items: center; min-height: 44px; border-radius: 12px; border: 1px solid var(--md-outline-variant);
+    color: var(--md-on-surface); font-size: .85rem; text-decoration: none;
+  }
+  .filter-decade:hover { background: color-mix(in srgb, var(--md-on-surface) 8%, transparent); }
+  .filter-decade[aria-current="true"] { background: var(--md-secondary-container); color: var(--md-on-secondary-container); border-color: transparent; font-weight: 600; }
+  .filter-events { list-style: none; margin: 0; padding: 0; max-height: 16rem; overflow-y: auto; }
+  .filter-check { display: flex; align-items: center; gap: .625rem; min-height: 40px; padding: 0 .25rem; cursor: pointer; }
+  .filter-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--md-primary); flex: none; }
+  .filter-check span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .filter-toggles { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .375rem; }
+  .filter-select { display: flex; flex-direction: column; gap: .25rem; font-size: .85rem; color: var(--md-on-surface-variant); }
+  .filter-select select { min-height: 44px; }
+
+  .gallery-summary { display: flex; align-items: center; gap: 1rem; min-height: 48px; margin-bottom: .75rem; }
+  .gallery-summary p { margin: 0; flex: 1; min-width: 0; font-size: 1rem; color: var(--md-on-surface); overflow-wrap: anywhere; }
+  .gallery-size { display: flex; align-items: center; gap: .5rem; color: var(--md-on-surface-variant); }
+  .gallery-size input { width: 8rem; accent-color: var(--md-primary); min-height: 44px; }
+
+  .event-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* ---- Photo (≥ 1200, desktop-layout.md 2.2): dark stage, strip and the panel in tabs ---- */
+.photo-tab { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+.photo-stage-head, .photo-strip, .photo-tabs, .photo-tab-versions { display: none; }
+@media (min-width: 1200px) {
+  .photo-layout { grid-template-columns: minmax(0, 1fr) 420px; gap: 1.25rem; }
+  .photo-stage {
+    position: sticky; top: calc(var(--top-bar-h) + .5rem); gap: .75rem; padding: .5rem 1rem 1rem;
+    border-radius: 24px; background: #0c0d10; color: #e2e2e9;
+  }
+  .photo-stage > .color-switch { display: none; }
+  .photo-stage > .version-boxes, .photo-stage > .message { color: var(--md-on-surface); }
+  .photo-stage-head { display: flex; align-items: center; gap: .75rem; min-height: 48px; }
+  .photo-stage-head .button { color: #e2e2e9; }
+  .photo-stage-head .button:hover { background: rgb(255 255 255 / .08); }
+  .photo-stage-head .button[aria-pressed="true"] { background: rgb(255 255 255 / .16); }
+  .photo-where { flex: 1; min-width: 0; margin: 0; font-size: .95rem; color: #c4c6d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .photo-tools { display: flex; align-items: center; gap: .125rem; flex: none; }
+  .photo-frame { max-height: calc(100dvh - var(--top-bar-h) - 13rem); margin-inline: auto; }
+  .photo-nav { opacity: 1; }
+  .photo-strip { display: block; overflow-x: auto; scrollbar-width: thin; }
+  .photo-strip ol { list-style: none; margin: 0 auto; padding: .25rem; display: flex; align-items: center; justify-content: center; gap: .375rem; width: max-content; }
+  .photo-strip a { display: block; border-radius: 8px; outline: 2px solid transparent; opacity: .7; transition: opacity .15s; }
+  .photo-strip a:hover, .photo-strip a:focus-visible { opacity: 1; }
+  .photo-strip img { height: 56px; width: auto; max-width: 96px; object-fit: cover; border-radius: 8px; }
+  .photo-strip a[aria-current="page"] { opacity: 1; outline-color: var(--md-primary); outline-offset: 2px; }
+  .photo-strip a[aria-current="page"] img { height: 72px; max-width: 120px; }
+  .desk-dup { display: none !important; }
+
+  .photo-tabs, .person-tabs {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); position: sticky; top: var(--top-bar-h); z-index: 5;
+    background: var(--md-surface); border-bottom: 1px solid var(--md-outline-variant);
+  }
+  .photo-tabs button, .person-tabs button {
+    min-height: 48px; padding: 0 .25rem; border: 0; border-bottom: 3px solid transparent; background: none; cursor: pointer;
+    color: var(--md-on-surface-variant); font: inherit; font-size: .875rem; font-weight: 500;
+  }
+  .photo-tabs button:hover, .person-tabs button:hover { background: color-mix(in srgb, var(--md-on-surface) 6%, transparent); }
+  .photo-tabs button[aria-selected="true"], .person-tabs button[aria-selected="true"] { color: var(--md-primary); border-bottom-color: var(--md-primary); }
+  .photo-tabs button:focus-visible, .person-tabs button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: -2px; }
+  .photo-tab-versions { display: flex; }
+  .photo-panels[data-tab] .photo-tab:not(.active) { display: none; }
+}
+

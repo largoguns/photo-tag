@@ -55,6 +55,18 @@ def qs_without(params, key, value):
 
 
 @register.simple_tag
+def qs_with(params, key, value):
+    """Query string with one more value of a repeated parameter (e.g. one more person)."""
+    query = params.copy()
+    for name in ("page", "anchor", "block"):
+        query.pop(name, None)
+    values = query.getlist(key)
+    if str(value) not in values:
+        query.setlist(key, [*values, str(value)])
+    return f"?{query.urlencode()}"
+
+
+@register.simple_tag
 def page_qs(params, number):
     """Query string for page `number`, keeping every other parameter (filters, tabs)."""
     query = params.copy()

@@ -189,8 +189,7 @@
     if (!frame) return;
     const on = force !== undefined ? force : !frame.classList.contains("drawing");
     frame.classList.toggle("drawing", on);
-    const button = ws.querySelector('[data-action="draw-face"]');
-    if (button) button.setAttribute("aria-pressed", on ? "true" : "false");
+    ws.querySelectorAll('[data-action="draw-face"]').forEach((button) => button.setAttribute("aria-pressed", on ? "true" : "false"));
     const hint = ws.querySelector(".draw-hint");
     if (hint) hint.hidden = !on;
     if (!on) {
@@ -209,7 +208,8 @@
     const ws = workspace();
     if (!ws) return;
     toggleDrawMode(false);
-    const button = ws.querySelector('[data-action="draw-face"]');
+    // The visible one (the desktop stage head or the panel's toolbar).
+    const button = [...ws.querySelectorAll('[data-action="draw-face"]')].find((b) => b.offsetParent !== null);
     if (button) button.focus({ preventScroll: true });
   }
 
@@ -1113,7 +1113,7 @@
   // --- Keyboard navigation on desktop ----------------------------------------------
   document.addEventListener("keydown", (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.target.closest("input, select, textarea, [contenteditable], dialog")) return;
+    if (event.target.closest("input, select, textarea, [contenteditable], dialog, [role=\"tab\"]")) return;
     const frame = document.querySelector(".photo-frame");
     if (!frame) return;
     if (event.key === "Escape") cancelDraw();
@@ -5858,7 +5858,12 @@
   // Small forms that save on change (a checkbox, a filter).
   document.addEventListener("change", (event) => {
     const form = event.target.closest && event.target.closest("form[data-eye-autosubmit]");
-    if (form) form.requestSubmit();
+    if (!form) return;
+    // Empty choices («Todos») stay out of the address.
+    const empty = [...form.querySelectorAll("select")].filter((select) => !select.value);
+    empty.forEach((select) => { select.disabled = true; });
+    form.requestSubmit();
+    setTimeout(() => empty.forEach((select) => { select.disabled = false; }), 0);
   });
 
   // The module's launch form: «Rehacer también las ajustadas a mano» only with the first.
@@ -6030,5 +6035,95 @@
     document.querySelectorAll("details[data-open-from]").forEach((details) => {
       if (window.matchMedia(`(min-width: ${details.dataset.openFrom}px)`).matches) details.open = true;
     });
+  });
+  // ---- Gallery on desktop (docs/spec/desktop-layout.md, 2.1) ---------------------------
+  // Filters apply at once: the panel's form is sent on every change (boosted by HTMX).
+  document.addEventListener("change", (event) => {
+    const form = event.target.closest && event.target.closest("form[data-autosubmit]");
+    if (!form) return;
+    // Empty choices («Todos») stay out of the address.
+    const empty = [...form.querySelectorAll("select")].filter((select) => !select.value);
+    empty.forEach((select) => { select.disabled = true; });
+    form.requestSubmit();
+    setTimeout(() => empty.forEach((select) => { select.disabled = false; }), 0);
+  });
+  // «Añadir persona»: the matching people (up to 8) as links that add them to the filter.
+  const PEOPLE_SHOWN = 8;
+  document.addEventListener("input", (event) => {
+    if (!event.target.matches || !event.target.matches("[data-filter-people]")) return;
+    const list = document.getElementById(event.target.getAttribute("aria-controls"));
+    if (!list) return;
+    const query = event.target.value.trim();
+    let shown = 0;
+    list.querySelectorAll("li").forEach((item) => {
+      const match = query.length > 0 && shown < PEOPLE_SHOWN && looseMatch(query, item.dataset.optionLabel || "");
+      item.hidden = !match;
+      if (match) shown += 1;
+    });
+    list.hidden = shown === 0;
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || !event.target.matches || !event.target.matches("[data-filter-people]")) return;
+    const list = document.getElementById(event.target.getAttribute("aria-controls"));
+    const first = list && list.querySelector("li:not([hidden]) a");
+    if (first) { event.preventDefault(); first.click(); }
+  });
+  // Thumbnail size: 5 steps of row height, saved like the pinch zoom.
+  const ROW_STEPS = [120, 150, 180, 210, 240];
+  function initRowSize() {
+    document.querySelectorAll("[data-row-size]").forEach((input) => {
+      const current = currentRowHeight();
+      let best = 0;
+      ROW_STEPS.forEach((height, i) => { if (Math.abs(height - current) < Math.abs(ROW_STEPS[best] - current)) best = i; });
+      input.value = String(best);
+    });
+  }
+  ready(initRowSize);
+  document.body.addEventListener("htmx:afterSwap", initRowSize);
+  document.addEventListener("input", (event) => {
+    if (!event.target.matches || !event.target.matches("[data-row-size]")) return;
+    setRowHeight(ROW_STEPS[Number(event.target.value)] || 180);
+  });
+  // ---- Photo on desktop: the panel in tabs (docs/spec/desktop-layout.md, 2.2) ----------
+  // The panels are all in the HTML; CSS shows only the active group from 1200 px. The tab is
+  // remembered for the browser session, so the next photo opens on the same one.
+  const PHOTO_TAB_KEY = "phototag:photo-tab";
+  function photoTab(panels, name, focus) {
+    const buttons = [...panels.querySelectorAll("[data-photo-tab-button]")];
+    if (!buttons.some((b) => b.dataset.photoTabButton === name)) name = "info";
+    panels.dataset.tab = name;
+    buttons.forEach((button) => {
+      const on = button.dataset.photoTabButton === name;
+      button.setAttribute("aria-selected", on ? "true" : "false");
+      button.tabIndex = on ? 0 : -1;
+      if (on && focus) button.focus();
+    });
+    panels.querySelectorAll("[data-photo-tab]").forEach((tab) => tab.classList.toggle("active", tab.dataset.photoTab === name));
+  }
+  function initPhotoTabs() {
+    document.querySelectorAll(".photo-panels").forEach((panels) => {
+      if (!panels.querySelector("[data-photo-tabs]")) return;
+      let saved = "info";
+      try { saved = sessionStorage.getItem(PHOTO_TAB_KEY) || "info"; } catch (error) { /* private mode */ }
+      photoTab(panels, saved, false);
+    });
+  }
+  ready(initPhotoTabs);
+  document.body.addEventListener("htmx:afterSwap", initPhotoTabs);
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest && event.target.closest("[data-photo-tab-button]");
+    if (!button) return;
+    const name = button.dataset.photoTabButton;
+    try { sessionStorage.setItem(PHOTO_TAB_KEY, name); } catch (error) { /* private mode */ }
+    photoTab(button.closest(".photo-panels"), name, false);
+  });
+  document.addEventListener("keydown", (event) => {
+    const button = event.target.closest && event.target.closest("[data-photo-tab-button]");
+    if (!button || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+    event.preventDefault();
+    const buttons = [...button.parentElement.querySelectorAll("[data-photo-tab-button]")];
+    const next = buttons[(buttons.indexOf(button) + (event.key === "ArrowRight" ? 1 : -1) + buttons.length) % buttons.length];
+    try { sessionStorage.setItem(PHOTO_TAB_KEY, next.dataset.photoTabButton); } catch (error) { /* private mode */ }
+    photoTab(button.closest(".photo-panels"), next.dataset.photoTabButton, true);
   });
 })();
