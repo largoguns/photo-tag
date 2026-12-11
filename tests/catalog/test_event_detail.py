@@ -149,7 +149,7 @@ def test_monochrome_marks_only_for_administrators_and_without_a_colour_version(
 
     html = _page(client, admin_user, navidad)
     assert html.count('class="photo-mark"') == 1
-    card = html[html.index(f'href="{reverse("photo_detail", args=[sepia.pk])}"') :]
+    card = html[html.index(f'href="{reverse("photo_detail", args=[sepia.pk])}?') :]
     assert card.index("B/N") < card.index("</li>")
     assert 'class="photo-mark"' not in _page(client, alice, navidad)
 
