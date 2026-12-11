@@ -32,6 +32,20 @@
       {% url 'photo_detail' photo.duplicate_of_id as original_url %}{% blocktranslate with id=photo.duplicate_of_id %}Posible duplicado de la <a href="{{ original_url }}">foto {{ id }}</a>.{% endblocktranslate %}
     </p>
     {% endif %}
+    {# Desktop (≥ 1200 px, docs/spec/desktop-layout.md 2.2): back, where it is and the tools. #}
+    <div class="photo-stage-head">
+      <a class="button text photo-back" href="{% url 'gallery' %}{% if gallery_query %}?{{ gallery_query }}{% endif %}">{% icon "arrow_back" %}<span>{% translate "Galería" %}</span></a>
+      <p class="photo-where">{% if photo_number %}{% blocktranslate with number=photo_number total=photo_total %}Foto {{ number }} de {{ total }}{% endblocktranslate %}{% else %}{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}{% endif %}{% for face in faces %}{% if face.person %}{% if forloop.first %} · {% else %}, {% endif %}{{ face.person }}{% endif %}{% endfor %}</p>
+      <div class="photo-tools">
+        {% if not variant_view %}<button type="button" class="button text icon-only" data-action="draw-face" aria-pressed="false" aria-label="{% translate 'Dibujar cara' %}" title="{% translate 'Dibujar cara' %}">{% icon "draw" %}</button>{% endif %}
+        {% if not variant_view %}<button type="button" class="button text icon-only" data-open-sheet="story-sheet" aria-haspopup="dialog" aria-label="{% translate 'Contar su historia' %}" title="{% translate 'Contar su historia' %}">{% icon "mic" %}</button>{% endif %}
+        {% if user.is_catalog_admin %}
+        {% if restore.can_generate %}<button type="button" class="button text icon-only" data-open-sheet="restore-sheet" aria-haspopup="dialog" aria-label="{% translate 'Restaurar' %}" title="{% translate 'Restaurar' %}">{% icon "wand_stars" %}</button>{% endif %}
+        {% if colorize.visible and colorize.can_generate %}<button type="button" class="button text icon-only" data-open-sheet="colorize-sheet" aria-haspopup="dialog" aria-label="{% translate 'Colorear' %}" title="{% translate 'Colorear' %}">{% icon "palette" %}</button>{% endif %}
+        {% endif %}
+        {% include "catalog/_download_button.html" with class="button text icon-only" more_class="button text icon-only" icon_only=True %}
+      </div>
+    </div>
     {# The original and, on top, its restored and colour versions: app.js fades between them #}
     {# (colorize.md 4.1, restore.md). #}
     {# Both keep their element across HTMX swaps (hx-preserve, ids that change with the image). #}
@@ -78,6 +92,16 @@
       {% if prev_photo %}<a class="photo-nav photo-nav-prev" href="{{ prev_url }}" rel="prev" aria-label="{% translate 'Foto anterior' %}" title="{% translate 'Foto anterior' %}">{% icon "chevron_left" %}</a>{% endif %}
       {% if next_photo %}<a class="photo-nav photo-nav-next" href="{{ next_url }}" rel="next" aria-label="{% translate 'Foto siguiente' %}" title="{% translate 'Foto siguiente' %}">{% icon "chevron_right" %}</a>{% endif %}
     </div>
+
+    {% if photo_strip %}
+    <nav class="photo-strip" aria-label="{% translate 'Fotos cercanas' %}">
+      <ol>
+        {% for item in photo_strip %}
+        <li><a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}><img src="{{ item.thumb }}" alt="{% blocktranslate with id=item.pk %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" draggable="false"></a></li>
+        {% endfor %}
+      </ol>
+    </nav>
+    {% endif %}
 
     <dialog class="viewer{% if variant_view %} color{% endif %}" id="photo-viewer" aria-label="{% translate 'Foto a pantalla completa' %}" data-width="{{ photo.width }}" data-height="{{ photo.height }}">
       <div class="viewer-stage" data-viewer-stage>
@@ -145,11 +169,11 @@
         <button type="button" class="button text icon-only" data-share-photos="{{ photo.pk }}"
                 data-download-url="{% url 'download_photos' %}?ids={{ photo.pk }}" data-log-url="{% url 'log_share' %}" data-ready-text="{% translate 'Compartir ahora' %}"
                 aria-label="{% translate 'Compartir o descargar la foto' %}" title="{% translate 'Compartir o descargar la foto' %}">{% icon "share" %}</button>
-        {% include "catalog/_download_button.html" with class="button text icon-only" more_class="button text icon-only" icon_only=True %}
-        <button type="button" class="button text icon-only" data-action="draw-face" aria-pressed="false" aria-label="{% translate 'Dibujar cara' %}" title="{% translate 'Dibujar cara' %}">{% icon "draw" %}</button>
+        {% include "catalog/_download_button.html" with class="button text icon-only desk-dup" more_class="button text icon-only desk-dup" icon_only=True %}
+        <button type="button" class="button text icon-only desk-dup" data-action="draw-face" aria-pressed="false" aria-label="{% translate 'Dibujar cara' %}" title="{% translate 'Dibujar cara' %}">{% icon "draw" %}</button>
         {% if user.is_catalog_admin %}
-        {% if restore.can_generate %}<button type="button" class="button text icon-only" data-open-sheet="restore-sheet" aria-haspopup="dialog" aria-label="{% translate 'Restaurar' %}" title="{% translate 'Restaurar' %}">{% icon "wand_stars" %}</button>{% endif %}
-        {% if colorize.visible and colorize.can_generate %}<button type="button" class="button text icon-only" data-open-sheet="colorize-sheet" aria-haspopup="dialog" aria-label="{% translate 'Colorear' %}" title="{% translate 'Colorear' %}">{% icon "palette" %}</button>{% endif %}
+        {% if restore.can_generate %}<button type="button" class="button text icon-only desk-dup" data-open-sheet="restore-sheet" aria-haspopup="dialog" aria-label="{% translate 'Restaurar' %}" title="{% translate 'Restaurar' %}">{% icon "wand_stars" %}</button>{% endif %}
+        {% if colorize.visible and colorize.can_generate %}<button type="button" class="button text icon-only desk-dup" data-open-sheet="colorize-sheet" aria-haspopup="dialog" aria-label="{% translate 'Colorear' %}" title="{% translate 'Colorear' %}">{% icon "palette" %}</button>{% endif %}
         <form method="post" action="{% url 'rotate_photo' photo.pk %}" hx-post="{% url 'rotate_photo' photo.pk %}" class="rotate-actions">
           {% csrf_token %}
           <button type="submit" name="direction" value="left" class="button text icon-only" aria-label="{% translate 'Girar 90° a la izquierda' %}" title="{% translate 'Girar 90° a la izquierda' %}">{% icon "rotate_left" %}</button>
@@ -169,6 +193,22 @@
       {% if user.is_catalog_admin %}{% include "catalog/_color_mode_sheet.html" %}{% endif %}
       {% include "catalog/_photo_more_sheet.html" %}
     </div>
+
+    {# Desktop tabs (docs/spec/desktop-layout.md, 2.2): the same panels, grouped; on the phone #}
+    {# the tab list is hidden and every group shows, in today's order. #}
+    <div class="photo-tabs" role="tablist" aria-label="{% translate 'Información de la foto' %}" data-photo-tabs>
+      <button type="button" role="tab" id="photo-tab-info" aria-controls="photo-tabpanel-info" aria-selected="true" data-photo-tab-button="info">{% translate "Información" %}</button>
+      <button type="button" role="tab" id="photo-tab-versions" aria-controls="photo-tabpanel-versions" aria-selected="false" tabindex="-1" data-photo-tab-button="versions">{% translate "Versiones" %}</button>
+      <button type="button" role="tab" id="photo-tab-stories" aria-controls="photo-tabpanel-stories" aria-selected="false" tabindex="-1" data-photo-tab-button="stories">{% translate "Historias" %}</button>
+      <button type="button" role="tab" id="photo-tab-activity" aria-controls="photo-tabpanel-activity" aria-selected="false" tabindex="-1" data-photo-tab-button="activity">{% translate "Actividad" %}</button>
+    </div>
+    <section class="photo-tab photo-tab-versions" role="tabpanel" id="photo-tabpanel-versions" aria-labelledby="photo-tab-versions" data-photo-tab="versions">
+      {% if versions.count > 1 %}{% include "catalog/_color_switch.html" %}
+      <p class="muted">{% translate "Cambia entre la original y sus versiones; la foto de la izquierda cambia con ella." %}</p>
+      {% else %}<p class="muted">{% translate "Solo hay la versión original." %}</p>{% endif %}
+      <button type="button" class="button tonal" data-open-sheet="photo-more-sheet" aria-haspopup="dialog">{% icon "download" %}{% translate "Descargar y otras acciones" %}</button>
+    </section>
+    <section class="photo-tab" role="tabpanel" id="photo-tabpanel-info" aria-labelledby="photo-tab-info" data-photo-tab="info">
 
     {% for face in faces %}
     {# Consolidated (accepted person, nothing open): always starts folded, green number. #}
@@ -299,7 +339,7 @@
       </div>
     </details>
     {% for event in photo_events %}
-    <dialog class="sheet" id="event-sheet-{{ event.pk }}" aria-labelledby="event-sheet-{{ event.pk }}-title">
+    <dialog class="sheet sheet-side" id="event-sheet-{{ event.pk }}" aria-labelledby="event-sheet-{{ event.pk }}-title">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="sheet-header">
         <h2 id="event-sheet-{{ event.pk }}-title">{% blocktranslate with event=event %}Cambiar «{{ event }}»{% endblocktranslate %}</h2>
@@ -309,7 +349,7 @@
     </dialog>
     {% endfor %}
     {% if photo_events and event_room %}
-    <dialog class="sheet" id="event-sheet-add" aria-labelledby="event-sheet-add-title">
+    <dialog class="sheet sheet-side" id="event-sheet-add" aria-labelledby="event-sheet-add-title">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="sheet-header">
         <h2 id="event-sheet-add-title">{% translate "Añadir evento" %}</h2>
@@ -394,6 +434,8 @@
     </details>
 
     {# Voice stories (docs/spec/voice-stories.md): open when there are some. #}
+    </section>
+    <section class="photo-tab" role="tabpanel" id="photo-tabpanel-stories" aria-labelledby="photo-tab-stories" data-photo-tab="stories">
     <details class="panel stories-panel" id="stories-panel"{% if stories or open_panel == "stories" %} open{% endif %}>
       <summary><span class="panel-title">{% icon "mic" %}{% translate "Historias" %}</span>{% if ready_stories %}<span class="badge">{{ ready_stories }}</span>{% endif %}</summary>
       <div class="panel-body">{% include "catalog/_stories_section.html" %}</div>
@@ -412,6 +454,8 @@
       </div>
     </details>
 
+    </section>
+    <section class="photo-tab" role="tabpanel" id="photo-tabpanel-activity" aria-labelledby="photo-tab-activity" data-photo-tab="activity">
     {% include "catalog/_questions_panel.html" %}
 
     {% if user.is_catalog_admin %}
@@ -442,6 +486,7 @@
       </div>
     </details>
     {% endif %}
+    </section>
   </aside>
   {% endif %}
 </div>

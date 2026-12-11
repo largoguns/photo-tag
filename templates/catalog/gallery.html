@@ -5,6 +5,16 @@
 {% include "catalog/_gallery_tabs.html" with tab="photos" %}
 <div id="gallery-body" hx-boost="true" hx-target="#gallery-body" hx-select="#gallery-body" hx-swap="outerHTML">
   <h1 class="visually-hidden">{% translate "Galería" %}</h1>
+  <div class="gallery-layout">
+  {% include "catalog/_gallery_filters.html" %}
+  <div class="gallery-main">
+  {# Desktop: what is shown, the size of the thumbnails and «Seleccionar» (desktop-layout.md, 2.1). #}
+  <div class="gallery-summary">
+    <p>{{ gallery_summary }}</p>
+    <label class="gallery-size"><span class="visually-hidden">{% translate "Tamaño de las fotos" %}</span>{% icon "photo_size_select_large" %}
+      <input type="range" min="0" max="4" step="1" value="2" data-row-size aria-label="{% translate 'Tamaño de las fotos' %}"></label>
+    <button type="button" class="button tonal small" data-selection="start">{% icon "checklist" %}{% translate "Seleccionar" %}</button>
+  </div>
   <nav class="filter-bar" aria-label="{% translate 'Filtros' %}">
     <button type="button" class="chip{% if selected_status %} selected{% endif %}" data-open-sheet="sheet-status" aria-haspopup="dialog">
       {% if selected_status %}{% icon "check" %}{{ selected_status }}{% else %}{% translate "Estado" %}{% endif %}{% icon "keyboard_arrow_down" %}
@@ -62,19 +72,21 @@
     </nav>
     {% endif %}
   </div>
+  </div>{# .gallery-main #}
+  </div>{# .gallery-layout #}
 
   {% translate "Estado" as t_status %}{% translate "Todos" as t_all %}{% translate "Todas" as t_all_f %}
   {% translate "Persona" as t_person %}{% translate "Evento" as t_event %}{% translate "Década" as t_decade %}{% translate "Ubicación" as t_location %}
   {% sheet_options statuses as status_options %}
-  {% include "catalog/_filter_sheet.html" with key="status" title=t_status all_label=t_all options=status_options current=params.status searchable=False %}
+  {% include "catalog/_filter_sheet.html" with wide=True key="status" title=t_status all_label=t_all options=status_options current=params.status searchable=False %}
   {% include "catalog/_person_sheet.html" %}
   {% include "catalog/_event_sheet.html" %}
   {% sheet_options locations "location" as location_options %}
-  {% include "catalog/_filter_sheet.html" with key="location" title=t_location all_label=t_all_f options=location_options current=location_param searchable=True no_avatars=True %}
+  {% include "catalog/_filter_sheet.html" with wide=True key="location" title=t_location all_label=t_all_f options=location_options current=location_param searchable=True no_avatars=True %}
   {% sheet_options decades "decade" as decade_options %}
-  {% include "catalog/_filter_sheet.html" with key="decade" title=t_decade all_label=t_all_f options=decade_options current=params.decade searchable=False %}
+  {% include "catalog/_filter_sheet.html" with wide=True key="decade" title=t_decade all_label=t_all_f options=decade_options current=params.decade searchable=False %}
   {% translate "Modo de color" as t_color %}{% sheet_options color_modes as color_options %}
-  {% include "catalog/_filter_sheet.html" with key="color" title=t_color all_label=t_all options=color_options current=params.color searchable=False %}
+  {% include "catalog/_filter_sheet.html" with wide=True key="color" title=t_color all_label=t_all options=color_options current=params.color searchable=False %}
 </div>
 <div class="selection-bar" id="selection-bar" hidden
      data-max="{% if user.is_catalog_admin %}{{ batch_max }}{% else %}{{ share_max }}{% endif %}" data-share-max="{{ share_max }}"
@@ -99,4 +111,4 @@
 <dialog class="sheet batch-sheet" id="batch-sheet" aria-labelledby="batch-sheet-title"><div id="batch-sheet-content"></div></dialog>
 {% endif %}
 {% endblock %}
-{% block fab %}<a class="fab" href="{% url 'upload' %}">{% icon "add_photo_alternate" %}<span>{% translate "Subir" %}</span></a>{% endblock %}
+{% block fab %}<a class="fab fab-upload" href="{% url 'upload' %}">{% icon "add_photo_alternate" %}<span>{% translate "Subir" %}</span></a>{% endblock %}

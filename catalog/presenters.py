@@ -159,7 +159,10 @@ def _neighbour_urls(photo, user, nav_query):
 
     from catalog.services import gallery
 
-    previous, following = gallery.neighbours(photo, nav_query, user)
+    # One walk gives prev/next and the desktop strip (docs/spec/desktop-layout.md, 2.2).
+    around = gallery.strip(photo, nav_query, user)
+    previous = around.before[-1] if around.before else None
+    following = around.after[0] if around.after else None
     nav = urlencode({"g": nav_query})
 
     def url(pk):
@@ -169,12 +172,27 @@ def _neighbour_urls(photo, user, nav_query):
     from catalog.services import vetoes
 
     key = vetoes.image_key(user)
-    versions = Photo.objects.filter(pk__in=[pk for pk in (previous, following) if pk])
+    strip_pks = [*around.before, photo.pk, *around.after]
+    versions = dict(Photo.objects.filter(pk__in=strip_pks).values_list("pk", "image_version"))
     prefetch = [
-        f"{reverse('photo_image', args=[pk, '1600'])}?v={version}{key}"
-        for pk, version in versions.values_list("pk", "image_version")
+        f"{reverse('photo_image', args=[pk, '1600'])}?v={versions[pk]}{key}"
+        for pk in (previous, following)
+        if pk in versions
+    ]
+    strip = [
+        {
+            "pk": pk,
+            "url": url(pk),
+            "thumb": f"{reverse('photo_image', args=[pk, '400'])}?v={versions[pk]}{key}",
+            "current": pk == photo.pk,
+        }
+        for pk in strip_pks
+        if pk in versions
     ]
     return {
+        "photo_strip": strip if len(strip) > 1 else [],
+        "photo_number": around.number,
+        "photo_total": around.total,
         "prefetch_urls": " ".join(prefetch),
         "prev_photo": previous,
         "next_photo": following,
@@ -859,3 +877,61 @@ def birthdays(user, today=None, upcoming=True):
         return {"today": rows, "upcoming": []}
     upcoming = life_dates.upcoming_birthdays(today, settings.BIRTHDAY_UPCOMING_DAYS, **filters)
     return {"today": rows, "upcoming": upcoming}
+
+
+# ---------------------------------------------------------------------------
+# Person page on desktop (docs/spec/desktop-layout.md, 3.2)
+# ---------------------------------------------------------------------------
+
+OFTEN_WITH_LIMIT = 8
+SIDE_FAMILY_ROLES = ("parent", "sibling", "partner", "child")
+
+
+def often_with(person, user, limit=OFTEN_WITH_LIMIT):
+    """The people who appear most often in the same photos as `person`, with the number
+    of photos they share: [(person, photos, avatar_id)], without anyone `user` vetoed."""
+    from catalog.models import Person
+
+    shared = (
+        Face.objects.filter(
+            status=Face.Status.ACTIVE,
+            person__isnull=False,
+            photo__in=Photo.objects.visible().filter(
+                faces__person=person, faces__status=Face.Status.ACTIVE
+            ),
+        )
+        .exclude(person=person)
+        .exclude(person__in=vetoes.vetoed_ids(user))
+        .values("person")
+        .annotate(photos=Count("photo", distinct=True))
+        .order_by("-photos", "person")[: limit * 2]
+    )
+    counts = {row["person"]: row["photos"] for row in shared}
+    persons = Person.objects.filter(is_provisional=False, merged_into__isnull=True).in_bulk(counts)
+    ranked = [pk for pk in counts if pk in persons][:limit]
+    avatars = person_avatars(ranked)
+    return [(persons[pk], counts[pk], avatars.get(pk)) for pk in ranked]
+
+
+def side_family(family_relations):
+    """Parents, siblings, partners and children, in that order (no deduced cousins…)."""
+    order = {role: i for i, role in enumerate(SIDE_FAMILY_ROLES)}
+    rows = [r for r in family_relations if r.role in order]
+    return sorted(rows, key=lambda r: (order[r.role], r.person.shown_name))
+
+
+def kinship_to_viewer(family_relations, user):
+    """«Tío», «Abuela»…: what `person` is to `user`, read from the relation `user`'s
+    person has in `person`'s family (its inverse role). Empty if none."""
+    from catalog.services import kinship
+
+    mine = getattr(getattr(user, "person", None), "pk", None)  # no person: no attribute
+    if not mine:
+        return ""
+    for relation in family_relations:
+        if relation.person.pk == mine:
+            try:
+                return kinship.role_label(kinship.inverse_role(relation.role))
+            except KeyError:
+                return ""
+    return ""

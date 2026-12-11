@@ -293,14 +293,17 @@ def filters_query(params):
     return query.urlencode()
 
 
-def neighbours(photo, query, user):
-    """(previous, next) photo pks of `photo` in the gallery's order (docs/spec/screens.md).
+STRIP_AROUND = 5  # photos before and after the current one in the desktop strip
 
-    `query`: the gallery's filters (`filters_query`), or "" for the whole gallery. The
-    walk is along the whole gallery's order and stops at photos that pass the filters, so
-    a photo that no longer passes them (just catalogued, in «Pendientes») still leads to
-    the next one that does. Opened from an event (`event` and `d`), the walk follows the
-    order of the event's page instead.
+
+def _walk(photo, query, user):
+    """(order, position, passes): pks of the whole gallery's order (or the event's), the
+    index of `photo` in it (None if it is not there) and whether a pk passes the filters.
+
+    The walk is along the whole order and stops at photos that pass the filters, so a
+    photo that no longer passes them (just catalogued, in «Pendientes») still leads to the
+    next one that does. Opened from an event (`event` and `d`), it follows the order of
+    the event's page instead.
     """
     from django.http import QueryDict
 
@@ -312,17 +315,49 @@ def neighbours(photo, query, user):
     try:
         position = ordered.index(photo.pk)
     except ValueError:  # not in the gallery (discarded)
-        return None, None
+        position = None
     wanted = (
         set(gallery_queryset(params, user).values_list("pk", flat=True))
         if any(params.get(key) for key in params)
         else None
     )
+    return ordered, position, (lambda pk: wanted is None or pk in wanted)
+
+
+def neighbours(photo, query, user):
+    """(previous, next) photo pks of `photo` in the gallery's order (docs/spec/screens.md).
+
+    `query`: the gallery's filters (`filters_query`), or "" for the whole gallery.
+    """
+    ordered, position, passes = _walk(photo, query, user)
+    if position is None:
+        return None, None
 
     def first(pks):
-        return next((pk for pk in pks if wanted is None or pk in wanted), None)
+        return next((pk for pk in pks if passes(pk)), None)
 
     return first(reversed(ordered[:position])), first(ordered[position + 1 :])
+
+
+@dataclass
+class Strip:
+    before: list  # pks, nearest last
+    after: list  # pks, nearest first
+    number: int | None  # position of the photo among the ones that pass (None: it does not)
+    total: int
+
+
+def strip(photo, query, user, around=STRIP_AROUND):
+    """The photos around `photo` in the same walk as `neighbours` (desktop filmstrip,
+    docs/spec/desktop-layout.md 2.2) and where it is: «Foto 37 de 238»."""
+    ordered, position, passes = _walk(photo, query, user)
+    if position is None:
+        return Strip([], [], None, 0)
+    passing = [pk for pk in ordered if passes(pk)]
+    before = [pk for pk in reversed(ordered[:position]) if passes(pk)][:around]
+    after = [pk for pk in ordered[position + 1 :] if passes(pk)][:around]
+    number = passing.index(photo.pk) + 1 if passes(photo.pk) else None
+    return Strip(list(reversed(before)), after, number, len(passing))
 
 
 def _event_order(event, visible):

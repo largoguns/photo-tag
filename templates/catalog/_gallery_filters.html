@@ -1,0 +1,89 @@
+{% load i18n catalog_tags %}{# Desktop filter panel of the gallery (docs/spec/desktop-layout.md, 2.1): always in view #}
+{# from 1200 px, applied at once (links and an auto-submitted form, boosted by #gallery-body). #}
+{# Below 1200 px it is hidden and the chips and sheets of the filter bar are used. #}
+<aside class="gallery-filters" aria-labelledby="gallery-filters-title">
+  <div class="gallery-filters-head">
+    <h2 id="gallery-filters-title">{% translate "Filtros" %}</h2>
+    {% if has_filters %}<a class="button text small" href="{% url 'gallery' %}">{% translate "Limpiar" %}</a>{% endif %}
+  </div>
+
+  <section class="gallery-filter" aria-labelledby="filter-people-title">
+    <h3 id="filter-people-title">{% translate "Personas" %}</h3>
+    {% if chosen_people %}
+    <ul class="chips filter-people-chosen">
+      {% for person in chosen_people %}
+      <li><a class="chip selected" href="{% qs_without params 'person' person.pk %}" aria-label="{% blocktranslate with name=person.shown_name %}Quitar a {{ name }}{% endblocktranslate %}">
+        {% if person.avatar_id %}<img src="{% face_url person.avatar_id %}" alt="" width="24" height="24">{% endif %}<span>{{ person.shown_name }}</span>{% icon "close" %}</a></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <input type="search" class="filter-people-search" placeholder="{% translate 'Añadir persona' %}" aria-label="{% translate 'Añadir persona' %}"
+           autocomplete="off" data-filter-people aria-controls="filter-people-list">
+    <ul class="filter-people-list" id="filter-people-list" hidden>
+      {% for person in persons %}{% if person.pk not in chosen_ids %}
+      <li data-option-label="{{ person.search_text|default:person.shown_name }}" hidden><a href="{% qs_with params 'person' person.pk %}">
+        {% if person.avatar_id %}<img src="{% face_url person.avatar_id %}" alt="" loading="lazy" width="28" height="28">{% else %}<span class="avatar-mini" aria-hidden="true">{{ person.shown_name|first|upper }}</span>{% endif %}
+        <span>{% if person.is_pet %}🐾 {% endif %}{{ person.shown_name }}</span></a></li>
+      {% endif %}{% endfor %}
+    </ul>
+  </section>
+
+  {% if decades %}
+  <section class="gallery-filter" aria-labelledby="filter-decade-title">
+    <h3 id="filter-decade-title">{% translate "Década" %}</h3>
+    <ul class="filter-decades">
+      {% for decade in decades %}
+      <li><a class="filter-decade" href="{% if params.decade == decade|stringformat:'s' %}{% qs params 'decade' %}{% else %}{% qs params 'decade' decade %}{% endif %}"
+             {% if params.decade == decade|stringformat:'s' %}aria-current="true"{% endif %}>{{ decade }}s</a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <form method="get" action="{% url 'gallery' %}" class="gallery-filter-form" data-autosubmit>
+    {% for key, value in params.lists %}{% if key != "event" and key != "status" and key != "location" and key != "color" and key != "anchor" and key != "block" %}{% for item in value %}<input type="hidden" name="{{ key }}" value="{{ item }}">{% endfor %}{% endif %}{% endfor %}
+    {% if filter_events %}
+    <fieldset class="gallery-filter">
+      <legend>{% translate "Evento" %}</legend>
+      <ul class="filter-events">
+        {% for event_type in filter_events %}
+        <li><label class="filter-check">
+          <input type="checkbox" name="event" value="{{ event_type.pk }}" {% if event_type.pk in chosen_event_ids %}checked{% endif %}>
+          <span>{{ event_type }}</span><span class="option-count">{{ event_type.photo_count }}</span>
+        </label></li>
+        {% endfor %}
+      </ul>
+    </fieldset>
+    {% endif %}
+
+    <fieldset class="gallery-filter">
+      <legend>{% translate "Más" %}</legend>
+      <ul class="chips filter-toggles">
+        <li><a class="chip{% if params.stories %} selected{% endif %}" href="{% if params.stories %}{% qs params 'stories' %}{% else %}{% qs params 'stories' '1' %}{% endif %}" aria-pressed="{% if params.stories %}true{% else %}false{% endif %}">{% if params.stories %}{% icon "check" %}{% else %}{% icon "mic" %}{% endif %}{% translate "Con historias" %}</a></li>
+        <li><a class="chip{% if params.then_now %} selected{% endif %}" href="{% if params.then_now %}{% qs params 'then_now' %}{% else %}{% qs params 'then_now' '1' %}{% endif %}" aria-pressed="{% if params.then_now %}true{% else %}false{% endif %}">{% if params.then_now %}{% icon "check" %}{% else %}{% icon "compare" %}{% endif %}{% translate "Antes y ahora" %}</a></li>
+        <li><a class="chip{% if params.mine %} selected{% endif %}" href="{% if params.mine %}{% qs params 'mine' %}{% else %}{% qs params 'mine' '1' %}{% endif %}" aria-pressed="{% if params.mine %}true{% else %}false{% endif %}">{% if params.mine %}{% icon "check" %}{% else %}{% icon "how_to_vote" %}{% endif %}{% translate "Pendientes de mi voto" %}</a></li>
+      </ul>
+      <label class="filter-select"><span>{% translate "Estado" %}</span>
+        <select name="status">
+          <option value="">{% translate "Todos" %}</option>
+          {% for value, label in statuses %}<option value="{{ value }}"{% if params.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="filter-select"><span>{% translate "Modo de color" %}</span>
+        <select name="color">
+          <option value="">{% translate "Todos" %}</option>
+          {% for value, label in color_modes %}<option value="{{ value }}"{% if params.color == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      {% if locations %}
+      <label class="filter-select"><span>{% translate "Ubicación" %}</span>
+        <select name="location">
+          <option value="">{% translate "Todas" %}</option>
+          {% for place in locations %}<option value="{{ place.pk }}"{% if location_param == place.pk|stringformat:'s' %} selected{% endif %}>{{ place.name }} ({{ place.photo_count }})</option>{% endfor %}
+        </select>
+      </label>
+      {% endif %}
+    </fieldset>
+    <noscript><button type="submit" class="button">{% translate "Aplicar" %}</button></noscript>
+  </form>
+</aside>
