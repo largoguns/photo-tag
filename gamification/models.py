@@ -69,13 +69,15 @@ class QuizAttempt(models.Model):
         EMOJIS = "emojis", "emojis"
         AGES = "ages", "ages"  # docs/spec/life-dates.md
         ANECDOTES = "anecdotes", "anecdotes"  # docs/spec/anecdotes.md
+        EYES = "eyes", "eyes"  # docs/spec/quiz-eyes.md
+        EYES_GROWN = "eyes_grown", "eyes_grown"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="quiz_attempts"
     )
     kind = models.CharField(max_length=20, choices=Kind.choices)
     questions = models.JSONField(default=list)
-    # Option index chosen for each question (a list of them when matching emojis).
+    # Option index chosen for each question (a list of them when matching emojis or eyes).
     answers = models.JSONField(default=list)
     correct = models.PositiveSmallIntegerField(default=0)
     timings = models.JSONField(default=list)  # [{"shown": iso datetime, "seconds": float}]

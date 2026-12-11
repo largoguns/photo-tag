@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.http import Http404, HttpResponse, HttpResponseForbidden
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -133,7 +133,11 @@ def quiz_play(request, pk):
         request,
         "gamification/quiz_play.html",
         _quiz_context(
-            attempt, question=question, number=index + 1, photo=_photo(attempt, index, question)
+            attempt,
+            question=question,
+            number=index + 1,
+            photo=_photo(attempt, index, question),
+            eyes=_eyes(attempt, index),
         ),
     )
 
@@ -178,6 +182,7 @@ def quiz_answer(request, pk):
             photo=_photo(attempt, index, question),
             matches=matches,
             reveal=_reveal(question, video=right and attempt.scored),
+            eyes=_eyes(attempt, index, chosen),
         ),
     )
 
@@ -248,6 +253,151 @@ def quiz_image(request, pk, index, level):
     from catalog.services import vetoes
 
     data = pixelate.render(photo, level, vetoes.faces_to_blur(request.user, photo))
+    if data is None:
+        raise Http404
+    response = HttpResponse(data, content_type="image/jpeg")
+    response["Cache-Control"] = "private, max-age=300"
+    return response
+
+
+# ---------------------------------------------------------------------------
+# Eye games (docs/spec/quiz-eyes.md)
+# ---------------------------------------------------------------------------
+
+
+def _letter(index):
+    return "ABCDEFGH"[index]
+
+
+def _eyes(attempt, index, chosen=None):
+    """What an eye question shows: its strips and, once answered (`chosen`), the photo
+    opening from the eyes and the caption, or each pair with its names and ages."""
+    if attempt.kind not in quiz.EYE_KINDS:
+        return None
+    question = attempt.questions[index]
+    strips = [
+        reverse("quiz_eye_strip", args=[attempt.pk, index, number])
+        for number in range(len(question.get("crops", [])))
+    ]
+    eyes = {"strips": strips}
+    if question.get("pairs"):
+        count = len(question["answer"])
+        eyes["young"] = strips[:count]
+        eyes["grown"] = [
+            {"url": url, "letter": _letter(number)} for number, url in enumerate(strips[count:])
+        ]
+        if chosen is not None:
+            eyes["pairs"] = [
+                {
+                    "number": number + 1,
+                    "young": strips[number],
+                    "right": strips[count + right],
+                    "right_letter": _letter(right),
+                    "chosen_letter": _letter(pick),
+                    "ok": pick == right,
+                    "name": info["name"],
+                    "ages": _pair_ages(info["young"], info["old"]),
+                }
+                for number, (pick, right, info) in enumerate(
+                    zip(chosen, question["answer"], question["reveal"], strict=True)
+                )
+            ]
+        return eyes
+    if chosen is not None:
+        eyes["photo"] = reverse("quiz_eye_photo", args=[attempt.pk, index])
+        eyes.update(_eyes_opening(question))
+        eyes["caption"] = _eyes_caption(question.get("reveal") or {})
+    return eyes
+
+
+def _pair_ages(young, old):
+    """«6 años → 34 años»."""
+    from catalog.services import life_dates
+
+    return f"{life_dates.age_text((young, young))} → {life_dates.age_text((old, old))}"
+
+
+def _eyes_opening(question):
+    """CSS of the photo opening from the strip: the transform and clip that make the
+    strip fill the frame at the start of the animation (nothing if the strip is gone)."""
+    import math
+
+    from catalog.models import EyeCrop, Photo
+
+    crop = EyeCrop.objects.filter(pk=question.get("eye_crop_id")).first()
+    photo = Photo.objects.filter(pk=question.get("photo_id")).only("width", "height").first()
+    if crop is None or photo is None or not crop.box or not photo.width or not photo.height:
+        return {"ratio": f"{photo.width} / {photo.height}" if photo else ""}
+    (x0, y0), (x1, y1), (x2, y2), (x3, y3) = crop.box
+    center_x, center_y = (x0 + x2) / 2, (y0 + y2) / 2
+    width, height = math.hypot(x1 - x0, y1 - y0), math.hypot(x3 - x0, y3 - y0)
+    angle = math.degrees(math.atan2(y1 - y0, x1 - x0))
+    scale = photo.width / width
+    shown = min(1.0, height * scale / photo.height)
+    inset = (1 - shown) / 2 * 100
+    move_x = 50 - center_x / photo.width * 100
+    move_y = 50 - center_y / photo.height * 100
+    return {
+        "ratio": f"{photo.width} / {photo.height}",
+        "from": (
+            f"scale({scale:.3f}) rotate({-angle:.2f}deg) translate({move_x:.2f}%, {move_y:.2f}%)"
+        ),
+        "clip": f"inset({inset:.2f}% 0 {inset:.2f}% 0)",
+    }
+
+
+def _eyes_caption(reveal):
+    """«María · Tenía 7 años · 1985» (or «Década de 1980»)."""
+    from django.utils.translation import gettext as _
+
+    from catalog.services import life_dates
+
+    parts = [reveal.get("name", "")]
+    if reveal.get("ages"):
+        parts.append(life_dates.age_caption(tuple(reveal["ages"])))
+    when = reveal.get("when")
+    if when:
+        parts.append(
+            _("Década de %(decade)s") % {"decade": when["year"]}
+            if when["decade"]
+            else str(when["year"])
+        )
+    return " · ".join(part for part in parts if part)
+
+
+def quiz_eye_strip(request, pk, index, number):
+    """Strip `number` of an eye question: never by face or photo id (that would give the
+    answer away), only to the attempt's owner and once the question is reached."""
+    attempt = get_object_or_404(QuizAttempt, pk=pk, user=request.user)
+    if not quiz.eye_strip_allowed(attempt, index, number):
+        raise Http404
+    from catalog.models import EyeCrop
+    from scanner.services import eye_crops
+
+    crop = get_object_or_404(EyeCrop, pk=attempt.questions[index]["crops"][number])
+    try:
+        path = eye_crops.strip_path(crop.image_key)
+    except ValueError as exc:
+        raise Http404 from exc
+    if not path.exists():
+        raise Http404
+    response = FileResponse(path.open("rb"), content_type="image/jpeg")
+    response["Cache-Control"] = "private, max-age=300"
+    return response
+
+
+def quiz_eye_photo(request, pk, index):
+    """The whole photo of an eye question: 403 until it has been answered."""
+    attempt = get_object_or_404(QuizAttempt, pk=pk, user=request.user)
+    if not 0 <= index < len(attempt.questions):
+        raise Http404
+    if not quiz.eye_photo_allowed(attempt, index):
+        return HttpResponseForbidden()
+    from catalog.models import Photo
+    from catalog.services import vetoes
+
+    photo = get_object_or_404(Photo, pk=attempt.questions[index]["photo_id"])
+    data = pixelate.render(photo, pixelate.SHARP, vetoes.faces_to_blur(request.user, photo))
     if data is None:
         raise Http404
     response = HttpResponse(data, content_type="image/jpeg")

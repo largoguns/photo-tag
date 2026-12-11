@@ -24,6 +24,7 @@ from datetime import datetime
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -51,16 +52,31 @@ MAX_MATCHES = 6  # faces to match in one photo at most
 LURES = 2  # names offered besides those of the people asked about (at least)
 # Never sent to the browser before answering (and the photo id never at all; the anecdote
 # id neither: its page would give the protagonists away).
-PRIVATE_KEYS = frozenset({"answer", "photo_id", "anecdote_id"})
+PRIVATE_KEYS = frozenset({"answer", "photo_id", "anecdote_id", "eye_crop_id", "crops", "reveal"})
 # Anecdotes (docs/spec/anecdotes.md): options for one protagonist, for two or three, and
 # wrong ones besides the protagonists from four on (there is no maximum of protagonists).
 ANECDOTE_OPTIONS_MANY = 6
 ANECDOTE_WRONG_MANY = 4
+# Eye games (docs/spec/quiz-eyes.md): their strips and photo go through their own views
+# (`quiz_eye_strip`, `quiz_eye_photo`, the photo only once answered).
+EYE_KINDS = frozenset({Kind.EYES, Kind.EYES_GROWN})
+EYES_MIN_PEOPLE = 8
+EYES_CHILDREN = 3  # child eyes in a quiz of 10, when there are
+CHILD_POINTS = 2
+GROWN_MIN_PEOPLE = 6
+QUESTIONS_GROWN = 5
+GROWN_PAIRS = 3
+GROWN_FAMILY_FROM = 12  # with more people, the lure is looked for in the family first
+ADULT_AGE = 18
+GROWN_GAP = 10  # years between the child strip and the grown-up one
+CLOSE_FAMILY = frozenset({"sibling", "parent", "child", "cousin", "grandparent", "grandchild"})
 
 # Order of the cards on the quiz page: related kinds side by side.
 ORDER = (
     Kind.FACES,
     Kind.HIDDEN,
+    Kind.EYES,
+    Kind.EYES_GROWN,
     Kind.NICKNAMES,
     Kind.ANECDOTES,
     Kind.EMOJIS,
@@ -79,6 +95,8 @@ KIND_LABELS = {
     Kind.EMOJIS: gettext_lazy("Emojis"),
     Kind.AGES: gettext_lazy("Edades"),
     Kind.ANECDOTES: gettext_lazy("Anécdotas"),
+    Kind.EYES: gettext_lazy("¿De quién son estos ojos?"),
+    Kind.EYES_GROWN: gettext_lazy("De pequeño a mayor"),
 }
 KIND_HINTS = {
     Kind.FACES: gettext_lazy("Adivina quién sale en cada cara."),
@@ -90,6 +108,8 @@ KIND_HINTS = {
     Kind.EMOJIS: gettext_lazy("¿Quién se esconde detrás de cada emoji?"),
     Kind.AGES: gettext_lazy("¿Cuántos años tenía cada uno en la foto?"),
     Kind.ANECDOTES: gettext_lazy("Lee la anécdota y adivina quiénes son sus protagonistas."),
+    Kind.EYES: gettext_lazy("Solo se ven los ojos. Los de pequeño valen el doble."),
+    Kind.EYES_GROWN: gettext_lazy("Empareja cada mirada de pequeño con la de mayor."),
 }
 KIND_ICONS = {
     Kind.FACES: "face",
@@ -101,6 +121,8 @@ KIND_ICONS = {
     Kind.EMOJIS: "mood",
     Kind.AGES: "cake",
     Kind.ANECDOTES: "edit_note",
+    Kind.EYES: "visibility",
+    Kind.EYES_GROWN: "compare",
 }
 # What a kind needs, shown while it is not available ("Faltan apodos: hay 4 de 10").
 KIND_MISSING = {
@@ -115,6 +137,11 @@ KIND_MISSING = {
         "Faltan fotos con fecha de personas con fecha de nacimiento: hay %(have)s de %(need)s."
     ),
     Kind.ANECDOTES: gettext_lazy("Faltan anécdotas: hay %(have)s de %(need)s. ¿Cuentas una?"),
+    Kind.EYES: gettext_lazy("Faltan ojos bien visibles: hay %(have)s personas de %(need)s."),
+    Kind.EYES_GROWN: gettext_lazy(
+        "Faltan personas con ojos de pequeño y de mayor (y fecha de nacimiento): "
+        "hay %(have)s de %(need)s."
+    ),
 }
 
 
@@ -354,6 +381,10 @@ def availability(kind, user=None):
         enough = _people().count() >= OPTIONS
         have = _anecdotes_pool(player).count() if player is not None and enough else 0
         return Availability(kind, have, settings.QUIZ_ANECDOTES_MIN)
+    if kind == Kind.EYES:
+        return Availability(kind, len(_eyes_by_person()), EYES_MIN_PEOPLE)
+    if kind == Kind.EYES_GROWN:
+        return Availability(kind, len(_grown_pool()), GROWN_MIN_PEOPLE)
     if kind in (Kind.FACES, Kind.HIDDEN):
         by_person, _era, _pets = _faces_pool()
         have = len(by_person)
@@ -721,6 +752,279 @@ def _emojis_questions(rng):
 
 
 # ---------------------------------------------------------------------------
+# Eye games (docs/spec/quiz-eyes.md)
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class _Strip:
+    pk: int
+    person_id: int
+    photo_id: int
+    age: int | None
+    is_child: bool
+    weight: float
+
+
+def _seen_strips():
+    """Strips the player saw in eye games in the last QUIZ_EYES_SEEN_DAYS days (in the
+    questions reached: an abandoned quiz does not use up the rest)."""
+    from datetime import timedelta
+
+    from django.conf import settings
+
+    player = _PLAYER.get()
+    if player is None:
+        return set()
+    since = timezone.now() - timedelta(days=settings.QUIZ_EYES_SEEN_DAYS)
+    seen = set()
+    attempts = QuizAttempt.objects.filter(user=player, kind__in=EYE_KINDS, created_at__gte=since)
+    # Only the questions reached: those answered and the one on screen.
+    for questions, answers in attempts.values_list("questions", "answers"):
+        for question in questions[: len(answers) + 1]:
+            seen.update(question.get("crops", ()))
+    return seen
+
+
+def _eye_strips(skip_seen=True):
+    """[_Strip] usable now: of visible, non-pet people, cut from the photo as it is and
+    with the face still theirs; without those seen lately by the player."""
+    from catalog.models import EyeCrop, Face
+    from scanner.services import eye_crops
+
+    rows = (
+        EyeCrop.objects.filter(
+            usable=True,
+            version=eye_crops.VERSION,
+            person_id=F("face__person_id"),
+            person__in=_people().filter(is_pet=False),
+            image_version=F("face__photo__image_version"),
+            face__status=Face.Status.ACTIVE,
+            face__photo__discarded=False,
+            face__photo__scan__reviewed=True,
+        )
+        .exclude(image_key="")
+        .values_list(
+            "pk", "person_id", "face__photo_id", "age", "is_child", "sharpness", "width_px"
+        )
+        .order_by("pk")
+    )
+    seen = _seen_strips() if skip_seen else set()
+    return [
+        _Strip(pk, person, photo, age, child, max(1.0, sharpness) * max(1, width))
+        for pk, person, photo, age, child, sharpness, width in rows
+        if pk not in seen
+    ]
+
+
+def _eyes_by_person(skip_seen=True):
+    by_person = {}
+    for strip in _eye_strips(skip_seen):
+        by_person.setdefault(strip.person_id, []).append(strip)
+    return by_person
+
+
+def _weighted(strips, rng):
+    """One strip, drawn with more chances for sharp, wide ones (so other quizzes show
+    other photos of the same person)."""
+    total = sum(s.weight for s in strips)
+    pick = rng.random() * total
+    for strip in strips:
+        pick -= strip.weight
+        if pick <= 0:
+            return strip
+    return strips[-1]
+
+
+def _close_family(person, graph):
+    from catalog.services import kinship
+
+    return [
+        relation.person.pk
+        for relation in kinship.relations_for(person, graph, hidden=_HIDDEN.get())
+        if relation.tree == kinship.FAMILY and relation.role in CLOSE_FAMILY
+    ]
+
+
+def _eye_lures(person, family, candidates, era, people, rng):
+    """3 wrong names: close family with eyes in the game first, then people of the same
+    time, never pets nor namesakes. Persons have no sex in the catalogue, so «of the same
+    sex» cannot be applied."""
+    family = [pid for pid in family if pid in candidates]
+    rng.shuffle(family)
+    mine = era.get(person.pk)
+    rest = [pid for pid in candidates if pid != person.pk and pid not in family]
+    rest.sort(key=lambda pid: (abs(era[pid] - mine) if mine and pid in era else 1e9, rng.random()))
+    closest, far = rest[:CLOSE_ERA], rest[CLOSE_ERA:]
+    rng.shuffle(closest)
+    ordered = [people[pid] for pid in family + closest + far if pid in people]
+    return _distinct_names(person, ordered)[: OPTIONS - 1]
+
+
+def _when(photo):
+    from catalog.models import Photo
+
+    if photo is None or photo.date_value is None:
+        return None
+    decade = photo.date_precision == Photo.DatePrecision.DECADE
+    year = photo.date_value.year // 10 * 10 if decade else photo.date_value.year
+    return {"year": year, "decade": decade}
+
+
+def _ages_of(person, photo):
+    from catalog.services import life_dates
+
+    ages = life_dates.age_range(person, life_dates.photo_period(photo))
+    return list(ages) if ages else None
+
+
+def _eyes_questions(rng):
+    from catalog.models import Photo
+    from catalog.services import kinship
+
+    by_person = _eyes_by_person()
+    everyone = set(_eyes_by_person(skip_seen=False))  # «with eyes in the game», for lures
+    _faces, era, _pets = _faces_pool()
+    people = {p.pk: p for p in _people().filter(is_pet=False)}
+    graph = kinship.Graph.load(hidden=_HIDDEN.get())
+    order = sorted(by_person)
+    rng.shuffle(order)
+    children = [pid for pid in order if any(s.is_child for s in by_person[pid])]
+    adults = [pid for pid in order if any(not s.is_child for s in by_person[pid])]
+    chosen = [(pid, True) for pid in children[:EYES_CHILDREN]]
+    taken = {pid for pid, _child in chosen}
+    chosen += [(pid, False) for pid in adults if pid not in taken][: QUESTIONS - len(chosen)]
+    taken = {pid for pid, _child in chosen}
+    chosen += [(pid, True) for pid in children if pid not in taken][: QUESTIONS - len(chosen)]
+    # With fewer than 10 people (8 are enough to play) some come back, with another strip.
+    used = set()
+    while len(chosen) < QUESTIONS:
+        pid = order[len(chosen) % len(order)]
+        chosen.append((pid, any(s.is_child for s in by_person[pid])))
+    rng.shuffle(chosen)
+    photos = Photo.objects.in_bulk([s.photo_id for strips in by_person.values() for s in strips])
+    questions = []
+    for pid, child in chosen:
+        strips = [s for s in by_person[pid] if s.is_child == child and s.pk not in used]
+        strips = strips or [s for s in by_person[pid] if s.pk not in used] or by_person[pid]
+        strip = _weighted(strips, rng)
+        used.add(strip.pk)
+        person = people[pid]
+        wrong = _eye_lures(
+            person, _close_family(person, graph), everyone | set(people), era, people, rng
+        )
+        question = _question(
+            _("¿De quién son estos ojos?"),
+            _person_option(person, {}, with_avatar=False),
+            [_person_option(p, {}, with_avatar=False) for p in wrong],
+            rng,
+        )
+        photo = photos.get(strip.photo_id)
+        questions.append(
+            {
+                **question,
+                "subtitle": str(_("De pequeño")) if strip.is_child else "",
+                "strips": 1,
+                "points": CHILD_POINTS if strip.is_child else 1,
+                "eye_crop_id": strip.pk,
+                "crops": [strip.pk],
+                "photo_id": strip.photo_id,
+                "reveal": {
+                    "name": person.shown_name,
+                    "ages": _ages_of(person, photo) if photo else None,
+                    "when": _when(photo),
+                },
+            }
+        )
+    return questions
+
+
+def _grown_pool(skip_seen=True):
+    """{person_id: [(child strip, grown-up strip), …]}: pairs from different photos, the
+    child under 12 and the grown-up from 18 on, at least 10 years apart."""
+    pool = {}
+    for pid, strips in _eyes_by_person(skip_seen).items():
+        young = [s for s in strips if s.age is not None and s.is_child]
+        old = [s for s in strips if s.age is not None and s.age >= ADULT_AGE]
+        pairs = [
+            (y, o)
+            for y in young
+            for o in old
+            if y.photo_id != o.photo_id and o.age - y.age >= GROWN_GAP
+        ]
+        if pairs:
+            pool[pid] = pairs
+    return pool
+
+
+def _grown_lure(trio, adults, graph, people, many, rng):
+    """A grown-up strip of someone else: from the family of one of the three first when
+    there are many people to choose from."""
+    others = [pid for pid in adults if pid not in trio]
+    rng.shuffle(others)
+    if many:
+        family = set()
+        for pid in trio:
+            family |= set(_close_family(people[pid], graph)) if pid in people else set()
+        others.sort(key=lambda pid: pid not in family)
+    return others[0] if others else None
+
+
+def _grown_questions(rng):
+    from catalog.services import kinship
+
+    pool = _grown_pool()
+    people = {p.pk: p for p in _people().filter(is_pet=False)}
+    adults = {
+        pid: [s for s in strips if s.age is not None and s.age >= ADULT_AGE]
+        for pid, strips in _eyes_by_person().items()
+    }
+    adults = {pid: strips for pid, strips in adults.items() if strips}
+    graph = kinship.Graph.load(hidden=_HIDDEN.get())
+    order = sorted(pool)
+    rng.shuffle(order)
+    queue, questions = [], []
+    for _number in range(QUESTIONS_GROWN):
+        trio = []
+        while len(trio) < GROWN_PAIRS:
+            if not queue:  # everyone used: start again (never twice in one question)
+                queue = [pid for pid in order]
+                rng.shuffle(queue)
+            pid = queue.pop()
+            if pid not in trio:
+                trio.append(pid)
+        pairs = [rng.choice(pool[pid]) for pid in trio]
+        lure_id = _grown_lure(trio, adults, graph, people, len(pool) > GROWN_FAMILY_FROM, rng)
+        grown = [old for _young, old in pairs]
+        if lure_id is not None:
+            grown.append(_weighted(adults[lure_id], rng))
+        rng.shuffle(grown)
+        options = [
+            {"label": "", "avatar": "", "image": GROWN_PAIRS + index} for index in range(len(grown))
+        ]
+        questions.append(
+            {
+                "text": str(_("Relaciona cada mirada de pequeño con la de mayor")),
+                "images": [],
+                "strips": GROWN_PAIRS + len(grown),
+                "pairs": True,
+                "options": options,
+                "answer": [grown.index(old) for _young, old in pairs],
+                "crops": [young.pk for young, _old in pairs] + [s.pk for s in grown],
+                "reveal": [
+                    {
+                        "name": people[pid].shown_name if pid in people else "",
+                        "young": young.age,
+                        "old": old.age,
+                    }
+                    for pid, (young, old) in zip(trio, pairs, strict=True)
+                ],
+            }
+        )
+    return questions
+
+
+# ---------------------------------------------------------------------------
 # Anecdotes (docs/spec/anecdotes.md)
 # ---------------------------------------------------------------------------
 
@@ -866,6 +1170,8 @@ BUILDERS = {
     Kind.EMOJIS: _emojis_questions,
     Kind.AGES: _ages_questions,
     Kind.ANECDOTES: _anecdotes_questions,
+    Kind.EYES: _eyes_questions,
+    Kind.EYES_GROWN: _grown_questions,
 }
 
 
@@ -966,6 +1272,8 @@ def allowed_level(attempt, index):
 
     if not 0 <= index < len(attempt.questions) or "photo_id" not in attempt.questions[index]:
         return None
+    if attempt.kind in EYE_KINDS:  # the whole photo is the answer: `eye_photo_allowed`
+        return None
     current = current_index(attempt)
     if index < current or attempt.kind not in TIMED:
         return SHARP if index <= current else None
@@ -996,6 +1304,8 @@ def _checked_option(question, option):
         values = []
     expected = len(question["answer"]) if matching else 1
     if len(values) != expected or not all(0 <= value < count for value in values):
+        if question.get("pairs"):
+            raise ValidationError(_("Elige una mirada de mayor para cada una de pequeño."))
         if matching:
             raise ValidationError(_("Elige una persona para cada emoji."))
         raise ValidationError(_("Elige una de las opciones."))
@@ -1026,11 +1336,7 @@ def answer(attempt, option):
     timings = list(attempt.timings)
     timings.extend({} for _ in range(index + 1 - len(timings)))
     timings[index] = {**timings[index], "seconds": seconds}
-    gained = 0
-    if right:
-        # A question never shown (no time recorded) counts as a slow answer.
-        timed = attempt.kind in TIMED
-        gained = speed_points(seconds if seconds is not None else 1e9) if timed else 1
+    gained = _points(attempt, question, option, seconds)
     attempt.answers = [*attempt.answers, option]
     attempt.timings = timings
     attempt.correct += int(right)
@@ -1056,15 +1362,41 @@ def _anecdote_answered(user, anecdote_id, right):
         anecdotes.answered(user, anecdote, right)
 
 
+def _points(attempt, question, option, seconds):
+    """Points of an answer: 3/2/1 by speed in timed kinds, the question's own (2 for child
+    eyes) in the others and, matching eyes, one per right pair even if others are wrong."""
+    if question.get("pairs"):
+        return sum(
+            1 for chosen, right in zip(option, question["answer"], strict=True) if chosen == right
+        )
+    if option != question["answer"]:
+        return 0
+    if attempt.kind in TIMED:
+        # A question never shown (no time recorded) counts as a slow answer.
+        return speed_points(seconds if seconds is not None else 1e9)
+    return question.get("points", 1)
+
+
 def answer_feedback(attempt, index):
     """(points earned, seconds taken) by the answer to question `index`."""
     question = attempt.questions[index]
     seconds = (attempt.timings[index] if index < len(attempt.timings) else {}).get("seconds")
-    if attempt.answers[index] != question["answer"]:
-        return 0, seconds
-    if attempt.kind not in TIMED:
-        return 1, seconds
-    return speed_points(seconds if seconds is not None else 1e9), seconds
+    return _points(attempt, question, attempt.answers[index], seconds), seconds
+
+
+def eye_strip_allowed(attempt, index, number):
+    """Whether strip `number` of question `index` may be seen: reached and existing."""
+    if attempt.kind not in EYE_KINDS or not 0 <= index < len(attempt.questions):
+        return False
+    crops = attempt.questions[index].get("crops", [])
+    return 0 <= number < len(crops) and (attempt.is_finished or index <= current_index(attempt))
+
+
+def eye_photo_allowed(attempt, index):
+    """The whole photo of an eye question, only once it has been answered."""
+    if attempt.kind not in EYE_KINDS or not 0 <= index < len(attempt.questions):
+        return False
+    return "photo_id" in attempt.questions[index] and index < len(attempt.answers)
 
 
 def award(attempt, notify=True):

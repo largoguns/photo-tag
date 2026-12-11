@@ -2284,6 +2284,35 @@ class EyeSample(models.Model):
         return f"face {self.face_id}: {self.rejected_reason or 'ok'}"
 
 
+class EyeCrop(models.Model):
+    """The strip with both eyes and brows of a face, for the eye games (docs/spec/
+    quiz-eyes.md, 1). One per active face with a person, usable or not, so it is not
+    measured again; the strip lives in the local thumbnails (scanner/services/eye_crops)."""
+
+    face = models.OneToOneField(Face, on_delete=models.CASCADE, related_name="eye_crop")
+    person = models.ForeignKey(
+        Person, null=True, blank=True, on_delete=models.SET_NULL, related_name="eye_crops"
+    )
+    box = models.JSONField(null=True, blank=True)  # 4 corners [[x, y], …], original pixels
+    image_key = models.CharField(max_length=120, blank=True)
+    width_px = models.PositiveIntegerField(default=0)
+    openness = models.FloatField(default=0)
+    sharpness = models.FloatField(default=0)
+    age = models.PositiveSmallIntegerField(null=True, blank=True)
+    is_child = models.BooleanField(default=False)
+    usable = models.BooleanField(default=False, db_index=True)
+    rejected_reason = models.CharField(max_length=20, blank=True)
+    version = models.PositiveSmallIntegerField(default=0)
+    image_version = models.PositiveIntegerField(default=0)  # of the photo it was cut from
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["pk"]
+
+    def __str__(self):
+        return f"face {self.face_id}: {self.rejected_reason or 'ok'}"
+
+
 class EyeFixBatch(models.Model):
     """A batch of eye corrections of coloured versions (docs/spec/eye-color.md, 7)."""
 

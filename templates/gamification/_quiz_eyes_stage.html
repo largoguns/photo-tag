@@ -1,0 +1,47 @@
+{% load i18n catalog_tags %}{# The eye games (docs/spec/quiz-eyes.md): strips, the photo opening once answered, pairs. #}
+{% if eyes.photo %}
+<figure class="quiz-eyes-open"{% if eyes.from %} style="--eyes-from: {{ eyes.from }}; --eyes-clip: {{ eyes.clip }};"{% endif %}>
+  <div class="quiz-eyes-frame"{% if eyes.ratio %} style="aspect-ratio: {{ eyes.ratio }}; --eyes-ratio: {{ eyes.ratio }};"{% endif %}>
+    <img src="{{ eyes.photo }}" alt="{% translate 'La foto completa' %}">
+  </div>
+  {% if eyes.caption %}<figcaption class="quiz-eyes-caption">{{ eyes.caption }}</figcaption>{% endif %}
+</figure>
+{% elif eyes.pairs %}
+<ol class="quiz-eyes-pairs" aria-label="{% translate 'Parejas' %}">
+  {% for pair in eyes.pairs %}
+  <li class="quiz-eyes-pair {% if pair.ok %}right{% else %}wrong{% endif %}">
+    <div class="quiz-eyes-pair-strips">
+      <img src="{{ pair.young }}" alt="" class="quiz-strip">
+      {% icon "arrow_forward" %}
+      <img src="{{ pair.right }}" alt="" class="quiz-strip">
+    </div>
+    <p><span class="quiz-cover-number" aria-hidden="true">{{ pair.number }}</span>
+      <strong>{{ pair.name }}</strong> · {{ pair.ages }}
+      {% if pair.ok %}{% icon "check" %}{% else %}{% icon "close" %} <span class="muted">{% blocktranslate with chosen=pair.chosen_letter right=pair.right_letter %}Elegiste la {{ chosen }}; era la {{ right }}{% endblocktranslate %}</span>{% endif %}</p>
+  </li>
+  {% endfor %}
+</ol>
+{% elif question.pairs %}
+<div class="quiz-eyes-board" data-eyes-board>
+  <ol class="quiz-eyes-young" aria-label="{% translate 'De pequeño' %}">
+    {% for url in eyes.young %}
+    <li><button type="button" class="quiz-eyes-pick" data-eyes-young="{{ forloop.counter0 }}" draggable="true" aria-pressed="false">
+      <span class="quiz-eyes-tag">{{ forloop.counter }}</span>
+      <img src="{{ url }}" alt="{% blocktranslate with number=forloop.counter %}Mirada de pequeño {{ number }}{% endblocktranslate %}" class="quiz-strip" draggable="false">
+    </button></li>
+    {% endfor %}
+  </ol>
+  <p class="quiz-eyes-heading">{% translate "De mayor" %}</p>
+  <ul class="quiz-eyes-grown" aria-label="{% translate 'De mayor' %}">
+    {% for item in eyes.grown %}
+    <li><button type="button" class="quiz-eyes-pick" data-eyes-grown="{{ forloop.counter0 }}">
+      <span class="quiz-eyes-tag letter">{{ item.letter }}</span>
+      <img src="{{ item.url }}" alt="{% blocktranslate with letter=item.letter %}Mirada de mayor {{ letter }}{% endblocktranslate %}" class="quiz-strip" draggable="false">
+      <span class="quiz-eyes-matched" data-eyes-matched aria-live="polite"></span>
+    </button></li>
+    {% endfor %}
+  </ul>
+</div>
+{% else %}
+<div class="quiz-eyes"><img src="{{ eyes.strips.0 }}" alt="{% translate 'Los ojos de la pregunta' %}" class="quiz-strip"></div>
+{% endif %}
