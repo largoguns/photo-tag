@@ -88,6 +88,8 @@ Comando `python manage.py stt_bench <fichero>` en `web`: transcribe el fichero e
 - **`gemini`**: `GEMINI_TEXT_MODEL` con el razonamiento al mínimo, dentro del presupuesto de la IA de pago (`ai_budget.reserve`/`charge`/`release`, operación `anecdote_question`). Precio en la tabla `PRICES` (sobrescribible con `GEMINI_PRICES`).
 - **`off`**: sin preguntas automáticas; el autor puede escribirlas.
 
+Además de las anécdotas (pregunta, título y tono), el motor de texto propone el nombre en inglés, las etiquetas de música y los protagonistas de los **tipos de evento** ([eventos](events.md), «Tipos de evento: sugerencias de la IA de texto»), con la operación `event_type_suggest`.
+
 El motor de texto tiene su **propia pausa** (`AiProviderStatus` con `provider="text"`), independiente de la de imágenes; el `worker` la refresca y avisa en el registro si la configuración está incompleta. Nunca se registran la clave ni el texto enviado; cada petición deja una línea `event=anecdote_question anecdote=… engine=… provider=… model=… seconds=… tokens_in=… tokens_out=…`.
 
 ### Generación (worker)

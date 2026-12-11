@@ -71,6 +71,7 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `TEXT_AI_BASE_URL` / `TEXT_AI_MODEL` | worker | (vacías) — con `openai`: URL acabada en `/v1` y modelo o combo (`phototag`) |
 | `TEXT_AI_API_KEY` | worker | (vacía) — clave del servidor de texto, **secreta** |
 | `TEXT_AI_REASONING_EFFORT` / `TEXT_AI_TIMEOUT` / `TEXT_AI_DAILY_MAX` | worker | `low` / `30` / `200` (peticiones al día con `openai`) |
+| `TEXT_AI_POLL_SECONDS` | worker | `5` (cada cuánto atiende las peticiones de «Sugerir con IA» de los tipos de evento) |
 | `HOST_MODELS_DIR` / `REMOTE_MODELS_DIR` | models, worker, web | (obligatoria) / `/data/models` |
 | `STT_URL` / `STT_MAX_SECONDS` | web, worker | `http://stt:8000` / `240` ([dictar anécdotas](anecdote-voice-and-question.md) y [narrarlas](anecdote-videos.md); vacía: sin «Dictar» y la narración se transcribe más tarde) |
 | `ANECDOTE_NARRATION_MIN_SECONDS` / `ANECDOTE_NARRATION_MAX_SECONDS` | web, worker | `10` / `240` ([anécdotas narradas](anecdote-videos.md)) |
