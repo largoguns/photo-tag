@@ -6188,7 +6188,8 @@
       if (!panels.querySelector("[data-photo-tabs]")) return;
       let saved = "info";
       try { saved = sessionStorage.getItem(PHOTO_TAB_KEY) || "info"; } catch (error) { /* private mode */ }
-      photoTab(panels, saved, false);
+      // A restored or colour version shows only «Versiones»; its other tabs open the original.
+      photoTab(panels, panels.dataset.photoTabOnly || saved, false);
     });
   }
   ready(initPhotoTabs);
@@ -6201,6 +6202,7 @@
     if (!button) return;
     const name = button.dataset.photoTabButton;
     try { sessionStorage.setItem(PHOTO_TAB_KEY, name); } catch (error) { /* private mode */ }
+    if (button.tagName === "A") return; // a version's tab: the original opens on that tab
     photoTab(button.closest(".photo-panels"), name, false);
   });
   document.addEventListener("keydown", (event) => {

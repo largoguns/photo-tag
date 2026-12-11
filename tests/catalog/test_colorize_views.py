@@ -372,3 +372,18 @@ def test_the_newest_colour_version_is_shown(client, mono, colorized, alice, monk
     newest = PhotoVariant.objects.get(engine="other")
     assert PhotoVariant.objects.count() == 2
     assert f"?v=c{newest.pk}-" in content  # the stage shows the newest variant
+
+
+def test_a_version_keeps_the_tabs_with_its_switch(client, mono, colorized, alice):
+    """In «Editar», a colour or restored version keeps the panel's tabs with «Versiones»
+    open and its switch, so it is possible to go back to the original; the other tabs open
+    the original (cataloguing is done there)."""
+    client.force_login(alice)
+    content = page(client, mono, v="color", edit="1")
+    panels = content.split('data-photo-tab-only="versions"', 1)[1]
+    assert 'aria-selected="true" data-photo-tab-button="versions"' in panels
+    assert "color-switch" in panels and 'class="photo-facts colorized-panel"' in panels
+    original = reverse("photo_detail", args=[mono.pk]) + "?edit=1&amp;"
+    for tab in ("info", "stories", "activity"):
+        assert f'<a role="tab" href="{original}' in panels
+        assert f'data-photo-tab-button="{tab}"' in panels

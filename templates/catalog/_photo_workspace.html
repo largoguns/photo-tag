@@ -147,7 +147,22 @@
     {# Restored or colour version (colorize.md 4.1, restore.md): to look at it; cataloging is #}
     {# on the original. #}
   </section>
-  {% if color_view %}{% include "catalog/_colorized_panel.html" %}{% else %}{% include "catalog/_restored_panel.html" %}{% endif %}
+  {# The same tabs as on the original, with «Versiones» open: its switch goes back to the #}
+  {# original, and the other tabs open it (cataloguing is done there). On a phone the tabs #}
+  {# are hidden and the switch is above the photo. #}
+  <aside class="photo-panels" aria-label="{% translate 'Versión de la foto' %}" data-photo-tab-only="versions">
+    <div class="photo-tabs" role="tablist" aria-label="{% translate 'Información de la foto' %}" data-photo-tabs>
+      {% url 'photo_detail' photo.pk as original_url %}
+      <a role="tab" href="{{ original_url }}?edit=1&amp;{{ nav }}" aria-selected="false" tabindex="-1" data-photo-tab-button="info">{% translate "Información" %}</a>
+      <button type="button" role="tab" id="photo-tab-versions" aria-controls="photo-tabpanel-versions" aria-selected="true" data-photo-tab-button="versions">{% translate "Versiones" %}</button>
+      <a role="tab" href="{{ original_url }}?edit=1&amp;{{ nav }}" aria-selected="false" tabindex="-1" data-photo-tab-button="stories">{% translate "Historias" %}</a>
+      <a role="tab" href="{{ original_url }}?edit=1&amp;{{ nav }}" aria-selected="false" tabindex="-1" data-photo-tab-button="activity">{% translate "Actividad" %}</a>
+    </div>
+    <section class="photo-tab photo-tab-versions" role="tabpanel" id="photo-tabpanel-versions" aria-labelledby="photo-tab-versions" data-photo-tab="versions">
+      {% include "catalog/_color_switch.html" %}
+    </section>
+    {% if color_view %}{% include "catalog/_colorized_panel.html" %}{% else %}{% include "catalog/_restored_panel.html" %}{% endif %}
+  </aside>
   {% else %}
   </section>
   {# Confirm a drawn face: always in sight, and the box can still be adjusted meanwhile. #}

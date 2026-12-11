@@ -3839,13 +3839,15 @@ dialog.celebration::backdrop { background: #111318; }
     display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); position: sticky; top: var(--top-bar-h); z-index: 5;
     background: var(--md-surface); border-bottom: 1px solid var(--md-outline-variant);
   }
-  .photo-tabs button, .person-tabs button {
+  .photo-tabs [role="tab"], .person-tabs button {
     min-height: 48px; padding: 0 .25rem; border: 0; border-bottom: 3px solid transparent; background: none; cursor: pointer;
     color: var(--md-on-surface-variant); font: inherit; font-size: .875rem; font-weight: 500;
   }
-  .photo-tabs button:hover, .person-tabs button:hover { background: color-mix(in srgb, var(--md-on-surface) 6%, transparent); }
-  .photo-tabs button[aria-selected="true"], .person-tabs button[aria-selected="true"] { color: var(--md-primary); border-bottom-color: var(--md-primary); }
-  .photo-tabs button:focus-visible, .person-tabs button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: -2px; }
+  .photo-tabs [role="tab"]:hover, .person-tabs button:hover { background: color-mix(in srgb, var(--md-on-surface) 6%, transparent); }
+  .photo-tabs [role="tab"][aria-selected="true"], .person-tabs button[aria-selected="true"] { color: var(--md-primary); border-bottom-color: var(--md-primary); }
+  .photo-tabs [role="tab"]:focus-visible, .person-tabs button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: -2px; }
+  /* A version's other tabs are links to the original: they look like the buttons. */
+  .photo-tabs a[role="tab"] { display: flex; align-items: center; justify-content: center; text-decoration: none; border-bottom: 3px solid transparent; }
   .photo-tab-versions { display: flex; }
   .photo-panels[data-tab] .photo-tab:not(.active) { display: none; }
 }
