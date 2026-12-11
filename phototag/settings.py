@@ -417,7 +417,12 @@ VIDEO_THEME_MAX_CHAPTERS = int(env("VIDEO_THEME_MAX_CHAPTERS", "30"))
 # Automatic videos (docs/spec/videos.md, 9): one at a time, at night, within a space limit.
 VIDEO_AUTO_ENABLED = env_bool("VIDEO_AUTO_ENABLED", True)
 VIDEO_AUTO_WINDOW = env("VIDEO_AUTO_WINDOW", "02:00-06:00")
-VIDEO_AUTO_MAX_PER_NIGHT = int(env("VIDEO_AUTO_MAX_PER_NIGHT", "3"))
+VIDEO_AUTO_MAX_PER_NIGHT = int(env("VIDEO_AUTO_MAX_PER_NIGHT", "1"))
+# Variety of the automatic videos (docs/spec/videos.md, 9): days before the same source gets
+# another one, and how much it must have changed (new photos, or a share more).
+VIDEO_AUTO_COOLDOWN_DAYS = int(env("VIDEO_AUTO_COOLDOWN_DAYS", "30"))
+VIDEO_AUTO_MIN_NEW_PHOTOS = int(env("VIDEO_AUTO_MIN_NEW_PHOTOS", "5"))
+VIDEO_AUTO_MIN_NEW_RATIO = float(env("VIDEO_AUTO_MIN_NEW_RATIO", "0.2"))
 VIDEO_AUTO_PERSON_MIN_YEARS = int(env("VIDEO_AUTO_PERSON_MIN_YEARS", "5"))
 VIDEO_AUTO_MAX_BYTES = int(env("VIDEO_AUTO_MAX_BYTES", str(2 * 1024**3)))
 VIDEO_CLEANUP_FREE_RATIO = float(env("VIDEO_CLEANUP_FREE_RATIO", "0.10"))

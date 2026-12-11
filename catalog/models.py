@@ -589,6 +589,16 @@ class EventType(models.Model):
     )
     active = models.BooleanField(_("activo"), default=True)
     order = models.PositiveSmallIntegerField(_("orden"), default=0)
+    # Automatic theme videos of the type (docs/spec/videos.md, 9): off for catch-all types
+    # («Misceláneo»); by hand they can still be made, and its events still get theirs.
+    auto_theme_videos = models.BooleanField(
+        _("Hacer vídeos automáticos de este tipo"),
+        default=True,
+        help_text=_(
+            "Si se desmarca, no se hacen vídeos automáticos de esta temática (sí a mano, y "
+            "los de sus eventos siguen como siempre)."
+        ),
+    )
 
     class Subjects(models.IntegerChoices):
         NONE = 0, _("Ninguna (descripción libre)")

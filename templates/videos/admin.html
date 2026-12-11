@@ -20,7 +20,9 @@
   <section class="card stack" aria-labelledby="video-auto-title">
     <h2 id="video-auto-title">{% translate "Vídeos automáticos" %}</h2>
     {% if auto_enabled %}
-    <p class="muted">{% blocktranslate with window=auto_window count=auto_per_night %}Cada noche ({{ window }}) se generan hasta {{ count }} vídeos de las colecciones con más fotos nuevas.{% endblocktranslate %}</p>
+    {% if repeated %}<p class="message message-warning" role="alert">{% icon "warning" %} {% translate "Se ha repetido un vídeo automático; revisa los registros." %} <span class="muted">{% for title, times in repeated %}{{ title }} (×{{ times }}){% if not forloop.last %}, {% endif %}{% endfor %}</span></p>{% endif %}
+    <p class="muted">{% blocktranslate with window=auto_window count=auto_per_night cooldown=auto_cooldown %}Cada noche ({{ window }}) se hace como mucho {{ count }} vídeo automático, por turnos: un evento, una temática y una persona. Primero lo que nunca ha tenido vídeo; una misma colección espera {{ cooldown }} días y necesita fotos nuevas para rehacerse.{% endblocktranslate %}</p>
+    {% if next_kind %}<p class="video-auto-next">{% blocktranslate with kind=next_kind %}Próxima noche: empieza por <strong>{{ kind }}</strong>{% endblocktranslate %}</p>{% endif %}
     <form method="post" class="stack">
       {% csrf_token %}
       <label class="checkbox"><input type="checkbox" name="auto_event" {% if video_settings.auto_event %}checked{% endif %}>{% translate "Eventos" %}</label>
@@ -49,6 +51,7 @@
         <a href="{% url 'video_detail' job.pk %}">{{ job.title }}</a>
         <span class="badge{% if job.status == 'done' %} ok{% elif job.status == 'failed' %} off{% endif %}">{{ job.get_status_display }}</span>
         <span class="muted">{{ job.get_origin_display }}{% if job.requested_by %} · {{ job.requested_by }}{% endif %} · {{ job.created_at|date:"SHORT_DATETIME_FORMAT" }}{% if job.video_size %} · {{ job.video_size|filesizeformat }}{% endif %}</span>
+        {% if job.remake_from %}<span class="muted">{% blocktranslate with day=job.remake_from|date:"SHORT_DATE_FORMAT" %}Se podrá rehacer a partir del {{ day }}{% endblocktranslate %}</span>{% endif %}
       </li>
       {% empty %}<li class="empty">{% translate "Todavía no se ha generado ningún vídeo." %}</li>{% endfor %}
     </ul>

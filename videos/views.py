@@ -394,6 +394,19 @@ def video_admin(request):
         return redirect("video_admin")
     ratio = auto.free_ratio()
     jobs = VideoJob.objects.select_related("requested_by")
+    history = list(jobs.exclude(status__in=VideoJob.ACTIVE_STATUSES)[:30])
+    for job in history:  # the pause before its source gets another automatic video
+        job.remake_from = (
+            auto.remake_from(job)
+            if job.origin == VideoJob.Origin.AUTO
+            and job.status == VideoJob.Status.DONE
+            and job.source_type != VideoJob.SourceType.ANECDOTE
+            and not auto.is_birthday(job.options)
+            else None
+        )
+    next_kind = next(
+        (kind for kind in auto.turns(video_settings) if video_settings.enabled_for(kind)), None
+    )
     return render(
         request,
         "videos/admin.html",
@@ -401,7 +414,9 @@ def video_admin(request):
             "video_settings": video_settings,
             "waiting": list(queue.queued()),
             "running": jobs.filter(status=VideoJob.Status.RUNNING).first(),
-            "history": list(jobs.exclude(status__in=VideoJob.ACTIVE_STATUSES)[:30]),
+            "history": history,
+            "next_kind": VideoJob.SourceType(next_kind).label if next_kind else "",
+            "repeated": auto.repeated(),
             "auto_bytes": storage.used_bytes(VideoJob.Origin.AUTO, exclude_anecdotes=True),
             "auto_limit": settings.VIDEO_AUTO_MAX_BYTES,
             "manual_bytes": storage.used_bytes(VideoJob.Origin.MANUAL, exclude_anecdotes=True),
@@ -412,6 +427,7 @@ def video_admin(request):
             "auto_enabled": settings.VIDEO_AUTO_ENABLED,
             "auto_window": settings.VIDEO_AUTO_WINDOW,
             "auto_per_night": settings.VIDEO_AUTO_MAX_PER_NIGHT,
+            "auto_cooldown": settings.VIDEO_AUTO_COOLDOWN_DAYS,
             "cleanup_percent": round(100 * settings.VIDEO_CLEANUP_FREE_RATIO),
         },
     )
