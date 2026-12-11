@@ -385,10 +385,53 @@ def thresholds(request):
     return render(request, "catalog/admin/thresholds.html", {"form": form})
 
 
+def _crop_marks(scan):
+    """The crops of `scan` numbered over its preview (desktop-layout.md 4.2): position in %
+    of the scan, angle and whether they carry a notice (corners filled, duplicate)."""
+    marks = []
+    for number, photo in enumerate(scan.photos.all(), start=1):
+        photo.number = number
+        photo.warn = bool(photo.duplicate_of_id or (photo.corners or {}).get("filled_with"))
+        rect = photo.crop_rect or {}
+        if not (scan.width and scan.height and rect.get("w")):
+            continue
+        marks.append(
+            {
+                "number": number,
+                "photo": photo,
+                "left": 100 * (rect["cx"] - rect["w"] / 2) / scan.width,
+                "top": 100 * (rect["cy"] - rect["h"] / 2) / scan.height,
+                "width": 100 * rect["w"] / scan.width,
+                "height": 100 * rect["h"] / scan.height,
+                "angle": rect.get("angle", 0),
+            }
+        )
+    return marks
+
+
 @admin_required
 def review_queue(request):
-    scans = Scan.objects.filter(reviewed=False).prefetch_related("photos__duplicate_of")
-    return render(request, "catalog/admin/review_queue.html", {"scans": scans})
+    from scanner.services.images import preview_path
+
+    scans = list(Scan.objects.filter(reviewed=False).prefetch_related("photos__duplicate_of"))
+    # Desktop: one scan at a time (?scan=), the first one by default.
+    chosen = request.GET.get("scan", "")
+    current = next((s for s in scans if str(s.pk) == chosen), scans[0] if scans else None)
+    for position, scan in enumerate(scans):
+        scan.marks = _crop_marks(scan)
+        scan.crop_count = sum(1 for p in scan.photos.all() if not p.discarded)
+        scan.warn_count = sum(1 for p in scan.photos.all() if p.warn) + len(scan.review_reasons)
+        scan.has_preview = bool(scan.width) and preview_path(scan.sha256).exists()
+        scan.next_scan = scans[(position + 1) % len(scans)] if len(scans) > 1 else None
+    return render(
+        request,
+        "catalog/admin/review_queue.html",
+        {
+            "scans": scans,
+            "current": current,
+            "crop_total": sum(s.crop_count for s in scans),
+        },
+    )
 
 
 @admin_required
@@ -419,7 +462,7 @@ def photo_toggle_discard(request, pk):
         scoring.photo_removed(photo)
     else:
         scoring.photo_added(photo)
-    return redirect("admin_review_queue")
+    return redirect(_safe_next(request) or "admin_review_queue")
 
 
 def _safe_next(request):

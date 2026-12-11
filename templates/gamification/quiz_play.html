@@ -1,18 +1,22 @@
 {% extends "base.html" %}{% load i18n l10n catalog_tags %}
 {% block title %}{% translate "Quiz familiar" %} · {{ kind_label }}{% endblock %}
-{% block main_class %}container{% if not question.covers %} narrow{% endif %}{% endblock %}
+{% block main_class %}container{% if not question.covers and not question.pairs %} narrow{% endif %}{% endblock %}
 {% block content %}
 {% translate "Volver al quiz" as back_label %}{% url 'quiz_home' as back_url %}
 {% include "_page_title.html" with back_url=back_url back_label=back_label title=kind_label %}
-{# Answering swaps only this card (the answer is checked on the server). #}
-<section id="quiz-card" class="card stack quiz-card{% if question.covers %} matching{% endif %}" aria-live="polite"{% if question %} data-celebration-wait{% endif %}>
+{# Answering swaps only this card (the answer is checked on the server). On desktop the keys #}
+{# 1 to 4 and Enter are read by this container only (docs/spec/desktop-layout.md, 4.1). #}
+<div class="quiz-play" data-quiz-keys tabindex="-1">
+<section id="quiz-card" class="card stack quiz-card{% if question.covers or question.pairs or eyes or photo or question.images or question.story %} has-stage{% endif %}{% if question.covers or question.pairs %} matching{% endif %}{% if eyes %} eyes{% endif %}" aria-live="polite"{% if question %} data-celebration-wait{% endif %}>
   {% if question %}
   <div class="quiz-progress">
     <span class="muted">{% blocktranslate %}Pregunta {{ number }} de {{ total }}{% endblocktranslate %}</span>
+    <span class="quiz-correct desk-only">{% blocktranslate count counter=attempt.correct %}{{ counter }} acierto{% plural %}{{ counter }} aciertos{% endblocktranslate %}</span>
     <progress max="{{ total }}" value="{% if feedback %}{{ number }}{% else %}{{ number|add:-1 }}{% endif %}"></progress>
   </div>
   <div class="quiz-stage">
-  {% if photo %}
+  {% if eyes %}{% include "gamification/_quiz_eyes_stage.html" %}
+  {% elif photo %}
   <div class="quiz-photo"{% if photo.timed and not feedback %} data-quiz-reveal data-template="{{ photo.template }}" data-level="{{ photo.level|unlocalize }}" data-levels="{{ photo.levels|unlocalize }}" data-step="{{ photo.step|unlocalize }}" data-elapsed="{{ photo.elapsed|unlocalize }}"{% endif %}>
     <img src="{{ photo.url }}" alt="{% translate 'Foto de la pregunta' %}" class="quiz-image">
     {% if question.frame %}<span class="quiz-frame" aria-hidden="true" style="left: {{ question.frame.left|css_num }}%; top: {{ question.frame.top|css_num }}%; width: {{ question.frame.width|css_num }}%; height: {{ question.frame.height|css_num }}%;"></span>{% endif %}
@@ -42,7 +46,12 @@
   </div>
   <div class="quiz-panel stack">
   <h2 class="quiz-question">{{ question.text }}</h2>
-  {% if feedback and matches %}
+  {% if question.subtitle %}<p class="quiz-subtitle">{{ question.subtitle }}</p>{% endif %}
+  {% if feedback and question.pairs %}
+  <p class="quiz-feedback {% if right %}right{% else %}wrong{% endif %}">{% if right %}{% translate "¡Correcto!" %}{% else %}{% translate "¡Casi! Mira quién era cada uno." %}{% endif %}
+    {% if gained %}<span class="quiz-speed">{% blocktranslate count counter=gained %}+{{ counter }} punto{% plural %}+{{ counter }} puntos{% endblocktranslate %}</span>{% endif %}</p>
+  <a class="button primary quiz-next" href="{% url 'quiz_play' attempt.pk %}" autofocus>{% if attempt.is_finished %}{% translate "Ver resultado" %}{% else %}{% translate "Siguiente" %}{% endif %}</a>
+  {% elif feedback and matches %}
   <ol class="quiz-matches" aria-label="{% translate 'Emparejamientos' %}">
     {% for match in matches %}
     <li class="quiz-match {% if match.ok %}right{% else %}wrong{% endif %}">
@@ -79,8 +88,29 @@
     {% endfor %}
   </ul>
   <p class="quiz-feedback {% if right %}right{% else %}wrong{% endif %}">{% if right %}{% translate "¡Correcto!" %}{% else %}{% translate "¡Casi! La buena está en verde." %}{% endif %}
-    {% if timed and right %}<span class="quiz-speed">{% blocktranslate count counter=gained %}+{{ counter }} punto{% plural %}+{{ counter }} puntos{% endblocktranslate %}{% if seconds is not None %} · {% blocktranslate with seconds=seconds|floatformat:1 %}{{ seconds }} s{% endblocktranslate %}{% endif %}</span>{% endif %}</p>
+    {% if right and timed or right and eyes %}<span class="quiz-speed">{% blocktranslate count counter=gained %}+{{ counter }} punto{% plural %}+{{ counter }} puntos{% endblocktranslate %}{% if seconds is not None %} · {% blocktranslate with seconds=seconds|floatformat:1 %}{{ seconds }} s{% endblocktranslate %}{% endif %}</span>{% endif %}</p>
   <a class="button primary quiz-next" href="{% url 'quiz_play' attempt.pk %}" autofocus>{% if attempt.is_finished %}{% translate "Ver resultado" %}{% else %}{% translate "Siguiente" %}{% endif %}</a>
+  {% elif question.pairs %}
+  <form method="post" class="stack" action="{% url 'quiz_answer' attempt.pk %}" hx-post="{% url 'quiz_answer' attempt.pk %}"
+        hx-target="#quiz-card" hx-select="#quiz-card" hx-swap="outerHTML" data-eyes-form>
+    {% csrf_token %}
+    <p class="muted">{% translate "Toca una mirada de pequeño y luego la de mayor que le corresponde." %}</p>
+    <ol class="quiz-matches">
+      {% for url in eyes.young %}
+      <li class="quiz-match">
+        <label for="match-{{ forloop.counter }}" class="quiz-match-label">
+          <span class="quiz-cover-number" aria-hidden="true">{{ forloop.counter }}</span>
+          <span class="visually-hidden">{% blocktranslate with number=forloop.counter %}Mirada de pequeño {{ number }}{% endblocktranslate %}</span>
+        </label>
+        <select id="match-{{ forloop.counter }}" name="match" required data-eyes-select="{{ forloop.counter0 }}">
+          <option value="">{% translate "Elegir…" %}</option>
+          {% for item in eyes.grown %}<option value="{{ forloop.counter0 }}">{% blocktranslate with letter=item.letter %}De mayor {{ letter }}{% endblocktranslate %}</option>{% endfor %}
+        </select>
+      </li>
+      {% endfor %}
+    </ol>
+    <button type="submit" class="button primary">{% translate "Comprobar" %}</button>
+  </form>
   {% elif question.covers %}
   <form method="post" class="stack" action="{% url 'quiz_answer' attempt.pk %}" hx-post="{% url 'quiz_answer' attempt.pk %}"
         hx-target="#quiz-card" hx-select="#quiz-card" hx-swap="outerHTML">
@@ -111,12 +141,14 @@
       {% for option in question.options %}
       <li><label class="quiz-option quiz-pick">
         <input type="checkbox" name="pick" value="{{ forloop.counter0 }}">
+        <kbd class="quiz-key desk-only" aria-hidden="true">{{ forloop.counter }}</kbd>
         {% if option.avatar %}<img src="{{ option.avatar }}" alt="" width="40" height="40">{% endif %}
         <span>{{ option.label }}</span>
       </label></li>
       {% endfor %}
     </ul>
     <button type="submit" class="button primary" data-quiz-choose-submit>{% translate "Comprobar" %}</button>
+    <p class="muted quiz-keys-hint desk-only">{% blocktranslate count counter=question.options|length %}Puedes responder con la tecla 1{% plural %}Puedes responder con las teclas 1 a {{ counter }}{% endblocktranslate %}</p>
   </form>
   {% else %}
   <form method="post" action="{% url 'quiz_answer' attempt.pk %}" hx-post="{% url 'quiz_answer' attempt.pk %}"
@@ -125,11 +157,13 @@
     <ul class="quiz-options" aria-label="{% translate 'Opciones' %}">
       {% for option in question.options %}
       <li><button type="submit" name="option" value="{{ forloop.counter0 }}" class="quiz-option">
+        <kbd class="quiz-key desk-only" aria-hidden="true">{{ forloop.counter }}</kbd>
         {% if option.avatar %}<img src="{{ option.avatar }}" alt="" width="40" height="40">{% endif %}
         <span>{{ option.label }}</span>
       </button></li>
       {% endfor %}
     </ul>
+    <p class="muted quiz-keys-hint desk-only">{% blocktranslate count counter=question.options|length %}Puedes responder con la tecla 1{% plural %}Puedes responder con las teclas 1 a {{ counter }}{% endblocktranslate %}</p>
   </form>
   {% endif %}
   </div>
@@ -158,4 +192,5 @@
   </div>
   {% endif %}
 </section>
+</div>
 {% endblock %}
