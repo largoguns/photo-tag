@@ -74,7 +74,8 @@
     <li class="photo-card{% if photo.discarded %} discarded{% endif %}{% if photo.warn %} warn{% endif %}" id="review-photo-{{ photo.pk }}" data-review-card="{{ photo.number }}">
       <span class="review-number desk-only" aria-hidden="true">{{ photo.number }}</span>
       <a href="{% url 'photo_detail' photo.pk %}"><img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}" alt="{% blocktranslate with index=photo.index %}Recorte {{ index }}{% endblocktranslate %}" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}"></a>
-      {% if photo.corners.filled_with %}<span class="review-corners muted">{% icon "rounded_corner" %}{% if photo.corners.rounded %}{% blocktranslate count count=photo.corners.rounded %}{{ count }} esquina rellenada{% plural %}{{ count }} esquinas rellenadas{% endblocktranslate %}{% else %}{% translate "Bordes rellenados" %}{% endif %}</span>{% endif %}
+      {% if photo.corners.pending %}<span class="review-corners muted">{% icon "rounded_corner" %}{% translate "Esquinas pendientes de rellenar" %}</span>
+      {% elif photo.corners.filled_with %}<span class="review-corners muted">{% icon "rounded_corner" %}{% if photo.corners.rounded %}{% blocktranslate count count=photo.corners.rounded %}{{ count }} esquina rellenada{% plural %}{{ count }} esquinas rellenadas{% endblocktranslate %}{% else %}{% translate "Bordes rellenados" %}{% endif %}</span>{% endif %}
       {% if photo.duplicate_of %}
       <div class="duplicate-pair">
         <span class="muted">{% icon "content_copy" %} {% blocktranslate with id=photo.duplicate_of_id %}Posible duplicado de la foto {{ id }}{% endblocktranslate %}</span>

@@ -1,8 +1,11 @@
-"""Worker side of the rounded corners (docs/spec/rounded-corners.md): the corners filled
-with TELEA are filled again with LaMa once it is there, and the photos cropped inwards
-by hand are proposed to recover their whole print («Recuperar bordes»)."""
+"""Worker side of the rounded corners (docs/spec/rounded-corners.md): the corners left
+pending (or filled with TELEA by older versions) are filled with LaMa once it is there,
+the photos filled by an older detection are filled again (`corners_refill`), and the
+photos cropped inwards by hand are proposed to recover their whole print («Recuperar
+bordes»)."""
 
 import logging
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import cv2
@@ -34,43 +37,94 @@ def _rect_photos():
 
 
 # ---------------------------------------------------------------------------
-# TELEA → LaMa (at night)
+# Filling again: pending corners (at night) and older detections (corners_refill)
 # ---------------------------------------------------------------------------
 
 
-def refill_telea(limit=20):
-    """Worker job (nightly): the corners filled with TELEA (LaMa was not there), filled
-    again with LaMa. Same crop and faces: only the corners change; the versions stay."""
+def _refill(photo, filler):
+    """Fill the corners of `photo` again from its scan, same crop: the new Photo.corners,
+    or None when nothing was saved (failed, not filled with LaMa, or the crop changed)."""
+    try:
+        image = pipeline.decode_image(pipeline._source_file(photo.scan).read_bytes())
+        _crop, flat, info = recrop._cut_with_corners(
+            photo, image, photo.crop_rect, recrop.inset(photo), filler=filler
+        )
+    except Exception:
+        logger.exception("event=corners_refill_failed photo=%s", photo.pk)
+        return None
+    if info.get("filled_with") != corners.LAMA:
+        return None
+    turned = orientation.rotate(flat, photo.rotation)
+    if (turned.shape[1], turned.shape[0]) != (photo.width, photo.height):
+        return None  # the crop changed meanwhile: left for «Volver a recortar»
+    images.save_photo(turned, photo.file_name)
+    images.make_thumbnails(photo.file_name)
+    Photo.objects.filter(pk=photo.pk).update(corners=info, image_version=photo.image_version + 1)
+    logger.info("event=corners_refilled photo=%s version=%s", photo.pk, info.get("version"))
+    return info
+
+
+def refill_pending(limit=20):
+    """Worker job (nightly): the corners left unfilled because LaMa was not there (or
+    filled with TELEA by an older version), filled with LaMa. Same crop and faces: only the
+    corners change; the versions stay."""
     if not corners.lama_available():
         return 0
     photos = _rect_photos().filter(
-        corners__filled_with="telea", corners_mode=Photo.CornersMode.FILL
+        corners__filled_with__in=(corners.PENDING, "telea"),
+        corners_mode=Photo.CornersMode.FILL,
     )
     done = 0
     with corners.Filler() as filler:
         for photo in photos.select_related("scan")[:limit]:
-            try:
-                image = pipeline.decode_image(pipeline._source_file(photo.scan).read_bytes())
-                _crop, flat, info = recrop._cut_with_corners(
-                    photo, image, photo.crop_rect, recrop.inset(photo), filler=filler
-                )
-            except Exception:
-                logger.exception("event=corners_refill_failed photo=%s", photo.pk)
-                continue
-            if info.get("filled_with") != "lama":
-                continue
-            turned = orientation.rotate(flat, photo.rotation)
-            if (turned.shape[1], turned.shape[0]) != (photo.width, photo.height):
-                continue  # the crop changed meanwhile: left for «Volver a recortar»
-            images.save_photo(turned, photo.file_name)
-            images.make_thumbnails(photo.file_name)
-            Photo.objects.filter(pk=photo.pk).update(
-                corners=info, image_version=photo.image_version + 1
-            )
-            done += 1
-            logger.info("event=corners_refilled photo=%s", photo.pk)
+            if _refill(photo, filler):
+                done += 1
     cleanup_previews()
     return done
+
+
+@dataclass
+class Refill:
+    """What `corners_refill` found and did."""
+
+    candidates: int = 0
+    done: int = 0
+    skipped: list = field(default_factory=list)  # photo ids not saved
+    with_versions: list = field(default_factory=list)  # ids whose versions keep old corners
+
+
+def old_corners(photo_id=None):
+    """Photos whose corners were filled by a detection older than corners.VERSION."""
+    photos = (
+        _rect_photos()
+        .filter(corners_mode=Photo.CornersMode.FILL, corners__version__lt=corners.VERSION)
+        .exclude(corners__has_key="large")  # only ever True; NULL-safe on every database
+        .order_by("pk")
+    )
+    return photos.filter(pk=photo_id) if photo_id else photos
+
+
+def refill_old(dry_run=False, photo_id=None, limit=None):
+    """`corners_refill`: the photos of `old_corners` filled again with the current
+    detection and LaMa, without changing the crop or discarding versions (those keep
+    their old corners: listed in `with_versions`). `dry_run` only counts."""
+    photos = old_corners(photo_id).select_related("scan")
+    if limit:
+        photos = photos[:limit]
+    photos = list(photos)
+    result = Refill(candidates=len(photos))
+    result.with_versions = sorted(
+        set(PhotoVariant.objects.filter(photo__in=photos).values_list("photo_id", flat=True))
+    )
+    if dry_run or not photos:
+        return result
+    with corners.Filler() as filler:
+        for photo in photos:
+            if _refill(photo, filler):
+                result.done += 1
+            else:
+                result.skipped.append(photo.pk)
+    return result
 
 
 # ---------------------------------------------------------------------------

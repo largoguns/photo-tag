@@ -13,7 +13,8 @@ def summary(photo):
     info = photo.corners or {}
     if not photo.crop_rect or not photo.crop_rect.get("w") or photo.crop_quad:
         return None
-    filled = bool(info.get("filled_with"))
+    pending = info.get("filled_with") == "pending"  # waiting for LaMa (corners.PENDING)
+    filled = bool(info.get("filled_with")) and not pending
     return {
         "mode": photo.corners_mode,
         "filled": filled,
@@ -22,7 +23,7 @@ def summary(photo):
         "large": bool(info.get("large")),
         "face": bool(info.get("face")),
         "shrink": info.get("shrink") or 0,
-        "telea": info.get("filled_with") == "telea",
+        "pending": pending,
         # Offering the other mode only makes sense where the lid is looked for.
         "can_switch": bool(info) and recrop.corners_apply(photo),
         "unfilled": filled and photo.corners_mode == Photo.CornersMode.FILL,

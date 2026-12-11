@@ -471,10 +471,10 @@ def build_scheduler():
         id="anecdote_questions",
         **common,
     )
-    # Rounded corners (docs/spec/rounded-corners.md): those filled with TELEA, again with
-    # LaMa once it is there; old previews of «Recuperar bordes» deleted.
+    # Rounded corners (docs/spec/rounded-corners.md): those left pending without LaMa,
+    # filled once it is there; old previews of «Recuperar bordes» deleted.
     scheduler.add_job(
-        job(corner_jobs.refill_telea, needs_archive=True),
+        job(corner_jobs.refill_pending, needs_archive=True),
         "cron",
         hour=3,
         minute=50,

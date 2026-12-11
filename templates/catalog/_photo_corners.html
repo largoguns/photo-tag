@@ -1,8 +1,9 @@
 {% load i18n catalog_tags %}{# Rounded corners of the photo, for administrators (docs/spec/rounded-corners.md, 4). #}
-{% if corners.filled or corners.large or corners.shrink or corners.mode == "crop" %}
+{% if corners.filled or corners.pending or corners.large or corners.shrink or corners.mode == "crop" %}
 <div class="message photo-corners" role="note">
   <p>{% icon "rounded_corner" %}
     {% if corners.large %}{% translate "Hay mucho fondo dentro del recorte: no se han rellenado las esquinas. Revisa el recorte." %}
+    {% elif corners.pending %}{% translate "Esquinas pendientes de rellenar: falta el modelo de la IA local" %}
     {% elif corners.mode == "crop" %}{% if corners.shrink %}{% blocktranslate with px=corners.shrink %}Esquinas recortadas: el recorte se ha metido {{ px }} px por cada lado.{% endblocktranslate %}{% else %}{% translate "Las esquinas se recortan en vez de rellenarse." %}{% endif %}
     {% elif corners.radius %}{% blocktranslate with radius=corners.radius %}Esquinas redondeadas rellenadas (radio {{ radius }} px){% endblocktranslate %}
     {% else %}{% translate "Bordes rellenados" %}{% endif %}

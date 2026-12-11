@@ -163,7 +163,8 @@ class Photo(models.Model):
     corners_mode = models.CharField(
         _("esquinas"), max_length=4, choices=CornersMode.choices, default=CornersMode.FILL
     )
-    # {"radius", "rounded", "area", "filled_with": "lama"|"telea"|None, "version"} or {}
+    # {"radius", "rounded", "area", "filled_with": "lama"|"pending"|"telea" (older)|None,
+    # "pending": True while LaMa is missing, "version"} or {}
     # without gaps; "large" when they were too many to fill, "shrink" in crop mode and
     # "full_rect", the crop before shrinking it.
     corners = models.JSONField(default=dict, blank=True)
