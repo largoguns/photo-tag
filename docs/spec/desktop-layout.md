@@ -82,8 +82,11 @@ Hoy todas las hojas (`.sheet`) se convierten en una caja centrada de **24rem**. 
   |---|---|
   | `sheet-side` | Restaurar (`_restore_sheet`), Colorear (`_colorize_sheet`), Modo de color (`_color_mode_sheet`), Ojos (`eyes/_sheet`), Historia de voz (`_story_sheet`), Música del vídeo (`videos/_music_sheet`), Evento (`_event_sheet`) y Persona (`_person_sheet`, `_person_sheets`) |
   | `sheet-wide` | Nueva anécdota (`anecdotes/_sheet`), con sus tres pasos en la columna izquierda como en el prototipo; Novedades (`_whats_new_dialog`); Filtros de la galería solo entre 840 y 1199 px (en escritorio pasan a ser un panel fijo, en la fase 2) |
-  | Sin cambios | Confirmación (`confirm-dialog`), «Más» de la foto (`_photo_more_sheet`), celebraciones (ya son a pantalla completa) y el reproductor de vídeo (ya va a pantalla completa) |
+  | Sin cambios | Confirmación (`confirm-dialog`), celebraciones (ya son a pantalla completa) y el reproductor de vídeo (ya va a pantalla completa) |
+  | Menú junto a su botón desde 840 px, hoja inferior en móvil | «¿Qué versión…?» de la foto (`_photo_version_sheet`) y «Mejorar ▾» (`_photo_improve_menu`) |
   
+  **Ningún `<dialog>` va dentro de un panel de pestaña (`role="tabpanel"`) ni de un `<details>`**: oculto con su pestaña o panel, no se puede abrir. Cada diálogo se incluye una sola vez, fuera (en la foto, `_photo_dialogs.html`), y un botón cuyo diálogo no está en la página no hace nada (aviso en la consola). Un test lo comprueba en la foto.
+
   **Si un diálogo no encaja claramente**, el agente decide con esta regla: si el usuario necesita ver lo de detrás, `sheet-side`; si tiene más de un paso o más de 6 campos, `sheet-wide`; si no, el normal.
 - **Nueva anécdota** con `sheet-wide`, como en el tablero «Diálogo ancho por pasos»:
   - a la izquierda, el título, los tres pasos (hecho con ✓, actual resaltado y siguiente con borde) y, abajo, un resumen de la grabación;
@@ -115,15 +118,15 @@ Tablero «Galería».
 Tablero «Foto». Menú lateral plegado (`nav_compact`).
 
 - **Zona central**, con fondo `#0c0d10` (más oscuro que la superficie), dividida en:
-  - **arriba**: «← Galería» (o de donde se venga), «Foto 37 de 238 · Yolanda y Mamá» y, a la derecha, **las herramientas como iconos con nombre al pasar el ratón**: Dibujar cara, Contar su historia, Restaurar o colorear (solo administradores), Descargar y «Más» (⋯);
+  - **arriba**: la cabecera «← Galería», el selector «Ver | Editar», «Foto 37 de 238», el estado y quién sale; debajo, **la barra de herramientas por grupos** (Catalogar · Encuadre · Mejorar ▾ · Salida, y Borrar a la derecha), la misma que en móvil va sobre la foto ([pantallas](screens.md), «Edición»);
   - **en el centro**: la foto, lo más grande posible sin recortar. Las flechas de anterior y siguiente, a los lados y siempre visibles;
-  - **abajo, una tira de 11 miniaturas** de las fotos cercanas en el mismo orden de navegación (`neighbours`, ampliado para devolver 5 antes y 5 después). La actual va más grande y con borde, y al pulsar otra se va a ella.
+  - **abajo, una tira de 11 miniaturas** de las fotos cercanas en el mismo orden de navegación (`neighbours`, ampliado para devolver 5 antes y 5 después). La actual va más grande y con borde, y al pulsar otra se va a ella **sin salir de la edición**; empieza con la nota «Sigues editando al cambiar de foto».
 - **Panel derecho de 420 px con pestañas**, en lugar de la columna larga de paneles desplegables (`.photo-panels`):
 
   | Pestaña | Contenido |
   |---|---|
   | **Información** | Caras y personas (`face-panel`), evento (`event-panel`), fecha (`date-panel`) y lugar (`location-panel`), con evento, fecha y lugar en un **resumen arriba** (como en el prototipo) que se despliega para editar. Las sugerencias de la IA, como tarjeta destacada |
-  | **Versiones** | Original, restaurada, coloreada y externas, con sus acciones |
+  | **Versiones** | Original, restaurada, coloreada y externas, con sus acciones (descargar está en la barra) |
   | **Historias** | `stories-panel` y antes y ahora (`now-panel`) |
   | **Actividad** | Escaneo (`scan-panel`) y lo que se ha votado o cambiado en la foto |
 

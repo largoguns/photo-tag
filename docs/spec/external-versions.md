@@ -27,14 +27,13 @@ En la vista de foto, todo sigue igual: **«Original · Restaurada · Color»**, 
 
 Descargar tiene que ser inmediato, sin pasar por la selección de la galería:
 
-- En la vista de foto, botón **«Descargar»** (icono `download`) en la barra de acciones, visible para todos los usuarios. Descarga **la versión que se está viendo** (original, restaurada o la coloreada del estilo actual).
-- Mantener pulsado (o el menú ⋮ junto al botón) ofrece las que existan: «Original», «Restaurada», «Color (<estilo>)».
+- En la vista de foto, botón **«Descargar»** (icono `download`) en la barra de «Ver» y en la de «Editar», visible para todos los usuarios. Con una sola versión descarga el original al momento; con más, pregunta **«¿Qué versión quieres descargar?»** con las que existan (Coloreada, Restaurada y Original, con su miniatura), la que se está viendo primera y marcada ([pantallas](screens.md), «¿Qué versión?»). Ya no hay gesto de mantener pulsado ni menú ⋮.
 - JPEG de calidad 92 a resolución completa, **sin metadatos**, con un nombre neutro: `phototag-<id opaco>-original.jpg`, `…-restaurada.jpg`, `…-color.jpg` (sin nombres de personas).
 - Reutiliza las vistas de descarga existentes (`restored_download`, `color_download`) y añade la del original de una foto suelta.
 
 ## Editar con IA
 
-En la vista de foto, botón **«Editar con IA»** (solo administradores). Abre un panel guiado que deja la foto y las instrucciones listas para un chat de IA. No está atado a Gemini: arriba del panel, **«Chat de IA»** elige entre «Gemini» (por defecto, abre `https://gemini.google.com/app`), «ChatGPT» (abre `https://chatgpt.com/`) u «Otra» (no abre nada: solo copia). La elección se recuerda y es la misma que «Hecha con» al subir las versiones.
+En «Editar», menú **«Mejorar ▾» → «Editar en una IA externa»** (solo administradores). Abre un panel guiado que deja la foto y las instrucciones listas para un chat de IA. No está atado a Gemini: arriba del panel, **«Chat de IA»** elige entre «Gemini» (por defecto, abre `https://gemini.google.com/app`), «ChatGPT» (abre `https://chatgpt.com/`) u «Otra» (no abre nada: solo copia). La elección se recuerda y es la misma que «Hecha con» al subir las versiones.
 
 ### Qué se puede y qué no
 
@@ -77,7 +76,7 @@ Dos pasos numerados, con el botón principal de cada uno grande y el resto como 
 
 ### Desde la vista de foto
 
-Botón **«Subir versiones»** (al final del panel «Editar con IA») o menú de la foto → **«Subir versiones hechas fuera»** (solo administradores). Hoja con **dos huecos**, cada uno con su selector de fichero (JPEG, PNG o WebP; HEIC no; hasta `EXTERNAL_VERSION_MAX_UPLOAD_MB`, 25 MB):
+Botón **«Subir versiones»** (al final del panel «Editar con IA») o **«Mejorar ▾» → «Subir versiones hechas fuera»** en «Editar» (solo administradores). Hoja con **dos huecos**, cada uno con su selector de fichero (JPEG, PNG o WebP; HEIC no; hasta `EXTERNAL_VERSION_MAX_UPLOAD_MB`, 25 MB):
 
 1. **«Restaurada»**: la imagen del paso 1.
 2. **«Coloreada»**: la imagen del paso 2 (solo en fotos monocromas o sepia, o si la foto ya tiene restaurada).
@@ -132,7 +131,7 @@ Al guardar una **coloreada**, como `web` no escribe imágenes, el `worker` le co
 - El selector sigue siendo «Original · Restaurada · Color». En color, el chip de estilo **«Hecha fuera»** convive con los demás estilos.
 - Aviso discreto en estas versiones: **«Editada fuera con IA (Gemini): puede no ser exacta»** (con la herramienta elegida).
 - Panel de la versión: herramienta, quién la subió y cuándo, calidad de la alineación, y «Sustituir» (abre «Subir versiones hechas fuera») y «Borrar versión».
-- Botones **«Descargar»** (todos) y **«Editar con IA»** (administradores) en la barra de acciones; «Subir versiones hechas fuera» en el menú de la foto.
+- Botón **«Descargar»** (todos) en las barras de «Ver» y «Editar», y **«Editar en una IA externa»** y «Subir versiones hechas fuera» (administradores) en «Mejorar ▾» de «Editar».
 
 ### Galería
 

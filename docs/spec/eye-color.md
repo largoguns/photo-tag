@@ -168,8 +168,7 @@ Orden recomendado: `--measure`, después `--report` de 2 o 3 personas que conozc
 
 ### Dónde
 
-- En la vista de la foto, cuando se está viendo una **versión coloreada**, la barra de acciones muestra **«Ojos»** (icono `visibility`) a los administradores.
-- En el móvil, la barra de la vista de foto ya no tiene sitio: «Ojos» está en el menú ⋮ («Ajustar el color de los ojos»), como «Editar con IA». En la vista de una versión (y en el editor) va en el panel de la versión coloreada.
+- En «Editar», si la foto tiene **versión coloreada**, los administradores la abren desde **«Mejorar ▾» → «Ajustar el color de los ojos»** (icono `visibility`), en escritorio y en móvil. Viendo la versión coloreada en la edición, también con «Ojos» en su panel. La barra de «Ver» ya no lo tiene.
 - Si la foto no tiene caras con ojos localizables, el botón aparece igualmente. Al abrirlo, lo explica y ofrece el modo manual (ver «Si no se encuentra el ojo»).
 
 ### La hoja
