@@ -21,6 +21,9 @@ class Crop:
     center: tuple[float, float]
     size: tuple[float, float]  # (width, height) of the rotated rectangle, before inset
     angle: float  # degrees in (-45, 45], OpenCV rotated-rect convention
+    # The warped rectangle before the inset (`image` is a view of it): where the lid left
+    # inside the crop is looked for (docs/spec/rounded-corners.md).
+    raw: np.ndarray | None = None
 
     @property
     def rect(self):
@@ -33,10 +36,21 @@ class Crop:
         }
 
 
+@dataclass(frozen=True)
+class Lid:
+    """The scanner lid as measured on one scan: grey level and saturation of its white (what
+    `_foreground_mask` takes for background) and its colour in CIELAB (L 0–100)."""
+
+    gray: float
+    saturation: float
+    lab: tuple[float, float, float] = (100.0, 0.0, 0.0)
+
+
 @dataclass
 class CropResult:
     crops: list[Crop] = field(default_factory=list)
     review_reasons: list[str] = field(default_factory=list)
+    lid: Lid | None = None  # scans with the lid (background="lid")
 
     @property
     def needs_review(self):
@@ -69,13 +83,11 @@ def _foreground_mask(image):
         # Almost empty page: Otsu would split the lid's noise; use a conservative cut.
         _, mask = cv2.threshold(blurred, MAX_OTSU_THRESHOLD, 255, cv2.THRESH_BINARY_INV)
 
-    lid = float(np.percentile(blurred, 99))
+    lid, lid_saturation = _lid_levels(image, blurred)
     cut = min(MAX_OTSU_THRESHOLD, max(otsu, lid - LID_MARGIN))
     mask |= ((blurred < cut) * 255).astype(np.uint8)
     if image.ndim == 3:
-        saturation = cv2.GaussianBlur(cv2.cvtColor(image, cv2.COLOR_BGR2HSV)[:, :, 1], (5, 5), 0)
-        lid_saturation = float(np.percentile(saturation[blurred >= lid - 2], 50))
-        tinted = saturation > max(MIN_TINT, lid_saturation + TINT_MARGIN)
+        tinted = _saturation(image) > _tint_cut(lid_saturation)
         mask |= (tinted * 255).astype(np.uint8)
 
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
@@ -90,6 +102,55 @@ def _foreground_mask(image):
     return cv2.morphologyEx(
         mask, cv2.MORPH_OPEN, kernel, borderType=cv2.BORDER_CONSTANT, borderValue=0
     )
+
+
+def _saturation(image):
+    return cv2.GaussianBlur(cv2.cvtColor(image, cv2.COLOR_BGR2HSV)[:, :, 1], (5, 5), 0)
+
+
+def _tint_cut(lid_saturation):
+    """Saturation above which a pixel is no longer the colourless lid."""
+    return max(MIN_TINT, lid_saturation + TINT_MARGIN)
+
+
+def _lid_levels(image, blurred):
+    """(grey level, saturation) of the lid's white: the brightest pixels of the scan."""
+    lid = float(np.percentile(blurred, 99))
+    if image.ndim != 3:
+        return lid, 0.0
+    saturation = _saturation(image)
+    return lid, float(np.percentile(saturation[blurred >= lid - 2], 50))
+
+
+LID_SAMPLE = 7  # one background pixel in so many is enough for its median colour
+
+
+def lid_reference(image, foreground=None):
+    """The lid of a scan (Lid): its levels and the colour of the background outside the
+    photos (`foreground`: the mask of `_foreground_mask`, worked out if not given)."""
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
+    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+    level, saturation = _lid_levels(image, blurred)
+    if foreground is None:
+        foreground = _foreground_mask(image)
+    background = foreground == 0
+    lab = (100.0, 0.0, 0.0)
+    if image.ndim == 3 and background.any():
+        pixels = image[background][::LID_SAMPLE].reshape(-1, 1, 3).astype(np.float32) / 255
+        median = np.median(cv2.cvtColor(pixels, cv2.COLOR_BGR2LAB).reshape(-1, 3), axis=0)
+        lab = tuple(round(float(v), 2) for v in median)
+    return Lid(gray=level, saturation=saturation, lab=lab)
+
+
+def lid_like(image, lid):
+    """Pixels of a crop that look like the lid by the same cut as `_foreground_mask`: as
+    bright as the lid and colourless."""
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
+    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+    bright = blurred >= min(MAX_OTSU_THRESHOLD, lid.gray - LID_MARGIN)
+    if image.ndim != 3:
+        return bright
+    return bright & (_saturation(image) <= _tint_cut(lid.saturation))
 
 
 BORDER_SHARE = 0.03  # strip along the page edge whose median is the background colour
@@ -285,6 +346,8 @@ def split_scan(image, min_area_ratio=0.03, inset=4, background="lid"):
     rects = reading_order(split)
 
     result = CropResult()
+    if background == "lid":
+        result.lid = lid_reference(image, mask)
     if not MIN_PHOTOS <= len(rects) <= MAX_PHOTOS:
         result.review_reasons.append({"code": "photo_count", "count": len(rects)})
 
@@ -300,9 +363,12 @@ def split_scan(image, min_area_ratio=0.03, inset=4, background="lid"):
             break
 
     for rect in rects:
-        warped = _warp(image, rect)
+        raw = _warp(image, rect)
+        warped = raw
         hh, ww = warped.shape[:2]
         if inset and hh > 2 * inset + 1 and ww > 2 * inset + 1:
             warped = warped[inset : hh - inset, inset : ww - inset]
-        result.crops.append(Crop(image=warped, center=rect[0], size=rect[1], angle=rect[2]))
+        result.crops.append(
+            Crop(image=warped, center=rect[0], size=rect[1], angle=rect[2], raw=raw)
+        )
     return result

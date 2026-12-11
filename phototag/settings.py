@@ -204,6 +204,8 @@ PHOTOS_DIR = Path(env("PHOTOS_DIR", str(_ARCHIVE_ROOT / "photos")))
 LOCAL_DIR = DATA_DIR / "local"
 THUMBS_DIR = Path(env("THUMBS_DIR", str(LOCAL_DIR / "thumbs")))
 PREVIEWS_DIR = Path(env("PREVIEWS_DIR", str(LOCAL_DIR / "previews")))
+# Before/after of «Recuperar bordes» (docs/spec/rounded-corners.md), made again on demand.
+CORNERS_PREVIEWS_DIR = Path(env("CORNERS_PREVIEWS_DIR", str(LOCAL_DIR / "corners")))
 EXPORT_DIR = DATA_DIR / "export"  # the family websites, in EXPORT_DIR/webs (family-sites.md)
 BACKUPS_DIR = DATA_DIR / "backups"
 VIDEOS_DIR = DATA_DIR / "videos"  # memory videos and their thumbnails (docs/spec/videos.md)
@@ -306,6 +308,10 @@ TEXT_AI_MODEL = env("TEXT_AI_MODEL", "")
 TEXT_AI_REASONING_EFFORT = env("TEXT_AI_REASONING_EFFORT", "low")
 TEXT_AI_TIMEOUT = float(env("TEXT_AI_TIMEOUT", "30"))
 TEXT_AI_DAILY_MAX = int(env("TEXT_AI_DAILY_MAX", "200"))
+# Rounded corners (docs/spec/rounded-corners.md): above these shares of the photo the
+# lid left inside a crop is not filled and the scan goes to review.
+CORNERS_MAX_AREA = float(env("CORNERS_MAX_AREA", "0.04"))
+CORNERS_MAX_REGION = float(env("CORNERS_MAX_REGION", "0.025"))
 # How often the worker answers the requests left by web («Sugerir con IA»).
 TEXT_AI_POLL_SECONDS = int(env("TEXT_AI_POLL_SECONDS", "5"))
 # Versions made outside (docs/spec/external-versions.md): images edited in an AI chat,

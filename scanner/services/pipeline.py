@@ -5,7 +5,7 @@ import logging
 import math
 import shutil
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import cv2
@@ -19,6 +19,7 @@ from catalog.services import archive
 from catalog.services.voting import refresh_photo_status
 from scanner.services import (
     color,
+    corners,
     cropping,
     dedupe,
     embeddings,
@@ -49,6 +50,7 @@ class ProcessedPhoto:
     faces: list[faces.DetectedFace]
     rotation: int = 0  # clockwise degrees applied to fix a sideways/upside-down photo
     color: ColorResult | None = None
+    corners: dict = field(default_factory=dict)  # Photo.corners (rounded-corners.md)
 
 
 def sha256_of(data):
@@ -136,22 +138,46 @@ def analyse(image, single=False, mobile_page=False):
             result = whole_image(image)
             result.review_reasons = [*reasons, {"code": "mobile_unsplit"}]
     reasons = list(result.review_reasons)
+    # The lid left in the corners and edges of each crop, filled (rounded-corners.md);
+    # not for single photos nor phone pages, whose background is not the lid.
+    lid = None if single or mobile_page else result.lid
     processed = []
-    for crop in result.crops:
-        found = orientation.detect_rotation(crop.image)
-        if found.degrees:
-            crop.image = orientation.rotate(crop.image, found.degrees)
-        if found.uncertain and {"code": "orientation"} not in reasons:
-            reasons.append({"code": "orientation"})
-        processed.append(
-            ProcessedPhoto(
-                crop=crop,
-                faces=_detect(crop.image),
-                rotation=found.degrees,
-                color=color.classify(crop.image),
-            )
-        )
+    with corners.Filler() as filler:
+        for crop in result.crops:
+            corners_info = {}
+            if lid is not None and crop.raw is not None:
+                treated = corners.treat(
+                    crop.raw,
+                    settings.CROP_INSET_PX,
+                    lid,
+                    filler=filler,
+                    detect=_face_boxes,
+                    image=crop.image,
+                )
+                crop.image, corners_info = treated.image, treated.corners
+                reasons += [r for r in treated.reasons if r not in reasons]
+            processed.append(_oriented(crop, reasons, corners_info))
     return processed, reasons
+
+
+def _face_boxes(image):
+    return corners.face_boxes(_detect(image))
+
+
+def _oriented(crop, reasons, corners_info):
+    """The processed photo of a crop: turned upright, with its faces and colour."""
+    found = orientation.detect_rotation(crop.image)
+    if found.degrees:
+        crop.image = orientation.rotate(crop.image, found.degrees)
+    if found.uncertain and {"code": "orientation"} not in reasons:
+        reasons.append({"code": "orientation"})
+    return ProcessedPhoto(
+        crop=crop,
+        faces=_detect(crop.image),
+        rotation=found.degrees,
+        color=color.classify(crop.image),
+        corners=corners_info,
+    )
 
 
 def _detect(image):
@@ -222,6 +248,7 @@ def create_photo(scan, item, index, name, **extra):
         color_mode=item.color.mode,
         color_metrics=item.color.metrics,
         needs_restore=color.needs_restore(item.color.mode, item.color.metrics),
+        corners=item.corners,
         **extra,
     )
     _create_faces(photo, item.faces)
@@ -471,15 +498,29 @@ def _inside(point, rect):
     return abs(u) <= rect["w"] / 2 and abs(v) <= rect["h"] / 2
 
 
-def _manual_item(image, photo):
-    """Processed photo rebuilt from a crop fixed by hand (turned later, like the others)."""
+def _manual_item(image, photo, lid=None, filler=None):
+    """Processed photo rebuilt from a crop fixed by hand (turned later, like the others),
+    with the lid in its corners filled if it is in fill mode (rounded-corners.md)."""
     from scanner.services.recrop import cut, inset
 
     rect = photo.crop_rect
+    corners_info = {}
     if photo.crop_quad:
         crop_image = cut(image, {"quad": photo.crop_quad}, 0, 0)
     else:
         crop_image = cut(image, rect, inset(photo), 0)
+        if lid is not None and photo.corners_mode == Photo.CornersMode.FILL:
+            treated = corners.treat(
+                cut(image, rect, 0, 0),
+                inset(photo),
+                lid,
+                filler=filler,
+                detect=_face_boxes,
+                image=crop_image,
+            )
+            crop_image, corners_info = treated.image, treated.corners
+        elif photo.corners_mode == Photo.CornersMode.CROP:
+            corners_info = photo.corners  # its rectangle already leaves the gaps out
     crop = cropping.Crop(
         image=crop_image,
         center=(rect["cx"], rect["cy"]),
@@ -487,7 +528,11 @@ def _manual_item(image, photo):
         angle=rect["angle"],
     )
     return ProcessedPhoto(
-        crop=crop, faces=_detect(crop_image), rotation=0, color=color.classify(crop_image)
+        crop=crop,
+        faces=_detect(crop_image),
+        rotation=0,
+        color=color.classify(crop_image),
+        corners=corners_info,
     )
 
 
@@ -513,8 +558,13 @@ def reprocess(scan):
     images.save_preview(image, scan.sha256)
     scan.width, scan.height = image.shape[1], image.shape[0]
     old_photos = list(scan.photos.all())
-    # Crops fixed by hand are kept as they are; automatic crops over them are dropped.
-    manual = [p for p in old_photos if p.crop_manual and p.crop_rect.get("w")]
+    # Crops fixed by hand (or cropped inwards to leave the corners out) are kept as they
+    # are; automatic crops over them are dropped.
+    manual = [
+        p
+        for p in old_photos
+        if (p.crop_manual or p.corners_mode == Photo.CornersMode.CROP) and p.crop_rect.get("w")
+    ]
     processed = [
         item
         for item in processed
@@ -522,7 +572,10 @@ def reprocess(scan):
     ]
     matches, unmatched = _match_photos([p for p in old_photos if p not in manual], processed)
     pairs = list(zip(processed, matches, strict=True))
-    pairs += [(_manual_item(image, p), p) for p in manual]
+    lid_scan = not (kinds & set(SINGLE_KINDS)) and scan.source != MOBILE_SOURCE
+    lid = cropping.lid_reference(image) if manual and lid_scan else None
+    with corners.Filler() as filler:
+        pairs += [(_manual_item(image, p, lid, filler), p) for p in manual]
     rects = [(item.crop.center, item.crop.size, item.crop.angle) for item, _ in pairs]
     by_rect = {id(rect): pair for rect, pair in zip(rects, pairs, strict=True)}
     ordered = [by_rect[id(rect)] for rect in cropping.reading_order(rects)]
@@ -557,6 +610,7 @@ def reprocess(scan):
             old.file_name, old.index, old.width, old.height = name, index, width, height
             old.angle = round(item.crop.angle, 2)
             old.crop_rect = item.crop.rect
+            old.corners = item.corners
             old.catalog_changed_at = now
             color.assign(old, item.color)
             old.save()
