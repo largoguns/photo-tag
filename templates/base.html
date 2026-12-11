@@ -24,17 +24,32 @@
   <script src="{% static 'js/app.js' %}" defer></script>
   {% block head %}{% endblock %}
 </head>
-<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' class="{% block shell_class %}{% if nav_shell %}has-nav{% endif %}{% endblock %}{% block body_class %}{% endblock %}"{% if nav_shell and nav_push_key %} data-push-key="{{ nav_push_key }}" data-subscribe-url="{% url 'push_subscribe' %}"{% endif %}{% if nav_usage %} data-usage-url="{% url 'usage_events' %}"{% endif %}>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' class="{% block shell_class %}{% if nav_shell %}has-nav{% endif %}{% endblock %}{% block nav_compact %}{% endblock %}{% block body_class %}{% endblock %}"{% if nav_shell and nav_push_key %} data-push-key="{{ nav_push_key }}" data-subscribe-url="{% url 'push_subscribe' %}"{% endif %}{% if nav_usage %} data-usage-url="{% url 'usage_events' %}"{% endif %}>
   <a class="skip-link" href="#main">{% translate "Saltar al contenido" %}</a>
   {# Pages that take the whole screen (the immersive photo view) leave the shell out. #}
   {% block shell %}
   {% if nav_shell %}
   <header class="top-app-bar">
     <a class="brand" href="{% url 'home' %}"><img src="{% static 'img/icons/icon-192.png' %}" alt="" width="32" height="32"><span>PhotoTag</span></a>
+    {# Desktop (≥ 1200 px, docs/spec/desktop-layout.md 1.2): the page title moves here with CSS; search and upload. #}
+    <div class="top-search" role="search">
+      <div class="search-field">
+        {% icon "search" %}
+        <input type="search" id="global-search" name="q" autocomplete="off" spellcheck="false"
+               placeholder="{% translate 'Buscar personas, eventos o lugares' %}" aria-label="{% translate 'Buscar personas, eventos o lugares' %}"
+               role="combobox" aria-expanded="false" aria-controls="global-search-results" aria-autocomplete="list"
+               hx-get="{% url 'global_search' %}" hx-trigger="input changed delay:250ms, search" hx-target="#global-search-results" hx-sync="this:replace">
+        <kbd class="search-kbd" data-search-kbd aria-hidden="true">Ctrl K</kbd>
+      </div>
+      <div id="global-search-results" class="search-popover" role="listbox" aria-label="{% translate 'Resultados' %}" hidden></div>
+    </div>
+    <a class="button primary top-upload" href="{% url 'upload' %}">{% icon "upload" %}<span>{% translate "Subir fotos" %}</span></a>
     <details class="user-menu">
       <summary class="avatar-button" aria-label="{% blocktranslate with name=user.get_display_name %}Menú de {{ name }}{% endblocktranslate %}">
         {% if nav_level %}<span {% level_ring nav_level %}>{% endif %}{% if nav_avatar_face_id %}<img src="{% face_url nav_avatar_face_id %}" alt="" width="40" height="40">{% else %}<span class="avatar-initial" aria-hidden="true">{{ nav_initial }}</span>{% endif %}{% if nav_level %}</span>{% endif %}
         {% if nav_questions %}<span class="avatar-dot" title="{% translate 'Preguntas para ti' %}"></span>{% elif whats_new_dot %}<span class="avatar-dot" title="{% translate 'Novedades sin ver' %}"></span>{% endif %}
+        {# The user's card at the bottom of the desktop drawer: the same menu. #}
+        <span class="user-card-text" aria-hidden="true"><span class="user-card-name">{{ user.get_display_name }}</span>{% if nav_level_label %}<span class="user-card-level">{{ nav_level_label }}</span>{% endif %}</span>
       </summary>
       <div class="menu">
         <div class="menu-header">
@@ -66,6 +81,7 @@
 
   {% with name=request.resolver_match.url_name %}
   <nav class="nav-bar" aria-label="{% translate 'Navegación principal' %}">
+    <a class="nav-brand" href="{% url 'home' %}"><img src="{% static 'img/icons/icon-192.png' %}" alt="" width="36" height="36"><span>PhotoTag</span></a>
     <a class="nav-item" href="{% url 'home' %}" {% if name == 'home' %}aria-current="page"{% endif %}>
       <span class="nav-indicator">{% if name == 'home' %}{% icon "home-fill" %}{% else %}{% icon "home" %}{% endif %}</span>
       <span class="nav-label">{% translate "Inicio" %}</span>
@@ -86,6 +102,31 @@
       <span class="nav-indicator">{% if name == 'photo_map' %}{% icon "map-fill" %}{% else %}{% icon "map" %}{% endif %}</span>
       <span class="nav-label">{% translate "Mapa" %}</span>
     </a>
+    {# Only in the desktop drawer (≥ 1200 px); below, these stay in the avatar menu. #}
+    <p class="nav-section nav-extra" role="presentation">{% translate "Para ti" %}</p>
+    <a class="nav-item nav-extra" href="{% url 'quiz_home' %}" {% if name == 'quiz_home' or name == 'quiz_play' %}aria-current="page"{% endif %}>
+      <span class="nav-indicator">{% icon "quiz" %}</span><span class="nav-label">{% translate "Juegos" %}</span>
+    </a>
+    <a class="nav-item nav-extra" href="{% url 'questions' %}" {% if name == 'questions' %}aria-current="page"{% endif %}>
+      <span class="nav-indicator">{% icon "help" %}</span><span class="nav-label">{% translate "Preguntas" %}</span>
+      {% if nav_questions %}<span class="nav-badge">{{ nav_questions }}</span>{% endif %}
+    </a>
+    <a class="nav-item nav-extra" href="{% url 'whats_new' %}" {% if name == 'whats_new' %}aria-current="page"{% endif %}>
+      <span class="nav-indicator">{% icon "info" %}</span><span class="nav-label">{% translate "Novedades" %}</span>
+      {% if whats_new_dot %}<span class="nav-dot" title="{% translate 'Novedades sin ver' %}"></span>{% endif %}
+    </a>
+    {% if user.is_catalog_admin %}
+    <p class="nav-section nav-extra" role="presentation">{% translate "Administración" %}</p>
+    {% if nav_scanner %}
+    <a class="nav-item nav-extra" href="{% url 'scan' %}" {% if name == 'scan' %}aria-current="page"{% endif %}>
+      <span class="nav-indicator">{% icon "document_scanner" %}</span><span class="nav-label">{% translate "Escanear" %}</span>
+    </a>
+    {% endif %}
+    <a class="nav-item nav-extra" href="{% url 'admin_home' %}" {% if name == 'admin_home' %}aria-current="page"{% endif %}>
+      <span class="nav-indicator">{% icon "admin_panel_settings" %}</span><span class="nav-label">{% translate "Administración" %}</span>
+      <span hx-get="{% url 'nav_admin_alerts' %}" hx-trigger="load[window.matchMedia('(min-width: 1200px)').matches]" hx-swap="outerHTML"></span>
+    </a>
+    {% endif %}
   </nav>
   {% endwith %}
   {% if celebration_window %}{% include "gamification/_celebration.html" %}{% endif %}

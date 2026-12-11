@@ -1,0 +1,15 @@
+{% load i18n catalog_tags %}{# Results of the desktop search (docs/spec/desktop-layout.md, 1.2): options of the combobox. #}
+{% for section in sections %}
+<div class="search-group" role="group" aria-labelledby="search-group-{{ section.key }}">
+  <p class="search-group-title" id="search-group-{{ section.key }}" role="presentation">{% if section.key == "people" %}{% translate "Personas" %}{% elif section.key == "events" %}{% translate "Eventos" %}{% else %}{% translate "Lugares" %}{% endif %}</p>
+  {% for hit in section.hits %}
+  <a class="search-hit" role="option" id="search-{{ section.key }}-{{ forloop.counter }}" href="{{ hit.url }}" tabindex="-1" aria-selected="false">
+    {% if hit.face_id %}<img src="{% face_url hit.face_id %}" alt="" width="36" height="36" class="search-hit-face">{% else %}<span class="search-hit-icon" aria-hidden="true">{% icon hit.icon %}</span>{% endif %}
+    <span class="search-hit-text"><span class="search-hit-label">{{ hit.label }}</span>{% if hit.hint %}<span class="search-hit-hint">{{ hit.hint }}</span>{% endif %}</span>
+  </a>
+  {% endfor %}
+  <a class="search-hit search-more" role="option" id="search-{{ section.key }}-more" href="{{ section.gallery_url }}" tabindex="-1" aria-selected="false">{% icon "photo_library" %}<span>{% translate "Ver todo en la galería" %}</span></a>
+</div>
+{% empty %}
+{% if query|length >= 2 %}<p class="search-empty" role="presentation">{% blocktranslate %}Nada encontrado para «{{ query }}»{% endblocktranslate %}</p>{% endif %}
+{% endfor %}

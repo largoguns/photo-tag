@@ -70,6 +70,44 @@ def whats_new_context(request, user, shell):
     return context
 
 
+ADMIN_ALERTS_SECONDS = 300
+
+
+def _level_label(level):
+    """«Nivel 12 · Marrón ★»."""
+    if level is None:
+        return ""
+    from django.utils.text import capfirst
+    from django.utils.translation import gettext as _
+
+    from gamification.services.levels import BELTS, belt_of, stars_text
+
+    belt, stars = belt_of(level.number)
+    colour = f"{capfirst(BELTS[belt - 1])} {stars_text(stars)}".strip()
+    return _("Nivel %(number)s · %(belt)s") % {"number": level.number, "belt": colour}
+
+
+def admin_alert_count(user):
+    """How many «Requiere atención» alerts an administrator has (beside «Administración»
+    in the desktop drawer). Building them is not cheap, so the count is kept 5 minutes."""
+    if not user.is_catalog_admin:
+        return 0
+    from django.core.cache import cache
+
+    key = f"nav_admin_alerts:{user.pk}"
+    count = cache.get(key)
+    if count is None:
+        from catalog.services import admin_home
+
+        try:
+            alerts, _blocks = admin_home.build(user)
+            count = len(alerts)
+        except Exception:  # never break a page for a badge
+            count = 0
+        cache.set(key, count, ADMIN_ALERTS_SECONDS)
+    return count
+
+
 def navigation(request):
     """Values the app shell (top bar, avatar, push prompt) needs on every page."""
     user = getattr(request, "user", None)
@@ -94,6 +132,8 @@ def navigation(request):
         "nav_shell": not user.must_change_password,
         "nav_avatar_face_id": avatar_face,
         "nav_level": level,  # belt ring around the avatar (collaborators only)
+        # The user's card at the bottom of the desktop drawer (desktop-layout.md, 1.1).
+        "nav_level_label": _level_label(level),
         "nav_initial": (user.get_display_name()[:1] or "?").upper(),
         "nav_push_key": push_key,
         "nav_scanner": bool(settings.SCANNER_URL),
