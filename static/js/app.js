@@ -6185,4 +6185,79 @@
     const next = buttons[(buttons.indexOf(button) + (event.key === "ArrowRight" ? 1 : -1) + buttons.length) % buttons.length];
     personTab(button.closest("[data-person-tabs]"), next.dataset.personTabButton, true);
   });
+  // ---- Quiz on desktop: keys 1–9 pick an option, Enter goes on (desktop-layout.md 4.1) ----
+  // Read by the quiz container only (focused when the question appears), never in a field.
+  const DESKTOP = window.matchMedia("(min-width: 1200px)");
+  function quizKeys(event) {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    if (event.target.closest("input:not([type=checkbox]), select, textarea, [contenteditable]")) return;
+    const card = event.currentTarget.querySelector("#quiz-card");
+    if (!card || card.querySelector("dialog[open]")) return;
+    if (/^[1-9]$/.test(event.key)) {
+      const options = card.querySelectorAll("form .quiz-option");
+      const option = options[Number(event.key) - 1];
+      if (!option) return;
+      event.preventDefault();
+      option.click();  // a button answers; a checkbox label toggles it
+    } else if (event.key === "Enter" && !event.target.closest("a, button, label")) {
+      const next = card.querySelector(".quiz-next, [data-quiz-choose-submit]:not([disabled])");
+      if (next) { event.preventDefault(); next.click(); }
+    }
+  }
+  function initQuizKeys() {
+    const box = document.querySelector("[data-quiz-keys]");
+    if (!box) return;
+    if (!box.dataset.keysReady) {
+      box.dataset.keysReady = "1";
+      box.addEventListener("keydown", quizKeys);
+    }
+    const active = document.activeElement;
+    // Only when nothing has the focus (the swapped card dropped it): never steal it from a field.
+    if (DESKTOP.matches && (!active || active === document.body)) box.focus({ preventScroll: true });
+  }
+  ready(initQuizKeys);
+  document.body.addEventListener("htmx:afterSettle", initQuizKeys);
+  // ---- Review queue on desktop: A accepts, → next scan, 1–9 pick a crop (desktop-layout.md 4.2) ----
+  function reviewPick(scan, number) {
+    const card = scan.querySelector(`[data-review-card="${number}"]`);
+    if (!card) return;
+    scan.querySelectorAll("[data-review-card].selected, [data-review-crop].selected").forEach((el) => el.classList.remove("selected"));
+    card.classList.add("selected");
+    const mark = scan.querySelector(`[data-review-crop="${number}"]`);
+    if (mark) mark.classList.add("selected");
+    card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  function reviewKeys(event) {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    if (event.target.closest("input, select, textarea, [contenteditable]")) return;
+    if (document.querySelector("dialog[open]")) return;
+    const scan = event.currentTarget.querySelector(".review-scan.current");
+    if (!scan) return;
+    if (event.key === "a" || event.key === "A") {
+      const accept = scan.querySelector("[data-review-accept]");
+      if (accept) { event.preventDefault(); accept.requestSubmit(); }
+    } else if (event.key === "ArrowRight") {
+      const next = scan.querySelector("[data-review-next]");
+      if (next) { event.preventDefault(); next.click(); }
+    } else if (/^[1-9]$/.test(event.key)) {
+      event.preventDefault();
+      reviewPick(scan, event.key);
+    }
+  }
+  function initReviewKeys() {
+    const box = document.querySelector("[data-review-keys]");
+    if (!box || box.dataset.keysReady) return;
+    box.dataset.keysReady = "1";
+    box.addEventListener("keydown", reviewKeys);
+    box.addEventListener("click", (event) => {
+      const mark = event.target.closest("[data-review-crop]");
+      if (!mark) return;
+      event.preventDefault();
+      reviewPick(mark.closest(".review-scan"), mark.dataset.reviewCrop);
+    });
+    const active = document.activeElement;
+    if (DESKTOP.matches && (!active || active === document.body)) box.focus({ preventScroll: true });
+  }
+  ready(initReviewKeys);
+  document.body.addEventListener("htmx:afterSettle", initReviewKeys);
 })();

@@ -1027,6 +1027,8 @@ def crop_photo(request, pk):
     from scanner.services import recrop
 
     photo = get_object_or_404(Photo.objects.select_related("scan"), pk=pk)
+    # From the review queue on desktop it goes back there (desktop-layout.md 4.2).
+    back = _safe_next(request, reverse("photo_detail", args=[photo.pk]))
     error = None
     if request.method == "POST":
         try:
@@ -1046,7 +1048,7 @@ def crop_photo(request, pk):
             error = _("No se puede recortar así: el recuadro se sale del escaneo o es muy pequeño.")
         else:
             messages.success(request, _("Recorte guardado. Se aplica en unos segundos."))
-            return redirect("photo_detail", pk=photo.pk)
+            return redirect(back)
     rect = photo.crop_rect
     ready = recrop.editor_ready(photo)
     quad = None
@@ -1067,7 +1069,7 @@ def crop_photo(request, pk):
             "error": error,
             "corners_choice": ready and not photo.crop_quad and recrop.corners_apply(photo),
             "page_title": _("Recortar foto"),
-            "back_url": reverse("photo_detail", args=[photo.pk]),
+            "back_url": back,
             "back_label": _("Volver a la foto"),
             "save_label": _("Guardar recorte"),
             "crop": {
