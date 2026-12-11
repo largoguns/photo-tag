@@ -25,6 +25,22 @@
     update();
   });
 
+  // From 840 px the photo of the editor fits the window together with the rest of its stage
+  // (header, toolbar, notices, strip), whatever they take: --stage-chrome is that height.
+  // Setting it changes only the frame, so the next measure gives the same value and stops.
+  const fittedStages = new WeakSet();
+  function fitPhotoStage() {
+    const stage = document.querySelector(".photo-stage");
+    if (!stage || fittedStages.has(stage) || !window.ResizeObserver) return;
+    fittedStages.add(stage);
+    new ResizeObserver(() => {
+      const frame = stage.querySelector(":scope > .photo-frame");
+      if (frame) stage.style.setProperty("--stage-chrome", `${Math.ceil(stage.offsetHeight - frame.offsetHeight)}px`);
+    }).observe(stage);
+  }
+  ready(fitPhotoStage);
+  document.addEventListener("htmx:afterSettle", fitPhotoStage);
+
   function storageGet(key) {
     try { return window.localStorage.getItem(key); } catch (error) { return null; }
   }

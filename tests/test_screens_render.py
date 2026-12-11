@@ -186,3 +186,13 @@ def test_the_image_screens_keep_the_same_left_menu(screen):
     name = {"photo": "catalog/photo.html", "review_queue": "catalog/admin/review_queue.html"}
     text = (django_settings.BASE_DIR / "templates" / name[screen]).read_text()
     assert "nav-compact" not in text
+
+
+def test_the_photo_stage_fits_the_window_whatever_its_header_takes():
+    """The editor's photo is as tall as the window lets it once the header, the toolbar,
+    the notices and the strip are in: app.js measures them (--stage-chrome) instead of a
+    fixed guess that left the page scrolling."""
+    css = (django_settings.BASE_DIR / "static" / "css" / "app.css").read_text()
+    js = (django_settings.BASE_DIR / "static" / "js" / "app.js").read_text()
+    assert css.count("var(--stage-chrome") == 2 and "var(--top-bar-h) - 13rem" not in css
+    assert '"--stage-chrome"' in js

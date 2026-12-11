@@ -905,7 +905,8 @@ body.has-banner { padding-bottom: calc(var(--nav-h) + 12rem); }
   .admin-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .photo-layout { grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem); align-items: start; }
   .photo-stage { position: sticky; top: calc(var(--top-bar-h) + 1rem); }
-  .photo-frame { max-height: calc(100dvh - var(--top-bar-h) - 4rem); width: auto; max-width: 100%; }
+  /* The whole stage fits the window: --stage-chrome (app.js) is what is not the photo. */
+  .photo-frame { max-height: calc(100dvh - var(--top-bar-h) - 2rem - var(--stage-chrome, 8rem)); width: auto; max-width: 100%; }
 }
 @media (min-width: 1440px) {
   .photo-layout { grid-template-columns: minmax(0, 1fr) 30rem; }
@@ -3823,7 +3824,7 @@ dialog.celebration::backdrop { background: #111318; }
   .photo-stage .toolbar-group + .toolbar-group, .photo-stage .toolbar-end { border-left-color: rgb(255 255 255 / .16); }
   .photo-strip { display: flex; align-items: center; gap: .75rem; }
   .photo-strip-note { display: block; flex: none; width: 110px; margin: 0; font-size: .75rem; line-height: 1.3; color: #9a9ca6; }
-  .photo-frame { max-height: calc(100dvh - var(--top-bar-h) - 13rem); margin-inline: auto; }
+  .photo-frame { max-height: calc(100dvh - var(--top-bar-h) - 2rem - var(--stage-chrome, 17rem)); margin-inline: auto; }
   .photo-nav { opacity: 1; }
   .photo-strip { overflow-x: auto; scrollbar-width: thin; }
   .photo-strip ol { list-style: none; margin: 0 auto; padding: .25rem; display: flex; align-items: center; justify-content: center; gap: .375rem; width: max-content; }
