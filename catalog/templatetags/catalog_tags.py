@@ -201,3 +201,14 @@ def ago(value):
     from django.utils.timesince import timesince
 
     return timesince(value, depth=1) if value else ""
+
+
+@register.filter
+def decade_label(decade):
+    """1980 → «Años 80»; None → «Sin fecha» (person page on desktop, photos by decade)."""
+    from django.utils.text import capfirst
+    from django.utils.translation import gettext
+
+    from catalog.models import short_decade
+
+    return capfirst(short_decade(decade)) if decade else gettext("Sin fecha")

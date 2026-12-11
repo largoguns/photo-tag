@@ -6,7 +6,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Count, F, Q
+from django.db.models import Count, F, Max, Min, Q
 from django.http import (
     FileResponse,
     Http404,
@@ -377,11 +377,18 @@ def person_detail(request, pk):
         .distinct()
         .order_by(F("date_value").desc(nulls_last=True), "-pk")
     )
+    sheet = presenters.person_sheet_context(person, request.user)
+    years = photos.aggregate(first=Min("date_value"), last=Max("date_value"))
     return render(
         request,
         "catalog/person_detail.html",
         {
             "person": person,
+            # Desktop only (docs/spec/desktop-layout.md, 3.2): header facts and side column.
+            "kinship_label": presenters.kinship_to_viewer(sheet["family_relations"], request.user),
+            "photo_years": [d.year for d in (years["first"], years["last"]) if d],
+            "side_family": presenters.side_family(sheet["family_relations"]),
+            "often_with": presenters.often_with(person, request.user),
             "photos": list(photos.prefetch_related("events__event_type")[:PERSON_PREVIEW_PHOTOS]),
             "photo_count": photos.count(),
             "candidates": similarity.candidate_faces_for_person(person),
@@ -404,7 +411,7 @@ def person_detail(request, pk):
             # Voice stories that mention them or that they tell (voice-stories.md).
             "person_stories": stories.about_person(person, request.user),
             "person_anecdotes": _person_anecdotes(request.user, person),
-            **presenters.person_sheet_context(person, request.user),
+            **sheet,
             # Eye colour (docs/spec/eye-color.md, 2): administrators only.
             **(_eye_section(person) if request.user.is_catalog_admin else {}),
         },

@@ -32,7 +32,7 @@ urlpatterns = [
     path("map/", map_views.photo_map, name="photo_map"),
     path("questions/", question_views.inbox, name="questions"),
     path("search/", search_views.global_search_view, name="global_search"),
-    path("nav/admin-alerts/", search_views.nav_admin_alerts, name="nav_admin_alerts"),    
+    path("nav/admin-alerts/", search_views.nav_admin_alerts, name="nav_admin_alerts"),
     path("photos/<int:pk>/questions/", question_views.ask, name="ask_question"),
     path("questions/<int:pk>/answer/", question_views.answer, name="answer_question"),
     path("questions/<int:pk>/resolve/", question_views.resolve, name="resolve_question"),
@@ -155,6 +155,7 @@ urlpatterns = [
         name="remove_relationship",
     ),
     path("tree/", tree_views.tree, name="tree"),
+    path("tree/person/<int:pk>/", tree_views.tree_person_panel, name="tree_person_panel"),
     # Administration
     path("admin/", admin_views.admin_home, name="admin_home"),
     path("admin/corners/", corner_admin_views.corners_admin, name="admin_corners"),

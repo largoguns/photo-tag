@@ -3428,6 +3428,7 @@
   function panApply() {
     const content = panZoom.root && panZoom.root.querySelector("[data-pan-content]");
     if (content) content.style.transform = `translate(${panZoom.x}px, ${panZoom.y}px) scale(${panZoom.scale})`;
+    document.querySelectorAll("[data-pan-zoom-level]").forEach((out) => { out.textContent = `${Math.round(panZoom.scale * 100)} %`; });
   }
 
   function panZoomAt(factor, cx, cy) {
@@ -3551,6 +3552,14 @@
     event.preventDefault();
     event.stopPropagation();
     if (event.detail !== 0 && panZoom.moved > TAP_MAX_MOVE) return;  // detail 0: keyboard
+    // Desktop (desktop-layout.md 3.3): a click selects the node and fills the side panel;
+    // a double click opens the person page.
+    const panel = document.querySelector("[data-tree-panel]");
+    if (panel && panel.offsetParent !== null) {
+      if (event.detail >= 2) { window.location.href = node.dataset.nodeDetail; return; }
+      treeSelect(node, panel);
+      return;
+    }
     const sheet = document.getElementById("sheet-node");
     if (!sheet) { window.location.href = node.getAttribute("href"); return; }
     sheet.querySelector('[data-node-field="name"]').textContent = node.dataset.nodeName;
@@ -3563,6 +3572,22 @@
     sheet.showModal();
   }, true);
 
+
+  function treeSelect(node, panel) {
+    document.querySelectorAll("[data-node].selected").forEach((n) => n.classList.remove("selected"));
+    node.classList.add("selected");
+    const id = node.dataset.nodeId;
+    const params = new URLSearchParams({ role: node.dataset.nodeRole || "" });
+    if (new URLSearchParams(location.search).get("mode") === "social") params.set("mode", "social");
+    const url = panel.dataset.treePanel.replace(/\/0\/$/, `/${id}/`) + "?" + params;
+    fetch(url, { credentials: "same-origin" })
+      .then((response) => (response.ok ? response.text() : Promise.reject(response.status)))
+      .then((html) => {
+        panel.innerHTML = html;
+        if (window.htmx) window.htmx.process(panel);
+      })
+      .catch(() => { window.location.href = node.dataset.nodeDetail; });
+  }
 
   // ------------------------------------------------ Quiz: photo that sharpens (5.14)
   // The server only serves a pixelation level once its time has come, so this just
@@ -6125,5 +6150,39 @@
     const next = buttons[(buttons.indexOf(button) + (event.key === "ArrowRight" ? 1 : -1) + buttons.length) % buttons.length];
     try { sessionStorage.setItem(PHOTO_TAB_KEY, next.dataset.photoTabButton); } catch (error) { /* private mode */ }
     photoTab(button.closest(".photo-panels"), next.dataset.photoTabButton, true);
+  });
+  // ---- Person page on desktop: its sections in tabs (docs/spec/desktop-layout.md, 3.2) ----
+  // Every section is in the HTML in the mobile order; CSS shows only the active tab's from
+  // 1200 px. It opens on «Fotos», and stays on the same tab when a form reloads the page.
+  let personTabOf = { path: "", name: "photos" };
+  function personTab(body, name, focus) {
+    const buttons = [...body.querySelectorAll("[data-person-tab-button]")];
+    if (!buttons.some((b) => b.dataset.personTabButton === name)) name = "photos";
+    body.dataset.tab = name;
+    personTabOf = { path: location.pathname, name };
+    buttons.forEach((button) => {
+      const on = button.dataset.personTabButton === name;
+      button.setAttribute("aria-selected", on ? "true" : "false");
+      button.tabIndex = on ? 0 : -1;
+      if (on && focus) button.focus();
+    });
+    body.querySelectorAll(":scope > [data-person-tab]").forEach((part) => part.classList.toggle("active", part.dataset.personTab === name));
+  }
+  function initPersonTabs() {
+    document.querySelectorAll("[data-person-tabs]").forEach((body) => { if (!body.dataset.tab) personTab(body, personTabOf.path === location.pathname ? personTabOf.name : "photos", false); });
+  }
+  ready(initPersonTabs);
+  document.body.addEventListener("htmx:afterSwap", initPersonTabs);
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest && event.target.closest("[data-person-tab-button]");
+    if (button) personTab(button.closest("[data-person-tabs]"), button.dataset.personTabButton, false);
+  });
+  document.addEventListener("keydown", (event) => {
+    const button = event.target.closest && event.target.closest("[data-person-tab-button]");
+    if (!button || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+    event.preventDefault();
+    const buttons = [...button.parentElement.querySelectorAll("[data-person-tab-button]")];
+    const next = buttons[(buttons.indexOf(button) + (event.key === "ArrowRight" ? 1 : -1) + buttons.length) % buttons.length];
+    personTab(button.closest("[data-person-tabs]"), next.dataset.personTabButton, true);
   });
 })();
