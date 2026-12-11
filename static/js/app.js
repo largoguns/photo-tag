@@ -5824,4 +5824,32 @@
       if (box) box.replaceChildren();
     }
   });
+  // «Ver sin rellenar» (docs/spec/rounded-corners.md): the photo as it was before filling
+  // its corners, in place of the original, and back.
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-unfilled-toggle]");
+    if (!button) return;
+    const image = document.querySelector("#photo-frame .photo-original, .immersive .photo-original");
+    if (!image) return;
+    const on = button.getAttribute("aria-pressed") !== "true";
+    if (on) {
+      image.dataset.filledSrc = image.getAttribute("src");
+      image.dataset.filledSrcset = image.getAttribute("srcset") || "";
+      image.removeAttribute("srcset");
+      image.src = button.dataset.unfilledSrc;
+    } else {
+      image.src = image.dataset.filledSrc;
+      if (image.dataset.filledSrcset) image.setAttribute("srcset", image.dataset.filledSrcset);
+    }
+    button.setAttribute("aria-pressed", on ? "true" : "false");
+    button.textContent = on ? button.dataset.labelOn : button.dataset.labelOff;
+  });
+  // «Recuperar bordes»: «Seleccionar todas» leaves out the photos with versions (they would
+  // be lost; docs/spec/rounded-corners.md, 5).
+  document.addEventListener("change", (event) => {
+    if (!event.target.matches || !event.target.matches("[data-corners-all]")) return;
+    document.querySelectorAll('input[name="selected"][form="corners-selected"]').forEach((box) => {
+      box.checked = event.target.checked && !box.hasAttribute("data-has-versions");
+    });
+  });
 })();

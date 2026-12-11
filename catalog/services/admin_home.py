@@ -423,6 +423,27 @@ def build(user):
             alert("image", _("IA de pago en pausa"), row.url, INFO)
         rows.append(row)
 
+    # «Recuperar bordes» (docs/spec/rounded-corners.md, 5): only with proposals.
+    from catalog.models import CornerRecovery
+
+    recoveries = CornerRecovery.objects.filter(
+        status=CornerRecovery.Status.PENDING, photo__discarded=False
+    ).count()
+    if recoveries:
+        rows.append(
+            Row(
+                _("Recuperar bordes"),
+                "rounded_corner",
+                ngettext(
+                    "%(count)s foto se puede ampliar al recorte completo",
+                    "%(count)s fotos se pueden ampliar al recorte completo",
+                    recoveries,
+                )
+                % {"count": recoveries},
+                reverse("admin_corners"),
+            )
+        )
+
     missing = counts["thumbnails"]
     row = Row(
         _("Miniaturas"),

@@ -1,0 +1,48 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "Recuperar bordes" %}{% endblock %}
+{% block content %}
+{% translate "Recuperar bordes" as page_title %}{% translate "Volver a Administración" as back_label %}{% url 'admin_home' as back_url %}
+{% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
+<p class="muted">{% translate "Fotos que se recortaron hacia dentro para no ver las esquinas redondeadas. Se pueden ampliar al recorte completo, con las esquinas rellenadas." %}</p>
+{% if confirm %}
+<form method="post" class="message message-warning stack" role="alert">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="apply_selected"><input type="hidden" name="confirmed" value="1">
+  {% for id in confirm.ids %}<input type="hidden" name="selected" value="{{ id }}">{% endfor %}
+  <p>{% blocktranslate with lost=confirm.lost paid=confirm.paid %}Se perderán {{ lost }} versiones, {{ paid }} de ellas hechas con la IA de pago. ¿Seguir?{% endblocktranslate %}</p>
+  <div class="actions"><button type="submit" class="button primary">{% translate "Seguir" %}</button><a class="button" href="{% url 'admin_corners' %}">{% translate "Cancelar" %}</a></div>
+</form>
+{% endif %}
+{% if entries %}
+<form method="post" id="corners-selected" class="corners-toolbar actions">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="apply_selected">
+  <label class="checkbox"><input type="checkbox" data-corners-all> {% translate "Seleccionar todas" %}</label>
+  <button type="submit" class="button primary">{% translate "Aplicar las seleccionadas" %}</button>
+</form>
+<ul class="corners-list">
+  {% for entry in entries %}
+  <li class="card corners-item">
+    <label class="checkbox corners-pick"><input type="checkbox" name="selected" value="{{ entry.pk }}" form="corners-selected"{% if entry.versions %} data-has-versions{% endif %}> <a href="{% url 'photo_detail' entry.photo.pk %}">{% blocktranslate with id=entry.photo.pk %}Foto {{ id }}{% endblocktranslate %}</a></label>
+    <div class="corners-pair">
+      <figure><img src="{% url 'photo_image' entry.photo.pk 400 %}?v={{ entry.photo.image_version }}{{ image_key }}" alt="{% translate 'Recorte actual' %}" loading="lazy"><figcaption>{% translate "Ahora" %}</figcaption></figure>
+      <figure><img src="{% url 'admin_corners_preview' entry.pk %}" alt="{% translate 'Recorte completo, con las esquinas rellenadas' %}" loading="lazy"><figcaption>{% blocktranslate with percent=entry.percent %}Completo · +{{ percent }} % de imagen{% endblocktranslate %}</figcaption></figure>
+    </div>
+    {% if entry.versions %}<p class="message message-warning">{% if entry.paid %}{% blocktranslate with paid=entry.paid count count=entry.versions %}Tiene {{ count }} versión ({{ paid }} de pago): se perderá{% plural %}Tiene {{ count }} versiones ({{ paid }} de pago): se perderán{% endblocktranslate %}{% else %}{% blocktranslate count count=entry.versions %}Tiene {{ count }} versión: se perderá{% plural %}Tiene {{ count }} versiones: se perderán{% endblocktranslate %}{% endif %}</p>{% endif %}
+    <div class="actions">
+      <form method="post"{% if entry.versions %} data-confirm="{% blocktranslate with lost=entry.versions paid=entry.paid %}Se perderán {{ lost }} versiones, {{ paid }} de ellas hechas con la IA de pago. ¿Seguir?{% endblocktranslate %}" data-confirm-ok="{% translate 'Seguir' %}"{% endif %}>
+        {% csrf_token %}<input type="hidden" name="recovery" value="{{ entry.pk }}">
+        <button type="submit" name="action" value="apply" class="button primary">{% translate "Aplicar" %}</button>
+      </form>
+      <form method="post">
+        {% csrf_token %}<input type="hidden" name="recovery" value="{{ entry.pk }}">
+        <button type="submit" name="action" value="discard" class="button">{% translate "Descartar" %}</button>
+      </form>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="muted">{% translate "No hay fotos para recuperar." %}</p>
+{% endif %}
+{% endblock %}

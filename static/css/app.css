@@ -3381,3 +3381,19 @@ dialog.celebration::backdrop { background: #111318; }
 .ai-suggest-text { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
 .ai-suggest-warning { margin-top: .25rem; font-size: .875rem; color: var(--md-error); }
 @media (prefers-reduced-motion: reduce) { .ai-suggest-spinner { animation: none; } }
+
+/* Rounded corners of a photo (docs/spec/rounded-corners.md) */
+.photo-corners { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.photo-corners p { margin: 0; flex: 1 1 16rem; }
+.photo-corners-actions { margin: 0; flex-wrap: wrap; min-width: 0; }
+.photo-corners-actions form { min-width: 0; max-width: 100%; }
+.photo-corners-actions .button { white-space: normal; max-width: 100%; height: auto; min-height: 44px; text-align: left; }
+.review-corners { display: inline-flex; align-items: center; gap: .25rem; font-size: .8125rem; }
+.review-corners .icon { width: 1rem; height: 1rem; }
+.corners-toolbar { align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.corners-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); }
+.corners-item { display: flex; flex-direction: column; gap: .75rem; }
+.corners-pair { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.corners-pair figure { margin: 0; }
+.corners-pair img { width: 100%; height: auto; border-radius: 8px; background: var(--md-surface-container); }
+.corners-pair figcaption { font-size: .8125rem; color: var(--muted); margin-top: .25rem; }

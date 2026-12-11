@@ -58,6 +58,11 @@ def review_reason_label(reason):
         return gettext("Fotos pegadas separadas automáticamente: comprueba los recortes")
     if code == "duplicate":
         return gettext("Posible duplicado de la foto %(photo)s") % {"photo": reason.get("photo")}
+    # The lid left in the corners of a crop (docs/spec/rounded-corners.md).
+    if code == "corners_large":
+        return gettext("Hay mucho fondo dentro del recorte: revisa el recorte")
+    if code == "corners_face":
+        return gettext("Una esquina rellenada toca una cara: revísala")
     # Scanned with the phone (docs/spec/mobile-scan.md).
     if code == "mobile_unsplit":
         return gettext("No se han podido separar las fotos de la página")
@@ -148,6 +153,20 @@ class Photo(models.Model):
     crop_manual = models.BooleanField(_("recorte manual"), default=False)
     # Perspective crop: 4 scan points (TL, TR, BR, BL of the unturned photo), or None.
     crop_quad = models.JSONField(null=True, blank=True)
+
+    # The scanner lid left in the corners and edges of the crop (rounded-corners.md):
+    # filled with the local AI (default) or left out by cropping inwards.
+    class CornersMode(models.TextChoices):
+        FILL = "fill", _("Rellenar")
+        CROP = "crop", _("Recortar")
+
+    corners_mode = models.CharField(
+        _("esquinas"), max_length=4, choices=CornersMode.choices, default=CornersMode.FILL
+    )
+    # {"radius", "rounded", "area", "filled_with": "lama"|"telea"|None, "version"} or {}
+    # without gaps; "large" when they were too many to fill, "shrink" in crop mode and
+    # "full_rect", the crop before shrinking it.
+    corners = models.JSONField(default=dict, blank=True)
     # Bumped whenever the image file changes (rotation, crop): busts browser caches.
     image_version = models.PositiveIntegerField(default=0)
     # Perceptual hash (dHash, 64 bits as hex) to spot re-scans and recompressed copies.
@@ -2402,3 +2421,29 @@ class TextAiRequest(models.Model):
 
     def __str__(self):
         return f"text AI {self.kind} {self.pk}"
+
+
+class CornerRecovery(models.Model):
+    """A photo cropped inwards whose whole print can be recovered from its scan, with its
+    corners filled (docs/spec/rounded-corners.md, 5): proposed by `corners_recover`,
+    applied or discarded in Administración → «Recuperar bordes»."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "pending"
+        APPLIED = "applied", "applied"
+        DISCARDED = "discarded", "discarded"
+
+    photo = models.ForeignKey(Photo, on_delete=models.CASCADE, related_name="corner_recoveries")
+    rect = models.JSONField()  # the whole print on the scan ({cx, cy, w, h, angle})
+    gaps = models.JSONField(default=dict, blank=True)  # Gaps.info() of the whole print
+    gain = models.FloatField(default=0)  # share of image gained («+6 %»)
+    preview_key = models.CharField(max_length=100, blank=True)  # file in CORNERS_PREVIEWS_DIR
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(default=timezone.now)
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-gain", "pk"]
+
+    def __str__(self):
+        return f"corner recovery {self.pk} of photo {self.photo_id}"

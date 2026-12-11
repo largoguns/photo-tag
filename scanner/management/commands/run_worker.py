@@ -42,6 +42,7 @@ from exporter.services import (
 from notifications.services import digest, whats_new
 from scanner.management.commands.process_scans import watch_inbox
 from scanner.services import (
+    corner_jobs,
     deletion,
     embeddings,
     mobile_batches,
@@ -467,6 +468,16 @@ def build_scheduler():
         "interval",
         seconds=20,
         id="anecdote_questions",
+        **common,
+    )
+    # Rounded corners (docs/spec/rounded-corners.md): those filled with TELEA, again with
+    # LaMa once it is there; old previews of «Recuperar bordes» deleted.
+    scheduler.add_job(
+        job(corner_jobs.refill_telea, needs_archive=True),
+        "cron",
+        hour=3,
+        minute=50,
+        id="corners_refill",
         **common,
     )
     # Requests to the text engine left by `web` (docs/spec/events.md, «Sugerencias de la

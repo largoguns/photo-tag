@@ -26,6 +26,7 @@
       </form>
     </div>
     {% endif %}
+    {% if corners %}{% include "catalog/_photo_corners.html" %}{% endif %}
     {% if photo.duplicate_of_id %}
     <p class="message message-warning">{% icon "content_copy" %}
       {% url 'photo_detail' photo.duplicate_of_id as original_url %}{% blocktranslate with id=photo.duplicate_of_id %}Posible duplicado de la <a href="{{ original_url }}">foto {{ id }}</a>.{% endblocktranslate %}

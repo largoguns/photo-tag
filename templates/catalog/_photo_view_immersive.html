@@ -103,6 +103,7 @@
       {% include "catalog/_colorize_box.html" %}
       {% include "catalog/_restore_box.html" %}
       {% if colorize.eye_names %}<dl class="facts-list eye-facts-view">{% include "catalog/eyes/_facts.html" %}</dl>{% endif %}
+      {% if corners %}{% include "catalog/_photo_corners.html" %}{% endif %}
       {% endif %}
       {% if restore.variant %}{% include "catalog/_restored_panel.html" %}{% endif %}
     </div>

@@ -54,6 +54,10 @@
     <input type="hidden" name="y1" data-crop-field="y1">
     <input type="hidden" name="angle" data-crop-field="angle">
     <input type="hidden" name="mode" data-crop-field="mode">
+    {% if corners_choice and not adding %}
+    <input type="hidden" name="corners_shown" value="1">
+    <label class="checkbox" data-crop-for="box"><input type="checkbox" name="corners"{% if photo.corners_mode == "fill" %} checked{% endif %}> {% translate "Rellenar esquinas y bordes" %}</label>
+    {% endif %}
     {% for i in "0123" %}<input type="hidden" name="q{{ i }}x" data-crop-field="q{{ i }}x"><input type="hidden" name="q{{ i }}y" data-crop-field="q{{ i }}y">{% endfor %}
     <div class="actions" data-crop-for="quad" hidden>
       {% if crop.detectUrl %}<button type="button" class="button" data-crop-detect>{% icon "crop" %}{% translate "Detectar esquinas" %}</button>{% endif %}

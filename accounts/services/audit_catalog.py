@@ -54,6 +54,8 @@ EVENTS = {
     "proposal.admin_reject": ("catalog", _("Propuesta rechazada por un administrador")),
     "photo.rotate": ("photos", _("Foto girada")),
     "photo.crop": ("photos", _("Foto recortada")),
+    "photo.corners_mode": ("admin", _("Modo de las esquinas cambiado")),
+    "photo.corners_recover": ("admin", _("Bordes de la foto recuperados")),
     "photo.delete": ("photos", _("Foto borrada")),
     "photo.discard": ("photos", _("Recorte descartado")),
     "photo.restore": ("photos", _("Recorte restaurado")),

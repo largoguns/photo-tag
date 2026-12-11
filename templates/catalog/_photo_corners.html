@@ -1,0 +1,30 @@
+{% load i18n catalog_tags %}{# Rounded corners of the photo, for administrators (docs/spec/rounded-corners.md, 4). #}
+{% if corners.filled or corners.large or corners.shrink or corners.mode == "crop" %}
+<div class="message photo-corners" role="note">
+  <p>{% icon "rounded_corner" %}
+    {% if corners.large %}{% translate "Hay mucho fondo dentro del recorte: no se han rellenado las esquinas. Revisa el recorte." %}
+    {% elif corners.mode == "crop" %}{% if corners.shrink %}{% blocktranslate with px=corners.shrink %}Esquinas recortadas: el recorte se ha metido {{ px }} px por cada lado.{% endblocktranslate %}{% else %}{% translate "Las esquinas se recortan en vez de rellenarse." %}{% endif %}
+    {% elif corners.radius %}{% blocktranslate with radius=corners.radius %}Esquinas redondeadas rellenadas (radio {{ radius }} px){% endblocktranslate %}
+    {% else %}{% translate "Bordes rellenados" %}{% endif %}
+    {% if corners.face %}<br><strong>{% translate "Una esquina rellenada toca una cara: revísala" %}</strong>{% endif %}
+  </p>
+  <div class="actions photo-corners-actions">
+    {% if corners.unfilled %}
+    <button type="button" class="button small" data-unfilled-toggle aria-pressed="false"
+            data-unfilled-src="{% url 'photo_unfilled' photo.pk %}?v={{ photo.image_version }}"
+            data-label-on="{% translate 'Ver rellenada' %}" data-label-off="{% translate 'Ver sin rellenar' %}">{% translate "Ver sin rellenar" %}</button>
+    {% endif %}
+    {% if corners.can_switch %}
+    <form method="post" action="{% url 'photo_corners_mode' photo.pk %}"
+          data-confirm="{% translate 'Se vuelve a hacer el recorte, como al volver a recortar: las versiones restauradas o coloreadas de la foto se descartan. ¿Seguir?' %}" data-confirm-ok="{% translate 'Seguir' %}">
+      {% csrf_token %}
+      {% if corners.mode == "fill" %}
+      <button type="submit" name="mode" value="crop" class="button small text">{% translate "Recortar las esquinas en vez de rellenarlas" %}</button>
+      {% else %}
+      <button type="submit" name="mode" value="fill" class="button small text">{% translate "Rellenar las esquinas" %}</button>
+      {% endif %}
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endif %}

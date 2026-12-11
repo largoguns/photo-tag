@@ -7,6 +7,7 @@ from catalog import (
     anecdote_views,
     colorize_admin_views,
     colorize_views,
+    corner_admin_views,
     event_views,
     external_views,
     eye_views,
@@ -106,6 +107,8 @@ urlpatterns = [
         "photos/<int:pk>/restored/<str:size>/", restore_views.restored_image, name="restored_image"
     ),
     path("photos/<int:pk>/crop/", views.crop_photo, name="crop_photo"),
+    path("photos/<int:pk>/corners/", views.photo_corners_mode, name="photo_corners_mode"),
+    path("photos/<int:pk>/unfilled/", views.photo_unfilled, name="photo_unfilled"),
     path("photos/<int:pk>/crop/detect/", views.crop_detect, name="crop_detect"),
     path("scans/<int:pk>/preview/", views.scan_preview, name="scan_preview"),
     path("scans/<int:pk>/add-photo/", views.add_scan_photo, name="add_scan_photo"),
@@ -151,6 +154,12 @@ urlpatterns = [
     path("tree/", tree_views.tree, name="tree"),
     # Administration
     path("admin/", admin_views.admin_home, name="admin_home"),
+    path("admin/corners/", corner_admin_views.corners_admin, name="admin_corners"),
+    path(
+        "admin/corners/<int:pk>/preview/",
+        corner_admin_views.corners_preview,
+        name="admin_corners_preview",
+    ),
     path("admin/event-types/", admin_views.event_types, name="admin_event_types"),
     path("admin/event-types/<int:pk>/", admin_views.event_type_edit, name="admin_event_type_edit"),
     path(

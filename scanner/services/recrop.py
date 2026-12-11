@@ -274,9 +274,31 @@ def _queue(user, photo, crop):
     return crop
 
 
-def request_crop(user, photo, box, angle):
-    """Validate and queue a rectangular crop; the worker applies it in a few seconds."""
-    return _queue(user, photo, new_rect(photo, box, angle))
+def request_crop(user, photo, box, angle, corners_mode=None):
+    """Validate and queue a rectangular crop; the worker applies it in a few seconds.
+    `corners_mode`: «Rellenar esquinas y bordes» ticked (fill) or not (crop)."""
+    rect = new_rect(photo, box, angle)
+    set_corners_mode(photo, corners_mode)
+    return _queue(user, photo, rect)
+
+
+def set_corners_mode(photo, mode):
+    if mode in (Photo.CornersMode.FILL, Photo.CornersMode.CROP) and mode != photo.corners_mode:
+        Photo.objects.filter(pk=photo.pk).update(corners_mode=mode)
+        photo.corners_mode = mode
+
+
+def request_corners_mode(user, photo, mode):
+    """«Recortar las esquinas en vez de rellenarlas» (or back): the crop is made again with
+    the new mode, as «Volver a recortar». Back to filling, from the whole print it had."""
+    if mode not in (Photo.CornersMode.FILL, Photo.CornersMode.CROP):
+        raise CropError("Unknown corners mode")
+    if photo.crop_quad or not photo.crop_rect.get("w"):
+        raise CropError("Only rectangular crops")
+    rect = (photo.corners or {}).get("full_rect") or photo.crop_rect
+    set_corners_mode(photo, mode)
+    audit.log(user, "photo.corners_mode", photo, mode=mode)
+    return _queue(user, photo, dict(rect))
 
 
 def request_quad(user, photo, view_points):
@@ -323,13 +345,58 @@ def _touched(face):
     return bool(face.person_id or face.source == Face.Source.MANUAL or face.proposals.exists())
 
 
+def corners_apply(photo):
+    """Is the lid looked for in this photo's corners? Rectangular crops of scans with the
+    lid (not single photos nor phone pages, docs/spec/rounded-corners.md)."""
+    from catalog.models import Upload
+
+    if photo.crop_quad or photo.scan.source == pipeline.MOBILE_SOURCE:
+        return False
+    kinds = (Upload.Kind.SINGLE, Upload.Kind.MOBILE_SINGLE, Upload.Kind.MOBILE_PAGE)
+    return not photo.scan.uploads.filter(kind__in=kinds).exists()
+
+
+def _cut_with_corners(photo, scan_image, crop, margin, lid=None, filler=None):
+    """(crop, unturned image, Photo.corners) of a rectangular crop with the lid in its
+    corners dealt with by the photo's mode: filled, or the crop shrunk to leave it out."""
+    from scanner.services import corners
+
+    image = cut(scan_image, crop, margin, 0)
+    lid = lid or cropping.lid_reference(scan_image)
+    treated = corners.treat(
+        cut(scan_image, crop, 0, 0),
+        margin,
+        lid,
+        mode=photo.corners_mode,
+        filler=filler,
+        detect=pipeline._face_boxes,
+        image=image,
+    )
+    info = dict(treated.corners)
+    if treated.reasons:
+        info["face"] = {"code": "corners_face"} in treated.reasons
+    if treated.shrink:
+        info["full_rect"] = crop
+        crop = {
+            **crop,
+            "w": round(crop["w"] - 2 * treated.shrink, 1),
+            "h": round(crop["h"] - 2 * treated.shrink, 1),
+        }
+    return crop, treated.image, info
+
+
 def _apply(photo, scan_image):
     old = photo_geometry(photo)
     crop = photo.pending_crop
     # A rectangle keeps the photo's inset; after a perspective crop there is none.
     margin = 0 if ("quad" in crop or photo.crop_quad) else inset(photo)
+    corners_info = {}
+    if "quad" not in crop and corners_apply(photo):
+        crop, image, corners_info = _cut_with_corners(photo, scan_image, crop, margin)
+        image = orientation.rotate(image, photo.rotation)
+    else:
+        image = cut(scan_image, crop, margin, photo.rotation)
     new = crop_geometry(crop, margin)
-    image = cut(scan_image, crop, margin, photo.rotation)
     images.save_photo(image, photo.file_name)
     images.make_thumbnails(photo.file_name)
     new_size = (image.shape[1], image.shape[0])
@@ -381,6 +448,7 @@ def _apply(photo, scan_image):
     photo.angle = photo.crop_rect["angle"]
     photo.crop_covers = covered_photo(photo)
     photo.pending_crop, photo.crop_manual = None, True
+    photo.corners = corners_info
     photo.image_version += 1
     photo.phash = dedupe.dhash(image)
     photo.scene_embedding = photo.print_features = photo.sharpness = None  # worker
@@ -395,6 +463,7 @@ def _apply(photo, scan_image):
             "crop_quad",
             "angle",
             "crop_covers",
+            "corners",
             "pending_crop",
             "crop_manual",
             "image_version",

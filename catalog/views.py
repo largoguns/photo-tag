@@ -950,6 +950,36 @@ def rotate_photo(request, pk):
 
 @admin_required
 @require_POST
+def photo_corners_mode(request, pk):
+    """«Recortar las esquinas en vez de rellenarlas» or «Rellenar las esquinas»
+    (docs/spec/rounded-corners.md, 4): the crop is made again with the new mode."""
+    from scanner.services import recrop
+
+    photo = get_object_or_404(Photo.objects.select_related("scan"), pk=pk)
+    try:
+        recrop.request_corners_mode(request.user, photo, request.POST.get("mode", ""))
+    except recrop.CropError:
+        return HttpResponseBadRequest()
+    return _after_action(request, photo)
+
+
+@admin_required
+def photo_unfilled(request, pk):
+    """«Ver sin rellenar»: the crop as it was before filling its corners, made again from
+    the scan's preview (the scan itself is only in the worker)."""
+    from catalog.services import corner_views
+
+    photo = get_object_or_404(Photo.objects.select_related("scan"), pk=pk)
+    body = corner_views.unfilled_jpeg(photo)
+    if body is None:
+        raise Http404
+    response = HttpResponse(body, content_type="image/jpeg")
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@admin_required
+@require_POST
 def dismiss_crop_covers(request, pk):
     """Close the «this crop covers photo N» notice without touching that photo."""
     photo = get_object_or_404(Photo, pk=pk)
@@ -974,7 +1004,10 @@ def crop_photo(request, pk):
             else:
                 box = [float(request.POST[k]) for k in ("x0", "y0", "x1", "y1")]
                 angle = float(request.POST["angle"])
-                recrop.request_crop(request.user, photo, box, angle)
+                mode = None
+                if request.POST.get("corners_shown"):  # «Rellenar esquinas y bordes»
+                    mode = "fill" if request.POST.get("corners") else "crop"
+                recrop.request_crop(request.user, photo, box, angle, corners_mode=mode)
         except (KeyError, ValueError):
             error = _("No se puede recortar así: el recuadro se sale del escaneo o es muy pequeño.")
         else:
@@ -998,6 +1031,7 @@ def crop_photo(request, pk):
             "ready": ready,
             "perspective": bool(photo.crop_quad),
             "error": error,
+            "corners_choice": ready and not photo.crop_quad and recrop.corners_apply(photo),
             "page_title": _("Recortar foto"),
             "back_url": reverse("photo_detail", args=[photo.pk]),
             "back_label": _("Volver a la foto"),

@@ -137,7 +137,17 @@ def photo_context(photo, user, selected_face=None, nav_query=""):
         "location_suggestions": scene[photo_suggestions.LOCATION],
         **_neighbour_urls(photo, user, nav_query),
         "has_open_proposals": bool(open_proposals),
+        # Rounded corners filled or cropped out (docs/spec/rounded-corners.md, 4).
+        "corners": _corners(photo, user),
     }
+
+
+def _corners(photo, user):
+    if not (user and user.is_authenticated and user.is_catalog_admin):
+        return None
+    from catalog.services import corner_views
+
+    return corner_views.summary(photo)
 
 
 def _neighbour_urls(photo, user, nav_query):
