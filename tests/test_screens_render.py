@@ -164,6 +164,8 @@ def test_the_tabs_are_applied_after_the_htmx_settle():
         ("video_admin", "admin_home"),
         ("admin_review_queue", "scan"),
         ("gallery", "gallery"),
+        ("events", "gallery"),
+        ("anecdote_list", "gallery"),
     ],
 )
 def test_the_left_menu_lights_the_section_of_every_screen(client, settings, route, item):
@@ -175,3 +177,12 @@ def test_the_left_menu_lights_the_section_of_every_screen(client, settings, rout
     nav = content.split('<nav class="nav-bar"', 1)[1].split("</nav>", 1)[0]
     lit = re.findall(r'<a class="nav-item[^"]*" href="([^"]+)" aria-current="page"', nav)
     assert lit == [reverse(item)], lit
+
+
+@pytest.mark.parametrize("screen", ["photo", "review_queue"])
+def test_the_image_screens_keep_the_same_left_menu(screen):
+    """The photo and the review queue show the drawer like every other screen, not the
+    folded rail of icons (which looked like the old menu)."""
+    name = {"photo": "catalog/photo.html", "review_queue": "catalog/admin/review_queue.html"}
+    text = (django_settings.BASE_DIR / "templates" / name[screen]).read_text()
+    assert "nav-compact" not in text

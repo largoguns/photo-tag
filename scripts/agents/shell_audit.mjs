@@ -2,8 +2,8 @@
 //   < 840 px      the bottom navigation bar, avatar top right;
 //   840–1199 px   the icon rail at the left, avatar top right;
 //   ≥ 1200 px     the drawer (248 px) with «Para ti» (and «Administración» for administrators)
-//                 and the avatar card at its foot; screens of images ask for the folded rail
-//                 (88 px), with the avatar at its foot too, never top right.
+//                 and the avatar card at its foot, on every screen: none folds it back to
+//                 the rail of icons (it looked like the old menu).
 // Everywhere: the avatar can be seen (nothing on top), no sideways scroll, and from 1200 px
 // the page title never runs under the search. With UI_ACTIVE=1 it also prints which menu
 // item is active on each screen, to spot sections that light up nothing.
@@ -47,7 +47,8 @@ function audit(admin) {
   const adminItems = extras.filter((a) => /\/(admin|scan)/.test(a.getAttribute("href") || ""));
   const active = [...document.querySelectorAll(".nav-bar .nav-item[aria-current=page]")].filter(shown).map((a) => a.querySelector(".nav-label").textContent.trim());
   if (!box) issues.push("no avatar");
-  else if (!visibleAt(avatar)) issues.push("avatar hidden under something");
+  // A window open on purpose (what's new, a celebration) covers it; that is not the frame.
+  else if (!visibleAt(avatar) && !document.querySelector("dialog[open]")) issues.push("avatar hidden under something");
   if (vw < 840) {
     if (navBox && (Math.abs(navBox.bottom - vh) > 40 || navBox.top < vh / 2)) issues.push("bottom bar not at the bottom");
     if (box && (box.top > 80 || box.right < vw - 120)) issues.push("avatar not top right");
@@ -57,12 +58,11 @@ function audit(admin) {
     if (box && (box.top > 80 || box.right < vw - 120)) issues.push("avatar not top right");
     if (extras.length) issues.push("«Para ti» shown in the rail");
   } else {
-    const width = compact ? 88 : 248;
-    if (!navBox || navBox.left > 1 || Math.abs(navBox.width - width) > 2) issues.push(`side bar not ${width}px at the left (${navBox ? Math.round(navBox.width) : 0}px)`);
+    if (compact) issues.push("folded rail instead of the drawer");
+    if (!navBox || navBox.left > 1 || Math.abs(navBox.width - 248) > 2) issues.push(`side bar not 248px at the left (${navBox ? Math.round(navBox.width) : 0}px)`);
     if (box && (box.left > (navBox ? navBox.right : 320) || box.bottom < vh - 100)) issues.push(`avatar not at the foot of the side bar (${Math.round(box.left)},${Math.round(box.top)})`);
-    if (compact && extras.length) issues.push("«Para ti» shown in the folded rail");
-    if (!compact && !extras.length) issues.push("no «Para ti» in the drawer");
-    if (!compact && admin && !adminItems.length) issues.push("no «Administración» for an administrator");
+    if (!extras.length) issues.push("no «Para ti» in the drawer");
+    if (admin && !adminItems.length) issues.push("no «Administración» for an administrator");
     if (!admin && adminItems.length) issues.push("«Administración» shown to a collaborator");
     const title = document.querySelector("main .page-title");
     const search = document.querySelector(".top-search");

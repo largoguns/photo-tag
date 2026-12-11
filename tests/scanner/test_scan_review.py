@@ -91,7 +91,7 @@ def test_desktop_queue_shows_one_scan_with_its_numbered_crops(
     assert "2 escaneos · 2 recortes" in content and "data-review-keys" in content
     assert f'class="card stack review-scan current" id="review-scan-{first.pk}"' in content
     assert f'href="?scan={second.pk}" data-review-next' in content
-    assert "nav-compact" in content.split("<body", 1)[1].split(">", 1)[0]
+    assert "nav-compact" not in content.split("<body", 1)[1].split(">", 1)[0]
 
     content = client.get(url, {"scan": second.pk}).content.decode()
     assert f'class="card stack review-scan current" id="review-scan-{second.pk}"' in content

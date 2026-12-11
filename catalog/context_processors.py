@@ -2,7 +2,7 @@ from django.conf import settings
 
 from accounts.services.users import avatar_face_id
 
-# Pages under the «Galería» destination: photos and the «Eventos» screen with its pages.
+# Pages under the «Galería» destination: photos, «Eventos» and «Anécdotas» with their pages.
 # The left menu's item lit on each screen (desktop-layout.md, 1.1): its section, also on
 # the screens that hang from it (cropping a photo is still the gallery).
 GALLERY_NAMES = (
@@ -11,6 +11,8 @@ GALLERY_NAMES = (
     "events",
     "event_detail",
     "event_type_detail",
+    "anecdote_list",
+    "anecdote_detail",
     "crop_photo",
     "now_align",
 )

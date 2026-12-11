@@ -3805,7 +3805,16 @@ dialog.celebration::backdrop { background: #111318; }
   .photo-stage .mode-switch { border-color: rgb(255 255 255 / .2); }
   .photo-stage .mode-switch a { min-height: 36px; color: #c4c6d0; }
   .photo-stage .mode-switch a[aria-current="page"] { background: #2b3a59; color: #dbe2f9; }
-  .photo-toolbar { overflow: visible; }
+  /* With the drawer the stage is narrower: never past the side panel. «Compartir» and
+     «Descargar» keep only their icon when the stage is narrow, and a row that still does
+     not fit wraps. */
+  .photo-toolbar { overflow: visible; flex-wrap: wrap; row-gap: .5rem; }
+  @container (max-width: 820px) {
+    .toolbar-output .tool { width: 40px; padding: 0; }
+    .toolbar-output .tool > span {
+      position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
+  }
   .photo-stage .tool { min-height: 40px; color: #e2e2e9; border-color: rgb(255 255 255 / .16); }
   .photo-stage .tool.icon-only { width: 40px; }
   .photo-stage .tool:hover { background: rgb(255 255 255 / .08); }

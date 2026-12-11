@@ -41,7 +41,7 @@ def test_photo_page_has_the_strip_the_tabs_and_the_stage_head(client, photos, al
     # The cataloguing panels are still all there, inside their tab.
     info = content.split('id="photo-tabpanel-info"', 1)[1].split("</section>", 1)[0]
     assert 'id="event-panel"' in info and 'id="date-panel"' in info
-    assert "nav-compact" in content.split("<body", 1)[1].split(">", 1)[0]
+    assert "nav-compact" not in content.split("<body", 1)[1].split(">", 1)[0]
 
 
 def test_gallery_has_the_filter_panel_with_counts_and_a_summary(client, alice, photos):  # noqa: F811

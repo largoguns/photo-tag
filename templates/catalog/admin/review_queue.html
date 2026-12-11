@@ -1,6 +1,5 @@
 {% extends "base.html" %}{% load i18n catalog_tags %}
 {% block title %}{% translate "Cola de revisión" %}{% endblock %}
-{% block nav_compact %} nav-compact{% endblock %}
 {% block content %}
 {% translate "Cola de revisión" as page_title %}{% translate "Volver a Administración" as back_label %}{% url 'admin_home' as back_url %}
 {% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}

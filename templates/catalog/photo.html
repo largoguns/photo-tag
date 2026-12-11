@@ -1,8 +1,6 @@
 {% extends "base.html" %}{% load i18n %}
 {% block title %}{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}{% endblock %}
 {% block main_class %}container wide{% endblock %}
-{# Desktop: the folded rail, so the photo gains room (docs/spec/desktop-layout.md, 2.2). #}
-{% block nav_compact %} nav-compact{% endblock %}
 {% block content %}
 {% include "catalog/_photo_workspace.html" %}
 {{ people_json|json_script:"people-data" }}
