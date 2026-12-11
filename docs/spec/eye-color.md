@@ -10,8 +10,8 @@ Al colorear una foto en blanco y negro o sepia, el motor **se inventa el color d
 ## Idea
 
 1. **Una referencia de color de ojos por persona**, medida automáticamente en sus fotos originales **en color**, con prioridad para las más recientes. También se puede fijar a mano.
-2. **Una corrección local y gratuita después de colorear**: en cada cara con persona asignada se localiza el iris y se le pone el color de la referencia y, si es más claro que ella, se **oscurece hacia su luminosidad**. Se escala, no se pinta plano, así que la textura y los brillos del iris se conservan; y nunca se aclara.
-3. Se aplica a **todas** las versiones coloreadas, sea cual sea el motor: Gemini, los motores locales y las versiones subidas desde fuera. No depende de las instrucciones que se le den al modelo, por lo que **las instrucciones de Gemini no cambian**.
+2. **Una corrección local y gratuita, solo cuando un administrador la pide** (con la herramienta «Ojos» de una foto o con un lote del módulo): en cada cara con persona asignada se localiza el iris y se le pone el color de la referencia y, si es más claro que ella, se **oscurece hacia su luminosidad**. Se escala, no se pinta plano, así que la textura y los brillos del iris se conservan; y nunca se aclara.
+3. Sirve para **cualquier** versión coloreada, sea cual sea el motor: Gemini, los motores locales y las versiones subidas desde fuera. No depende de las instrucciones que se le den al modelo, por lo que **las instrucciones de Gemini no cambian**. **Nunca se aplica sola**: al guardar una versión coloreada, los ojos quedan como los dejó el motor, y ninguna tarea nocturna los corrige.
 4. **Una herramienta «Ojos» en la foto** para corregir a mano cada cara, y un **módulo en Administración** para las referencias y las correcciones por lotes (apartados 6 y 7).
 
 Todo se hace en el worker, con CPU y con modelos que ya tenemos. **No cuesta nada.**
@@ -102,7 +102,7 @@ En la ficha de la persona, sección **«Color de ojos»**, solo para administrad
 - Una casilla **«No corregir el color de ojos de esta persona»** (`disabled`), que se guarda al marcarla.
 - Sin referencia: «Aún no hay fotos en color donde se le vean bien los ojos», con «Elegir a mano».
 
-## 3. Corrección al colorear
+## 3. Cómo se corrige una versión
 
 `scanner/services/eye_color.py`, función `fix(image, targets) -> (image, report)`; `catalog/services/eye_colors.py` prepara qué poner en cada cara (`targets`) con la base de datos:
 
@@ -124,18 +124,19 @@ Por qué L también: lo que hace que unos ojos se vean claros u oscuros es sobre
 - Las caras sin persona, sin referencia fiable o descartadas **se dejan como las dejó el motor**.
 - `report` es una lista por cara: `face_id`, `person_id`, `applied` (`true`/`false`), `reason` (`no_reference`, `not_confident`, `disabled`, `baby`, `too_small`, `closed`, `no_mesh`, `already_close`, y de la herramienta `skipped`), el ΔE corregido, `mode` (`reference`, `color` o `skip`), `lab` (el color que se usó), `manual` y, si se marcaron, `intensity` y `circles`.
 
-### Dónde se llama
+### Cuándo se aplica
 
-- En **`colorize_jobs._save_variant`**, antes de guardar, para `kind = colorized`. Así cubre los motores locales, Gemini (normal y por lotes) y las pruebas que se guardan como versión.
-- Las versiones que se guardan desde `web` (las subidas desde fuera en **`external_versions`** y las pruebas de Gemini guardadas como versión), que no puede escribir imágenes: se guardan como llegan y se encarga al worker un trabajo que las corrige en unos segundos (`EyeFixJob` aplicado directamente, apartado 6).
+- **Solo a mano**: con la herramienta «Ojos» de la foto (apartado 6), con un lote lanzado desde el módulo de Administración (apartado 7) o con `eye_colors --fix-existing` (apartado 5). Siempre lo hace el worker, con un `EyeFixJob`.
+- **Nunca al guardar** una versión coloreada (`colorize_jobs._save_variant`), ni las de los motores ni las guardadas desde `web` (subidas desde fuera, pruebas de Gemini guardadas como versión): se guardan tal como llegan. Se quitó la corrección automática porque en algunas fotos hacía cosas raras; ahora el administrador decide en qué fotos se usa.
 - **No** en las versiones restauradas (siguen en blanco y negro o sepia).
-- Si la corrección falla por cualquier excepción, se guarda la versión **sin corregir**, se apunta el error en `options["eye_fix_error"]` y se deja en el log. Un fallo aquí nunca impide guardar una versión.
+- Si la corrección falla por cualquier excepción, la versión se queda como estaba y el error queda en el trabajo (`EyeFixJob.error`) y en el log.
 
 ### Guardar el original del motor
 
 - `PhotoVariant.raw_key`: la imagen **tal como la dio el motor**, antes de corregir los ojos. Solo se guarda si se aplicó alguna corrección. Se almacena con `variant_storage`, como las demás, y se borra con la versión.
-- `options["eye_fix"] = report` y `options["eye_fix_version"] = 3` (la versión 2 oscurece también el iris; la 3 respeta el blanco del ojo, los brillos y la pupila, y difumina el borde hacia fuera; la 4 oscurece también las motas claras del iris). Las versiones corregidas con un método anterior cuentan como «por corregir» (salvo las caras ajustadas a mano) y se vuelven a corregir desde `raw_key`, en un lote o en la tarea nocturna.
-- Si la referencia de una persona cambia (ΔE > 5 respecto a la que se usó, que va en `report`), las versiones afectadas se vuelven a corregir **desde `raw_key`** en la tarea nocturna. Nunca se corrige sobre algo ya corregido.
+- `options["eye_fix"] = report` y `options["eye_fix_version"] = 3` (la versión 2 oscurece también el iris; la 3 respeta el blanco del ojo, los brillos y la pupila, y difumina el borde hacia fuera; la 4 oscurece también las motas claras del iris). Las versiones corregidas con un método anterior cuentan como «por corregir» (salvo las caras ajustadas a mano) y se vuelven a corregir desde `raw_key`, solo si se lanza un lote o se usa la herramienta.
+- Si la referencia de una persona cambia (ΔE > 5 respecto a la que se usó, que va en `report`), las versiones afectadas cuentan como «por corregir» en el módulo, pero **no se corrigen solas**: se vuelven a corregir **desde `raw_key`** solo si se lanza un lote o se usa la herramienta. Nunca se corrige sobre algo ya corregido.
+- La tarea nocturna solo **mide** las caras nuevas y recalcula las referencias (apartado 2), y limpia las vistas previas; no cambia ninguna imagen.
 
 ### En la vista de la foto
 
@@ -145,7 +146,6 @@ En la información de la versión coloreada (donde ya salen el motor y la fecha)
 
 | Variable | Servicio | Por defecto | Qué es |
 |---|---|---|---|
-| `EYE_COLOR_FIX` | worker | `true` | Interruptor general |
 | `EYE_MIN_IRIS_PX` | worker | `3` | Radio mínimo del iris para corregir |
 | `EYE_SAMPLE_MIN_IRIS_PX` | worker | `6` | Radio mínimo del iris para medir |
 | `EYE_FIX_POLL_SECONDS` | worker | `5` | Cada cuánto mira el worker los trabajos de la herramienta |
@@ -159,6 +159,8 @@ Comando `python manage.py eye_colors` en el `worker`:
 - `--fix-existing [--dry-run] [--person ID] [--limit N]`: vuelve a corregir las versiones coloreadas por corregir. Como no tienen `raw_key`, la primera vez se guarda la imagen actual como `raw_key` y se corrige a partir de ella. `--dry-run` solo cuenta cuántas versiones y caras se cambiarían, y cuántas se saltan y por qué.
 - `--report PERSONA ruta.jpg` (id o nombre): hoja de contacto con los recortes de ojos medidos, su color corregido de dominante y la referencia final. Sirve para revisar a ojo antes de corregir en masa.
 - `--debug VERSIÓN ruta.png`: lo que la corrección haría en los ojos de una versión, sin guardar nada. Imagen con cada ojo antes, después y su máscara (círculo del iris en rojo, más verde cuanto más cambia el píxel), y por cada ojo su radio, los píxeles que cambian (y cuántos caen fuera del círculo), los que conservan su luz y el Lab de antes y de después de los que cambian.
+
+- `--undo-all [--dry-run]`: **quita todas las correcciones de ojos hechas hasta ahora**. Primero descarta los trabajos abiertos de la herramienta y cancela los lotes en marcha; después devuelve cada versión con `raw_key` a la imagen del motor, igual que «Quitar ajustes» (la marca `eye_fix_removed`, así que no vuelve a salir como «por corregir»). `--dry-run` solo dice cuántas versiones se devolverían.
 
 Orden recomendado: `--measure`, después `--report` de 2 o 3 personas que conozcas bien, después `--fix-existing --dry-run` y, por último, `--fix-existing`. Lo mismo se puede hacer desde el módulo de Administración (apartado 7).
 
@@ -245,10 +247,10 @@ La máscara es ese círculo, sin la pupila y sin los brillos, como en el documen
 - Las vistas previas que no se aplican se borran a las 24 h (`discarded`), en la limpieza nocturna.
 - Solo puede haber **un trabajo abierto por versión**: uno nuevo descarta el anterior.
 
-### Lo que respetan las tareas automáticas
+### Lo que respetan los lotes
 
-- Una cara corregida **a mano** (`mode = color` o con `circles`) queda marcada como `manual` en `eye_fix`. **Ni la tarea nocturna ni los lotes la vuelven a tocar**, aunque cambie la referencia de la persona. Solo la herramienta, o «Rehacer también las ajustadas a mano» en un lote (ver más abajo), pueden cambiarla.
-- Si una cara se corrigió con «Su color» desde la herramienta, la referencia sigue mandando: si cambia, la tarea nocturna la vuelve a corregir, como en el documento base.
+- Una cara corregida **a mano** (`mode = color` o con `circles`) queda marcada como `manual` en `eye_fix`. **Los lotes no la vuelven a tocar**, aunque cambie la referencia de la persona. Solo la herramienta, o «Rehacer también las ajustadas a mano» en un lote (ver más abajo), pueden cambiarla.
+- Si una cara se corrigió con «Su color» desde la herramienta, la referencia sigue mandando: si cambia, la versión vuelve a contar como «por corregir» y un lote la corrige de nuevo.
 
 ---
 
@@ -256,7 +258,7 @@ La máscara es ese círculo, sin la pupila y sin los brillos, como en el documen
 
 ### Entrada
 
-En el bloque **Imagen e IA** del inicio de Administración, una fila nueva **«Color de ojos»** (icono `visibility`). Su dato muestra «N versiones por corregir» o, si no hay ninguna, «Todo al día». Si hay alguna, también aparece el chip **«N versiones con ojos por corregir»** en «Requiere atención», que enlaza aquí. Ruta: `/admin/eye-color/`.
+En el bloque **Imagen e IA** del inicio de Administración, una fila nueva **«Color de ojos»** (icono `visibility`). Su dato muestra «N versiones por corregir» o, si no hay ninguna, «Todo al día». **No** hay chip en «Requiere atención»: como la corrección solo se hace a mano, las versiones sin corregir no son una tarea pendiente. Ruta: `/admin/eye-color/`.
 
 ### Pantalla
 
@@ -329,7 +331,7 @@ Por defecto se ordenan primero las personas **«Poco fiable»** con más version
 - El worker procesa **`EYE_FIX_BATCH_CHUNK` (20) versiones por vuelta**, intercaladas con el resto de tareas. Los trabajos de la herramienta van siempre por delante de los del lote.
 - Solo puede haber **un lote en marcha** a la vez.
 - Al terminar, el lote envía una notificación a quien lo lanzó: «Corrección de ojos terminada: 380 fotos, 512 caras ajustadas, 41 saltadas. Revísalas» (enlace a la revisión).
-- La tarea nocturna del documento base (volver a corregir cuando cambia una referencia) se queda como está, pero **ahora crea un lote** con `created_by` vacío, para que se vea y se pueda revisar y deshacer igual.
+- Ningún lote se crea solo: la tarea nocturna ya no vuelve a corregir las versiones cuando cambia una referencia.
 
 ### Cómo está hecho
 
@@ -345,12 +347,12 @@ Por defecto se ordenan primero las personas **«Poco fiable»** con más version
 - **Dominante**: un ojo marrón con una dominante naranja (sumada o por canal) añadida a toda la imagen se mide como marrón (ΔE < 5 respecto al real).
 - **Referencia**: la mediana ponderada da más peso a las recientes; se descarta lo que se aleja mucho; se respetan las reglas de `confident`; una referencia `manual` no se recalcula; no hay muestras de bebés ni de versiones coloreadas; una pupila roja descarta la muestra.
 - **Corrección**: un iris claro se oscurece hacia la L de la referencia conservando su textura y sus brillos, con el límite del 65 % y la intensidad; uno más oscuro no se aclara; nada cambia fuera de la máscara; el mismo tono pero mucho más claro no cuenta como «ya se parecía»; una cara sin persona, sin referencia o `disabled` no cambia; un ojo ya cercano a la referencia no se toca; una excepción guarda la versión sin corregir.
-- **Integración**: `_save_variant` con un motor simulado guarda `raw_key` y `eye_fix`; las versiones restauradas no se corrigen; las guardadas desde `web` las corrige el worker; una referencia que cambia vuelve a corregir desde `raw_key`.
+- **Integración**: `_save_variant` con un motor simulado no toca los ojos ni crea trabajos, tampoco con las versiones guardadas desde `web`; corregida a mano, guarda `raw_key` y `eye_fix`; las versiones restauradas no se corrigen; con una referencia que cambia, la tarea nocturna no corrige nada y un lote vuelve a corregir desde `raw_key`; `eye_colors --undo-all` devuelve todas las versiones a la imagen del motor y descarta los trabajos abiertos.
 - **Malla**: `mesh.py` da los mismos puntos que antes con el servicio común; con el retrato de prueba, los iris salen junto a los ojos de YuNet, también con la cabeza inclinada.
 - **Permisos**: un usuario no administrador no ve «Ojos» y recibe 403 en todas las rutas del módulo, de la hoja y de las imágenes; sin sesión, al login.
 - **Herramienta**: vista previa y «Aplicar» (con `raw_key`, imagen, miniaturas, `eye_fix` y referencia `manual` si se pidió); «Quitar ajustes»; un trabajo nuevo descarta el anterior; las vistas previas se limpian a las 24 h; un color del selector, la intensidad y los círculos a mano.
-- **Respeto a lo manual**: una cara con `mode = color` no la tocan ni la tarea nocturna ni un lote normal, y sí un lote con «Rehacer también las ajustadas a mano».
-- **Lotes**: «Calcular» no cambia nada y cuenta bien lo que se salta; pausar, reanudar y cancelar; solo uno en marcha; la herramienta va por delante; «Deshacer» una versión y todo el lote devuelven su estado anterior exacto; llega el aviso al terminar; `pending_variants()` coincide con el resumen y con el chip de «Requiere atención».
+- **Respeto a lo manual**: una cara con `mode = color` no la toca un lote normal, y sí un lote con «Rehacer también las ajustadas a mano».
+- **Lotes**: «Calcular» no cambia nada y cuenta bien lo que se salta; pausar, reanudar y cancelar; solo uno en marcha; la herramienta va por delante; «Deshacer» una versión y todo el lote devuelven su estado anterior exacto; llega el aviso al terminar; `pending_variants()` coincide con el resumen del módulo y con el dato de la fila de Administración.
 - **Visual** a 390 px y a 1440 px: sección «Color de ojos» de la ficha, la hoja «Ojos» y «Ver sin ajustar», el módulo y la revisión.
 - **Real**: en el NAS, antes y después de 3 fotos coloreadas con ojos mal puestos, más la hoja de `--report` de una persona.
 
