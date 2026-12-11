@@ -184,6 +184,15 @@ def carol(db):
     return make_user("carol", display_name="Carolina")
 
 
+@pytest.fixture(autouse=True)
+def _corners_with_telea(monkeypatch):
+    """Rounded corners (docs/spec/rounded-corners.md) are filled with TELEA in the tests:
+    loading LaMa and running it take seconds. The test of LaMa itself sets it back."""
+    from scanner.services import corners
+
+    monkeypatch.setattr(corners, "lama_available", lambda: False)
+
+
 @pytest.fixture
 def boda(db):
     """«Boda» as a free-text event type: most tests are about events in general. Events of
