@@ -1,0 +1,115 @@
+"""The main screens render for a collaborator and for an administrator, and every class the
+desktop layout's templates use is in app.css (docs/spec/desktop-layout.md). A commit that
+leaves out a route, a template piece or the stylesheet fails here instead of in production."""
+
+import re
+
+import pytest
+from django.conf import settings as django_settings
+from django.urls import reverse
+
+from catalog.models import Face, Person, Photo, Scan
+from tests.conftest import make_user
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def screens(photo):
+    person = Person.objects.create(display_name="Rosa")
+    Face.objects.filter(photo=photo).update(person=person)
+    # Something in the review queue: another scan, not reviewed yet, with the same image.
+    waiting = Scan.objects.create(reviewed=False, sha256="b" * 64, file_name="scan2.jpg")
+    Photo.objects.create(
+        scan=waiting, file_name=photo.file_name, index=0, width=photo.width, height=photo.height
+    )
+    return [
+        ("home", reverse("home")),
+        ("gallery", reverse("gallery")),
+        ("photo", reverse("photo_detail", args=[photo.pk])),
+        ("photo-edit", reverse("photo_detail", args=[photo.pk]) + "?edit=1"),
+        ("person", reverse("person_detail", args=[person.pk])),
+        ("tree", reverse("tree")),
+        ("tree-panel", reverse("tree_person_panel", args=[person.pk])),
+        ("quiz", reverse("quiz_home")),
+        ("search", reverse("global_search") + "?q=Ros"),
+        ("review-queue", reverse("admin_review_queue")),
+    ]
+
+
+ADMIN_ONLY = {"review-queue"}
+
+
+@pytest.mark.parametrize("role", ["collaborator", "admin"])
+def test_the_main_screens_render(client, screens, role):
+    """Any NoReverseMatch or template error is raised by the test client."""
+    client.force_login(make_user(f"screens_{role}", role=role))
+    for name, url in screens:
+        response = client.get(url)
+        if name in ADMIN_ONLY and role != "admin":
+            assert response.status_code == 403, name
+            continue
+        assert response.status_code == 200, (name, response.status_code)
+        if name not in ("tree-panel", "search"):  # fragments, not whole pages
+            content = response.content.decode()
+            assert 'class="nav-brand' in content or "nav-brand" in content, name
+    client.force_login(make_user(f"screens_{role}_admin_alerts", role="admin"))
+    assert client.get(reverse("nav_admin_alerts")).status_code == 200
+
+
+# Classes introduced by the desktop layout, and the templates that use them.
+DESKTOP_TEMPLATES = [
+    "base.html",
+    "catalog/home.html",
+    "catalog/gallery.html",
+    "catalog/photo.html",
+    "catalog/_photo_workspace.html",
+    "catalog/person_detail.html",
+    "catalog/tree.html",
+    "catalog/_tree_panel.html",
+    "catalog/admin/review_queue.html",
+    "gamification/quiz_play.html",
+]
+DESKTOP_CLASSES = [
+    "nav-brand",
+    "nav-extra",
+    "nav-section",
+    "sheet-side",
+    "sheet-wide",
+    "photo-strip",
+    "photo-tabs",
+    "gallery-filters",
+    "desk-only",
+]
+DESKTOP_PREFIXES = ("nav-", "sheet-", "detail-", "photo-strip", "photo-tab", "gallery-filter")
+
+
+def _template_text(name):
+    for folder in django_settings.TEMPLATES[0]["DIRS"]:
+        path = folder / name
+        if path.is_file():
+            return path.read_text()
+    raise AssertionError(f"template {name} not found")
+
+
+def _classes(text):
+    found = set()
+    for value in re.findall(r'class="([^"]*)"', text):
+        value = re.sub(r"{%.*?%}|{{.*?}}", " ", value)
+        found.update(token for token in value.split() if re.fullmatch(r"[a-z][\w-]*", token))
+    return found
+
+
+def test_the_desktop_classes_are_in_the_stylesheet():
+    css = (django_settings.BASE_DIR / "static" / "css" / "app.css").read_text()
+    used = set(DESKTOP_CLASSES)
+    for name in DESKTOP_TEMPLATES:
+        used |= {c for c in _classes(_template_text(name)) if c.startswith(DESKTOP_PREFIXES)}
+    missing = sorted(c for c in used if not re.search(rf"\.{re.escape(c)}(?![\w-])", css))
+    assert not missing, f"classes used by the desktop templates but not in app.css: {missing}"
+
+
+def test_the_desktop_scripts_are_in_app_js():
+    js = (django_settings.BASE_DIR / "static" / "js" / "app.js").read_text()
+    for hook in ("global-search", "photo-tab", "sessionStorage", "menu-host"):
+        assert hook in js, hook
