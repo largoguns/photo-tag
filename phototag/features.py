@@ -69,6 +69,7 @@ EXCLUDED_VIEWS = frozenset(
         "admin_event_type_suggest_status",
         "admin_corners",
         "admin_corners_preview",
+        "admin_corners_debug",
         "photo_corners_mode",
         "photo_unfilled",
         "admin_locations",

@@ -45,4 +45,17 @@
 {% else %}
 <p class="muted">{% translate "No hay fotos para recuperar." %}</p>
 {% endif %}
+<section class="stack corners-debug" aria-labelledby="corners-debug-title">
+  <h2 id="corners-debug-title">{% translate "Diagnóstico de esquinas" %}</h2>
+  <p class="muted">{% blocktranslate %}Para ver cómo se han detectado y rellenado las esquinas de una foto, ejecuta en el servidor <code>python manage.py corners_debug ID</code> (en el worker). Las hojas generadas aparecen aquí.{% endblocktranslate %}</p>
+  {% if sheets %}
+  <ul class="corners-debug-list">
+    {% for sheet in sheets %}
+    <li><a class="button" href="{% url 'admin_corners_debug' sheet.photo_id %}" target="_blank" rel="noopener">{% blocktranslate with id=sheet.photo_id %}Ver diagnóstico · foto {{ id }}{% endblocktranslate %}</a> <a href="{% url 'photo_detail' sheet.photo_id %}">{% translate "Abrir la foto" %}</a></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">{% translate "Aún no hay diagnósticos." %}</p>
+  {% endif %}
+</section>
 {% endblock %}

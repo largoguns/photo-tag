@@ -9,7 +9,7 @@ from django.utils.translation import ngettext
 
 from accounts.permissions import admin_required
 from catalog.models import CornerRecovery
-from scanner.services import corner_jobs
+from scanner.services import corner_debug, corner_jobs
 
 
 def _entries():
@@ -57,8 +57,11 @@ def corners_admin(request):
                         % {"count": len(chosen)},
                     )
                 return redirect("admin_corners")
+    sheets = [{"photo_id": pk} for pk, _path in corner_debug.sheets()[:12]]
     return render(
-        request, "catalog/admin/corners.html", {"entries": _entries(), "confirm": confirm}
+        request,
+        "catalog/admin/corners.html",
+        {"entries": _entries(), "confirm": confirm, "sheets": sheets},
     )
 
 
@@ -73,4 +76,15 @@ def corners_preview(request, pk):
         raise Http404
     response = FileResponse(path.open("rb"), content_type="image/jpeg")
     response["Cache-Control"] = "private, max-age=3600"
+    return response
+
+
+@admin_required
+def corners_debug_sheet(request, photo_id):
+    """The diagnosis sheet of a photo's corners, written by `corners_debug` in the worker."""
+    path = corner_debug.sheet_path(photo_id)
+    if not path.is_file():
+        raise Http404
+    response = FileResponse(path.open("rb"), content_type="image/jpeg")
+    response["Cache-Control"] = "private, no-cache"
     return response
