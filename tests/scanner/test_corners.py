@@ -87,11 +87,12 @@ def test_four_rounded_corners_with_their_radius():
     assert gaps.radius == pytest.approx(45, rel=0.1)
     assert {r["kind"] for r in gaps.regions} == {corners.ROUNDED}
     assert {r["corner"] for r in gaps.regions} == {"tl", "tr", "br", "bl"}
-    size = 2 * corners.DILATE + 1
-    grown = cv2.dilate(gaps.mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size)))
-    inner = (slice(4, -4), slice(4, -4))  # the inset trims the outer pixels anyway
-    assert (grown[inner][mask[inner] == 0] > 0).all()  # what is filled covers the corners
-    assert (gaps.mask[mask > 0] > 0).mean() < 0.001  # and hardly anything of the photo
+    assert (gaps.mask[mask == 0] > 0).all()  # what is filled covers the corners
+    band = corners.band_width(mask.shape)
+    assert gaps.band == band
+    # and of the photo, only the band inside each arc (the print's own edge)
+    expected = 4 * math.pi / 4 * (45**2 - (45 - band) ** 2)
+    assert (gaps.mask[mask > 0] > 0).sum() == pytest.approx(expected, rel=0.25)
 
 
 def test_a_white_shirt_inside_the_photo_is_not_a_gap():
@@ -154,17 +155,78 @@ def test_no_lid_is_left_in_the_corners_and_nothing_else_changes():
     crop = on_lid(image, mask)
     gaps = corners.find_gaps(crop, LID)
     filled, info = corners.fill(crop, gaps)
+    assert info["filled_with"] == corners.LAMA
     assert lid_in_corners(filled) == 0
-    size = 2 * corners.DILATE + 1
-    grown = cv2.dilate(gaps.mask, np.ones((size + 4, size + 4), np.uint8))
-    assert np.array_equal(filled[grown == 0], crop[grown == 0])
+    assert np.array_equal(filled[gaps.mask == 0], crop[gaps.mask == 0])
 
 
-def test_without_lama_telea_is_used_and_noted():
+def edged(image, mask, width=6, colour=(30, 30, 30)):
+    """The print with a dark edge of `width` px all around (its card showing)."""
+    size = 2 * width + 1
+    inner = cv2.erode(
+        mask,
+        cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size)),
+        borderType=cv2.BORDER_CONSTANT,
+        borderValue=0,
+    )
+    image = image.copy()
+    edge = (mask > 0) & (inner == 0)
+    image[edge] = colour
+    return image, edge
+
+
+def test_the_dark_edge_of_the_print_is_filled_too():
+    image, mask = print_image(1000, 700, 45)
+    image, edge = edged(image, mask)
+    crop = on_lid(image, mask)
+    gaps = corners.find_gaps(crop, LID)
+    assert corners.EDGE in {r["kind"] for r in gaps.regions}
+    assert gaps.rounded == 4 and not gaps.large
+    assert (edge & (gaps.mask == 0)).mean() < 0.0005  # hardly a pixel of the edge left
+    filled, _info = corners.fill(crop, gaps)
+    assert np.array_equal(filled[gaps.mask == 0], crop[gaps.mask == 0])
+    gray = cv2.cvtColor(filled, cv2.COLOR_BGR2GRAY)
+    assert gray[:3, 100:900].mean() > 60  # no dark line along the top any more
+
+
+def broken(image, mask, cut=90, shadow=14):
+    """The bottom-right corner broken off along a diagonal, with the dark shadow of the
+    lifted piece along the break: (image, mask, shadow mask)."""
+    height, width = mask.shape
+    mask = mask.copy()
+    x1, y1 = width - 1, height - 1
+    cv2.fillPoly(mask, [np.array([[x1, y1 - cut], [x1, y1], [x1 - cut, y1]])], 0)
+    dark = np.zeros_like(mask)
+    band = [[x1, y1 - cut - shadow], [x1, y1 - cut], [x1 - cut, y1], [x1 - cut - shadow, y1]]
+    cv2.fillPoly(dark, [np.array(band)], 255)
+    image = image.copy()
+    image[dark > 0] = (25, 25, 25)
+    return image, mask, dark > 0
+
+
+def test_a_broken_corner_is_filled_with_its_shadow_and_does_not_skew_the_others():
+    image, mask = print_image(1000, 700, 45)
+    image, mask, shadow = broken(image, mask)
+    crop = on_lid(image, mask)
+    fits = corners.fit_corners(crop)
+    assert "br" not in fits or abs(fits["br"][0] - 45) <= 45 * corners.COHERENCE
+    assert all(abs(fits[c][0] - 45) <= 2 for c in ("tl", "tr", "bl"))
+    gaps = corners.find_gaps(crop, LID)
+    assert not (shadow & (gaps.mask == 0)).any()
+    filled, _info = corners.fill(crop, gaps)
+    assert not (cv2.cvtColor(filled, cv2.COLOR_BGR2GRAY)[shadow] < 40).any()
+    assert np.array_equal(filled[gaps.mask == 0], crop[gaps.mask == 0])
+
+
+def test_without_lama_the_corners_wait_unfilled(monkeypatch):
+    monkeypatch.setattr(corners, "lama_available", lambda: False)
     image, mask = print_image(800, 600, 40)
-    treated = corners.treat(on_lid(image, mask), 4, LID)
-    assert treated.corners["filled_with"] == "telea"
+    crop = on_lid(image, mask)
+    treated = corners.treat(crop, 4, LID)
+    assert treated.corners["filled_with"] == corners.PENDING
+    assert treated.corners["pending"] is True
     assert treated.corners["rounded"] == 4 and treated.corners["version"] == corners.VERSION
+    assert np.array_equal(treated.image, crop[4:-4, 4:-4])  # nothing painted meanwhile
 
 
 def test_with_lama_its_inpaint_fills_the_four_corners_in_one_run():
@@ -211,11 +273,104 @@ def test_crop_mode_shrinks_just_enough_and_centred():
     image, mask = print_image(1000, 700, 45)
     crop = on_lid(image, mask)
     treated = corners.treat(crop, 4, LID, mode=corners.CROP)
-    expected = math.ceil(45 * (1 - 1 / math.sqrt(2)))
+    band = corners.band_width(mask.shape)
+    expected = math.ceil(45 - (45 - band) / math.sqrt(2))  # past the arc and its band
     assert treated.shrink == pytest.approx(expected - 4, abs=3)
     assert not lid_left(np.ascontiguousarray(treated.image)).any()
     height, width = treated.image.shape[:2]
     assert (1000 - 8 - width, 700 - 8 - height) == (2 * treated.shrink, 2 * treated.shrink)
+
+
+# ---------------------------------------------------------------------------
+# fit_corner
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("behind", [246, 128, 10], ids=["lid", "grey-shadow", "black"])
+@pytest.mark.parametrize("radius", [20, 45, 80])
+def test_the_arc_is_found_whatever_is_behind(behind, radius):
+    image, mask = print_image(1000, 700, radius)
+    crop = on_lid(image, mask, behind)
+    for corner in corners.CORNER_NAMES:
+        found = corners.fit_corner(crop, corner)
+        assert found and abs(found[0] - radius) <= 2, (corner, found)
+
+
+def test_the_arc_is_found_with_a_dark_edge_on_the_print():
+    image, mask = print_image(1000, 700, 45)
+    image, _edge = edged(image, mask)
+    crop = on_lid(image, mask)
+    for corner in corners.CORNER_NAMES:
+        found = corners.fit_corner(crop, corner)
+        assert found and abs(found[0] - 45) <= 2, (corner, found)
+
+
+@pytest.mark.parametrize("behind", [246, 10])
+def test_a_square_corner_has_no_radius(behind):
+    image, mask = print_image(1000, 700, 0)
+    crop = on_lid(image, mask, behind)
+    assert corners.fit_corners(crop) == {}
+    assert all(corners.fit_corner(crop, c) is None for c in corners.CORNER_NAMES)
+
+
+def test_a_square_corner_in_a_loose_crop_has_no_radius():
+    """A crop a couple of pixels larger than the print: thin lines of lid along the sides,
+    which the inset trims; no arc is made up where they meet."""
+    image, mask = print_image(1000, 700, 0)
+    crop = np.full((704, 1004, 3), 255, np.uint8)
+    crop[2:702, 2:1002] = image
+    assert corners.fit_corners(crop) == {}
+
+
+def test_a_square_corner_is_not_touched():
+    image, mask = print_image(1000, 700, 0)
+    crop = on_lid(image, mask, 10)  # black behind: no lid colour to find either
+    treated = corners.treat(crop, 4, LID)
+    assert treated.corners == {}
+    assert np.array_equal(treated.image, crop[4:-4, 4:-4])
+
+
+def test_an_odd_corner_is_fitted_again_near_the_others():
+    image, mask = print_image(1000, 700, 45)
+    crop = on_lid(image, mask)
+    fits = corners.fit_corners(crop)
+    assert len(fits) == 4
+    assert max(abs(r - 45) for r, _s in fits.values()) <= 2
+
+
+# ---------------------------------------------------------------------------
+# LaMa's context
+# ---------------------------------------------------------------------------
+
+
+def test_a_large_gap_grows_its_window_until_it_is_a_small_share():
+    mask = np.zeros((1400, 2000), np.uint8)
+    cv2.fillPoly(mask, [np.array([[0, 0], [230, 0], [0, 230]])], 255)  # a broken corner
+    side = corners.corner_side(mask, "tl", None, 700)
+    assert side > corners.TILE
+    assert (mask[:side, :side] > 0).mean() <= corners.HOLE_SHARE
+
+
+def test_the_window_is_at_least_three_radii():
+    mask = np.zeros((1400, 2000), np.uint8)
+    assert corners.corner_side(mask, "br", 120, 700) == 360
+    assert corners.corner_side(mask, "br", 30, 700) == corners.TILE
+
+
+def test_lama_sees_the_gap_neutral_not_the_shadow():
+    image, mask = print_image(1000, 700, 45)
+    image, mask, _shadow = broken(image, mask)
+    crop = on_lid(image, mask)
+    gaps = corners.find_gaps(crop, LID)
+    seen = []
+
+    def inpaint(mosaic, holes):
+        seen.append(cv2.cvtColor(mosaic, cv2.COLOR_BGR2GRAY)[holes > 0])
+        return mosaic
+
+    with corners.Filler(inpaint) as filler:
+        corners.fill(crop, gaps, filler=filler)
+    assert seen and np.percentile(seen[0], 1) > 60  # no dark shadow or white lid in the gap
 
 
 def test_faces_are_boxes():

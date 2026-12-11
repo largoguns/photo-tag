@@ -185,12 +185,21 @@ def carol(db):
 
 
 @pytest.fixture(autouse=True)
-def _corners_with_telea(monkeypatch):
-    """Rounded corners (docs/spec/rounded-corners.md) are filled with TELEA in the tests:
-    loading LaMa and running it take seconds. The test of LaMa itself sets it back."""
+def _corners_with_fake_lama(monkeypatch):
+    """Rounded corners (docs/spec/rounded-corners.md) are filled only with LaMa, which
+    takes seconds to load and run: the tests use a stand-in with the same interface. Tests
+    without the model set `lama_available` back to False; the test of LaMa itself restores
+    both."""
+    import cv2
+
     from scanner.services import corners
 
-    monkeypatch.setattr(corners, "lama_available", lambda: False)
+    monkeypatch.setattr(corners, "lama_available", lambda: True)
+    monkeypatch.setattr(
+        corners,
+        "_load_lama",
+        lambda stack: lambda image, holes: cv2.inpaint(image, holes, 5, cv2.INPAINT_TELEA),
+    )
 
 
 @pytest.fixture

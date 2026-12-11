@@ -1,11 +1,15 @@
 """The lid left inside a crop: rounded corners and edge strips (docs/spec/rounded-corners.md).
 
-The crop of a print is its smallest enclosing rectangle, so the white of the lid stays in
-its rounded corners (and in thin strips when the print is slightly turned). `find_gaps`
-finds that background, touching the crop's edges, and `fill` paints it with the local AI
-(LaMa, as «Restaurar con IA», or OpenCV's TELEA without it): the photo stays rectangular
-and whole instead of being cropped inwards. In «Recortar» mode the crop shrinks instead,
-just enough to leave the gaps out.
+The crop of a print is its smallest enclosing rectangle, so the corners of a print with
+rounded corners leave background inside it: the white of the lid, or the grey or black
+shadow where the print does not touch the glass, and the print's own edge (its shadow and
+its white border) along the curve. A rounded corner is a quarter circle tangent to both
+sides of the crop, so `fit_corner` finds its radius by the edge along that arc, whatever
+the colour behind; everything outside the arc, plus a band inwards that takes the edge,
+is a gap. Strips along the sides and broken corners are still found by the lid's colour.
+`fill` paints the gaps with the local AI (LaMa); without it the photo is kept as it is,
+«pending», and filled at night. In «Recortar» mode the crop shrinks instead, just enough
+to leave the gaps out.
 """
 
 import logging
@@ -21,38 +25,71 @@ from scanner.services import cropping
 
 logger = logging.getLogger("scanner")
 
-VERSION = 1
+VERSION = 2
 DELTA_E = 6.0  # a region touching the edge is lid only if its colour is this close to it
 ROUNDED_TOLERANCE = 0.35  # the run along each edge of a rounded corner, around its radius
 STRIP_RATIO = 0.01  # an edge strip is at most this share of its side thick (on average)
-DILATE = 3  # pixels around the gaps also filled: no white line at their edge
 FACE_MARGIN = 0.10  # a face box grown by this on each side, for «corners_face»
 
+# Corners by their arc (fix-rounded-corners-quality.md, 1).
+WINDOW_RATIO = 0.15  # the corner's square window, of this share of the short side
+ARC_POINTS = 64
+ARC_CONTRAST = 2.5  # the arc's edge strength against the window's median gradient
+RADIUS_RANGE = (0.01, 0.12)  # an accepted radius, as a share of the short side
+MIN_RADIUS = 4
+COHERENCE = 0.35  # a corner this far from the others' median radius is fitted again
+ARC_SIDE_STEP = 0.2  # px out of and into the arc, per px of radius, to compare colours
+ARC_SIDE_DELTA = 8.0  # ΔE between both sides of a real arc (background | photo)
+ARC_STRIP_MARGIN = 2  # px the arc goes deeper on the diagonal than the side strips
+# The band inwards from the arc (and along a side) that takes the print's edge.
+BAND_MIN, BAND_RATIO = 6, 0.006
+EDGE_DIFF = 18.0  # grey levels between a side's outer band and the next: an edge or shadow
+EDGE_SEGMENT = 48  # sides are compared in pieces of this length
+STRIP_GROW = 3  # px around a straight strip also filled: no light line at its edge
+SHADOW_L, SHADOW_SATURATION = 35, 60  # dark, colourless shadow joined to a broken corner
+
 FILL, CROP = "fill", "crop"
-ROUNDED, STRIP, OTHER = "rounded", "strip", "other"
+ROUNDED, STRIP, OTHER, EDGE = "rounded", "strip", "other", "edge"
 CORNER_NAMES = ("tl", "tr", "br", "bl")
+LAMA, PENDING = "lama", "pending"
+
+
+def band_width(shape):
+    """b: the band inwards that takes the print's edge, its shadow and its white border."""
+    return max(BAND_MIN, int(round(BAND_RATIO * min(shape[:2]))))
 
 
 @dataclass
 class Gaps:
-    """The lid inside a crop: `mask` (uint8 0/255), the mean radius of the rounded corners
-    (None without any), how many (0–4), the gaps' share of the crop and each region."""
+    """The background inside a crop: `mask` (uint8 0/255), the mean radius of the rounded
+    corners (None without any), how many (0–4), the gaps' share of the crop, each region
+    and the band `b` used."""
 
     mask: np.ndarray
     radius: float | None = None
     rounded: int = 0
     area: float = 0.0
     regions: list = field(default_factory=list)
+    band: int = BAND_MIN
 
     @property
     def large(self):
-        """Too much background to fill: the crop itself is likely wrong."""
+        """Too much background to fill: the crop itself is likely wrong (the bands along
+        the sides count in the total, not as a region)."""
         return self.area > settings.CORNERS_MAX_AREA or any(
-            region["area"] > settings.CORNERS_MAX_REGION for region in self.regions
+            region["area"] > settings.CORNERS_MAX_REGION
+            for region in self.regions
+            if region["kind"] != EDGE
         )
 
     def any(self):
         return bool(self.mask.any())
+
+    def corner_radius(self, corner):
+        for region in self.regions:
+            if region.get("corner") == corner and region.get("radius"):
+                return region["radius"]
+        return None
 
     def trimmed(self, margin, size=None):
         """The same gaps on the crop trimmed by `margin` px each side (the inset), resized
@@ -64,19 +101,22 @@ class Gaps:
             mask = mask[margin : height - margin, margin : width - margin]
         if size is not None and (mask.shape[1], mask.shape[0]) != tuple(size):
             mask = cv2.resize(mask, tuple(size), interpolation=cv2.INTER_NEAREST)
-        return Gaps(mask, self.radius, self.rounded, self.area, self.regions)
+        return Gaps(mask, self.radius, self.rounded, self.area, self.regions, self.band)
 
     def info(self, filled_with=None):
         """What `Photo.corners` keeps; empty without gaps."""
         if not self.regions:
             return {}
-        return {
+        info = {
             "radius": round(self.radius) if self.radius else None,
             "rounded": self.rounded,
             "area": round(self.area, 4),
             "filled_with": filled_with,
             "version": VERSION,
         }
+        if filled_with == PENDING:
+            info["pending"] = True
+        return info
 
 
 def _lab(image):
@@ -103,7 +143,7 @@ def _corner_runs(region, corner):
 
 def _classify(region, stats, shape):
     """ROUNDED (a quarter circle in a corner), STRIP (thin, along one side) or OTHER, and
-    the radius of a rounded corner."""
+    the corner it is in."""
     height, width = shape
     x, y, w, h, area = (int(v) for v in stats)
     corners = {
@@ -118,59 +158,300 @@ def _classify(region, stats, shape):
         along, down = _corner_runs(region, touched[0])
         low, high = radius * (1 - ROUNDED_TOLERANCE), radius * (1 + ROUNDED_TOLERANCE)
         if low <= along <= high and low <= down <= high:
-            return ROUNDED, radius, touched[0]
+            return ROUNDED, touched[0]
     horizontal = w >= h
     on_side = (y == 0 or y + h == height) if horizontal else (x == 0 or x + w == width)
     length, side = (w, width) if horizontal else (h, height)
     if on_side and area / max(length, 1) <= STRIP_RATIO * side:
-        return STRIP, None, None
-    return OTHER, None, None
+        return STRIP, None
+    return OTHER, touched[0] if len(touched) == 1 else None
+
+
+# ---------------------------------------------------------------------------
+# Corners by their arc
+# ---------------------------------------------------------------------------
+
+
+def _to_top_left(array, corner):
+    """`array` flipped so that `corner` is its top left (the same call flips it back)."""
+    if corner == "tr":
+        return array[:, ::-1]
+    if corner == "br":
+        return array[::-1, ::-1]
+    if corner == "bl":
+        return array[::-1, :]
+    return array
+
+
+def _window(image, corner, side):
+    height, width = image.shape[:2]
+    ys = slice(0, side) if corner in ("tl", "tr") else slice(height - side, height)
+    xs = slice(0, side) if corner in ("tl", "bl") else slice(width - side, width)
+    return ys, xs
+
+
+_ANGLES = np.linspace(0, math.pi / 2, ARC_POINTS)
+_COS, _SIN = np.cos(_ANGLES), np.sin(_ANGLES)
+
+
+def _gradient(window):
+    gray = cv2.cvtColor(window, cv2.COLOR_BGR2GRAY) if window.ndim == 3 else window
+    gray = cv2.GaussianBlur(gray.astype(np.float32), (5, 5), 0)
+    gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
+    return cv2.magnitude(gx, gy)
+
+
+def _arc_strength(gradient, radius):
+    """Median edge strength along the quarter circle of `radius` tangent to the top and
+    left sides (centre at radius, radius)."""
+    side = gradient.shape[0]
+    xs = np.clip(np.rint(radius - radius * _COS).astype(int), 0, side - 1)
+    ys = np.clip(np.rint(radius - radius * _SIN).astype(int), 0, side - 1)
+    return float(np.median(gradient[ys, xs]))
+
+
+_MID = np.radians(np.linspace(30, 60, 16))  # the middle of the arc, far from both sides
+
+
+def _sides_differ(lab, radius):
+    """Is this a real arc? What lies just outside it (towards the corner) is of another
+    colour than what lies just inside, along its middle, and it goes deeper than the
+    straight strips along the sides. A square corner with a thin line of lid along its
+    sides has a strong gradient where a small arc would run."""
+    side = lab.shape[0]
+    step = max(2.0, ARC_SIDE_STEP * radius)
+
+    def sample(distance):
+        """Median colour at `distance` from the arc's centre, only where that is inside the
+        crop (never pulled onto its edge), or None where hardly any point is."""
+        xs = np.rint(radius - distance * np.cos(_MID)).astype(int)
+        ys = np.rint(radius - distance * np.sin(_MID)).astype(int)
+        inside = (xs >= 0) & (ys >= 0) & (xs < side) & (ys < side)
+        if inside.sum() < len(_MID) // 2:
+            return None
+        return np.median(lab[ys[inside], xs[inside]], axis=0)
+
+    outer, inner = sample(radius + step), sample(radius - step)
+    if outer is None or inner is None:
+        return False
+    if float(np.linalg.norm(outer - inner)) <= ARC_SIDE_DELTA:
+        return False
+    # The arc must reach deeper along the diagonal than the straight strips of background
+    # along both sides (a slightly loose crop), measured away from the corner.
+    corner = lab[0, 0]
+
+    def strip(line):
+        alike = np.linalg.norm(line - corner, axis=1) <= ARC_SIDE_DELTA
+        return int(np.argmin(alike)) if not alike.all() else len(line)
+
+    widest = max(strip(lab[:, side - 1]), strip(lab[side - 1, :]))
+    return radius * (1 - math.cos(math.pi / 4)) >= widest + ARC_STRIP_MARGIN
+
+
+def fit_corner(crop, corner, low=None, high=None):
+    """(radius, score) of the rounded `corner` of a crop, or None for a square corner:
+    the radius whose arc has the strongest edge, if it stands out (ARC_CONTRAST times the
+    window's median gradient) and is within RADIUS_RANGE of the short side. `low`/`high`
+    narrow the search (the coherence pass)."""
+    height, width = crop.shape[:2]
+    short = min(height, width)
+    side = max(8, int(round(WINDOW_RATIO * short)))
+    ys, xs = _window(crop, corner, side)
+    gradient = np.ascontiguousarray(_to_top_left(_gradient(crop[ys, xs]), corner))
+    lowest = max(MIN_RADIUS, RADIUS_RANGE[0] * short, low or 0)
+    highest = min(side - 1, RADIUS_RANGE[1] * short, high or side)
+    if highest < lowest:
+        return None
+    best, strength = None, -1.0
+    for radius in range(int(math.floor(lowest)), int(math.ceil(highest)) + 1):
+        value = _arc_strength(gradient, radius)
+        if value > strength:
+            best, strength = radius, value
+    baseline = max(float(np.median(gradient)), 1.0)
+    score = strength / baseline
+    if best is None or score < ARC_CONTRAST or not lowest <= best <= highest:
+        return None
+    lab = np.ascontiguousarray(_to_top_left(_lab(cv2.medianBlur(crop[ys, xs], 3)), corner))
+    if not _sides_differ(lab, best):
+        return None
+    return float(best), round(score, 2)
+
+
+def fit_corners(crop):
+    """{corner: (radius, score)} of the rounded corners, coherent with each other: with 3
+    or 4, one more than COHERENCE away from the others' median is fitted again within that
+    range, and left out if it still does not fit (a broken corner)."""
+    fits = {}
+    for corner in CORNER_NAMES:
+        found = fit_corner(crop, corner)
+        if found:
+            fits[corner] = found
+    if len(fits) >= 3:
+        for corner in list(fits):
+            others = [r for name, (r, _s) in fits.items() if name != corner]
+            median = float(np.median(others))
+            if abs(fits[corner][0] - median) <= COHERENCE * median:
+                continue
+            again = fit_corner(
+                crop, corner, low=median * (1 - COHERENCE), high=median * (1 + COHERENCE)
+            )
+            if again:
+                fits[corner] = again
+            else:
+                del fits[corner]
+    return fits
+
+
+def corner_mask(shape, corner, radius, band):
+    """The gap of a rounded corner: outside its arc within the r × r square of the corner,
+    plus the band of `band` px inwards from the arc (the print's edge and its shadow)."""
+    height, width = shape[:2]
+    mask = np.zeros((height, width), np.uint8)
+    size = min(int(math.ceil(radius)) + 1, height, width)
+    yy, xx = np.mgrid[0:size, 0:size]
+    distance = np.hypot(xx - radius, yy - radius)
+    quarter = ((distance > radius - band) & (xx <= radius) & (yy <= radius)).astype(np.uint8)
+    ys, xs = _window(mask, corner, size)
+    mask[ys, xs] = _to_top_left(quarter * 255, corner)
+    return mask
+
+
+def _edge_bands(crop, known, band):
+    """Bands of `band` px along the sides where the outer band differs clearly from the one
+    just inside it (the print's edge or its shadow), compared in EDGE_SEGMENT pieces and
+    without the pixels already `known` as gaps."""
+    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    height, width = gray.shape
+    mask = np.zeros((height, width), np.uint8)
+    if min(height, width) < 4 * band:
+        return mask
+    photo = known == 0
+    sides = (
+        (gray, photo, lambda m: m),  # top
+        (gray[::-1], photo[::-1], lambda m: m[::-1]),  # bottom
+        (gray.T, photo.T, lambda m: m.T),  # left
+        (gray.T[::-1], photo.T[::-1], lambda m: m.T[::-1]),  # right
+    )
+    for values, keep, view in sides:
+        out = view(mask)
+        length = values.shape[1]
+        for start in range(0, length, EDGE_SEGMENT):
+            stop = min(length, start + EDGE_SEGMENT)
+            outer, inner = values[:band, start:stop], values[band : 2 * band, start:stop]
+            outer_keep, inner_keep = keep[:band, start:stop], keep[band : 2 * band, start:stop]
+            if outer_keep.sum() < 4 or inner_keep.sum() < 4:
+                continue
+            # Medians: a single blended row at the very edge (the lid's rim) is no edge.
+            outer_value = float(np.median(outer[outer_keep]))
+            if abs(outer_value - float(np.median(inner[inner_keep]))) > EDGE_DIFF:
+                out[:band, start:stop] = 255
+    return mask
+
+
+def _shadows(crop, holes):
+    """Dark, colourless areas that touch both a gap and the crop's edge (the shadow where
+    a broken corner does not touch the glass)."""
+    hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
+    lightness = cv2.cvtColor(crop, cv2.COLOR_BGR2LAB)[..., 0].astype(np.float32) * 100 / 255
+    dark = ((lightness < SHADOW_L) & (hsv[..., 1] < SHADOW_SATURATION)).astype(np.uint8)
+    count, labels = cv2.connectedComponents(dark, connectivity=8)
+    if count <= 1:
+        return np.zeros(holes.shape, np.uint8)
+    edge = np.zeros(count, bool)
+    for line in (labels[0, :], labels[-1, :], labels[:, 0], labels[:, -1]):
+        edge[np.unique(line)] = True
+    near = cv2.dilate(holes, np.ones((3, 3), np.uint8)) > 0
+    touching = np.zeros(count, bool)
+    touching[np.unique(labels[near])] = True
+    chosen = edge & touching
+    chosen[0] = False
+    return np.where(chosen[labels], 255, 0).astype(np.uint8)
 
 
 def find_gaps(crop, lid):
-    """Gaps of a crop before its inset (BGR, unturned): the lid-like background connected
-    with its edges whose colour is within DELTA_E of the lid's. A white inside the photo
-    (a shirt, a burnt sky) never touches the edge; a white wall that does is not the lid's
-    colour."""
+    """Gaps of a crop before its inset (BGR, unturned).
+
+    - Rounded corners by their arc (`fit_corners`), whatever the colour behind, with the
+      band of the print's edge inwards.
+    - Strips and broken corners by the lid's colour: the lid-like background connected with
+      the edges whose colour is within DELTA_E of the lid's (a white inside the photo never
+      touches the edge; a white wall that does is not the lid's colour). Broken corners
+      and other gaps are widened by the band, with the dark shadow joined to them; straight
+      strips only by STRIP_GROW (their edge band comes from the next step).
+    - The band along a side whose outer pixels differ clearly from the ones inside.
+    """
     height, width = crop.shape[:2]
     empty = Gaps(np.zeros((height, width), np.uint8))
     if lid is None or crop.ndim != 3 or min(height, width) < 8:
         return empty
+    band = band_width(crop.shape)
+    total = float(height * width)
+    mask = np.zeros((height, width), np.uint8)
+    regions = []
+
+    fits = fit_corners(crop)
+    for corner, (radius, score) in fits.items():
+        region = corner_mask(crop.shape, corner, radius, band)
+        mask |= region
+        regions.append(
+            {
+                "kind": ROUNDED,
+                "corner": corner,
+                "radius": radius,
+                "score": score,
+                "area": round(float((region > 0).sum()) / total, 5),
+            }
+        )
+
+    lid_mask = np.zeros((height, width), np.uint8)
     candidate = cropping.lid_like(crop, lid).astype(np.uint8)
     count, labels, stats, _centroids = cv2.connectedComponentsWithStats(candidate, connectivity=8)
-    if count <= 1:
-        return empty
-    edge = np.zeros(count, bool)
-    for line in (labels[0, :], labels[-1, :], labels[:, 0], labels[:, -1]):
-        edge[np.unique(line)] = True
-    edge[0] = False
-    if not edge.any():
-        return empty
-    lab = _lab(crop)
-    reference = np.array(lid.lab, np.float32)
-    mask = np.zeros((height, width), np.uint8)
-    regions, radii = [], []
-    total = float(height * width)
-    for label in np.flatnonzero(edge):
-        region = labels == label
-        mean = lab[region].mean(axis=0)
-        if float(np.linalg.norm(mean - reference)) >= DELTA_E:
-            continue  # a white wall reaching the edge, not the lid
-        kind, radius, corner = _classify(region, stats[label], (height, width))
-        mask[region] = 255
-        share = float(stats[label][cv2.CC_STAT_AREA]) / total
-        entry = {"kind": kind, "area": round(share, 5)}
-        if corner:
-            entry["corner"] = corner
-        regions.append(entry)
-        if radius:
-            radii.append(radius)
+    if count > 1:
+        edge = np.zeros(count, bool)
+        for line in (labels[0, :], labels[-1, :], labels[:, 0], labels[:, -1]):
+            edge[np.unique(line)] = True
+        edge[0] = False
+        lab = _lab(crop)
+        reference = np.array(lid.lab, np.float32)
+        grow = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * band + 1, 2 * band + 1))
+        rim = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * STRIP_GROW + 1,) * 2)
+        for label in np.flatnonzero(edge):
+            region = labels == label
+            mean = lab[region].mean(axis=0)
+            if float(np.linalg.norm(mean - reference)) >= DELTA_E:
+                continue  # a white wall reaching the edge, not the lid
+            lid_mask[region] = 255
+            kind, corner = _classify(region, stats[label], (height, width))
+            if corner in fits:
+                continue  # that corner is already taken by its arc
+            holes = cv2.dilate(region.astype(np.uint8) * 255, rim if kind == STRIP else grow)
+            if kind != STRIP:
+                holes |= _shadows(crop, holes)
+            mask |= holes
+            entry = {
+                "kind": OTHER if kind == ROUNDED else kind,
+                "area": round(float((holes > 0).sum()) / total, 5),
+            }
+            if corner:
+                entry["corner"] = corner
+            regions.append(entry)
+
+    # Away from what is already a gap (and its blurred rim), so the lid does not count.
+    known = cv2.dilate(lid_mask | mask, np.ones((7, 7), np.uint8))
+    bands = _edge_bands(crop, known, band) & ~mask
+    if bands.any():
+        mask |= bands
+        regions.append({"kind": EDGE, "area": round(float((bands > 0).sum()) / total, 5)})
+
+    radii = [radius for radius, _score in fits.values()]
     return Gaps(
         mask=mask,
         radius=float(np.mean(radii)) if radii else None,
         rounded=len(radii),
         area=float((mask > 0).mean()),
         regions=regions,
+        band=band,
     )
 
 
@@ -185,13 +466,20 @@ def lama_available():
     return restore_ai.LAMA.available()
 
 
+def _load_lama(stack):
+    """LaMa's inpaint function, loaded in `stack` (released when it closes)."""
+    from scanner.services import restore_ai
+
+    runner = stack.enter_context(restore_ai.loaded(restore_ai.LAMA))
+    return restore_ai.lama_inpaint(runner)
+
+
 class Filler:
     """What fills the gaps of a batch of crops: LaMa, loaded the first time it is needed
-    and released at the end; OpenCV's TELEA when LaMa is not there (`filled_with` says
-    which, and the TELEA ones are filled again at night)."""
+    and released at the end. Without LaMa nothing is filled (`PENDING`): the photo keeps
+    its corners until the nightly job fills them."""
 
-    def __init__(self, inpaint=None, name="lama"):
-        self._given = inpaint
+    def __init__(self, inpaint=None, name=LAMA):
         self._name = name if inpaint else None
         self._inpaint = inpaint
         self._stack = ExitStack()
@@ -204,15 +492,12 @@ class Filler:
         return False
 
     def get(self):
-        """(inpaint function or None for TELEA, its name)."""
+        """(inpaint function or None without LaMa, its name: LAMA or PENDING)."""
         if self._inpaint is None and self._name is None:
-            from scanner.services import restore_ai
-
             if lama_available():
-                runner = self._stack.enter_context(restore_ai.loaded(restore_ai.LAMA))
-                self._inpaint, self._name = restore_ai.lama_inpaint(runner), "lama"
+                self._inpaint, self._name = _load_lama(self._stack), LAMA
             else:
-                self._name = "telea"
+                self._name = PENDING
         return self._inpaint, self._name
 
 
@@ -229,56 +514,100 @@ def _keep_tone(original, filled, mask):
     return keep_tone(toned, filled)
 
 
-TILE = 256  # each corner goes into a quarter of LaMa's 512 px input, at its own resolution
+TILE = 256  # each corner goes into a quarter of LaMa's 512 px input
+CONTEXT_RADII = 3  # a corner's window is at least this many radii (and TILE) wide
+HOLE_SHARE = 0.35  # the gap never takes more of its quarter than this
+FEATHER = 3  # the filled pixels fade into the original over this, inside the mask
 
 
-def _fill_with_lama(image, mask, inpaint):
+def corner_side(mask, corner, radius, limit):
+    """Side of the window around a corner that goes into the mosaic: max(TILE, 3 · r),
+    grown until the gap is at most HOLE_SHARE of it, never more than `limit`."""
+    side = min(limit, max(TILE, int(math.ceil(CONTEXT_RADII * (radius or 0)))))
+    while side < limit:
+        ys, xs = _window(mask, corner, side)
+        if float((mask[ys, xs] > 0).mean()) <= HOLE_SHARE:
+            break
+        side = min(limit, int(side * 1.25) + 1)
+    return side
+
+
+def _neutral(tile, holes, band):
+    """The tile with its gap set to the mean colour of the photo just around it: nothing
+    of the shadow or the edge leaks into LaMa's context through its soft border."""
+    out = tile.copy()
+    if not holes.any():
+        return out
+    size = 2 * max(band, 2) + 1
+    ring = (cv2.dilate(holes, np.ones((size, size), np.uint8)) > 0) & (holes == 0)
+    source = tile[ring] if ring.any() else tile[holes == 0]
+    if source.size:
+        out[holes > 0] = source.reshape(-1, 3).mean(axis=0).astype(np.uint8)
+    return out
+
+
+def _inside_soft(holes):
+    """0–1 weight: 1 deep in the mask, fading over FEATHER px towards its border, 0 out."""
+    distance = cv2.distanceTransform((holes > 0).astype(np.uint8), cv2.DIST_L2, 3)
+    return np.clip(distance / FEATHER, 0, 1)[..., np.newaxis]
+
+
+def _fill_with_lama(image, gaps_mask, inpaint, radii=None, band=BAND_MIN):
     """The four corners in one LaMa run: a 512 px mosaic with each corner of the photo in
-    the same corner of the mosaic (their gaps far from the seams), at native resolution.
-    Gaps elsewhere (strips along the middle of a side) are filled as damage."""
+    the same corner of the mosaic, each window wide enough for context (corner_side) and
+    reduced to its 256 px quarter. Gaps elsewhere (strips along the middle of a side) are
+    filled as damage."""
     from scanner.services import restore_ai
 
     height, width = image.shape[:2]
-    side = min(TILE, height // 2, width // 2)
+    limit = min(height // 2, width // 2)
     result = image.copy()
-    rest = mask.copy()
-    if side >= 16:
-        spots = {
-            (0, 0): (0, 0),
-            (0, width - side): (0, side),
-            (height - side, 0): (side, 0),
-            (height - side, width - side): (side, side),
-        }
-        mosaic = np.zeros((2 * side, 2 * side, 3), np.uint8)
-        holes = np.zeros((2 * side, 2 * side), np.uint8)
-        for (y, x), (my, mx) in spots.items():
-            mosaic[my : my + side, mx : mx + side] = image[y : y + side, x : x + side]
-            holes[my : my + side, mx : mx + side] = mask[y : y + side, x : x + side]
-            rest[y : y + side, x : x + side] = 0
-        if holes.any():
+    rest = gaps_mask.copy()
+    radii = radii or {}
+    if limit >= 16:
+        quarters = {"tl": (0, 0), "tr": (0, TILE), "bl": (TILE, 0), "br": (TILE, TILE)}
+        mosaic = np.zeros((2 * TILE, 2 * TILE, 3), np.uint8)
+        holes = np.zeros((2 * TILE, 2 * TILE), np.uint8)
+        windows = {}
+        for corner, (my, mx) in quarters.items():
+            side = corner_side(gaps_mask, corner, radii.get(corner), limit)
+            ys, xs = _window(image, corner, side)
+            tile_holes = gaps_mask[ys, xs]
+            rest[ys, xs] = 0
+            if not tile_holes.any():
+                continue
+            windows[corner] = (ys, xs, side)
+            tile = _neutral(image[ys, xs], tile_holes, band)
+            mosaic[my : my + TILE, mx : mx + TILE] = cv2.resize(
+                tile, (TILE, TILE), interpolation=cv2.INTER_AREA
+            )
+            small = cv2.resize(tile_holes, (TILE, TILE), interpolation=cv2.INTER_AREA)
+            holes[my : my + TILE, mx : mx + TILE] = np.where(small > 0, 255, 0)
+        if windows:
             size = (restore_ai.LAMA_SIDE, restore_ai.LAMA_SIDE)
             filled = inpaint(
                 cv2.resize(mosaic, size, interpolation=cv2.INTER_AREA),
                 cv2.resize(holes, size, interpolation=cv2.INTER_NEAREST),
             )
-            filled = cv2.resize(filled, (2 * side, 2 * side), interpolation=cv2.INTER_CUBIC)
-            for (y, x), (my, mx) in spots.items():
-                tile_mask = holes[my : my + side, mx : mx + side]
-                if not tile_mask.any():
-                    continue
-                alpha = restore_ai._soft(tile_mask)
-                tile = result[y : y + side, x : x + side]
-                new = filled[my : my + side, mx : mx + side]
-                result[y : y + side, x : x + side] = (
-                    (new * alpha + tile * (1 - alpha)).round().astype(np.uint8)
+            filled = cv2.resize(filled, (2 * TILE, 2 * TILE), interpolation=cv2.INTER_CUBIC)
+            for corner, (ys, xs, side) in windows.items():
+                my, mx = quarters[corner]
+                new = cv2.resize(
+                    filled[my : my + TILE, mx : mx + TILE],
+                    (side, side),
+                    interpolation=cv2.INTER_CUBIC,
                 )
+                alpha = _inside_soft(gaps_mask[ys, xs])
+                tile = result[ys, xs]
+                result[ys, xs] = (new * alpha + tile * (1 - alpha)).round().astype(np.uint8)
     if rest.any():
-        result, _info = restore_ai.fill_damage(result, rest, inpaint)
+        neutral = _neutral(result, rest, band)
+        result, _info = restore_ai.fill_damage(neutral, rest, inpaint)
     return result
 
 
 def touches_face(mask, faces):
-    """Does the (dilated) mask reach a face box (x, y, w, h) grown by FACE_MARGIN?"""
+    """Does the mask reach a face box (x, y, w, h) grown by FACE_MARGIN?"""
     height, width = mask.shape[:2]
     for x, y, w, h in faces:
         dx, dy = w * FACE_MARGIN, h * FACE_MARGIN
@@ -290,29 +619,24 @@ def touches_face(mask, faces):
 
 
 def fill(crop, gaps, faces=(), filler=None, monochrome=False):
-    """(filled image, info): the gaps (dilated DILATE px) filled; `info` has `filled_with`
-    («lama» or «telea») and `face` (the fill reaches a face). Nothing outside the dilated
-    mask changes."""
-    from scanner.services import restore_ai
-
+    """(image, info): the gaps filled with LaMa; `info` has `filled_with` (LAMA, or PENDING
+    when LaMa is not there and nothing changed) and `face` (the fill reaches a face).
+    Nothing outside the mask changes."""
     mask = gaps.mask
     if not mask.any():
         return crop, {"filled_with": None, "face": False}
-    size = 2 * DILATE + 1
-    mask = cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size)))
     own = filler is None
     filler = filler or Filler()
     try:
         inpaint, name = filler.get()
-        if inpaint is not None:
-            result = _fill_with_lama(crop, mask, inpaint)
-        else:
-            result = cv2.inpaint(crop, mask, 5, cv2.INPAINT_TELEA)
+        if inpaint is None:
+            return crop, {"filled_with": PENDING, "face": False}
+        radii = {name_: gaps.corner_radius(name_) for name_ in CORNER_NAMES}
+        result = _fill_with_lama(crop, mask, inpaint, radii, gaps.band)
     finally:
         if own:
             filler.__exit__(None, None, None)
-    # Only the mask changes (LaMa's soft edge is inside the dilation).
-    keep = cv2.dilate(mask, np.ones((2 * restore_ai.FEATHER + 1,) * 2, np.uint8)) == 0
+    keep = mask == 0
     result[keep] = crop[keep]
     if monochrome:
         result = _keep_tone(crop, result, mask)
