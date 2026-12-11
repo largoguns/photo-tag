@@ -50,7 +50,8 @@ def test_the_main_screens_render(client, screens, role):
             assert response.status_code == 403, name
             continue
         assert response.status_code == 200, (name, response.status_code)
-        if name not in ("tree-panel", "search"):  # fragments, not whole pages
+        # Fragments, and «Ver» (the immersive view, without the shell), have no side bar.
+        if name not in ("tree-panel", "search", "photo"):
             content = response.content.decode()
             assert 'class="nav-brand' in content or "nav-brand" in content, name
     client.force_login(make_user(f"screens_{role}_admin_alerts", role="admin"))
@@ -109,7 +110,26 @@ def test_the_desktop_classes_are_in_the_stylesheet():
     assert not missing, f"classes used by the desktop templates but not in app.css: {missing}"
 
 
+def test_the_avatar_menu_sits_at_the_foot_of_the_folded_rail_too():
+    """With the folded rail (photo editing, review queue) the avatar must not jump back to
+    the top right: it stays at the foot of the side bar, like the drawer's user card."""
+    css = (django_settings.BASE_DIR / "static" / "css" / "app.css").read_text()
+    for shell in ("body.has-nav:not(.nav-compact)", "body.has-nav.nav-compact"):
+        rule = re.search(rf"{re.escape(shell)} \.top-app-bar > \.user-menu \{{([^}}]*)\}}", css)
+        assert rule and "position: fixed" in rule.group(1) and "bottom: 0" in rule.group(1), shell
+
+
 def test_the_desktop_scripts_are_in_app_js():
     js = (django_settings.BASE_DIR / "static" / "js" / "app.js").read_text()
     for hook in ("global-search", "photo-tab", "sessionStorage", "menu-host"):
         assert hook in js, hook
+
+
+def test_the_tabs_are_applied_after_the_htmx_settle():
+    """HTMX gives the swapped elements with an id the classes of the new HTML once settled,
+    so a tab marked «active» on afterSwap loses it and the side panel goes blank (after
+    proposing a person as a collaborator, voting…). The tabs are applied after the settle."""
+    js = (django_settings.BASE_DIR / "static" / "js" / "app.js").read_text()
+    for init in ("initPhotoTabs", "initPersonTabs"):
+        assert f'addEventListener("htmx:afterSettle", {init})' in js, init
+        assert f'addEventListener("htmx:afterSwap", {init})' not in js, init

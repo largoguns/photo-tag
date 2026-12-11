@@ -6134,7 +6134,10 @@
     });
   }
   ready(initPhotoTabs);
-  document.body.addEventListener("htmx:afterSwap", initPhotoTabs);
+  // After the settle, not the swap: HTMX gives the new elements with an id the classes of the
+  // new HTML once settled, which would take «active» away from every tab panel and leave the
+  // side empty (after proposing a person, voting…).
+  document.body.addEventListener("htmx:afterSettle", initPhotoTabs);
   document.addEventListener("click", (event) => {
     const button = event.target.closest && event.target.closest("[data-photo-tab-button]");
     if (!button) return;
@@ -6169,10 +6172,11 @@
     body.querySelectorAll(":scope > [data-person-tab]").forEach((part) => part.classList.toggle("active", part.dataset.personTab === name));
   }
   function initPersonTabs() {
-    document.querySelectorAll("[data-person-tabs]").forEach((body) => { if (!body.dataset.tab) personTab(body, personTabOf.path === location.pathname ? personTabOf.name : "photos", false); });
+    // Applied again after every swap: a section replaced by HTMX arrives without «active».
+    document.querySelectorAll("[data-person-tabs]").forEach((body) => personTab(body, body.dataset.tab || (personTabOf.path === location.pathname ? personTabOf.name : "photos"), false));
   }
   ready(initPersonTabs);
-  document.body.addEventListener("htmx:afterSwap", initPersonTabs);
+  document.body.addEventListener("htmx:afterSettle", initPersonTabs);
   document.addEventListener("click", (event) => {
     const button = event.target.closest && event.target.closest("[data-person-tab-button]");
     if (button) personTab(button.closest("[data-person-tabs]"), button.dataset.personTabButton, false);
