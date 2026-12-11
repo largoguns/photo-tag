@@ -1355,6 +1355,43 @@ input[type="text"].emoji-input { flex: none; width: 5.5rem; min-height: 44px; te
   .quiz-card.matching .quiz-question { text-align: start; }
 }
 .quiz-images.pair .quiz-image { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; }
+/* Eye games (docs/spec/quiz-eyes.md): strips as wide as there is room (720 px at most),
+   16 px corners, never cropped; the whole photo opens from the eyes once answered. */
+.quiz-card.eyes:not(.matching) { max-width: 760px; }
+.quiz-strip { display: block; width: 100%; max-width: 720px; height: auto; margin: 0 auto; border-radius: 16px; background: var(--md-surface-container-low); }
+.quiz-subtitle { margin: -.25rem 0 0; text-align: center; font-size: .9rem; color: var(--md-on-surface-variant); }
+.quiz-eyes-open { margin: 0; display: flex; flex-direction: column; align-items: center; gap: .5rem; }
+.quiz-eyes-frame { width: 100%; max-width: min(720px, calc(60dvh * (var(--eyes-ratio, 4 / 3)))); overflow: hidden; border-radius: 16px; background: var(--md-surface-container-low); animation: quiz-eyes-clip 600ms ease-out both; }
+.quiz-eyes-frame img { display: block; width: 100%; height: 100%; object-fit: contain; transform-origin: 50% 50%; animation: quiz-eyes-open 600ms ease-out both; }
+@keyframes quiz-eyes-open { from { transform: var(--eyes-from, none); opacity: var(--eyes-fade, 1); } }
+@keyframes quiz-eyes-clip { from { clip-path: var(--eyes-clip, inset(0)); } }
+.quiz-eyes-open:not([style]) { --eyes-fade: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .quiz-eyes-frame { animation: none; }
+  .quiz-eyes-frame img { animation: quiz-eyes-fade 300ms ease-out both; }
+}
+@keyframes quiz-eyes-fade { from { opacity: 0; } }
+.quiz-eyes-caption { text-align: center; font-weight: 500; overflow-wrap: anywhere; }
+.quiz-eyes-board { display: flex; flex-direction: column; gap: .5rem; }
+.quiz-eyes-young, .quiz-eyes-grown { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; grid-template-columns: minmax(0, 1fr); }
+.quiz-eyes-heading { margin: .5rem 0 0; font-weight: 600; }
+.quiz-eyes-pick { position: relative; display: block; width: 100%; min-height: 44px; padding: 0; border: 3px solid transparent; border-radius: 19px; background: none; cursor: pointer; line-height: 0; }
+.quiz-eyes-pick[aria-pressed="true"] { border-color: var(--md-primary); }
+.quiz-eyes-pick.matched:not([aria-pressed="true"]) { border-color: var(--md-outline-variant); }
+.quiz-eyes-pick:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
+.quiz-eyes-tag { position: absolute; top: 6px; left: 6px; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 8px; border-radius: 22px; background: var(--md-primary); color: var(--md-on-primary); font-size: 1.2rem; font-weight: 700; line-height: 1; }
+.quiz-eyes-tag.letter { background: var(--md-surface-container-highest); color: var(--md-on-surface); }
+.quiz-eyes-matched { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 8px; border-radius: 22px; background: var(--md-primary); color: var(--md-on-primary); font-size: 1.2rem; font-weight: 700; line-height: 1; }
+.quiz-eyes-matched:empty { display: none; }
+@media (min-width: 840px) { .quiz-eyes-grown { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.quiz-eyes-pairs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .75rem; }
+.quiz-eyes-pair { padding: .5rem; border-radius: 16px; }
+.quiz-eyes-pair.right { background: var(--md-success-container); }
+.quiz-eyes-pair.wrong { background: var(--md-error-container); color: var(--md-on-error-container); }
+.quiz-eyes-pair-strips { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: .5rem; }
+.quiz-eyes-pair-strips .quiz-strip { border-radius: 12px; }
+.quiz-eyes-pair p { margin: .5rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.quiz-eyes-pair .icon { width: 20px; height: 20px; }
 .quiz-image.placeholder { display: grid; place-items: center; font-size: 2rem; color: var(--md-on-surface-variant); }
 .quiz-question { margin: 0; font-size: 1.2rem; text-align: center; overflow-wrap: anywhere; }
 .quiz-options { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; grid-template-columns: minmax(0, 1fr); }

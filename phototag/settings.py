@@ -284,6 +284,8 @@ EYE_MIN_IRIS_PX = float(env("EYE_MIN_IRIS_PX", "3"))
 EYE_SAMPLE_MIN_IRIS_PX = float(env("EYE_SAMPLE_MIN_IRIS_PX", "6"))
 EYE_FIX_POLL_SECONDS = int(env("EYE_FIX_POLL_SECONDS", "5"))
 EYE_FIX_BATCH_CHUNK = int(env("EYE_FIX_BATCH_CHUNK", "20"))
+# Eye strips of the eye games cut each night (docs/spec/quiz-eyes.md, 1).
+EYE_CROPS_PER_NIGHT = int(env("EYE_CROPS_PER_NIGHT", "500"))
 # Restoring and colorizing with Google's AI (docs/spec/ai-editing-gemini.md): a paid,
 # optional engine. Only the worker gets these; without a key the engine does not exist.
 GEMINI_API_KEY = env("GEMINI_API_KEY", "")
@@ -494,6 +496,8 @@ VAPID_PRIVATE_KEY = env("VAPID_PRIVATE_KEY", "")
 VAPID_SUBJECT = env("VAPID_SUBJECT", "mailto:admin@example.com")
 # Anecdotes playable by a user needed to offer that quiz kind (docs/spec/anecdotes.md).
 QUIZ_ANECDOTES_MIN = int(env("QUIZ_ANECDOTES_MIN", "10"))
+# Days before an eye strip seen in a game can come back (docs/spec/quiz-eyes.md).
+QUIZ_EYES_SEEN_DAYS = int(env("QUIZ_EYES_SEEN_DAYS", "60"))
 
 # What's new in each release for the family (docs/spec/whats-new.md), in the repository.
 WHATS_NEW_FILE = BASE_DIR / "phototag" / "whats_new.json"

@@ -2252,6 +2252,94 @@
     event.target.querySelectorAll("form[data-quiz-choose]").forEach(syncQuizChoose);
   });
 
+  // Quiz «De pequeño a mayor» (docs/spec/quiz-eyes.md, 3): tap a child's eyes, then a
+  // grown-up's (or drag one onto the other); the selects of the form (which also work on
+  // their own) keep the pairs and each grown-up strip shows the numbers matched to it.
+  function eyesParts(node) {
+    const card = node.closest && node.closest("#quiz-card");
+    if (!card) return null;
+    const form = card.querySelector("form[data-eyes-form]");
+    const board = card.querySelector("[data-eyes-board]");
+    return form && board ? { card, form, board } : null;
+  }
+  function eyesSync(parts) {
+    const selects = [...parts.form.querySelectorAll("select[data-eyes-select]")];
+    parts.board.querySelectorAll("[data-eyes-grown]").forEach((button) => {
+      const numbers = selects
+        .filter((select) => select.value === button.dataset.eyesGrown)
+        .map((select) => Number(select.dataset.eyesSelect) + 1);
+      button.querySelector("[data-eyes-matched]").textContent = numbers.join(" · ");
+      button.classList.toggle("matched", numbers.length > 0);
+    });
+    parts.board.querySelectorAll("[data-eyes-young]").forEach((button) => {
+      const select = selects[Number(button.dataset.eyesYoung)];
+      button.classList.toggle("matched", Boolean(select && select.value));
+    });
+  }
+  function eyesPair(parts, young, grown) {
+    const select = parts.form.querySelector(`select[data-eyes-select="${young}"]`);
+    if (!select) return;
+    select.value = String(grown);
+    parts.board.querySelectorAll("[data-eyes-young]").forEach((button) => {
+      button.setAttribute("aria-pressed", "false");
+    });
+    eyesSync(parts);
+    // The next child still without a pair is picked, so three taps on grown-ups finish it.
+    const next = [...parts.form.querySelectorAll("select[data-eyes-select]")].find((s) => !s.value);
+    if (next) {
+      const button = parts.board.querySelector(`[data-eyes-young="${next.dataset.eyesSelect}"]`);
+      if (button) button.setAttribute("aria-pressed", "true");
+    }
+  }
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest && event.target.closest("[data-eyes-young], [data-eyes-grown]");
+    const parts = button && eyesParts(button);
+    if (!parts) return;
+    if (button.dataset.eyesYoung !== undefined) {
+      parts.board.querySelectorAll("[data-eyes-young]").forEach((other) => {
+        other.setAttribute("aria-pressed", String(other === button));
+      });
+      return;
+    }
+    const active = parts.board.querySelector('[data-eyes-young][aria-pressed="true"]');
+    const free = [...parts.form.querySelectorAll("select[data-eyes-select]")].find((s) => !s.value);
+    const young = active ? active.dataset.eyesYoung : free && free.dataset.eyesSelect;
+    if (young !== undefined) eyesPair(parts, young, button.dataset.eyesGrown);
+  });
+  document.addEventListener("dragstart", (event) => {
+    const button = event.target.closest && event.target.closest("[data-eyes-young]");
+    if (button && event.dataTransfer) {
+      event.dataTransfer.setData("text/plain", button.dataset.eyesYoung);
+      event.dataTransfer.effectAllowed = "link";
+    }
+  });
+  document.addEventListener("dragover", (event) => {
+    if (event.target.closest && event.target.closest("[data-eyes-grown]")) event.preventDefault();
+  });
+  document.addEventListener("drop", (event) => {
+    const button = event.target.closest && event.target.closest("[data-eyes-grown]");
+    const parts = button && eyesParts(button);
+    if (!parts || !event.dataTransfer) return;
+    event.preventDefault();
+    const young = event.dataTransfer.getData("text/plain");
+    if (young !== "") eyesPair(parts, young, button.dataset.eyesGrown);
+  });
+  document.addEventListener("change", (event) => {
+    if (!event.target.matches || !event.target.matches("select[data-eyes-select]")) return;
+    const parts = eyesParts(event.target);
+    if (parts) eyesSync(parts);
+  });
+  function eyesStart() {
+    const board = document.querySelector("#quiz-card [data-eyes-board]");
+    const parts = board && eyesParts(board);
+    if (!parts) return;
+    const first = parts.board.querySelector("[data-eyes-young]");
+    if (first) first.setAttribute("aria-pressed", "true");
+    eyesSync(parts);
+  }
+  eyesStart();
+  document.body.addEventListener("htmx:afterSwap", eyesStart);
+
   // --- Celebrations (docs/spec/celebrations.md) ------------------------------------------
   // A new level or badge: a full-screen window, one screen each (the level first). The ring
   // fills with the new belt, confetti falls for 2.5 s, each screen accepted is marked seen

@@ -45,6 +45,7 @@ from scanner.services import (
     corner_jobs,
     deletion,
     embeddings,
+    eye_crops,
     mobile_batches,
     recrop,
     rotation,
@@ -535,6 +536,19 @@ def build_scheduler():
         hour=3,
         minute=50,
         id="eye_colors_nightly",
+        **common,
+    )
+    # Eye strips of the eye games (docs/spec/quiz-eyes.md, 1): their person follows the
+    # face's every hour (no images read) and the missing strips are cut at night.
+    scheduler.add_job(
+        job(eye_crops.sync_people), "interval", hours=1, id="eye_crops_people", **common
+    )
+    scheduler.add_job(
+        job(eye_crops.nightly, needs_archive=True),
+        "cron",
+        hour=4,
+        minute=20,
+        id="eye_crops_nightly",
         **common,
     )
     # Versions made outside (docs/spec/external-versions.md): a light queue.
