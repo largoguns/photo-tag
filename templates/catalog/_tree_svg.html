@@ -9,7 +9,7 @@
       <g class="tree-nodes">
         {% for item in nodes %}
         <a class="tree-node{% if item.node.focus %} focus{% endif %}" href="{% url 'tree' %}{% qs params 'person' item.person.pk %}"
-           data-node data-node-name="{{ item.person }}" data-node-role="{{ item.role }}"
+           data-node data-node-id="{{ item.person.pk }}" data-node-name="{{ item.person }}" data-node-role="{{ item.role }}"
            data-node-detail="{% url 'person_detail' item.person.pk %}" data-node-add="{% url 'person_detail' item.person.pk %}?sheet=family"
            data-node-x="{{ item.node.x|css_num }}" data-node-y="{{ item.node.y|css_num }}"{% if item.node.focus %} data-node-focus{% endif %}>
           <title>{{ item.person }}{% if item.role %} · {{ item.role }}{% endif %}</title>

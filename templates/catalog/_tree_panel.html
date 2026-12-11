@@ -1,0 +1,19 @@
+{% load i18n catalog_tags %}{# Desktop side panel of the tree (docs/spec/desktop-layout.md, 3.3). #}
+<div class="tree-panel-person">
+  {% if panel_avatar %}<img class="tree-panel-face" src="{% face_url panel_avatar %}" alt="" width="120" height="120">
+  {% else %}<span class="tree-panel-face avatar-placeholder" aria-hidden="true">{{ panel_person.display_name|first|upper }}</span>{% endif %}
+  <h2 id="tree-panel-name">{{ panel_person }}</h2>
+  {% if panel_role or panel_years %}<p class="muted">{{ panel_role }}{% if panel_role and panel_years %} · {% endif %}{{ panel_years }}</p>{% endif %}
+</div>
+{% if panel_photos %}
+<ul class="tree-panel-photos" aria-label="{% translate 'Algunas de sus fotos' %}">
+  {% for photo in panel_photos %}
+  <li><a href="{% url 'photo_detail' photo.pk %}" hx-boost="false"><img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" loading="lazy"></a></li>
+  {% endfor %}
+</ul>
+{% else %}<p class="muted">{% translate "Aún no sale en ninguna foto." %}</p>{% endif %}
+<div class="tree-panel-actions">
+  <a class="button primary" href="{% url 'person_detail' panel_person.pk %}" hx-boost="false">{% icon "account_circle" %}<span>{% translate "Abrir su ficha" %}</span></a>
+  <a class="button tonal" href="{% url 'person_detail' panel_person.pk %}?sheet=family" hx-boost="false">{% icon "add" %}<span>{% translate "Añadir pariente" %}</span></a>
+  <a class="button text" href="{% url 'tree' %}?person={{ panel_person.pk }}{% if params.mode == 'social' %}&amp;mode=social{% endif %}">{% icon "family_history" %}<span>{% translate "Ver solo su rama" %}</span></a>
+</div>

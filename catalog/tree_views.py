@@ -65,11 +65,15 @@ def tree(request):
     params = request.GET
     mode = "social" if params.get("mode") == "social" else "family"
     focus = _central_person(request)
+    me = Person.objects.filter(user=request.user, merged_into__isnull=True).first()
+    if me and vetoes.person_hidden(request.user, me):
+        me = None
     context = {
         "params": params,
         "mode": mode,
         "focus": focus,
         "people": _people_to_choose(request.user),
+        "me": me,
     }
     if focus is None:
         return render(request, "catalog/tree.html", context)
@@ -161,4 +165,45 @@ def tree(request):
         list_view=params.get("view") == "list",
         list_levels=[(_level_title(mode, level), items) for level, items in sorted(levels.items())],
     )
+    # Desktop side panel: the user's own person until a node is selected.
+    if me:
+        context.update(_panel_context(request.user, me, _("Tú")))
     return render(request, "catalog/tree.html", context)
+
+
+TREE_PANEL_PHOTOS = 6
+
+
+def _panel_context(user, person, role=""):
+    from django.db.models import F
+
+    from catalog.models import Photo
+
+    photos = (
+        Photo.objects.visible()
+        .filter(faces__person=person, faces__status=Face.Status.ACTIVE)
+        .distinct()
+        .order_by(F("date_value").desc(nulls_last=True), "-pk")
+    )
+    return {
+        "panel_person": person,
+        "panel_role": role,
+        "panel_years": life_dates.years_label(person),
+        "panel_avatar": presenters.person_avatars([person.pk]).get(person.pk),
+        "panel_photos": list(photos[:TREE_PANEL_PHOTOS]),
+    }
+
+
+def tree_person_panel(request, pk):
+    """The side panel of the tree on desktop (docs/spec/desktop-layout.md, 3.3): the
+    selected person's face, name, kinship, six photos and actions."""
+    from django.http import Http404
+    from django.shortcuts import get_object_or_404
+
+    person = get_object_or_404(Person, pk=pk)
+    if vetoes.person_hidden(request.user, person):
+        raise Http404
+    role = request.GET.get("role", "")[:100]  # the node's label, already shown in the tree
+    context = _panel_context(request.user, person.resolved(), role)
+    context["params"] = request.GET
+    return render(request, "catalog/_tree_panel.html", context)

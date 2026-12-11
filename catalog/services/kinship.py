@@ -375,3 +375,12 @@ def relations_for(person, graph=None, hidden=()):
     order = {role: i for i, role in enumerate(FAMILY_ROLES + SOCIAL_ROLES)}
     relations.sort(key=lambda r: (r.tree != FAMILY, r.deduced, order[r.role], r.person.shown_name))
     return relations
+
+
+def inverse_role(role):
+    """«nephew» → «uncle»: the role seen from the other side of the relationship."""
+    kind, other_is_from = ROLES[role]
+    if other_is_from is None:
+        return role
+    upper, lower = _ASYMMETRIC_ROLES[kind]
+    return lower if role == upper else upper

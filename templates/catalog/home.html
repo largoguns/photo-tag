@@ -4,20 +4,23 @@
 {% block content %}
 {# Inicio (docs/spec/home.md): first a memory; then, what can I do today. #}
 <p class="home-greeting">{% blocktranslate with name=user.get_display_name %}{{ greeting }}, {{ name }}{% endblocktranslate %}</p>
+{# Grouped as on desktop (docs/spec/desktop-layout.md, 3.1): memory, videos and the rest on #}
+{# the left; birthdays, games and the next step on the right. On the phone --o puts them #}
+{# back in today's order (birthdays, memory, next step, question, videos, stories…). #}
 <div class="home-layout">
   <div class="home-main">
-    {% if birthdays %}{% include "catalog/home/_birthdays.html" with first=True %}{% endif %}
-    {% include "catalog/home/_memory.html" %}
-    <div id="home-next-step">{% include "catalog/home/_next_step.html" %}</div>
-    {% if usage %}{% include "catalog/home/_usage_question.html" %}{% endif %}
-    {% if new_videos %}{% include "catalog/home/_videos.html" %}{% endif %}
-    {% if recent_stories %}{% include "catalog/home/_stories.html" %}{% endif %}
+    <div class="home-slot" style="--o: 2">{% include "catalog/home/_memory.html" %}</div>
+    {% if usage %}<div class="home-slot" style="--o: 4">{% include "catalog/home/_usage_question.html" %}</div>{% endif %}
+    {% if new_videos %}<div class="home-slot" style="--o: 5">{% include "catalog/home/_videos.html" %}</div>{% endif %}
+    {% if recent_stories %}<div class="home-slot" style="--o: 6">{% include "catalog/home/_stories.html" %}</div>{% endif %}
+    <div class="home-slot" style="--o: 7">{% include "catalog/home/_together.html" %}</div>
+    {% if decades %}<div class="home-slot" style="--o: 9">{% include "catalog/home/_decades.html" %}</div>{% endif %}
   </div>
   <aside class="home-side">
-    {% include "catalog/home/_together.html" %}
-    {% include "catalog/home/_games.html" %}
-    {% if decades %}{% include "catalog/home/_decades.html" %}{% endif %}
+    {% if birthdays %}<div class="home-slot home-side-card" style="--o: 1">{% include "catalog/home/_birthdays.html" with first=True %}</div>{% endif %}
+    <div class="home-slot home-side-card" style="--o: 8">{% include "catalog/home/_games.html" %}</div>
+    <div class="home-slot" id="home-next-step" style="--o: 3">{% include "catalog/home/_next_step.html" %}</div>
   </aside>
 </div>
 {% endblock %}
-{% block fab %}<a class="fab" href="{% url 'upload' %}">{% icon "add_photo_alternate" %}<span>{% translate "Subir" %}</span></a>{% endblock %}
+{% block fab %}<a class="fab fab-upload" href="{% url 'upload' %}">{% icon "add_photo_alternate" %}<span>{% translate "Subir" %}</span></a>{% endblock %}

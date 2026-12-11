@@ -28,6 +28,19 @@
     </ul>
   </section>
   {% else %}
+  <div class="tree-desk-head desk-only">
+    <span class="tree-desk-title" aria-hidden="true">{% translate "Árbol genealógico" %}</span>
+    <button type="button" class="button tonal" data-open-sheet="sheet-person" aria-haspopup="dialog">{% icon "search" %}<span>{% translate "Ir a una persona" %}</span></button>
+    {% if me and me.pk != focus.pk %}<a class="button text" href="{% qs params 'person' me.pk %}">{% icon "person" %}<span>{% translate "Centrar en mí" %}</span></a>{% endif %}
+    {% if not list_view %}
+    <div class="tree-zoom" role="group" aria-label="{% translate 'Zoom' %}">
+      <button type="button" class="button text icon-only" data-pan-zoom-action="out" aria-label="{% translate 'Alejar' %}">{% icon "zoom_out" %}</button>
+      <output data-pan-zoom-level aria-live="polite">100 %</output>
+      <button type="button" class="button text icon-only" data-pan-zoom-action="in" aria-label="{% translate 'Acercar' %}">{% icon "zoom_in" %}</button>
+      <button type="button" class="button text icon-only" data-pan-zoom-action="center" aria-label="{% translate 'Centrar' %}">{% icon "restart_alt" %}</button>
+    </div>
+    {% endif %}
+  </div>
   <nav class="filter-bar" aria-label="{% translate 'Filtros' %}">
     <button type="button" class="chip selected" data-open-sheet="sheet-person" aria-haspopup="dialog">{% icon "person" %}{{ focus }}{% icon "keyboard_arrow_down" %}</button>
     {% if mode == "family" %}
@@ -57,7 +70,18 @@
   </nav>
   {% if layout.truncated %}<p class="muted">{% translate "Hay demasiadas personas: solo se muestran las más cercanas. Reduce las generaciones o los filtros." %}</p>{% endif %}
 
-  {% if list_view %}{% include "catalog/_tree_list.html" %}{% else %}{% include "catalog/_tree_svg.html" %}{% endif %}
+  {% if list_view %}{% include "catalog/_tree_list.html" %}{% else %}
+  <div class="tree-layout">
+    {% include "catalog/_tree_svg.html" %}
+    {# Desktop only: the selected person, without leaving the tree (desktop-layout.md 3.3). #}
+    <aside class="tree-panel desk-only" aria-labelledby="tree-panel-name" aria-live="polite">
+      <div id="tree-panel-body" data-tree-panel="{% url 'tree_person_panel' 0 %}">
+        {% if panel_person %}{% include "catalog/_tree_panel.html" %}
+        {% else %}<p class="muted tree-panel-help" id="tree-panel-name">{% translate "Pulsa una persona del árbol para ver aquí sus fotos y lo que puedes hacer. Con doble clic abres su ficha." %}</p>{% endif %}
+      </div>
+    </aside>
+  </div>
+  {% endif %}
 
   {% translate "Persona central" as t_person %}{% translate "Tú" as t_me %}
   {% sheet_options people "person" as person_options %}
