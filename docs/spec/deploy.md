@@ -41,6 +41,7 @@ Las rutas reales en el host se definen con variables (`HOST_SCANS_DIR`, `HOST_PH
 | `TS_HOSTNAME` | tailscale | `phototag` |
 | `POLL_INTERVAL_SECONDS` | worker | `60` |
 | `MIN_PHOTO_AREA_RATIO` | worker | `0.03` |
+| `CORNERS_MAX_AREA` / `CORNERS_MAX_REGION` | worker | `0.04` / `0.025` (con más fondo de la tapa dentro del recorte no se rellenan las esquinas y el escaneo va a revisión; [esquinas redondeadas](rounded-corners.md)) |
 | `FACE_SCORE_THRESHOLD` | worker | `0.7` |
 | `FACE_MATCH_THRESHOLD` | web | `0.363` |
 | `SCENE_MATCH_THRESHOLD` / `SCENE_MATCH_STRONG` | web | `0.5` / `0.75` ([sugerencias por parecido](photo-suggestions.md)) |
