@@ -236,13 +236,13 @@ def test_admins_ignore_and_unignore_from_the_photo(client, photo, admin_user, al
     client.force_login(alice)
     assert client.post(reverse("face_ignore", args=[face.pk])).status_code == 403
     client.force_login(admin_user)
-    content = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
+    content = client.get(reverse("photo_detail", args=[photo.pk]), {"edit": "1"}).content.decode()
     assert "No sugerir esta cara" in content
 
     client.post(reverse("face_ignore", args=[face.pk]), {"ignored": "1"})
     face.refresh_from_db()
     assert face.ignored
-    content = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
+    content = client.get(reverse("photo_detail", args=[photo.pk]), {"edit": "1"}).content.decode()
     assert "face-box status-active ignored" in content and "Volver a sugerirla" in content
 
     client.post(reverse("face_ignore", args=[face.pk]), {"ignored": "0"})

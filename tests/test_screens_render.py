@@ -65,6 +65,10 @@ DESKTOP_TEMPLATES = [
     "catalog/gallery.html",
     "catalog/photo.html",
     "catalog/_photo_workspace.html",
+    "catalog/_photo_edit_toolbar.html",
+    "catalog/_photo_view_immersive.html",
+    "catalog/_photo_version_sheet.html",
+    "catalog/_photo_improve_menu.html",
     "catalog/person_detail.html",
     "catalog/tree.html",
     "catalog/_tree_panel.html",
@@ -82,7 +86,24 @@ DESKTOP_CLASSES = [
     "gallery-filters",
     "desk-only",
 ]
-DESKTOP_PREFIXES = ("nav-", "sheet-", "detail-", "photo-strip", "photo-tab", "gallery-filter")
+DESKTOP_PREFIXES = (
+    "nav-",
+    "sheet-",
+    "detail-",
+    "photo-strip",
+    "photo-tab",
+    "gallery-filter",
+    # «Ver | Editar» (photo-view-edit-redesign.md)
+    "photo-toolbar",
+    "toolbar-",
+    "tool",
+    "mode-switch",
+    "incomplete-",
+    "edit-dot",
+    "immersive-separator",
+    "version-",
+    "improve-",
+)
 
 
 def _template_text(name):
@@ -133,3 +154,24 @@ def test_the_tabs_are_applied_after_the_htmx_settle():
     for init in ("initPhotoTabs", "initPersonTabs"):
         assert f'addEventListener("htmx:afterSettle", {init})' in js, init
         assert f'addEventListener("htmx:afterSwap", {init})' not in js, init
+
+
+@pytest.mark.parametrize(
+    ("route", "item"),
+    [
+        ("admin_archive", "admin_home"),
+        ("user_list", "admin_home"),
+        ("video_admin", "admin_home"),
+        ("admin_review_queue", "scan"),
+        ("gallery", "gallery"),
+    ],
+)
+def test_the_left_menu_lights_the_section_of_every_screen(client, settings, route, item):
+    """desktop-layout.md 1.1: the item of the section is active on its inner screens too
+    (an administration screen lights «Administración», the review queue «Escanear»)."""
+    settings.SCANNER_URL = "http://scanner.local"
+    client.force_login(make_user("menu_admin", role="admin"))
+    content = client.get(reverse(route)).content.decode()
+    nav = content.split('<nav class="nav-bar"', 1)[1].split("</nav>", 1)[0]
+    lit = re.findall(r'<a class="nav-item[^"]*" href="([^"]+)" aria-current="page"', nav)
+    assert lit == [reverse(item)], lit

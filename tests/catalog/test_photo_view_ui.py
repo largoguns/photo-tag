@@ -1,5 +1,6 @@
-"""The photo view after fix-photo-view-ui: one actions bar for everyone, restoring, colorizing
-and rotating only for administrators, the arrows over the photo and the drawn-face dialog."""
+"""The photo view after fix-photo-view-ui and photo-view-edit-redesign: one toolbar for
+everyone, framing and «Mejorar» only for administrators, the arrows over the photo and the
+drawn-face dialog."""
 
 import pytest
 from django.urls import reverse
@@ -13,7 +14,7 @@ from tests.catalog.test_photo_view import complete, is_view_mode, page, spanish 
 
 
 def actions(content):
-    return content.split('class="status-actions"', 1)[1].split("</span>\n", 1)[0]
+    return content.split('class="photo-toolbar"', 1)[1].split('<div class="photo-frame', 1)[0]
 
 
 # --- Permissions ----------------------------------------------------------------------------
@@ -49,33 +50,37 @@ def test_collaborators_still_see_and_download(client, photo, alice):
 # --- The actions bar ------------------------------------------------------------------------
 
 
-def test_a_collaborator_has_four_actions(client, mono, alice):  # noqa: F811
+def test_a_collaborator_has_the_catalog_and_output_tools(client, mono, alice):  # noqa: F811
     client.force_login(alice)
     content = page(client, mono, edit="1")
     bar = actions(content)
 
-    assert bar.count('class="button text icon-only') == 4
-    for present in ("data-share-photos", "data-download-current", '"photo-more-sheet"'):
+    for present in (
+        'data-action="draw-face" aria-pressed="false"',
+        '"story-sheet"',
+        "data-share-photos",
+    ):
         assert present in bar
-    assert 'data-action="draw-face" aria-pressed="false"' in bar
-    for absent in ('"restore-sheet"', '"colorize-sheet"', 'name="direction"', "crop", "delete"):
+    assert f'href="{reverse("photo_download", args=[mono.pk])}" download' in bar
+    for absent in ("photo-improve-menu", 'name="direction"', "crop", "delete"):
         assert absent not in bar
     assert 'class="version-boxes"' not in content
     assert 'data-open-sheet="color-mode-sheet"' not in content
 
 
-def test_an_administrator_has_ten_actions(client, mono, admin_user):  # noqa: F811
+def test_an_administrator_also_frames_improves_and_deletes(client, mono, admin_user):  # noqa: F811
     client.force_login(admin_user)
     content = page(client, mono, edit="1")
     bar = actions(content)
 
-    assert bar.count('class="button text icon-only') == 10
-    for present in ('"restore-sheet"', '"colorize-sheet"', 'value="left"', 'value="right"'):
+    for present in ('value="left"', 'value="right"', '"photo-improve-menu"'):
         assert present in bar
     assert reverse("crop_photo", args=[mono.pk]) in bar and "Borrar foto" in bar
-    # «Modo de color» moved to ⋮.
-    more = content.split('id="photo-more-sheet"', 1)[1].split("</dialog>", 1)[0]
-    assert 'data-open-sheet="color-mode-sheet"' in more
+    assert bar.index("Borrar foto") > bar.index("data-share-photos")  # at the far right
+    # Restaurar, Colorear and «Modo de color» are in «Mejorar ▾».
+    menu = content.split('id="photo-improve-menu"', 1)[1].split("</dialog>", 1)[0]
+    for sheet in ('"restore-sheet"', '"colorize-sheet"', '"color-mode-sheet"'):
+        assert sheet in menu
 
 
 def test_the_old_toolbar_and_buttons_are_gone(client, mono, admin_user):  # noqa: F811
@@ -83,7 +88,6 @@ def test_the_old_toolbar_and_buttons_are_gone(client, mono, admin_user):  # noqa
     client.force_login(admin_user)
     content = page(client, mono, edit="1")
 
-    assert "photo-toolbar" not in content
     assert reverse("next_uncataloged") not in content  # «Sin catalogar»
     assert 'data-action="open-viewer"' not in content  # «Ampliar»: a tap on the photo
     assert "colorize-start" not in content  # «Generar versión en color» under the photo
@@ -142,7 +146,7 @@ def test_arrows_only_where_there_is_a_photo(client, photos, alice):  # noqa: F81
     prev, nxt, content = arrows(a)
     assert (prev, nxt) == (True, True)
     assert 'aria-label="Foto anterior"' in content and 'aria-label="Foto siguiente"' in content
-    assert f'href="{reverse("photo_detail", args=[d.pk])}?g=" rel="next"' in content
+    assert f'href="{reverse("photo_detail", args=[d.pk])}?edit=1&amp;g=" rel="next"' in content
     assert arrows(c)[:2] == (True, False)
 
 

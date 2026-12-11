@@ -16,7 +16,7 @@
     {% endwith %}
     {% elif step.kind == "face" %}
     {% with photo=step.photo %}
-    <a class="step-photo step-face" href="{% url 'photo_detail' photo.pk %}?face={{ step.face.pk }}">
+    <a class="step-photo step-face" href="{% url 'photo_detail' photo.pk %}?edit=1&amp;face={{ step.face.pk }}">
       {# The frame has the photo's proportions, so the box falls on the face. #}
       <span class="step-face-frame" style="aspect-ratio: {{ photo.width }} / {{ photo.height }};">
         <img src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }}" alt="" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}">
@@ -27,7 +27,7 @@
       <p class="step-title">{% translate "¿Sabes quién es?" %}</p>
       <p class="step-text">{% blocktranslate count counter=step.count %}Esta cara parece salir en {{ counter }} foto más.{% plural %}Esta cara parece salir en {{ counter }} fotos más.{% endblocktranslate %}</p>
       <div class="step-actions">
-        <a class="button primary" href="{% url 'photo_detail' photo.pk %}?face={{ step.face.pk }}">{% translate "Sé quién es" %}</a>
+        <a class="button primary" href="{% url 'photo_detail' photo.pk %}?edit=1&amp;face={{ step.face.pk }}">{% translate "Sé quién es" %}</a>
         {% include "catalog/home/_skip.html" with label=_("Otra foto") %}
       </div>
     </div>

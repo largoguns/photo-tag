@@ -56,7 +56,7 @@ def test_the_administrator_reviews_the_locality(photo, alice, admin_user):
 
 def test_the_photo_form_asks_for_the_locality(client, photo, alice):
     client.force_login(alice)
-    content = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
+    content = client.get(reverse("photo_detail", args=[photo.pk]), {"edit": "1"}).content.decode()
     assert 'name="locality"' in content and "Localidad (opcional)" in content
 
 

@@ -99,7 +99,7 @@ def test_photo_page_warns_about_duplicate(client, alice, data_dirs):
     copy = make_photo(2, original)
     Photo.objects.filter(pk=copy.pk).update(duplicate_of=first)
     client.force_login(alice)
-    content = client.get(reverse("photo_detail", args=[copy.pk])).content.decode()
+    content = client.get(reverse("photo_detail", args=[copy.pk]), {"edit": "1"}).content.decode()
     assert (
         "Posible duplicado de la" in content and reverse("photo_detail", args=[first.pk]) in content
     )

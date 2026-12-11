@@ -1,0 +1,28 @@
+{% load catalog_tags i18n %}
+{# «¿Qué versión quieres compartir/descargar?» (photo-view-edit-redesign.md 3.1): opened by #}
+{# «Compartir» and «Descargar» when the photo has more than one version. A popover beside #}
+{# the button from 840 px, a bottom sheet on a phone. The version shown comes first and #}
+{# preselected; a tap on a row shares or downloads it (app.js [data-version-sheet]). #}
+{% if version_choices|length > 1 %}
+<dialog class="sheet" id="photo-version-sheet" aria-labelledby="photo-version-title" data-version-sheet
+        data-share-title="{% translate '¿Qué versión quieres compartir?' %}" data-download-title="{% translate '¿Qué versión quieres descargar?' %}"
+        data-photo="{{ photo.pk }}" data-log-url="{% url 'log_share' %}" data-ready-text="{% translate 'Compartir ahora' %}">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="photo-version-title">{% translate "¿Qué versión quieres descargar?" %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <ul class="version-choices">
+    {% for row in version_choices %}
+    <li>
+      <button type="button" class="version-choice{% if row.selected %} selected{% endif %}" data-version-choice="{{ row.key }}"
+              data-download="{{ row.download }}" data-share="{{ row.share }}"{% if row.selected %} aria-current="true"{% endif %}>
+        <img src="{{ row.thumb }}" alt="" width="56" height="42" loading="lazy" draggable="false">
+        <span class="version-choice-text"><strong>{{ row.label }}</strong><span>{{ row.hint }}</span></span>
+        <span class="version-choice-check">{% icon "check" %}</span>
+      </button>
+    </li>
+    {% endfor %}
+  </ul>
+</dialog>
+{% endif %}

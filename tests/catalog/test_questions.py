@@ -85,7 +85,7 @@ def test_boxes_and_pending_count(photo, alice, bob, carol):
 def test_photo_panel_ask_answer_and_resolve(client, photo, alice, bob):
     face = photo.faces.order_by("x").first()
     client.force_login(alice)
-    page = client.get(reverse("photo_detail", args=[photo.pk]), {"ask_face": face.pk})
+    page = client.get(reverse("photo_detail", args=[photo.pk]), {"ask_face": face.pk, "edit": "1"})
     content = page.content.decode()
     assert 'id="questions-panel" open' in content  # opened to ask about that face
     assert f'value="face:{face.pk}" selected' in content
@@ -98,7 +98,7 @@ def test_photo_panel_ask_answer_and_resolve(client, photo, alice, bob):
     assert question.face == face and list(question.recipients.all()) == [bob]
 
     client.force_login(bob)
-    content = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
+    content = client.get(reverse("photo_detail", args=[photo.pk]), {"edit": "1"}).content.decode()
     assert "¿Es el tito Paco?" in content and "1 abierta" in content
     assert "Marcar resuelta" not in content  # bob is not the author
     client.post(reverse("answer_question", args=[question.pk]), {"text": "Sí, es él"})

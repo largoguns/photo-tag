@@ -342,8 +342,8 @@ body:not(.has-nav) .messages { top: 1rem; }
 .badge { display: inline-flex; align-items: center; gap: .25rem; padding: .1rem .5rem; border-radius: 8px; background: var(--md-surface-container-high); font-size: .75rem; font-weight: 500; color: var(--md-on-surface); white-space: nowrap; }
 .badge.ok, .badge.status-cataloged, .badge.proposal-accepted { background: var(--md-success-container); color: var(--md-success); }
 .badge.off, .badge.proposal-rejected { background: var(--md-error-container); color: var(--md-on-error-container); }
-.badge.warn, .badge.status-in_progress { background: var(--md-warning-container); color: var(--md-warning); }
-.badge.status-pending { background: var(--md-primary-container); color: var(--md-on-primary-container); }
+.badge.warn, .badge.status-pending { background: var(--md-warning-container); color: var(--md-warning); }
+.badge.info { background: var(--md-primary-container); color: var(--md-on-primary-container); }
 
 progress { width: 100%; height: .5rem; accent-color: var(--md-primary); border-radius: 4px; }
 
@@ -404,8 +404,7 @@ progress { width: 100%; height: .5rem; accent-color: var(--md-primary); border-r
 }
 .jitem-status .icon { width: 16px; height: 16px; }
 .jitem-status.vote { background: #1f5fbf; }
-.jitem-status.pending { background: rgb(60 64 72 / .85); }
-.jitem-status.in-progress { background: #a15c00; }
+.jitem-status.pending { background: #a15c00; }
 /* Gallery selection mode (share / download several photos). */
 .select-mark { display: none; position: absolute; top: 6px; left: 6px; width: 28px; height: 28px; color: #fff; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .6)); pointer-events: none; }
 .select-mark .icon { width: 28px; height: 28px; position: absolute; inset: 0; }
@@ -616,9 +615,6 @@ a.admin-row:focus-visible { background: var(--md-surface-container); outline: 2p
 .face-box.known .face-num, .face-panel.consolidated .face-num { background: #5fd17a; }
 .photo-frame.rotating img { transform: rotate(var(--pending)) scale(var(--fit)); transition: transform .3s; }
 .photo-frame.rotating .face-box { display: none; }
-.status-actions { display: flex; gap: .25rem; margin-left: auto; }
-.status-actions form { margin: 0; }
-.status-actions .rotate-actions { display: flex; gap: .25rem; }
 .button.ready { background: var(--md-primary); color: var(--md-on-primary); } /* share sheet ready: tap again */
 .message .icon { vertical-align: -.2em; }
 .crop-covers { display: flex; align-items: center; gap: .5rem; padding-right: .25rem; }
@@ -2068,6 +2064,26 @@ body.immersive-page .banner { display: none !important; }
 .immersive-notice .icon { width: 16px; height: 16px; flex: none; }
 .immersive.color-on .immersive-notice[data-notice="color"],
 .immersive.restored-on .immersive-notice[data-notice="restored"] { display: flex; }
+/* «Incompleta · qué falta · Completar →» (photo-view-edit-redesign.md 2.1): amber, under the
+   bar; 36 px high with a 44 px target. On a phone only «Incompleta · Completar →». */
+.incomplete-chip {
+  grid-column: 1 / -1; grid-row: 2; justify-self: center; position: relative; max-width: calc(100% - 1rem);
+  display: inline-flex; align-items: center; gap: .4rem; height: 36px; padding: 0 .9rem; border-radius: 18px;
+  background: rgb(74 44 16 / .92); border: 1px solid #8a5a2b; color: #ffdcbe; font-size: .85rem; font-weight: 500;
+  text-decoration: none; white-space: nowrap; overflow: hidden;
+}
+.incomplete-chip::after { content: ""; position: absolute; inset: -4px 0; }
+.incomplete-chip:hover { background: rgb(96 58 22 / .95); }
+.incomplete-detail { overflow: hidden; text-overflow: ellipsis; }
+.incomplete-cta { color: #ffb77c; font-weight: 600; flex: none; }
+.incomplete-dot, .edit-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ffb77c; }
+@media (max-width: 599px) { .incomplete-detail { display: none; } }
+/* The amber dot on «Editar» of an incomplete photo. */
+.immersive-edit { position: relative; }
+.edit-dot { position: absolute; top: .45rem; right: calc(50% - 20px); width: 10px; height: 10px; box-shadow: 0 0 0 2px rgb(0 0 0 / .55); }
+.immersive-separator { align-self: stretch; width: 1px; margin: .5rem .125rem; background: rgb(255 255 255 / .2); }
+.immersive-action.danger { color: #ffb4ab; }
+
 /* Compact «Original / Color» on the photo. */
 .color-switch.compact { width: auto; border-color: rgb(255 255 255 / .5); background: rgb(0 0 0 / .35); }
 .color-switch.compact::before { background: rgb(255 255 255 / .92); }
@@ -2145,6 +2161,79 @@ body.immersive-page .banner { display: none !important; }
 @media (max-width: 399px) {
   .immersive-action { min-width: 64px; padding: .35rem .5rem; }
   .color-switch.compact a > span { padding: 0 .5rem; }
+}
+
+/* ---- Editing the photo (photo-view-edit-redesign.md 4): header, «Ver | Editar» and the
+   toolbar, rendered once; below 1200 px a row above the photo that scrolls sideways. ---- */
+.photo-stage-head { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+.photo-edit-header { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.photo-edit-header .photo-back, .photo-where { display: none; }
+.mode-switch { display: inline-flex; flex: none; border: 1px solid var(--md-outline); border-radius: 22px; overflow: hidden; }
+.mode-switch a {
+  display: inline-flex; align-items: center; gap: .35rem; min-height: var(--tap, 44px); padding: 0 1rem;
+  color: var(--md-on-surface-variant); font-size: .875rem; font-weight: 500; text-decoration: none;
+}
+.mode-switch a + a { border-left: 1px solid var(--md-outline); }
+.mode-switch a[aria-current="page"] { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.mode-switch .icon { width: 18px; height: 18px; }
+.photo-toolbar {
+  display: flex; flex-wrap: nowrap; align-items: center; gap: .5rem; min-width: 0;
+  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.photo-toolbar::-webkit-scrollbar { display: none; }
+.toolbar-group { display: flex; flex: none; align-items: center; gap: .25rem; }
+.toolbar-group form { display: flex; gap: .25rem; margin: 0; }
+.toolbar-group + .toolbar-group, .toolbar-end { padding-left: .5rem; border-left: 1px solid var(--md-outline-variant); }
+.toolbar-end { margin: 0 0 0 auto; flex: none; }
+.tool {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: .4rem;
+  min-height: var(--tap, 44px); padding: 0 .85rem; border: 1px solid var(--md-outline-variant); border-radius: 22px;
+  background: transparent; color: var(--md-on-surface); font: inherit; font-size: .875rem; font-weight: 500;
+  text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+.tool .icon { width: 20px; height: 20px; }
+.tool.icon-only { width: var(--tap, 44px); padding: 0; }
+.tool:hover { background: color-mix(in srgb, var(--md-on-surface) 8%, transparent); }
+.tool[aria-pressed="true"] { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.tool.danger { color: var(--md-error); }
+.tool-menu { padding-right: .5rem; }
+/* On a phone «Mejorar» goes before the framing: Cara, Historia and Mejorar fit at 390 px. */
+@media (max-width: 599px) {
+  .toolbar-catalog { order: 1; }
+  .toolbar-improve { order: 2; }
+  .toolbar-frame { order: 3; }
+  .toolbar-output { order: 4; }
+  .toolbar-end { order: 5; }
+}
+
+/* «¿Qué versión…?» and «Mejorar ▾»: bottom sheets on a phone, popovers beside their button
+   from 840 px (app.js places them). */
+.version-choices, .improve-items { list-style: none; margin: 0; padding: 0 .75rem .75rem; }
+.version-choice, .improve-item {
+  display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 56px; padding: .4rem .6rem;
+  border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer;
+}
+.version-choice:hover, .improve-item:hover { background: color-mix(in srgb, var(--md-on-surface) 8%, transparent); }
+.version-choice.selected { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.version-choice img { flex: none; width: 56px; height: 42px; object-fit: cover; border-radius: 6px; }
+.version-choice-text, .improve-text { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.3; }
+.version-choice-text > span, .improve-text > span { font-size: .8rem; color: var(--md-on-surface-variant); }
+.version-choice.selected .version-choice-text > span { color: inherit; }
+.version-choice-check { display: none; flex: none; }
+.version-choice.selected .version-choice-check { display: inline-flex; }
+.improve-section { margin: .5rem 1.35rem .25rem; font-size: .75rem; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--md-on-surface-variant); }
+.improve-item { min-height: 52px; }
+.improve-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.improve-icon .icon { width: 20px; height: 20px; }
+@media (min-width: 840px) {
+  .sheet.popover {
+    position: fixed; inset: auto; margin: 0; width: 300px; max-height: calc(100dvh - 2rem); overflow-y: auto;
+    border-radius: 16px; box-shadow: 0 8px 28px rgb(0 0 0 / .35);
+  }
+  .sheet.popover.improve-menu { width: 330px; }
+  .sheet.popover::backdrop { background: transparent; }
+  .sheet.popover .sheet-handle { display: none; }
+  .sheet.popover .sheet-header h2 { font-size: 1rem; }
 }
 
 /* ------------------------------------- Photos added by hand to a scan (scanner.md) -- */
@@ -3058,7 +3147,6 @@ body.now-page .banner { display: none !important; }
 }
 
 /* Downloads and versions made outside (docs/spec/external-versions.md). */
-.immersive-more { min-width: 44px; padding-inline: 0; }
 .photo-downloads { list-style: none; padding: 0; margin: 0; }
 .photo-downloads .list-item { display: flex; align-items: center; gap: .75rem; min-height: var(--tap, 44px); width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: none; cursor: pointer; }
 .ai-chat-panel { gap: 1.25rem; }
@@ -3086,19 +3174,7 @@ body.now-page .banner { display: none !important; }
   .external-slots { grid-template-columns: 1fr auto 1fr; }
   .external-swap { transform: rotate(90deg); }
 }
-/* «Editar en Gemini» in the bar only where there is room (on a phone it is in ⋮). */
-@media (max-width: 599px) { .immersive-actions .wide-only, .status-actions .wide-only { display: none; } }
-@media (min-width: 600px) { .photo-more-sheet .narrow-only { display: none; } }
-.status-actions { flex-wrap: wrap; }
-/* The administrator's ten actions on the phone: two even rows of five instead of 9 + 1. */
-@media (max-width: 599px) {
-  .status-actions:has(> :nth-child(6)) {
-    display: grid; grid-template-columns: repeat(5, minmax(var(--tap), 1fr)); justify-items: center; width: 100%;
-  }
-  .status-actions:has(> :nth-child(6)) > form { display: contents; }
-}
-#ai-chat-sheet-body, #external-sheet-body, .photo-more-sheet .sheet-body { padding: .25rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom)); }
-.photo-more-sheet hr { border: 0; border-top: 1px solid var(--md-outline-variant); margin: .25rem 0; }
+#ai-chat-sheet-body, #external-sheet-body { padding: .25rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom)); }
 
 /* Celebrations (docs/spec/celebrations.md): full screen on any device, the photo in the
    middle, a radial glow of the belt's colour; a column of 480 px at most. */
@@ -3270,7 +3346,6 @@ dialog.celebration::backdrop { background: #111318; }
 }
 .eye-swatch.large { width: 56px; height: 56px; }
 .eye-swatch.none { background: repeating-linear-gradient(45deg, var(--md-surface-container-high) 0 4px, transparent 4px 8px); }
-.immersive:not(.color-on) .eye-action { display: none; }
 .eye-facts dd { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
 
 /* The «Ojos» sheet: a bottom sheet on a phone, wide and centred on a computer. */
@@ -3588,6 +3663,14 @@ dialog.celebration::backdrop { background: #111318; }
   .user-card-name { font-weight: 500; color: var(--md-on-surface); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .user-card-level { font-size: .8rem; color: var(--md-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   body.has-nav:not(.nav-compact) .top-app-bar > .user-menu .menu { top: auto; bottom: calc(100% - .25rem); left: .75rem; right: auto; max-height: calc(100dvh - 6rem); overflow-y: auto; }
+  /* Folded rail: the avatar stays at the foot of the rail too, never top right. */
+  body.has-nav.nav-compact .nav-bar { padding-bottom: 5rem; }
+  body.has-nav.nav-compact .top-app-bar { z-index: 56; } /* its avatar, fixed, over the rail */
+  body.has-nav.nav-compact .top-app-bar > .user-menu {
+    position: fixed; left: 0; bottom: 0; z-index: 56; width: var(--rail-w); padding: .75rem 0;
+    display: flex; justify-content: center;
+  }
+  body.has-nav.nav-compact .top-app-bar > .user-menu .menu { top: auto; bottom: calc(100% - .25rem); left: .75rem; right: auto; max-height: calc(100dvh - 6rem); overflow-y: auto; }
 
   /* Top bar (1.2): the logo goes to the drawer; the page title moves in; search and upload on the right. */
   /* Beside the drawer, above it: the user card (fixed, inside the bar) must cover the drawer. */
@@ -3703,7 +3786,7 @@ dialog.celebration::backdrop { background: #111318; }
 
 /* ---- Photo (≥ 1200, desktop-layout.md 2.2): dark stage, strip and the panel in tabs ---- */
 .photo-tab { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
-.photo-stage-head, .photo-strip, .photo-tabs, .photo-tab-versions { display: none; }
+.photo-strip, .photo-tabs, .photo-tab-versions, .photo-strip-note { display: none; }
 @media (min-width: 1200px) {
   .photo-layout { grid-template-columns: minmax(0, 1fr) 420px; gap: 1.25rem; }
   .photo-stage {
@@ -3712,15 +3795,28 @@ dialog.celebration::backdrop { background: #111318; }
   }
   .photo-stage > .color-switch { display: none; }
   .photo-stage > .version-boxes, .photo-stage > .message { color: var(--md-on-surface); }
-  .photo-stage-head { display: flex; align-items: center; gap: .75rem; min-height: 48px; }
   .photo-stage-head .button { color: #e2e2e9; }
   .photo-stage-head .button:hover { background: rgb(255 255 255 / .08); }
-  .photo-stage-head .button[aria-pressed="true"] { background: rgb(255 255 255 / .16); }
-  .photo-where { flex: 1; min-width: 0; margin: 0; font-size: .95rem; color: #c4c6d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .photo-tools { display: flex; align-items: center; gap: .125rem; flex: none; }
+  .photo-edit-header .photo-back, .photo-where { display: flex; }
+  .photo-where { align-items: center; gap: .5rem; flex: 1; min-width: 0; margin: 0; font-size: .95rem; color: #c4c6d0; white-space: nowrap; overflow: hidden; }
+  .photo-where .photo-people { overflow: hidden; text-overflow: ellipsis; }
+  /* The status is in the header now; the panel keeps it only below 1200 px. */
+  .photo-panels > .photo-status { display: none; }
+  .photo-stage .mode-switch { border-color: rgb(255 255 255 / .2); }
+  .photo-stage .mode-switch a { min-height: 36px; color: #c4c6d0; }
+  .photo-stage .mode-switch a[aria-current="page"] { background: #2b3a59; color: #dbe2f9; }
+  .photo-toolbar { overflow: visible; }
+  .photo-stage .tool { min-height: 40px; color: #e2e2e9; border-color: rgb(255 255 255 / .16); }
+  .photo-stage .tool.icon-only { width: 40px; }
+  .photo-stage .tool:hover { background: rgb(255 255 255 / .08); }
+  .photo-stage .tool[aria-pressed="true"] { background: rgb(255 255 255 / .16); }
+  .photo-stage .tool.danger { color: #ffb4ab; }
+  .photo-stage .toolbar-group + .toolbar-group, .photo-stage .toolbar-end { border-left-color: rgb(255 255 255 / .16); }
+  .photo-strip { display: flex; align-items: center; gap: .75rem; }
+  .photo-strip-note { display: block; flex: none; width: 110px; margin: 0; font-size: .75rem; line-height: 1.3; color: #9a9ca6; }
   .photo-frame { max-height: calc(100dvh - var(--top-bar-h) - 13rem); margin-inline: auto; }
   .photo-nav { opacity: 1; }
-  .photo-strip { display: block; overflow-x: auto; scrollbar-width: thin; }
+  .photo-strip { overflow-x: auto; scrollbar-width: thin; }
   .photo-strip ol { list-style: none; margin: 0 auto; padding: .25rem; display: flex; align-items: center; justify-content: center; gap: .375rem; width: max-content; }
   .photo-strip a { display: block; border-radius: 8px; outline: 2px solid transparent; opacity: .7; transition: opacity .15s; }
   .photo-strip a:hover, .photo-strip a:focus-visible { opacity: 1; }

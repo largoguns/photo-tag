@@ -153,7 +153,7 @@ def ids(response):
 def test_next_uncataloged_redirects(client, photo, alice):
     client.force_login(alice)
     response = client.get(reverse("next_uncataloged"))
-    assert response.url == reverse("photo_detail", args=[photo.pk])
+    assert response.url == reverse("photo_detail", args=[photo.pk]) + "?edit=1"
 
 
 def test_discarded_photos_are_hidden(client, photo, alice, admin_user):

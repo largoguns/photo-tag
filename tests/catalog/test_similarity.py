@@ -126,7 +126,9 @@ def test_photo_panel_shows_suggestions_and_accepts_them(client, people, alice, d
     face = make_face(make_photo("q"), unit(1, 0.2))
     client.force_login(alice)
 
-    content = client.get(reverse("photo_detail", args=[face.photo_id])).content.decode()
+    content = client.get(
+        reverse("photo_detail", args=[face.photo_id]), {"edit": "1"}
+    ).content.decode()
     assert "¿Es Abuela Carmen?" in content
 
     client.post(reverse("propose_identity", args=[face.pk]), {"person_id": carmen.pk})

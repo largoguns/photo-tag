@@ -515,8 +515,16 @@ def _photo_nav(request):
 
 def _render_photo(request, photo, status=200):
     selected = request.GET.get("face") or request.POST.get("selected_face")
+    # «Ver» is the default (photo-view-edit-redesign.md, 2): a photo opens just to look at
+    # it, complete or not; editing is ?edit=1, and actions (POST / HTMX) always answer with
+    # the editing view so the mode never changes in the middle of editing.
+    view_mode = request.method == "GET" and not request.htmx_partial and not request.GET.get("edit")
     context = presenters.photo_context(
-        photo, request.user, selected_face=selected, nav_query=_photo_nav(request)
+        photo,
+        request.user,
+        selected_face=selected,
+        nav_query=_photo_nav(request),
+        editing=not view_mode,
     )
     # Adding an event of a type without protagonists the photo has changes that event.
     context["event_types"] = list(voting.event_types())
@@ -534,18 +542,18 @@ def _render_photo(request, photo, status=200):
     if context["ask_face"]:
         context["open_panel"] = "questions"
     context["question_users"] = User.objects.filter(is_active=True).exclude(pk=request.user.pk)
-    # View mode (spec 5.5): a complete photo opens just to look at it. Editing is one tap
-    # away (?edit=1), and actions (POST / HTMX) always answer with the editing view so the
-    # mode never changes in the middle of editing.
     complete = presenters.photo_is_complete(
         photo, context["has_open_proposals"], context["open_questions"]
     )
     context["photo_complete"] = complete
-    context["view_mode"] = (
-        complete
-        and request.method == "GET"
-        and not request.htmx_partial
-        and not request.GET.get("edit")
+    context["view_mode"] = view_mode
+    # What is missing, for the «Incompleta» chip of «Ver» (2.1).
+    context["missing_summary"] = (
+        ""
+        if complete
+        else presenters.missing_summary(
+            photo, context["has_open_proposals"], context["open_questions"]
+        )
     )
     if not request.htmx_partial:  # name fields (editor, voice stories)
         context["people_json"] = presenters.people_json(user=request.user)
@@ -579,10 +587,6 @@ def _render_photo(request, photo, status=200):
     context["colorize"] = colorize
     context["restore"] = restore
     context["versions"] = presenters.versions(photo, colorize, restore)
-    # «Descargar» any version (docs/spec/external-versions.md).
-    from catalog.services import external_versions
-
-    context["downloads"] = external_versions.downloads(photo)
     context["color_view"] = colorize["color_view"]
     context["restored_view"] = restore["restored_view"]
     context["variant_view"] = context["versions"]["shown"] != "original"
@@ -602,6 +606,17 @@ def _render_photo(request, photo, status=200):
         if restore["variant"]
         else None
     )
+    # «Compartir» and «Descargar» ask which version when there are several (3.1).
+    context["version_choices"] = presenters.version_choices(
+        photo,
+        context["versions"],
+        colorize,
+        {
+            "original": context["stage"],
+            "restored": context["restored_stage"],
+            "color": context["color_stage"],
+        },
+    )
     if request.user.is_catalog_admin:
         from scanner.services import color
 
@@ -614,7 +629,7 @@ def _render_photo(request, photo, status=200):
         # The archive in Drive is not mounted (docs/spec/drive-storage.md): images and
         # changes may fail until it is back.
         messages.warning(request, _("El archivo no está disponible ahora mismo."))
-    # A complete photo opens in the immersive view (docs/spec/screens.md, «Modo vista»).
+    # «Ver» is the immersive view (docs/spec/screens.md, «Modo vista»).
     if context["view_mode"]:
         template = "catalog/photo_view.html"
     elif request.htmx_partial:
@@ -638,7 +653,8 @@ def next_uncataloged(request):
     if photo is None:
         messages.success(request, _("¡No quedan fotos sin catalogar!"))
         return redirect("home")
-    return redirect("photo_detail", pk=photo.pk)
+    # «Siguiente sin catalogar» opens it ready to edit (photo-view-edit-redesign.md, 2).
+    return redirect(f"{reverse('photo_detail', args=[photo.pk])}?edit=1")
 
 
 def _after_action(request, photo, error=None):
@@ -652,10 +668,13 @@ def _after_action(request, photo, error=None):
     if request.htmx_partial:
         return _render_photo(request, Photo.objects.get(pk=photo.pk))
     url = reverse("photo_detail", args=[photo.pk])
-    query = {"g": request.session[PHOTO_NAV_KEY]} if PHOTO_NAV_KEY in request.session else {}
+    # Back to the editing view the action came from (photo-view-edit-redesign.md, 2).
+    query = {"edit": "1"}
+    if PHOTO_NAV_KEY in request.session:
+        query["g"] = request.session[PHOTO_NAV_KEY]
     if request.POST.get("selected_face"):
         query["face"] = request.POST["selected_face"]
-    return redirect(f"{url}?{urlencode(query)}" if query else url)
+    return redirect(f"{url}?{urlencode(query)}")
 
 
 def _run(request, photo, action):
@@ -920,10 +939,20 @@ def _batch_tag_save(request):
 
 
 def download_photos(request):
-    """One photo as JPEG or several as a ZIP (when the browser cannot share files)."""
+    """One photo as JPEG or several as a ZIP (when the browser cannot share files).
+
+    `?variant=restored|color` (one photo, photo-view-edit-redesign.md 3.1): that version
+    instead of the original, as «Descargar» gives it; a version the photo lacks is a 404."""
     photos = sharing.photos_for(sharing.parse_ids(request.GET.get("ids")))
     if not photos:
         raise Http404
+    variant = request.GET.get("variant", "original")
+    if variant not in ("original", "restored", "color"):
+        raise Http404
+    if variant != "original":
+        if len(photos) != 1:
+            raise Http404
+        return _variant_download(request, photos[0], variant)
     audit.log(request.user, "photo.download", None, count=len(photos), ids=[p.pk for p in photos])
     if len(photos) == 1:
         blurred = sharing.photo_bytes(photos[0], request.user)
@@ -940,6 +969,19 @@ def download_photos(request):
         response["Content-Disposition"] = 'attachment; filename="PhotoTag.zip"'
     response["Cache-Control"] = "private, no-store"
     return response
+
+
+def _variant_download(request, photo, variant):
+    from catalog.external_views import download_response
+    from catalog.services import colorize_jobs, variant_storage
+
+    if variant == "restored":
+        found = colorize_jobs.restored_variant(photo)
+    else:
+        found = presenters.color_variant(photo, request.GET.get("engine"))
+    if found is None:
+        raise Http404
+    return download_response(request, photo, variant_storage.path(found.image_key), variant)
 
 
 @require_POST

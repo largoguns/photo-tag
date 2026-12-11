@@ -85,7 +85,7 @@ def test_collaborators_cannot_correct_the_mode(client, photo, alice):
 def test_administrators_see_the_correction_sheet(client, photo, admin_user):
     set_mode(photo, Mode.COLOR, SEPIA_METRICS)
     client.force_login(admin_user)
-    content = page(client, photo)
+    content = page(client, photo, edit="1")
 
     assert 'data-open-sheet="color-mode-sheet"' in content
     sheet = content.split('id="color-mode-sheet"', 1)[1].split("</dialog>", 1)[0]

@@ -102,7 +102,7 @@ def test_rotate_button_queues_and_worker_applies(client, photo, alice, monkeypat
     photo.refresh_from_db()
     assert photo.pending_rotation == 180
     assert AuditLog.objects.filter(action="photo.rotate").count() == 2
-    content = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
+    content = client.get(reverse("photo_detail", args=[photo.pk]), {"edit": "1"}).content.decode()
     assert "Aplicando el giro" in content and 'hx-trigger="every 3s"' in content
 
     assert apply_pending_rotations() == 1

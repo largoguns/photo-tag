@@ -59,16 +59,16 @@ def test_collaborators_still_propose(photo, alice):
 
 def test_buttons_say_save_for_admins(client, photo, alice, admin_user):
     client.force_login(admin_user)
-    content = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
+    content = client.get(reverse("photo_detail", args=[photo.pk]), {"edit": "1"}).content.decode()
     assert "Guardar evento" in content and "Proponer evento" not in content
     client.force_login(alice)
-    content = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
+    content = client.get(reverse("photo_detail", args=[photo.pk]), {"edit": "1"}).content.decode()
     assert "Proponer evento" in content
 
 
 def test_panels_start_folded_and_the_used_one_stays_open(client, photo, alice):
     client.force_login(alice)
-    content = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
+    content = client.get(reverse("photo_detail", args=[photo.pk]), {"edit": "1"}).content.decode()
     for panel in ("event-panel", "date-panel", "location-panel"):
         assert re.search(rf'<details class="panel" id="{panel}"\s*>', content), panel
     response = client.post(

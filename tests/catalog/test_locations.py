@@ -113,7 +113,7 @@ def test_photo_view_panel_and_suggestions(client, photo, alice):
     Location.objects.create(name="Oculta", name_key="oculta", active=False)
     client.force_login(alice)
 
-    content = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
+    content = client.get(reverse("photo_detail", args=[photo.pk]), {"edit": "1"}).content.decode()
 
     assert 'id="location-panel"' in content and 'data-combobox="locations"' in content
     assert 'id="locations-data"' in content

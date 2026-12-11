@@ -1,0 +1,45 @@
+{% load catalog_tags i18n %}
+{# «Mejorar ▾» of the editing toolbar (photo-view-edit-redesign.md 4.2, administrators): a #}
+{# popover under the button from 840 px, a bottom sheet on a phone. Each item opens its own #}
+{# sheet, and this menu closes behind it (app.js). #}
+<dialog class="sheet improve-menu" id="photo-improve-menu" aria-labelledby="photo-improve-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="photo-improve-title">{% translate "Mejorar la foto" %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <div>
+    {% if restore.can_generate or colorize.visible and colorize.can_generate or colorize.variant %}
+    <p class="improve-section">{% translate "Con la IA del NAS o de pago" %}</p>
+    <ul class="improve-items">
+      {% if restore.can_generate %}
+      <li><button type="button" class="improve-item" data-open-sheet="restore-sheet" aria-haspopup="dialog">
+        <span class="improve-icon">{% icon "healing" %}</span><span class="improve-text"><strong>{% translate "Restaurar" %}</strong><span>{% translate "Quita arañazos, motas y polvo" %}</span></span>
+      </button></li>
+      {% endif %}
+      {% if colorize.visible and colorize.can_generate %}
+      <li><button type="button" class="improve-item" data-open-sheet="colorize-sheet" aria-haspopup="dialog">
+        <span class="improve-icon">{% icon "palette" %}</span><span class="improve-text"><strong>{% translate "Colorear" %}</strong><span>{% translate "Una versión en color de la foto en blanco y negro" %}</span></span>
+      </button></li>
+      {% endif %}
+      {% if colorize.variant %}
+      <li><button type="button" class="improve-item" data-open-sheet="eye-sheet" aria-haspopup="dialog" data-eye-open hx-get="{% url 'eye_tool' photo.pk %}?engine={{ colorize.variant.engine }}" hx-target="#eye-sheet-body" hx-swap="innerHTML">
+        <span class="improve-icon">{% icon "visibility" %}</span><span class="improve-text"><strong>{% translate "Ajustar el color de los ojos" %}</strong><span>{% translate "En la versión en color, con el de cada persona" %}</span></span>
+      </button></li>
+      {% endif %}
+    </ul>
+    {% endif %}
+    <p class="improve-section">{% translate "Más" %}</p>
+    <ul class="improve-items">
+      <li><button type="button" class="improve-item" data-open-sheet="color-mode-sheet" aria-haspopup="dialog">
+        <span class="improve-icon">{% icon "contrast" %}</span><span class="improve-text"><strong>{% translate "Modo de color" %}</strong><span>{% translate "Color, blanco y negro o sepia" %}</span></span>
+      </button></li>
+      <li><button type="button" class="improve-item" data-open-sheet="ai-chat-sheet" aria-haspopup="dialog" hx-get="{% url 'ai_chat_panel' photo.pk %}" hx-target="#ai-chat-sheet-body" hx-swap="innerHTML">
+        <span class="improve-icon">{% icon "wand_stars" %}</span><span class="improve-text"><strong>{% translate "Editar en una IA externa" %}</strong><span>{% translate "La foto y las instrucciones, listas para Gemini o ChatGPT" %}</span></span>
+      </button></li>
+      <li><button type="button" class="improve-item" data-open-sheet="external-sheet" aria-haspopup="dialog" hx-get="{% url 'external_upload' photo.pk %}" hx-target="#external-sheet-body" hx-swap="innerHTML">
+        <span class="improve-icon">{% icon "upload" %}</span><span class="improve-text"><strong>{% translate "Subir versiones hechas fuera" %}</strong><span>{% translate "Restauradas o coloreadas con otra herramienta" %}</span></span>
+      </button></li>
+    </ul>
+  </div>
+</dialog>

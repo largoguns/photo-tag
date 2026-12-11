@@ -139,7 +139,7 @@ def test_jitem_uses_dot_decimal_aspect_ratio(client, alice, data_dirs):
 
 def test_photo_page_has_viewer_toolbar_and_combobox(client, alice, photo):
     client.force_login(alice)
-    content = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
+    content = client.get(reverse("photo_detail", args=[photo.pk]), {"edit": "1"}).content.decode()
     assert 'id="photo-viewer"' in content
     assert reverse("photo_image", args=[photo.pk, "full"]) in content
     assert 'data-viewer="faces"' in content and 'data-viewer="zoom-in"' in content

@@ -69,13 +69,15 @@ def test_administrators_can_delete_from_view_mode_with_confirmation(client, comp
 
 
 @pytest.mark.parametrize("missing", ["date", "location", "status", "proposal", "question"])
-def test_anything_missing_opens_the_editor(client, complete, alice, bob, missing):
+def test_anything_missing_still_opens_to_view_with_the_chip(client, complete, alice, bob, missing):
+    """photo-view-edit-redesign.md 2: every photo opens in «Ver»; what is missing shows in
+    the «Incompleta» chip, which leads to «Editar»."""
     if missing == "date":
         Photo.objects.filter(pk=complete.pk).update(date_value=None, date_precision="")
     elif missing == "location":
         Photo.objects.filter(pk=complete.pk).update(location=None)
     elif missing == "status":
-        Photo.objects.filter(pk=complete.pk).update(status=Photo.Status.IN_PROGRESS)
+        Photo.objects.filter(pk=complete.pk).update(status=Photo.Status.PENDING)
     elif missing == "proposal":
         voting.create_proposal(
             bob, complete, Proposal.Kind.DATE, value={"precision": "year", "year": "1993"}
@@ -84,14 +86,14 @@ def test_anything_missing_opens_the_editor(client, complete, alice, bob, missing
         questions.ask(bob, complete, "general", "¿Seguro que es de 1992?")
     client.force_login(alice)
     content = page(client, complete)
-    assert not is_view_mode(content) and 'data-action="draw-face"' in content
+    assert is_view_mode(content) and 'class="incomplete-chip"' in content
 
 
 def test_edit_opens_the_editor_and_offers_to_go_back(client, complete, alice):
     client.force_login(alice)
     content = page(client, complete, edit="1")
     assert not is_view_mode(content) and 'data-action="draw-face"' in content
-    assert "Ver foto" in content
+    assert 'class="mode-switch"' in content  # «Ver | Editar» goes back to the view
     # Actions answer with the editor, so the mode never changes while editing.
     partial = client.get(
         reverse("photo_detail", args=[complete.pk]), HTTP_HX_REQUEST="true"

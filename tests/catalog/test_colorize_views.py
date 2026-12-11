@@ -182,7 +182,7 @@ def test_polling_moves_to_the_colour_version_when_done(client, mono, alice, admi
     colorize_jobs.run_next()
     done = client.get(url, {"job": job.pk}, HTTP_HX_REQUEST="true")
     url = reverse("photo_detail", args=[mono.pk])
-    assert done["HX-Redirect"] == f"{url}?v=color&engine=fake"  # the style just made
+    assert done["HX-Redirect"] == f"{url}?edit=1&v=color&engine=fake"  # the style just made
 
 
 def test_a_failed_job_shows_its_error_and_lets_retry(client, mono, alice, admin_user):
@@ -214,7 +214,7 @@ def test_cancelling_from_the_page(client, mono, alice, bob, admin_user):
 
 def test_the_original_is_shown_by_default(client, mono, colorized, alice):
     client.force_login(alice)
-    content = page(client, mono)
+    content = page(client, mono, edit="1")
 
     assert 'class="segmented color-switch"' in content
     switch = content.split("color-switch", 1)[1].split("</nav>", 1)[0]
@@ -226,7 +226,7 @@ def test_the_original_is_shown_by_default(client, mono, colorized, alice):
 
 def test_the_colour_view_hides_cataloging(client, mono, colorized, alice):
     client.force_login(alice)
-    content = page(client, mono, v="color")
+    content = page(client, mono, v="color", edit="1")
 
     assert 'class="photo-layout color-mode"' in content
     assert "Coloreada automáticamente: los colores son una aproximación" in content
@@ -320,9 +320,9 @@ def test_deleting_is_for_administrators(client, mono, colorized, bob, alice, adm
 
 def test_the_delete_button_shows_only_to_who_can(client, mono, colorized, bob, admin_user):
     client.force_login(bob)
-    assert "Borrar versión en color" not in page(client, mono, v="color")
+    assert "Borrar versión en color" not in page(client, mono, v="color", edit="1")
     client.force_login(admin_user)
-    assert "Borrar versión en color" in page(client, mono, v="color")
+    assert "Borrar versión en color" in page(client, mono, v="color", edit="1")
 
 
 # --- Gallery ----------------------------------------------------------------------------

@@ -206,7 +206,7 @@ def test_saving_follows_the_job_to_the_restored_version(client, dusty, alice, ad
     colorize_jobs.run_next_restore()
     response = client.get(url, {"job": job.pk}, HTTP_HX_REQUEST="true")
 
-    assert response["HX-Redirect"].endswith("?v=restored")
+    assert response["HX-Redirect"].endswith("?edit=1&v=restored")
 
 
 def test_three_versions_with_their_url(client, restored, alice):
@@ -282,13 +282,13 @@ def test_colorizing_from_the_restored_version_and_the_stale_notice(
     colour = PhotoVariant.objects.get(kind=PhotoVariant.Kind.COLORIZED)
     assert colour.options["source"] == "restored"
     assert colour.options["restored_at"] == restored.created_at.isoformat()
-    content = page(client, photo, v="color")
+    content = page(client, photo, v="color", edit="1")
     assert "La versión restaurada" in content
     assert "Se hizo con una versión restaurada anterior" not in content
 
     restore_now(alice, photo, {"grain": True})
 
-    assert "Se hizo con una versión restaurada anterior" in page(client, photo, v="color")
+    assert "Se hizo con una versión restaurada anterior" in page(client, photo, v="color", edit="1")
 
 
 # --- Gallery ------------------------------------------------------------------------------

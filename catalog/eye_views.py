@@ -347,7 +347,7 @@ def eye_tool_remove(request, pk):
             {"variant": variant, "job": job, "status": {"state": "applying", "poll": True}},
         )
     messages.success(request, _("Se quitarán los ajustes de ojos en unos segundos."))
-    return redirect(f"{reverse('photo_detail', args=[variant.photo_id])}?v=color")
+    return redirect(f"{reverse('photo_detail', args=[variant.photo_id])}?edit=1&v=color")
 
 
 def _variant_key(variant, which, job=None):

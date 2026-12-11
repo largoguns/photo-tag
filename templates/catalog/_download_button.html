@@ -1,7 +1,5 @@
 {% load catalog_tags i18n %}
-{# «Descargar» the version being looked at (app.js [data-download-current] reads it from the #}
-{# frame at the time of the tap); holding it, or ⋮, offers every version. #}
-<a class="{{ class|default:'immersive-action' }}" href="{% url 'photo_download' photo.pk %}" download data-download-current
-   data-original="{% url 'photo_download' photo.pk %}"{% if restore.variant %} data-restored="{% url 'restored_download' photo.pk %}"{% endif %}{% if colorize.variant %} data-color="{% url 'color_download' photo.pk %}"{% endif %}
-   data-more-sheet="photo-more-sheet" title="{% translate 'Descargar la versión que ves (mantén pulsado para elegir)' %}"{% if icon_only %} aria-label="{% translate 'Descargar' %}"{% endif %}>{% icon "download" %}{% if not icon_only %}<span>{% translate "Descargar" %}</span>{% endif %}</a>
-<button type="button" class="{{ more_class|default:'immersive-action immersive-more' }}" data-open-sheet="photo-more-sheet" aria-haspopup="dialog" aria-label="{% translate 'Más versiones y acciones' %}" title="{% translate 'Más versiones y acciones' %}">{% icon "more_vert" %}</button>
+{# «Descargar» a photo that only has its original (with more versions, «Descargar» asks #}
+{# which one: _photo_output_buttons.html). #}
+<a class="{{ class|default:'immersive-action' }}" href="{% url 'photo_download' photo.pk %}" download
+   title="{% translate 'Descargar la foto' %}">{% icon "download" %}<span>{% translate "Descargar" %}</span></a>

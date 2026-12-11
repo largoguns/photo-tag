@@ -1,0 +1,15 @@
+{% load catalog_tags i18n %}
+{# «Compartir» and «Descargar» (photo-view-edit-redesign.md 3.1): with several versions they #}
+{# ask which one (_photo_version_sheet.html); with only the original they act at once. #}
+{# `class`: the buttons' classes in each bar. #}
+{% if version_choices|length > 1 %}
+<button type="button" class="{{ class }}" data-version-open="share" aria-haspopup="dialog" aria-controls="photo-version-sheet"
+        title="{% translate 'Compartir la foto' %}">{% icon "share" %}<span>{% translate "Compartir" %}</span></button>
+<button type="button" class="{{ class }}" data-version-open="download" aria-haspopup="dialog" aria-controls="photo-version-sheet"
+        title="{% translate 'Descargar la foto' %}">{% icon "download" %}<span>{% translate "Descargar" %}</span></button>
+{% else %}
+<button type="button" class="{{ class }}" data-share-photos="{{ photo.pk }}"
+        data-download-url="{% url 'download_photos' %}?ids={{ photo.pk }}" data-log-url="{% url 'log_share' %}" data-ready-text="{% translate 'Compartir ahora' %}"
+        title="{% translate 'Compartir la foto' %}">{% icon "share" %}<span>{% translate "Compartir" %}</span></button>
+{% include "catalog/_download_button.html" %}
+{% endif %}

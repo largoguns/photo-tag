@@ -200,7 +200,7 @@ def upload_save(request, upload_pk):
             _upload_context(upload.photo, upload, error=str(exc)),
         )
     version = "restored" if external_versions.RESTORED in saved else "color"
-    url = f"{reverse('photo_detail', args=[upload.photo_id])}?v={version}"
+    url = f"{reverse('photo_detail', args=[upload.photo_id])}?edit=1&v={version}"
     if version == "color":
         url += f"&engine={external_versions.ENGINE}"
     if request.htmx_partial:

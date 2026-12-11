@@ -15,7 +15,7 @@
   {% if eye_samples %}
   <ul class="eye-samples" aria-label="{% translate 'Ojos usados para calcularlo' %}">
     {% for sample in eye_samples %}
-    <li><a href="{% url 'photo_detail' sample.face.photo_id %}?face={{ sample.face_id }}"><img src="{% url 'eye_sample_image' sample.pk %}" alt="{% blocktranslate with id=sample.face.photo_id %}Ojos en la foto {{ id }}{% endblocktranslate %}" loading="lazy"></a></li>
+    <li><a href="{% url 'photo_detail' sample.face.photo_id %}?edit=1&amp;face={{ sample.face_id }}"><img src="{% url 'eye_sample_image' sample.pk %}" alt="{% blocktranslate with id=sample.face.photo_id %}Ojos en la foto {{ id }}{% endblocktranslate %}" loading="lazy"></a></li>
     {% endfor %}
   </ul>
   {% endif %}

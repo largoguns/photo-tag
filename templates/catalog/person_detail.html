@@ -93,7 +93,7 @@
   <ul class="candidate-grid">
     {% for candidate in candidates %}
     <li class="candidate-card">
-      <a href="{% url 'photo_detail' candidate.face.photo_id %}?face={{ candidate.face.pk }}">
+      <a href="{% url 'photo_detail' candidate.face.photo_id %}?edit=1&amp;face={{ candidate.face.pk }}">
         <img src="{% face_url candidate.face.pk %}" alt="{% blocktranslate with id=candidate.face.photo_id %}Cara sin identificar en la foto {{ id }}{% endblocktranslate %}" loading="lazy" width="120" height="120">
       </a>
       <form method="post" action="{% url 'propose_identity' candidate.face.pk %}">

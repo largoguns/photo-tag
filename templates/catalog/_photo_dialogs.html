@@ -1,0 +1,50 @@
+{% load catalog_tags i18n %}
+{# Every dialog of the editing view, once, outside the tab panels and <details> (desktop- #}
+{# layout.md: a <dialog> there is hidden with its tab or panel and cannot open). Restoring #}
+{# and colorizing keep theirs inside their boxes, which refresh them with their progress. #}
+{% include "catalog/_story_sheet.html" %}
+{% include "catalog/_photo_version_sheet.html" %}
+{% if user.is_catalog_admin %}
+{% include "catalog/_photo_improve_menu.html" %}
+{% include "catalog/_color_mode_sheet.html" %}
+{% if colorize.variant %}{% include "catalog/eyes/_sheet.html" %}{% endif %}
+<dialog class="sheet ai-chat-sheet" id="ai-chat-sheet" aria-labelledby="ai-chat-sheet-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="ai-chat-sheet-title">{% translate "Editar en una IA externa" %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <div class="sheet-body" id="ai-chat-sheet-body"><p class="muted">{% translate "Cargando…" %}</p></div>
+</dialog>
+<dialog class="sheet external-sheet" id="external-sheet" aria-labelledby="external-sheet-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="external-sheet-title">{% translate "Subir versiones hechas fuera" %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <div class="sheet-body" id="external-sheet-body"><p class="muted">{% translate "Cargando…" %}</p></div>
+</dialog>
+{% endif %}
+{% if not variant_view %}
+{# The events' sheets: «Cambiar» each one and «Añadir evento» (multiple-events.md). #}
+{% for event in photo_events %}
+<dialog class="sheet sheet-side" id="event-sheet-{{ event.pk }}" aria-labelledby="event-sheet-{{ event.pk }}-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="event-sheet-{{ event.pk }}-title">{% blocktranslate with event=event %}Cambiar «{{ event }}»{% endblocktranslate %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <div class="sheet-body sheet-form stack">{% include "catalog/_event_form.html" with form_id=event.form_id event_action="replace" target=event %}</div>
+</dialog>
+{% endfor %}
+{% if photo_events and event_room %}
+<dialog class="sheet sheet-side" id="event-sheet-add" aria-labelledby="event-sheet-add-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="event-sheet-add-title">{% translate "Añadir evento" %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <div class="sheet-body sheet-form stack">{% include "catalog/_event_form.html" with form_id="event-add" event_action="add" target=None %}</div>
+</dialog>
+{% endif %}
+{% endif %}

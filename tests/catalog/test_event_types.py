@@ -71,7 +71,7 @@ def test_an_admin_typing_a_new_event_adds_it(photo, admin_user):
 def test_photo_shows_in_review_without_votes(client, photo, alice, bob):
     propose(alice, photo, "Graduación")
     client.force_login(bob)
-    content = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
+    content = client.get(reverse("photo_detail", args=[photo.pk]), {"edit": "1"}).content.decode()
     assert "En revisión" in content
     event_panel = content.split('id="event-panel"')[1].split("</details>")[0]
     assert "vote up" not in event_panel

@@ -111,11 +111,13 @@ def test_edit_always_opens_the_editor(client, complete, alice, params):  # noqa:
     assert not is_view_mode(response.content.decode())
 
 
-def test_an_incomplete_photo_opens_the_editor(client, photo, alice):
+def test_an_incomplete_photo_opens_in_view_mode_too(client, photo, alice):
+    """photo-view-edit-redesign.md 2: «Ver» is the default; the chip leads to «Editar»."""
     client.force_login(alice)
     content = page(client, photo)
 
-    assert not is_view_mode(content) and 'data-action="draw-face"' in content
+    assert is_view_mode(content) and 'data-action="draw-face"' not in content
+    assert 'class="incomplete-chip"' in content
 
 
 def test_neighbours_are_there_to_swipe(client, complete, alice):  # noqa: F811

@@ -74,7 +74,8 @@ def restore_box(request, pk):
         job = ColorizeJob.objects.filter(pk=followed, photo=photo).first()
         if job is not None and job.status == ColorizeJob.Status.DONE and job.variant_id:
             response = HttpResponse(status=204)
-            response["HX-Redirect"] = f"{reverse('photo_detail', args=[photo.pk])}?v=restored"
+            url = reverse("photo_detail", args=[photo.pk])
+            response["HX-Redirect"] = f"{url}?edit=1&v=restored"
             return response
     return _box(request, photo)
 

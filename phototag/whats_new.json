@@ -316,5 +316,17 @@
       "en": "On a big screen, the menu is on the left and at the top there is a search for people, events and places (also with Ctrl K). A photo has a strip with the ones next to it and its information in tabs; each person's page shows their family and who they appear with most; in the tree, clicking someone shows their photos on the right; and in the games you can answer with the keys 1 to 4."
     },
     "link": {"url": "/", "label": {"es": "Ir a Inicio", "en": "Go to Home"}}
+  },
+  {
+    "seq": 25,
+    "id": "photo-view-edit",
+    "date": "2026-12-11",
+    "icon": "visibility",
+    "title": {"es": "Las fotos se abren para verlas", "en": "Photos open for viewing"},
+    "body": {
+      "es": "Ahora todas las fotos se abren a pantalla completa, para verlas. Si a una le falta algo (quién sale, la fecha, el lugar…), arriba aparece «Incompleta» con lo que falta: tócalo, o «Editar» abajo, para completarla. En «Editar», las herramientas están en una sola fila sobre la foto, y al pasar a la siguiente sigues editando. Al compartir o descargar una foto con versión en color o restaurada, eliges cuál.",
+      "en": "All photos now open full screen, for viewing. If one is missing something (who is in it, the date, the place…), «Incomplete» shows at the top with what is missing: tap it, or «Edit» at the bottom, to complete it. In «Edit», the tools are in a single row above the photo, and moving on to the next one keeps you editing. When you share or download a photo with a colour or restored version, you choose which."
+    },
+    "link": {"url": "/gallery/", "label": {"es": "Ir a la Galería", "en": "Go to the Gallery"}}
   }
 ]

@@ -1,0 +1,37 @@
+{% load catalog_tags i18n %}
+{# The editing tools, rendered once (photo-view-edit-redesign.md 4.2), in groups: catalog, #}
+{# framing and «Mejorar» (administrators), output, and «Borrar» at the far right. From #}
+{# 1200 px in the stage's header; below, the same row above the photo, scrolling sideways #}
+{# (on a phone «Mejorar» goes before the framing, so Cara, Historia and Mejorar fit). #}
+<div class="photo-toolbar" role="toolbar" aria-label="{% translate 'Herramientas de la foto' %}">
+  {% if not variant_view %}
+  <div class="toolbar-group toolbar-catalog">
+    <button type="button" class="tool" data-action="draw-face" aria-pressed="false" title="{% translate 'Dibujar el recuadro de una cara que falta' %}">{% icon "draw" %}<span>{% translate "Cara" %}</span></button>
+    <button type="button" class="tool" data-open-sheet="story-sheet" aria-haspopup="dialog" title="{% translate 'Contar su historia' %}">{% icon "mic" %}<span>{% translate "Historia" %}</span></button>
+  </div>
+  {% endif %}
+  {% if user.is_catalog_admin %}
+  <div class="toolbar-group toolbar-frame">
+    <form method="post" action="{% url 'rotate_photo' photo.pk %}" hx-post="{% url 'rotate_photo' photo.pk %}" class="rotate-actions">
+      {% csrf_token %}
+      <button type="submit" name="direction" value="left" class="tool icon-only" aria-label="{% translate 'Girar 90° a la izquierda' %}" title="{% translate 'Girar 90° a la izquierda' %}">{% icon "rotate_left" %}</button>
+      <button type="submit" name="direction" value="right" class="tool icon-only" aria-label="{% translate 'Girar 90° a la derecha' %}" title="{% translate 'Girar 90° a la derecha' %}">{% icon "rotate_right" %}</button>
+    </form>
+    <a class="tool icon-only" href="{% url 'crop_photo' photo.pk %}" aria-label="{% translate 'Recortar' %}" title="{% translate 'Recortar' %}">{% icon "crop" %}</a>
+  </div>
+  <div class="toolbar-group toolbar-improve">
+    <button type="button" class="tool tool-menu" data-open-sheet="photo-improve-menu" aria-haspopup="dialog" title="{% translate 'Restaurar, colorear y más' %}">{% icon "auto_awesome" %}<span>{% translate "Mejorar" %}</span>{% icon "keyboard_arrow_down" %}</button>
+  </div>
+  {% endif %}
+  <div class="toolbar-group toolbar-output">
+    {% include "catalog/_photo_output_buttons.html" with class="tool" %}
+  </div>
+  {% if user.is_catalog_admin %}
+  <form method="post" action="{% url 'admin_photo_delete' photo.pk %}" class="toolbar-end"
+        data-confirm="{% translate '¿Borrar esta foto? Se eliminan sus caras, propuestas y votos. No se puede deshacer.' %}"
+        data-confirm-ok="{% translate 'Borrar' %}" data-confirm-variant="danger">
+    {% csrf_token %}
+    <button type="submit" class="tool icon-only danger" aria-label="{% translate 'Borrar foto' %}" title="{% translate 'Borrar foto' %}">{% icon "delete" %}</button>
+  </form>
+  {% endif %}
+</div>

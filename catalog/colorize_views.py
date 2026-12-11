@@ -54,7 +54,7 @@ def colorize_box(request, pk):
         if job is not None and job.status == ColorizeJob.Status.DONE and job.variant_id:
             response = HttpResponse(status=204)
             url = reverse("photo_detail", args=[photo.pk])
-            response["HX-Redirect"] = f"{url}?v=color&engine={job.engine}"
+            response["HX-Redirect"] = f"{url}?edit=1&v=color&engine={job.engine}"
             return response
     return _box(request, photo)
 

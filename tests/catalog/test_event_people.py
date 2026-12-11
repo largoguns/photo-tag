@@ -224,7 +224,7 @@ def test_renaming_a_free_text_event_links_its_persons(types, couple, admin_user)
 
 def test_photo_page_offers_person_fields(client, types, alice, photo):
     client.force_login(alice)
-    html = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
+    html = client.get(reverse("photo_detail", args=[photo.pk]), {"edit": "1"}).content.decode()
     boda = types["Boda"]
     assert f'value="{boda.pk}" data-subjects="2" data-name="Boda"' in html
     assert 'data-person-field="subject1"' in html and 'data-person-field="subject2"' in html

@@ -43,7 +43,7 @@ def url(photo, **params):
 
 
 def links(content):
-    frame = content.split('id="photo-frame"', 1)[1].split(">", 1)[0]
+    frame = content.split('id="photo-frame"', 1)[1].split(">", 1)[0].replace("&amp;", "&")
     prev = frame.split('data-prev-url="', 1)[1].split('"', 1)[0] if "data-prev-url" in frame else ""
     nxt = frame.split('data-next-url="', 1)[1].split('"', 1)[0] if "data-next-url" in frame else ""
     return prev, nxt
@@ -79,16 +79,16 @@ def test_the_photo_page_carries_the_gallery_filters(client, photos, alice):
     content = client.get(*url(a, g="status=pending", edit="1")).content.decode()
 
     prev, nxt = links(content)
-    assert prev == f"{reverse('photo_detail', args=[b.pk])}?g=status%3Dpending"
-    assert nxt == f"{reverse('photo_detail', args=[c.pk])}?g=status%3Dpending"
+    assert prev == f"{reverse('photo_detail', args=[b.pk])}?edit=1&g=status%3Dpending"
+    assert nxt == f"{reverse('photo_detail', args=[c.pk])}?edit=1&g=status%3Dpending"
     # HTMX requests (polling, actions) keep them from the session.
     partial = client.get(*url(a), HTTP_HX_REQUEST="true").content.decode()
     assert links(partial)[1] == nxt
     # Opened from anywhere else: the whole gallery's order.
     content = client.get(*url(a, edit="1")).content.decode()
     assert links(content) == (
-        f"{reverse('photo_detail', args=[b.pk])}?g=",
-        f"{reverse('photo_detail', args=[d.pk])}?g=",
+        f"{reverse('photo_detail', args=[b.pk])}?edit=1&g=",
+        f"{reverse('photo_detail', args=[d.pk])}?edit=1&g=",
     )
     assert (
         client.get(*url(a), HTTP_HX_REQUEST="true").content.decode().count("status%3Dpending") == 0
@@ -103,7 +103,10 @@ def test_actions_go_back_with_the_filters(client, photos, admin_user):
     response = client.post(reverse("rotate_photo", args=[a.pk]), {"direction": "left"})
 
     assert response.status_code == 302
-    assert response["Location"] == f"{reverse('photo_detail', args=[a.pk])}?g=status%3Dpending"
+    # Back to the editor it came from (photo-view-edit-redesign.md 2).
+    assert (
+        response["Location"] == f"{reverse('photo_detail', args=[a.pk])}?edit=1&g=status%3Dpending"
+    )
 
 
 def test_gallery_photos_link_with_the_filters(client, photos, alice):

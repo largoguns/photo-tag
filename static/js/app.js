@@ -1361,6 +1361,11 @@
     const opener = event.target.closest("[data-open-sheet]");
     if (opener) {
       const sheet = document.getElementById(opener.dataset.openSheet);
+      // A button whose dialog is not on the page does nothing (photo-view-edit-redesign.md 1.2).
+      if (!sheet) {
+        console.warn(`data-open-sheet: no #${opener.dataset.openSheet} on this page`);
+        return;
+      }
       // Opened from a menu (the person's ⋮): the menu closes behind the sheet. A panel of
       // the photo (events: «Cambiar», «Añadir evento») stays open.
       const menu = opener.closest("details[open]:not(.panel)");
@@ -1401,10 +1406,11 @@
   // second tap shares the files that are already downloaded.
   const preparedShares = new WeakMap();
 
-  async function photoFiles(ids) {
+  async function photoFiles(ids, fileUrl) {
     return Promise.all(ids.map(async (id) => {
-      // no-cache: a cached copy may predate a veto (faces blurred for this user).
-      const response = await fetch(`/photos/${id}/image/full/`, { credentials: "same-origin", cache: "no-cache" });
+      // no-cache: a cached copy may predate a veto (faces blurred for this user). `fileUrl`:
+      // another version of a single photo (its clean download), instead of the original.
+      const response = await fetch(fileUrl || `/photos/${id}/image/full/`, { credentials: "same-origin", cache: "no-cache" });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return new File([await response.blob()], `PhotoTag-${id}.jpg`, { type: "image/jpeg" });
     }));
@@ -1424,7 +1430,7 @@
     fetch(url, { method: "POST", credentials: "same-origin", headers: { "X-CSRFToken": csrfToken() }, body }).catch(() => {});
   }
 
-  async function sharePhotos(button, ids, downloadUrl, logUrl) {
+  async function sharePhotos(button, ids, downloadUrl, logUrl, fileUrl) {
     if (!ids.length) return;
     if (!canShareFiles()) {
       window.location.href = downloadUrl; // desktop browsers: JPEG or ZIP download
@@ -1432,12 +1438,12 @@
     }
     const label = button.querySelector("span");
     const originalText = label ? label.textContent : "";
-    const key = ids.join(",");
+    const key = `${ids.join(",")}|${fileUrl || ""}`;
     let files = preparedShares.get(button);
     if (!files || files.key !== key) {
       button.disabled = true;
       try {
-        files = await photoFiles(ids);
+        files = await photoFiles(ids, fileUrl);
         files.key = key;
         preparedShares.set(button, files);
       } catch (error) {
@@ -4821,38 +4827,74 @@
     }
   });
 
-  // --- Downloads and versions made outside (docs/spec/external-versions.md) -------------
-  // «Descargar» takes the version being looked at at the time of the tap; holding it opens
-  // the menu of every version (like ⋮).
-  document.addEventListener("click", (event) => {
-    const link = event.target.closest && event.target.closest("[data-download-current]");
-    if (!link) return;
-    if (link.dataset.held === "true") { event.preventDefault(); delete link.dataset.held; return; }
-    const scope = link.closest("#photo-immersive, #photo-workspace") || document;
-    const frame = scope.querySelector("[data-color-frame]");
-    const version = frame ? (frame.dataset.wanted || shownVersion(frame)) : "original";
-    let url = link.dataset.original;
-    if (version === "restored" && link.dataset.restored) url = link.dataset.restored;
-    if (version === "color" && link.dataset.color) {
-      const img = frame && versionImage(frame, "color");
-      url = link.dataset.color + (img && img.dataset.engine ? `?engine=${encodeURIComponent(img.dataset.engine)}` : "");
+  // --- «¿Qué versión quieres compartir/descargar?» (photo-view-edit-redesign.md 3.1) -----
+  // «Compartir» and «Descargar» open the chooser when the photo has several versions; a row
+  // shares or downloads that version. From 840 px the chooser and «Mejorar ▾» are popovers
+  // beside their button; on a phone, bottom sheets.
+  function placePopover(sheet, opener) {
+    sheet.classList.remove("popover");
+    ["top", "left", "bottom", "max-height"].forEach((name) => sheet.style.removeProperty(name));
+    if (!window.matchMedia("(min-width: 840px)").matches || !opener) return;
+    sheet.classList.add("popover");
+    const box = opener.getBoundingClientRect();
+    const width = sheet.offsetWidth || 320;
+    const left = Math.max(8, Math.min(box.left, window.innerWidth - width - 8));
+    sheet.style.left = `${left}px`;
+    // Below the button, or above it when it is in the lower half; as tall as there is room.
+    if (box.top > window.innerHeight / 2) {
+      sheet.style.bottom = `${window.innerHeight - box.top + 8}px`;
+      sheet.style.maxHeight = `${box.top - 24}px`;
+    } else {
+      sheet.style.top = `${box.bottom + 8}px`;
+      sheet.style.maxHeight = `${window.innerHeight - box.bottom - 24}px`;
     }
-    link.href = url;
+  }
+  document.addEventListener("click", (event) => {
+    const opener = event.target.closest && event.target.closest("[data-version-open]");
+    if (!opener) return;
+    const sheet = document.getElementById("photo-version-sheet");
+    if (!sheet) return;
+    const mode = opener.dataset.versionOpen;
+    sheet.dataset.mode = mode;
+    const title = sheet.querySelector("h2");
+    if (title) title.textContent = mode === "share" ? sheet.dataset.shareTitle : sheet.dataset.downloadTitle;
+    // The version on screen now (the switch fades between them without reloading).
+    const frame = document.querySelector("#photo-immersive [data-color-frame], #photo-workspace [data-color-frame]");
+    const shown = frame ? (frame.dataset.wanted || shownVersion(frame)) : "";
+    if (shown && sheet.querySelector(`[data-version-choice="${shown}"]`)) {
+      sheet.querySelectorAll("[data-version-choice]").forEach((row) => {
+        const on = row.dataset.versionChoice === shown;
+        row.classList.toggle("selected", on);
+        if (on) row.setAttribute("aria-current", "true"); else row.removeAttribute("aria-current");
+      });
+    }
+    if (!sheet.open) sheet.showModal();
+    placePopover(sheet, opener);
+    const selected = sheet.querySelector(".version-choice.selected") || sheet.querySelector(".version-choice");
+    if (selected) selected.focus();
   });
-  document.addEventListener("pointerdown", (event) => {
-    const link = event.target.closest && event.target.closest("[data-download-current]");
-    if (!link) return;
-    clearTimeout(link.holdTimer);
-    link.holdTimer = setTimeout(() => {
-      link.dataset.held = "true";
-      const sheet = document.getElementById(link.dataset.moreSheet);
-      if (sheet && typeof sheet.showModal === "function" && !sheet.open) sheet.showModal();
-    }, 550);
+  document.addEventListener("click", (event) => {
+    const opener = event.target.closest && event.target.closest('[data-open-sheet="photo-improve-menu"]');
+    if (opener) placePopover(document.getElementById("photo-improve-menu"), opener);
   });
-  ["pointerup", "pointercancel", "pointerleave"].forEach((name) => document.addEventListener(name, (event) => {
-    const link = event.target.closest && event.target.closest("[data-download-current]");
-    if (link) clearTimeout(link.holdTimer);
-  }));
+  document.addEventListener("click", (event) => {
+    const row = event.target.closest && event.target.closest("[data-version-choice]");
+    if (!row) return;
+    const sheet = row.closest("[data-version-sheet]");
+    if (sheet.dataset.mode === "share") {
+      const version = row.dataset.versionChoice;
+      sharePhotos(row, [sheet.dataset.photo], row.dataset.share, sheet.dataset.logUrl, version === "original" ? "" : row.dataset.download)
+        .then(() => { if (!row.classList.contains("ready")) sheet.close(); });
+      return;
+    }
+    const link = document.createElement("a");
+    link.href = row.dataset.download;
+    link.download = "";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    sheet.close();
+  });
   // A sheet opened from another (the ⋮ menu): the first one closes behind it.
   document.addEventListener("click", (event) => {
     const opener = event.target.closest && event.target.closest("[data-open-sheet]");

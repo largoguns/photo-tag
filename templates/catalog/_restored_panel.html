@@ -27,7 +27,7 @@
   <div class="colorized-actions">
     <a class="button" href="{% url 'restored_download' photo.pk %}">{% icon "download" %}{% translate "Descargar" %}</a>
     {% if restore.can_generate %}<button type="button" class="button" data-open-sheet="restore-sheet" aria-haspopup="dialog">{% icon "restart_alt" %}{% if restore.is_paid and restore.paid %}{% blocktranslate with price=restore.paid.night_text %}Volver a generar · {{ price }}{% endblocktranslate %}{% else %}{% translate "Volver a generar" %}{% endif %}</button>{% endif %}
-    {% if restore.is_external and user.is_catalog_admin %}<button type="button" class="button" data-open-sheet="external-sheet" aria-haspopup="dialog" hx-get="{% url 'external_upload' photo.pk %}" hx-target="#external-sheet-body" hx-swap="innerHTML">{% icon "upload" %}{% translate "Sustituir" %}</button>{% endif %}
+    {% if restore.is_external and user.is_catalog_admin and not in_view %}<button type="button" class="button" data-open-sheet="external-sheet" aria-haspopup="dialog" hx-get="{% url 'external_upload' photo.pk %}" hx-target="#external-sheet-body" hx-swap="innerHTML">{% icon "upload" %}{% translate "Sustituir" %}</button>{% endif %}
     {% if restore.can_delete %}
     <form method="post" action="{% url 'restored_delete' photo.pk %}"
           data-confirm="{% translate '¿Borrar la versión restaurada? La foto original no cambia y se puede volver a generar.' %}"

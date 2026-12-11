@@ -31,8 +31,9 @@ def test_destructive_actions_ask_for_confirmation():
         "catalog/admin/review_queue.html": 3,  # discard crop, delete photo, delete scan
         "catalog/admin/merge.html": 1,
         "catalog/_proposal.html": 2,  # admin accept / reject
-        # not a face, remove an event, delete photo, reprocess scan, delete scan
-        "catalog/_photo_workspace.html": 5,
+        # not a face, remove an event, reprocess scan, delete scan
+        "catalog/_photo_workspace.html": 4,
+        "catalog/_photo_edit_toolbar.html": 1,  # delete photo
         "catalog/_photo_view_immersive.html": 1,  # delete photo
     }
     for name, count in expected.items():
@@ -111,7 +112,7 @@ def test_pages_render_in_english(client, photo, superadmin, boda):
     client.cookies[settings.LANGUAGE_COOKIE_NAME] = "en"
     voting.create_proposal(superadmin, photo, Proposal.Kind.EVENT, event_type=boda)
 
-    content = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
+    content = client.get(reverse("photo_detail", args=[photo.pk]), {"edit": "1"}).content.decode()
     assert "Save event" in content  # administrators save directly, they do not propose
     assert "Wedding" in content  # EventType.name_en
     assert "2 faces" in content

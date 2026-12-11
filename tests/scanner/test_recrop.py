@@ -196,7 +196,7 @@ def test_crop_editor_is_for_admins_only(client, scanned, alice):
 
 def test_admin_opens_the_editor_and_saves_a_crop(client, scanned, admin_user):
     client.force_login(admin_user)
-    content = client.get(reverse("photo_detail", args=[scanned.pk])).content.decode()
+    content = client.get(reverse("photo_detail", args=[scanned.pk]), {"edit": "1"}).content.decode()
     assert reverse("crop_photo", args=[scanned.pk]) in content
 
     content = client.get(reverse("crop_photo", args=[scanned.pk])).content.decode()
@@ -211,7 +211,7 @@ def test_admin_opens_the_editor_and_saves_a_crop(client, scanned, admin_user):
     assert response.status_code == 302
     scanned.refresh_from_db()
     assert scanned.pending_crop["angle"] == 1.0
-    content = client.get(reverse("photo_detail", args=[scanned.pk])).content.decode()
+    content = client.get(reverse("photo_detail", args=[scanned.pk]), {"edit": "1"}).content.decode()
     assert "Aplicando el recorte" in content and 'hx-trigger="every 3s"' in content
 
 

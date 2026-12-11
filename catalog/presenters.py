@@ -41,7 +41,7 @@ def _protagonists(event, photo, vetoed):
     event.subjects = [p if p is not None and p.pk not in vetoed else None for p in suggestion]
 
 
-def photo_context(photo, user, selected_face=None, nav_query=""):
+def photo_context(photo, user, selected_face=None, nav_query="", editing=False):
     """Everything the photo page shows. `nav_query`: the gallery filters it was opened with
     (`?g=…`); anterior/siguiente follow the gallery's order (docs/spec/screens.md)."""
 
@@ -135,7 +135,7 @@ def photo_context(photo, user, selected_face=None, nav_query=""):
         "event_suggestions": scene[photo_suggestions.EVENT],
         "date_suggestions": scene[photo_suggestions.DATE],
         "location_suggestions": scene[photo_suggestions.LOCATION],
-        **_neighbour_urls(photo, user, nav_query),
+        **_neighbour_urls(photo, user, nav_query, editing),
         "has_open_proposals": bool(open_proposals),
         # Rounded corners filled or cropped out (docs/spec/rounded-corners.md, 4).
         "corners": _corners(photo, user),
@@ -150,9 +150,10 @@ def _corners(photo, user):
     return corner_views.summary(photo)
 
 
-def _neighbour_urls(photo, user, nav_query):
+def _neighbour_urls(photo, user, nav_query, editing=False):
     """prev/next photo in the gallery's order, their URLs carrying the filters, and the
-    query string (`nav`) the other links of the page carry too."""
+    query string (`nav`) the other links of the page carry too. When `editing`, moving to
+    another photo keeps the editing view (photo-view-edit-redesign.md, 1.1)."""
     from urllib.parse import urlencode
 
     from django.urls import reverse
@@ -165,8 +166,10 @@ def _neighbour_urls(photo, user, nav_query):
     following = around.after[0] if around.after else None
     nav = urlencode({"g": nav_query})
 
+    mode = "edit=1&" if editing else ""
+
     def url(pk):
-        return f"{reverse('photo_detail', args=[pk])}?{nav}" if pk else ""
+        return f"{reverse('photo_detail', args=[pk])}?{mode}{nav}" if pk else ""
 
     # The 1600 px image of both, prefetched by app.js to show them at once (fix-image-cache).
     from catalog.services import vetoes
@@ -215,6 +218,48 @@ def photo_is_complete(photo, has_open_proposals, open_questions):
         and not has_open_proposals
         and not open_questions
     )
+
+
+def missing_items(photo, has_open_proposals, open_questions):
+    """What keeps the photo from being complete, in the order the chip names it
+    (photo-view-edit-redesign.md, 2.1)."""
+    items = []
+    unknown = photo.faces.filter(
+        status=Face.Status.ACTIVE, person__isnull=True, ignored=False
+    ).count()
+    if unknown:
+        items.append(
+            ngettext("%(n)s cara sin identificar", "%(n)s caras sin identificar", unknown)
+            % {"n": unknown}
+        )
+    if not photo.events.exists():
+        items.append(_("falta el evento"))
+    if photo.date_value is None:
+        items.append(_("falta la fecha"))
+    if photo.location_id is None:
+        items.append(_("falta el lugar"))
+    if open_questions:
+        items.append(
+            ngettext("%(n)s pregunta abierta", "%(n)s preguntas abiertas", open_questions)
+            % {"n": open_questions}
+        )
+    if has_open_proposals:
+        items.append(_("propuestas por votar"))
+    if not items and photo.status != Photo.Status.CATALOGED:
+        items.append(_("por catalogar"))  # nothing specific, yet not catalogued
+    return items
+
+
+def missing_summary(photo, has_open_proposals, open_questions):
+    """At most two of the missing items joined with «y», «…» when there are more; "" when
+    the photo is complete."""
+    items = missing_items(photo, has_open_proposals, open_questions)
+    if not items:
+        return ""
+    if len(items) == 1:
+        return items[0]
+    text = _("%(first)s y %(second)s") % {"first": items[0], "second": items[1]}
+    return f"{text}…" if len(items) > 2 else text
 
 
 def next_uncataloged(after=None):
@@ -833,6 +878,46 @@ def versions(photo, colorize, restore):
         row["index"] = index
     active = next(row["index"] for row in rows if row["key"] == shown)
     return {"rows": rows, "shown": shown, "active": active, "count": len(rows)}
+
+
+def version_choices(photo, versions, colorize, stages):
+    """Rows of «¿Qué versión quieres compartir/descargar?» (photo-view-edit-redesign.md 3.1):
+    the version shown first (preselected), then colour, restored and original, each with its
+    thumbnail, its download and its share URLs. `stages`: {key: stage_urls} of each one."""
+    from django.urls import reverse
+
+    engine = f"&engine={colorize['variant'].engine}" if colorize["variant"] else ""
+    share = f"{reverse('download_photos')}?ids={photo.pk}"
+    texts = {
+        "color": (_("Coloreada"), _("La que se ve por defecto")),
+        "restored": (_("Restaurada"), _("Sin arañazos ni motas")),
+        "original": (_("Original"), _("Tal como se escaneó")),
+    }
+    downloads = {
+        "original": reverse("photo_download", args=[photo.pk]),
+        "restored": reverse("restored_download", args=[photo.pk]),
+        "color": f"{reverse('color_download', args=[photo.pk])}?{engine[1:]}",
+    }
+    keys = [row["key"] for row in versions["rows"]]
+    order = sorted(
+        keys,
+        key=lambda key: (key != versions["shown"], ["color", "restored", "original"].index(key)),
+    )
+    return [
+        {
+            "key": key,
+            "label": texts[key][0],
+            "hint": texts[key][1],
+            "thumb": stages[key]["400"],
+            "download": downloads[key],
+            "share": share
+            if key == "original"
+            else f"{share}&variant={key}{engine if key == 'color' else ''}",
+            "selected": key == versions["shown"],
+        }
+        for key in order
+        if stages.get(key)
+    ]
 
 
 def birthdays(user, today=None, upcoming=True):

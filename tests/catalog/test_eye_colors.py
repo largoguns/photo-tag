@@ -519,13 +519,16 @@ def test_screens_for_an_administrator(variant, person, admin_user, client):
 
 
 def test_every_photo_view_with_ojos_has_its_sheet(variant, admin_user, client):
-    """«Ojos» opens #eye-sheet: in the immersive view, the editor and a version's view."""
+    """«Ojos» opens #eye-sheet from «Editar» (Mejorar ▾, and the colour version's panel);
+    «Ver» no longer has it (photo-view-edit-redesign.md 3)."""
     client.force_login(admin_user)
     url = reverse("photo_detail", args=[variant.photo_id])
-    for query in ("?v=color", "?v=color&edit=1"):
+    for query in ("?edit=1", "?v=color&edit=1"):
         content = client.get(url + query).content.decode()
         assert "data-eye-open" in content, query
         assert content.count('id="eye-sheet"') == 1, query
+    content = client.get(url + "?v=color").content.decode()
+    assert "data-eye-open" not in content and 'id="eye-sheet"' not in content
 
 
 def test_a_person_colour_can_be_set_by_hand(person, admin_user, client):

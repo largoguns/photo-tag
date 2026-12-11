@@ -1,5 +1,5 @@
 {% load catalog_tags i18n %}
-{# Immersive view of a complete photo (docs/spec/screens.md, «Modo vista»): the photo over #}
+{# «Ver», how every photo opens (docs/spec/screens.md, «Modo vista»): the photo over #}
 {# black with floating controls that a tap hides. app.js: zoom (the viewer's), gestures, #}
 {# controls, the information panel and the colour fade. #}
 <div id="photo-immersive" class="immersive{% if color_view %} color-on{% elif restored_view %} restored-on{% endif %}"
@@ -38,6 +38,10 @@
   <header class="immersive-bar" data-immersive-controls>
     <a class="immersive-icon" href="{% url 'gallery' %}" data-immersive-back aria-label="{% translate 'Atrás' %}" title="{% translate 'Atrás' %}">{% icon "arrow_back" %}</a>
     <p class="immersive-date">{% if photo.date_value %}<time datetime="{{ photo.date_value|date:'Y-m-d' }}" title="{{ photo.date_long }}" aria-label="{{ photo.date_long }}">{{ photo.date_short }}</time>{% endif %}</p>
+    {# Something left to catalogue (2.1): what, and a way into «Editar». #}
+    {% if missing_summary %}<a class="incomplete-chip" href="{% url 'photo_detail' photo.pk %}?edit=1&amp;{{ nav }}" title="{% blocktranslate %}Incompleta · {{ missing_summary }}{% endblocktranslate %}">
+      <span class="incomplete-dot" aria-hidden="true"></span><span>{% translate "Incompleta" %}</span><span class="incomplete-detail"> · {{ missing_summary }}</span><span class="incomplete-cta"> · {% translate "Completar →" %}</span>
+    </a>{% endif %}
     <div class="immersive-bar-end">
       {% if versions.count > 1 %}{% include "catalog/_color_switch.html" with compact=True %}{% endif %}
       {% if now_photos %}<a class="immersive-icon" href="{% url 'now_view' photo.pk %}" aria-label="{% translate 'Antes y ahora' %}" title="{% translate 'Antes y ahora' %}">{% icon "compare" %}</a>{% endif %}
@@ -51,25 +55,22 @@
   {% if prev_photo %}<a class="immersive-arrow prev" href="{{ prev_url }}" data-immersive-go="prev" data-immersive-controls aria-label="{% translate 'Foto anterior' %}" title="{% translate 'Foto anterior' %}">{% icon "chevron_left" %}</a>{% endif %}
   {% if next_photo %}<a class="immersive-arrow next" href="{{ next_url }}" data-immersive-go="next" data-immersive-controls aria-label="{% translate 'Foto siguiente' %}" title="{% translate 'Foto siguiente' %}">{% icon "chevron_right" %}</a>{% endif %}
 
+  {# Compartir · Descargar · Editar, and Borrar apart for administrators (photo-view-edit- #}
+  {# redesign.md 3); everything else is in «Editar». #}
   <nav class="immersive-actions" data-immersive-controls aria-label="{% translate 'Acciones de la foto' %}">
-    <button type="button" class="immersive-action" data-share-photos="{{ photo.pk }}"
-            data-download-url="{% url 'download_photos' %}?ids={{ photo.pk }}" data-log-url="{% url 'log_share' %}" data-ready-text="{% translate 'Compartir ahora' %}"
-            title="{% translate 'Compartir o descargar la foto' %}">{% icon "share" %}<span class="label">{% translate "Compartir" %}</span></button>
-    {% include "catalog/_download_button.html" %}
-    <a class="immersive-action" href="{% url 'photo_detail' photo.pk %}?edit=1&amp;{{ nav }}" title="{% translate 'Editar la catalogación de la foto' %}">{% icon "edit" %}<span>{% translate "Editar" %}</span></a>
-    {% if user.is_catalog_admin and colorize.variant %}<button type="button" class="immersive-action eye-action wide-only" data-open-sheet="eye-sheet" aria-haspopup="dialog" data-eye-open hx-get="{% url 'eye_tool' photo.pk %}" hx-target="#eye-sheet-body" hx-swap="innerHTML" title="{% translate 'Ajustar el color de los ojos' %}">{% icon "visibility" %}<span>{% translate "Ojos" %}</span></button>{% endif %}
-    {% if user.is_catalog_admin %}<button type="button" class="immersive-action wide-only" data-open-sheet="ai-chat-sheet" aria-haspopup="dialog" hx-get="{% url 'ai_chat_panel' photo.pk %}" hx-target="#ai-chat-sheet-body" hx-swap="innerHTML" title="{% translate 'Editar con IA' %}">{% icon "wand_stars" %}<span>{% translate "IA" %}</span></button>{% endif %}
+    {% include "catalog/_photo_output_buttons.html" with class="immersive-action" %}
+    <a class="immersive-action immersive-edit" href="{% url 'photo_detail' photo.pk %}?edit=1&amp;{{ nav }}" title="{% translate 'Editar la catalogación de la foto' %}">{% icon "edit" %}<span>{% translate "Editar" %}</span>{% if missing_summary %}<span class="edit-dot" role="img" aria-label="{% translate 'Foto incompleta' %}"></span>{% endif %}</a>
     {% if user.is_catalog_admin %}
+    <span class="immersive-separator" aria-hidden="true"></span>
     <form method="post" action="{% url 'admin_photo_delete' photo.pk %}"
           data-confirm="{% translate '¿Borrar esta foto? Se eliminan sus caras, propuestas y votos. No se puede deshacer.' %}"
           data-confirm-ok="{% translate 'Borrar' %}" data-confirm-variant="danger">
       {% csrf_token %}
-      <button type="submit" class="immersive-action" title="{% translate 'Borrar foto' %}">{% icon "delete" %}<span>{% translate "Borrar" %}</span></button>
+      <button type="submit" class="immersive-action danger" title="{% translate 'Borrar foto' %}">{% icon "delete" %}<span>{% translate "Borrar" %}</span></button>
     </form>
     {% endif %}
   </nav>
-
-  {% include "catalog/_photo_more_sheet.html" %}
+  {% include "catalog/_photo_version_sheet.html" %}
 
   {# Information: a bottom sheet on a phone (swipe up), a side panel on a wide screen. #}
   <div class="immersive-info" id="immersive-info" role="region" aria-labelledby="immersive-info-title" tabindex="-1" inert aria-hidden="true">
@@ -105,7 +106,7 @@
       {% if colorize.eye_names %}<dl class="facts-list eye-facts-view">{% include "catalog/eyes/_facts.html" %}</dl>{% endif %}
       {% if corners %}{% include "catalog/_photo_corners.html" %}{% endif %}
       {% endif %}
-      {% if restore.variant %}{% include "catalog/_restored_panel.html" %}{% endif %}
+      {% if restore.variant %}{% include "catalog/_restored_panel.html" with in_view=True %}{% endif %}
     </div>
   </div>
 

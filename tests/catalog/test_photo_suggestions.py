@@ -266,7 +266,7 @@ def test_photo_view_shows_the_suggestions_in_their_panels(client, alice, sisters
     reference, target = sisters
     client.force_login(alice)
 
-    html = client.get(reverse("photo_detail", args=[target.pk])).content.decode()
+    html = client.get(reverse("photo_detail", args=[target.pk]), {"edit": "1"}).content.decode()
 
     assert "Sugerencias por fotos parecidas" in html
     assert "¿Boda?" in html and "¿Casa de los abuelos?" in html and "¿1985?" in html

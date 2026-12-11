@@ -113,8 +113,9 @@ def test_the_menu_offers_only_the_versions_there_are(alice, client, mono):
     assert rows[1]["label"] == "Color (Natural)"
     client.force_login(alice)
     page = client.get(reverse("photo_detail", args=[mono.pk])).content.decode()
-    assert "data-download-current" in page and "Color (Natural)" in page
-    assert "Editar con IA" not in page and "Subir versiones hechas fuera" not in page
+    # «Descargar» asks which version (photo-view-edit-redesign.md 3.1).
+    assert 'data-version-open="download"' in page and "Coloreada" in page
+    assert "Editar en una IA externa" not in page and "Subir versiones hechas fuera" not in page
 
 
 # --- Editar con IA --------------------------------------------------------------------------
