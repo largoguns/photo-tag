@@ -1,6 +1,7 @@
 {% load i18n catalog_tags %}{# Writing an anecdote (docs/spec/anecdotes.md): the form and its preview are loaded #}
 {# into the body with HTMX; the openers say for whom (or which photo, or which anecdote). #}
-<dialog class="sheet anecdote-sheet" id="anecdote-sheet" aria-labelledby="anecdote-sheet-title"{% if autoopen %} data-autoopen{% endif %}>
+{# Pages that swap their #main by inheritance (the person page) must not pass it on to the form. #}
+<dialog class="sheet sheet-wide anecdote-sheet" id="anecdote-sheet" aria-labelledby="anecdote-sheet-title" hx-select="unset" hx-target="unset" hx-swap="unset"{% if autoopen %} data-autoopen{% endif %}>
   <div class="sheet-handle" aria-hidden="true"></div>
   <div class="sheet-header">
     <h2 id="anecdote-sheet-title">{% translate "Contar una anécdota" %}</h2>

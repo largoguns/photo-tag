@@ -3,7 +3,7 @@
 {# measured time), the hints of «Guiado», the retouches and the intensity. Included as #}
 {# «colorize-sheet» (every style) and «colorize-sheet-other» («Probar otro estilo»). #}
 {% with sheet_id=sheet_id|default:"colorize-sheet" styles=sheet_styles|default:c.styles %}
-<dialog class="sheet colorize-sheet" id="{{ sheet_id }}" aria-labelledby="{{ sheet_id }}-title">
+<dialog class="sheet sheet-side colorize-sheet" id="{{ sheet_id }}" aria-labelledby="{{ sheet_id }}-title">
   <div class="sheet-handle" aria-hidden="true"></div>
   <div class="sheet-header">
     <h2 id="{{ sheet_id }}-title">{% if sheet_title %}{{ sheet_title }}{% elif c.variant %}{% translate "Volver a generar en color" %}{% else %}{% translate "Generar versión en color" %}{% endif %}</h2>

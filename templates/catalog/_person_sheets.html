@@ -1,6 +1,6 @@
 {% load i18n catalog_tags %}
 {# Sheets of the person page. After saving, ?sheet=<name> opens the same sheet again. #}
-<dialog class="sheet" id="sheet-name" aria-labelledby="sheet-name-title"{% if request.GET.sheet == "name" %} data-autoopen{% endif %}>
+<dialog class="sheet sheet-side" id="sheet-name" aria-labelledby="sheet-name-title"{% if request.GET.sheet == "name" %} data-autoopen{% endif %}>
   <div class="sheet-handle" aria-hidden="true"></div>
   <div class="sheet-header">
     <h2 id="sheet-name-title">{% translate "Nombre y tratamiento" %}</h2>
@@ -29,7 +29,7 @@
   </div>
 </dialog>
 
-<dialog class="sheet" id="sheet-nicknames" aria-labelledby="sheet-nicknames-title"{% if request.GET.sheet == "nicknames" %} data-autoopen{% endif %}>
+<dialog class="sheet sheet-side" id="sheet-nicknames" aria-labelledby="sheet-nicknames-title"{% if request.GET.sheet == "nicknames" %} data-autoopen{% endif %}>
   <div class="sheet-handle" aria-hidden="true"></div>
   <div class="sheet-header">
     <h2 id="sheet-nicknames-title">{% translate "Apodos" %}</h2>
@@ -72,7 +72,7 @@
   </div>
 </dialog>
 
-<dialog class="sheet" id="sheet-family" aria-labelledby="sheet-family-title"{% if request.GET.sheet == "family" %} data-autoopen{% endif %}>
+<dialog class="sheet sheet-side" id="sheet-family" aria-labelledby="sheet-family-title"{% if request.GET.sheet == "family" %} data-autoopen{% endif %}>
   <div class="sheet-handle" aria-hidden="true"></div>
   <div class="sheet-header">
     <h2 id="sheet-family-title">{% translate "Familia y relaciones" %}</h2>

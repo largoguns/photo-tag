@@ -2,7 +2,7 @@
 {# Tell the story of a photo (docs/spec/voice-stories.md): record (MediaRecorder), listen #}
 {# and decide; or write it, or upload an audio. app.js drives it; without JavaScript the #}
 {# form still sends a written story or an uploaded file. #}
-<dialog class="sheet story-sheet" id="story-sheet" aria-labelledby="story-sheet-title" data-story-sheet
+<dialog class="sheet sheet-side story-sheet" id="story-sheet" aria-labelledby="story-sheet-title" data-story-sheet
         data-max-seconds="{{ story_max_seconds }}"
         data-discard="{% translate '¿Descartar la grabación sin guardarla?' %}" data-discard-ok="{% translate 'Descartar' %}"
         data-error="{% translate 'No se ha podido guardar la historia. Inténtalo de nuevo.' %}">

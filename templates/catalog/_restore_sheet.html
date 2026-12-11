@@ -3,7 +3,7 @@
 {# With AI (docs/spec/restore-ai.md, administrators): a mode switch; the AI preview is asked with a button. #}
 {# With Google's AI (docs/spec/ai-editing-gemini.md): a third mode, paid, without preview. #}
 {# app.js [data-restore-form]: opening the sheet or changing a classic option asks for a preview. #}
-<dialog class="sheet restore-sheet" id="restore-sheet" aria-labelledby="restore-sheet-title">
+<dialog class="sheet sheet-side restore-sheet" id="restore-sheet" aria-labelledby="restore-sheet-title">
   <div class="sheet-handle" aria-hidden="true"></div>
   <div class="sheet-header">
     <h2 id="restore-sheet-title">{% if r.variant %}{% translate "Volver a restaurar" %}{% else %}{% translate "Restaurar la foto" %}{% endif %}</h2>

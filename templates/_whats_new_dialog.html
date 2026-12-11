@@ -1,5 +1,5 @@
 {% load i18n catalog_tags %}{# The window of what's new: once per release, collaborators only (docs/spec/whats-new.md). #}
-<dialog class="sheet whats-new" id="whats-new" aria-labelledby="whats-new-title"
+<dialog class="sheet sheet-wide whats-new" id="whats-new" aria-labelledby="whats-new-title"
         data-whats-new data-seen-url="{% url 'whats_new_seen' %}" data-seq="{{ whats_new_window.seq }}">
   <div class="sheet-handle" aria-hidden="true"></div>
   <div class="sheet-header">

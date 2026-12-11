@@ -5940,6 +5940,90 @@
       box.checked = event.target.checked && !box.hasAttribute("data-has-versions");
     });
   });
+  // ---- Desktop frame (docs/spec/desktop-layout.md, 1.2 and 1.3) ----------------------
+  // Global search: a combobox over the HTMX results; arrows move, Enter opens, Escape closes.
+  const searchInput = document.getElementById("global-search");
+  const searchBox = document.getElementById("global-search-results");
+  function searchHits() { return searchBox ? Array.from(searchBox.querySelectorAll('[role="option"]')) : []; }
+  function searchShow(show) {
+    if (!searchInput || !searchBox) return;
+    const visible = show && searchBox.children.length > 0 && searchInput.value.trim().length >= 2;
+    searchBox.hidden = !visible;
+    searchInput.setAttribute("aria-expanded", visible ? "true" : "false");
+    if (!visible) searchInput.removeAttribute("aria-activedescendant");
+  }
+  function searchSelect(index) {
+    const hits = searchHits();
+    hits.forEach((hit, i) => hit.setAttribute("aria-selected", i === index ? "true" : "false"));
+    const hit = hits[index];
+    if (hit) {
+      searchInput.setAttribute("aria-activedescendant", hit.id);
+      hit.scrollIntoView({ block: "nearest" });
+    } else searchInput.removeAttribute("aria-activedescendant");
+  }
+  if (searchInput && searchBox) {
+    if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) {
+      const kbd = document.querySelector("[data-search-kbd]");
+      if (kbd) kbd.textContent = "⌘K";
+    }
+    document.body.addEventListener("htmx:afterSwap", (event) => {
+      if (event.target === searchBox) { searchShow(document.activeElement === searchInput); searchSelect(-1); }
+    });
+    searchInput.addEventListener("input", () => { if (searchInput.value.trim().length < 2) searchShow(false); });
+    searchInput.addEventListener("focus", () => searchShow(true));
+    searchInput.addEventListener("keydown", (event) => {
+      const hits = searchHits();
+      const current = hits.findIndex((hit) => hit.getAttribute("aria-selected") === "true");
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        if (!hits.length) return;
+        event.preventDefault();
+        searchShow(true);
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        searchSelect(current < 0 ? (step > 0 ? 0 : hits.length - 1) : (current + step + hits.length) % hits.length);
+      } else if (event.key === "Enter") {
+        const hit = hits[current] || (searchBox.hidden ? null : hits[0]);
+        if (hit) { event.preventDefault(); track("search.pick"); window.location.href = hit.href; }
+      } else if (event.key === "Escape") {
+        if (!searchBox.hidden) { event.preventDefault(); searchShow(false); } else searchInput.blur();
+      }
+    });
+    searchBox.addEventListener("click", (event) => { if (event.target.closest('[role="option"]')) track("search.pick"); });
+    searchBox.addEventListener("mousedown", (event) => event.preventDefault()); // keep the focus in the field
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest(".top-search")) searchShow(false);
+    });
+    // Ctrl K / ⌘K focuses the search, unless typing somewhere else.
+    document.addEventListener("keydown", (event) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "k") return;
+      if (searchInput.offsetParent === null) return; // not on desktop
+      const typing = event.target.closest && event.target.closest("input, textarea, select, [contenteditable='true']");
+      if (typing && typing !== searchInput) return;
+      event.preventDefault();
+      searchInput.focus();
+      searchInput.select();
+    });
+  }
+
+  // Side panels (sheet-side): focus goes back to what opened them; Escape also closes
+  // the ones opened with show() (not modal), which the browser does not close itself.
+  let sheetOpener = null;
+  document.addEventListener("click", (event) => {
+    const control = event.target.closest && event.target.closest("button, a, summary, [tabindex]");
+    if (control && !control.closest("dialog")) sheetOpener = control;
+  }, true);
+  document.addEventListener("close", (event) => {
+    const dialog = event.target;
+    if (!dialog.matches || !dialog.matches(".sheet-side")) return;
+    const focus = document.activeElement;
+    if (sheetOpener && sheetOpener.isConnected && (!focus || focus === document.body || dialog.contains(focus))) {
+      sheetOpener.focus({ preventScroll: true });
+    }
+  }, true);
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    const open = Array.from(document.querySelectorAll("dialog.sheet-side[open]")).filter((d) => !d.matches(":modal"));
+    if (open.length) open[open.length - 1].close();
+  });
   // Sections folded on phones and open on wider screens (e.g. «Requiere atención» in
   // Administration): <details data-open-from="600">.
   ready(() => {

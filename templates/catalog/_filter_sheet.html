@@ -1,5 +1,5 @@
 {% load i18n catalog_tags %}
-<dialog class="sheet" id="sheet-{{ key }}" aria-labelledby="sheet-{{ key }}-title">
+<dialog class="sheet{% if wide %} sheet-wide{% endif %} filter-sheet" id="sheet-{{ key }}" aria-labelledby="sheet-{{ key }}-title">
   <div class="sheet-handle" aria-hidden="true"></div>
   <div class="sheet-header">
     <h2 id="sheet-{{ key }}-title">{{ title }}</h2>

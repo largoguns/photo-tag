@@ -1,7 +1,7 @@
 {% load i18n catalog_tags %}
 {% if music_has_songs %}
 {# Outside the video form (sheets close with their own form); see _music_options.html. #}
-<dialog class="sheet music-sheet" id="sheet-music" aria-labelledby="sheet-music-title">
+<dialog class="sheet sheet-side music-sheet" id="sheet-music" aria-labelledby="sheet-music-title">
   <div class="sheet-handle" aria-hidden="true"></div>
   <div class="sheet-header">
     <h2 id="sheet-music-title">{% translate "Elegir una canción" %}</h2>
