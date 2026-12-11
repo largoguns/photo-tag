@@ -1,6 +1,6 @@
 """Event page: the photos of one event (accepted type + description) and its videos."""
 
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -91,12 +91,21 @@ def event_detail(request, type_pk):
         else None
     )
     rename_types = _rename_types(event_type) if is_admin else None
+    # Opened from the memory of the day (docs/spec/home.md): its photo leads the cover and
+    # the back arrow goes to Inicio.
+    lead = request.GET.get("photo", "")
+    lead = next((p for p in everything if str(p.pk) == lead), None) if lead.isdigit() else None
     return render(
         request,
         "catalog/event_detail.html",
         {
             "protagonists": shown,
-            "cover_photos": covers.cover_images(covers.cover_photos(found.photos), request.user),
+            "cover_photos": covers.cover_images(
+                covers.cover_photos(found.photos, first=lead), request.user
+            ),
+            "from_memory": request.GET.get("from") == "memory",
+            # Its photos open to move only through the event (docs/spec/home.md).
+            "photo_query": urlencode({"g": urlencode({"event": event_type.pk, "d": found.title})}),
             "subjects": protagonists,
             "people_json": presenters.people_json(user=request.user) if is_admin else None,
             "event_type": event_type,

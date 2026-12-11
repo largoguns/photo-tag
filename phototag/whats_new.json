@@ -277,5 +277,20 @@
       "url": "/anecdotes/",
       "label": {"es": "Ir a Anécdotas", "en": "Go to Anecdotes"}
     }
+  },
+  {
+    "seq": 22,
+    "id": "memory-opens-event",
+    "date": "2026-12-11",
+    "icon": "home",
+    "title": {"es": "El recuerdo del día abre su evento", "en": "The memory of the day opens its event"},
+    "body": {
+      "es": "Al tocar el «Recuerdo del día» en Inicio se abre el evento de esa foto, con ella en la portada, y al pasar de foto sigues dentro del mismo evento. Si la foto no tiene evento, pasas por las fotos de ese mismo día.",
+      "en": "Tapping the «Memory of the day» on Home opens that photo's event, with the photo on its cover, and moving between photos keeps you within that event. If the photo has no event, you move through the photos of that same day."
+    },
+    "link": {
+      "url": "/",
+      "label": {"es": "Ir a Inicio", "en": "Go to Home"}
+    }
   }
 ]

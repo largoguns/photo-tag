@@ -8,6 +8,7 @@ what everyone shares (progress, the week, the decades) is cached for a few minut
 import datetime
 import logging
 import random
+from urllib.parse import urlencode
 
 import numpy as np
 from django.conf import settings
@@ -15,6 +16,7 @@ from django.core.cache import cache
 from django.db import IntegrityError
 from django.db.models import Count, Exists, OuterRef, Q
 from django.db.models.functions import ExtractYear
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
@@ -79,13 +81,20 @@ def _candidates(user, today):
             told=Exists(
                 PhotoStory.objects.filter(photo=OuterRef("pk"), status=PhotoStory.Status.READY)
             ),
+            in_event=Exists(_events(OuterRef("pk"))),
         )
     )
 
 
+def _events(photo):
+    """The photo's events that have a page (a description: «Cumpleaños de Yolanda»)."""
+    return PhotoEvent.objects.filter(photo=photo).exclude(description_key="")
+
+
 def _choose(rows, today, rng):
     """Same day and month in other years, else the same month, else any; weighted by the
-    faces identified, sharpness and having a story."""
+    faces identified, sharpness and having a story, and three times as likely when it is
+    from an event (a memory to walk into)."""
     exact = Photo.DatePrecision.EXACT
     same_day = [
         r
@@ -100,7 +109,11 @@ def _choose(rows, today, rng):
     pool = same_day or same_month or rows
     if not pool:
         return None
-    weights = [1 + min(r.known_faces, 6) + 3 * (r.sharpness or 0) + 3 * r.told for r in pool]
+    weights = [
+        (1 + min(r.known_faces, 6) + 3 * (r.sharpness or 0) + 3 * r.told)
+        * (3 if getattr(r, "in_event", False) else 1)
+        for r in pool
+    ]
     return rng.choices(pool, weights=weights, k=1)[0]
 
 
@@ -188,7 +201,11 @@ def describe(photo, user, today, now_photo=None, first=False):
             ) % {"count": years, "year": year}
         else:
             when = str(year)
-    event = PhotoEvent.objects.filter(photo=photo).select_related("event_type").first()
+    # The memory is the photo's event: the first one with a page, else the first one.
+    event = (
+        _events(photo).select_related("event_type").first()
+        or PhotoEvent.objects.filter(photo=photo).select_related("event_type").first()
+    )
     title = ""
     if event is not None:
         title = event.description or event.event_type.localized_name
@@ -224,7 +241,27 @@ def describe(photo, user, today, now_photo=None, first=False):
         "all_names": ", ".join(names),
         "now_photo": now_photo,
         "first": first,
+        "url": memory_url(photo, event),
     }
+
+
+def memory_url(photo, event):
+    """Where «Ver recuerdo» leads: the page of the photo's event, opened from the memory
+    (its photo first on the cover, back to Inicio); without one, the photo moving only
+    through the photos of its exact day, or alone (docs/spec/home.md)."""
+    if event is not None and event.description_key:
+        query = {"d": event.description.strip(), "from": "memory", "photo": photo.pk}
+        return f"{reverse('event_detail', args=[event.event_type_id])}?{urlencode(query)}"
+    same_day = (
+        photo.date_precision == Photo.DatePrecision.EXACT
+        and photo.date_value is not None
+        and Photo.objects.visible()
+        .filter(date_value=photo.date_value, date_precision=Photo.DatePrecision.EXACT)
+        .exclude(pk=photo.pk)
+        .exists()
+    )
+    nav = f"same_day={photo.pk}" if same_day else f"only={photo.pk}"
+    return f"{reverse('photo_detail', args=[photo.pk])}?{urlencode({'g': nav})}"
 
 
 # ---------------------------------------------------------------------------

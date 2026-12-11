@@ -1,6 +1,6 @@
 {% load catalog_tags i18n %}
 <li class="photo-card">
-  <a href="{% url 'photo_detail' photo.pk %}">
+  <a href="{% url 'photo_detail' photo.pk %}{% if card_query %}?{{ card_query }}{% endif %}">
     <img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}"
          srcset="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:400 }}w, {% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:1600 }}w"
          sizes="(min-width: 1024px) 20vw, (min-width: 768px) 33vw, 50vw"

@@ -2,8 +2,8 @@
 {% block title %}{{ description }}{% endblock %}
 {% block main_class %}container detail-page{% endblock %}
 {% block content %}
-{% url 'events' as back_url %}
-{% translate "Volver a Eventos" as back_label %}{% translate "Eventos" as back_text %}
+{% if from_memory %}{% url 'home' as back_url %}{% translate "Volver al inicio" as back_label %}{% translate "Inicio" as back_text %}{% else %}{% url 'events' as back_url %}
+{% translate "Volver a Eventos" as back_label %}{% translate "Eventos" as back_text %}{% endif %}
 {% translate "Crear vídeo" as video_label %}{% translate "Administrar el evento" as admin_title %}
 <div class="detail-head">
   {% include "catalog/_detail_hero.html" with title=description cover_icon="event" %}
@@ -25,7 +25,7 @@
 <section class="detail-section detail-photos" aria-labelledby="photos-title">
   <h2 id="photos-title">{% translate "Fotos" %} <span class="muted">· {{ photos|length }}</span></h2>
   <ul class="photo-grid">
-    {% for photo in photos %}{% include "catalog/_photo_card.html" %}{% endfor %}
+    {% for photo in photos %}{% include "catalog/_photo_card.html" with card_query=photo_query %}{% endfor %}
   </ul>
 </section>
 {% if rename_types %}

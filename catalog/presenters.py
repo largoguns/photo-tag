@@ -172,6 +172,8 @@ def _neighbour_urls(photo, user, nav_query):
         "next_url": url(following),
         "nav": nav,
         "nav_query": nav_query,
+        # Back to the gallery with its filters, never the navigation-only ones (home.md).
+        "gallery_query": gallery.gallery_filters(nav_query),
     }
 
 

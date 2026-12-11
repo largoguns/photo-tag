@@ -4,7 +4,7 @@
 {# controls, the information panel and the colour fade. #}
 <div id="photo-immersive" class="immersive{% if color_view %} color-on{% elif restored_view %} restored-on{% endif %}"
      data-width="{{ photo.width }}" data-height="{{ photo.height }}"
-     data-gallery-url="{% url 'gallery' %}{% if nav_query %}?{{ nav_query }}{% endif %}"
+     data-gallery-url="{% url 'gallery' %}{% if gallery_query %}?{{ gallery_query }}{% endif %}"
      {% if prev_photo %}data-prev-url="{{ prev_url }}"{% endif %}
      {% if next_photo %}data-next-url="{{ next_url }}"{% endif %}
      {% if prefetch_urls %}data-prefetch="{{ prefetch_urls }}"{% endif %}

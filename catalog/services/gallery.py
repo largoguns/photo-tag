@@ -210,7 +210,58 @@ def gallery_queryset(params, user):
         photos = photos.filter(pk__in=_then_now_photos())
     if params.get("stories"):  # «Con historias» (docs/spec/voice-stories.md)
         photos = photos.filter(pk__in=_story_photos())
+    return _navigation_filters(photos, params, event_types)
+
+
+# Filters a photo can be opened with to move only through some photos, never offered nor
+# shown as chips in the gallery (docs/spec/home.md): `d` (with one `event`) narrows to that
+# event, `same_day` to the photos of that photo's exact day, `only` to that photo alone.
+NAVIGATION_ONLY = ("d", "same_day", "only")
+
+
+def selected_event(params):
+    """(event type, description) of `?event=<pk>&d=<description>`: one event, or None."""
+    from catalog.models import event_key
+
+    event_types = selected_event_types(params)
+    description = params.get("d", "").strip()
+    if len(event_types) != 1 or not event_key(description):
+        return None
+    return event_types[0], description
+
+
+def _navigation_filters(photos, params, event_types):
+    event = selected_event(params) if event_types else None
+    if event is not None:
+        photos = photos.with_event(*event)
+    if params.get("only", "").isdigit():
+        photos = photos.filter(pk=int(params["only"]))
+    if params.get("same_day", "").isdigit():
+        photos = photos.filter(pk__in=same_day_photos(int(params["same_day"])))
     return photos
+
+
+def same_day_photos(pk):
+    """Pks of the photos dated the same exact day as photo `pk` (that photo included); only
+    that photo when its date is not exact."""
+    photo = Photo.objects.filter(pk=pk).values("date_value", "date_precision").first()
+    if photo is None:
+        return Photo.objects.none().values("pk")
+    if photo["date_precision"] != Photo.DatePrecision.EXACT or not photo["date_value"]:
+        return Photo.objects.filter(pk=pk).values("pk")
+    return Photo.objects.filter(
+        date_value=photo["date_value"], date_precision=Photo.DatePrecision.EXACT
+    ).values("pk")
+
+
+def gallery_filters(query):
+    """The filters of a photo's `?g=…` the gallery can show: without the navigation-only ones."""
+    from django.http import QueryDict
+
+    params = QueryDict(query or "", mutable=True)
+    for name in NAVIGATION_ONLY:
+        params.pop(name, None)
+    return params.urlencode()
 
 
 def _variants(kind):
@@ -248,16 +299,20 @@ def neighbours(photo, query, user):
     `query`: the gallery's filters (`filters_query`), or "" for the whole gallery. The
     walk is along the whole gallery's order and stops at photos that pass the filters, so
     a photo that no longer passes them (just catalogued, in «Pendientes») still leads to
-    the next one that does.
+    the next one that does. Opened from an event (`event` and `d`), the walk follows the
+    order of the event's page instead.
     """
     from django.http import QueryDict
 
+    params = QueryDict(query or "")
     ordered = list(gallery_queryset(QueryDict(""), user).values_list("pk", flat=True))
+    event = selected_event(params)
+    if event is not None:
+        ordered = _event_order(event, set(ordered))
     try:
         position = ordered.index(photo.pk)
     except ValueError:  # not in the gallery (discarded)
         return None, None
-    params = QueryDict(query or "")
     wanted = (
         set(gallery_queryset(params, user).values_list("pk", flat=True))
         if any(params.get(key) for key in params)
@@ -268,6 +323,14 @@ def neighbours(photo, query, user):
         return next((pk for pk in pks if wanted is None or pk in wanted), None)
 
     return first(reversed(ordered[:position])), first(ordered[position + 1 :])
+
+
+def _event_order(event, visible):
+    """Pks of the event's photos in the order of its page (videos' event order)."""
+    from videos.services.sources import event as event_source
+
+    rows = event_source.event_photos(*event).select_related("scan")
+    return [photo.pk for photo in event_source.in_order(list(rows)) if photo.pk in visible]
 
 
 def _section(date_value, precision):

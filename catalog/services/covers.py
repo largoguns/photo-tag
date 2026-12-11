@@ -19,21 +19,29 @@ class CoverImage:
         return f"{self.small} {min(400, width)}w, {self.src} {min(1600, width)}w"
 
 
-def cover_photos(photos, limit=COVER_PHOTOS):
+def cover_photos(photos, limit=COVER_PHOTOS, first=None):
     """Up to `limit` photos for the cover, best first: sharp, with identified faces and
     large (videos.services.photos.score), no near-identical copies and not all of one scan.
 
     `photos` should be annotated with `identified_faces` (the event selection is).
+    `first`: a photo that leads the cover (the memory of the day it was opened from,
+    docs/spec/home.md); the rest is the usual cover without it.
     """
     from videos.services import photos as video_photos
 
     photos = list(photos)
-    if not photos or limit <= 0:
+    if limit <= 0 or not (photos or first):
         return []
-    scores = video_photos.score(photos)
-    kept, _dropped = video_photos.without_duplicates(photos, scores)
-    chosen = video_photos.pick_varied(kept, scores, limit)
-    return sorted(chosen, key=lambda p: (-scores.get(p.pk, 0), p.pk))
+    chosen = []
+    if photos:
+        scores = video_photos.score(photos)
+        kept, _dropped = video_photos.without_duplicates(photos, scores)
+        chosen = video_photos.pick_varied(kept, scores, limit)
+        chosen = sorted(chosen, key=lambda p: (-scores.get(p.pk, 0), p.pk))
+    if first is None:
+        return chosen
+    rest = [photo for photo in chosen if photo.pk != first.pk]
+    return [first, *rest[: limit - 1]]
 
 
 def cover_images(photos, user):

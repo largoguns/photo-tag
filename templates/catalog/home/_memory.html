@@ -1,8 +1,8 @@
-{% load i18n catalog_tags %}{# «Recuerdo del día» (docs/spec/home.md): stable for the day; tapping it opens the photo. #}
+{% load i18n catalog_tags %}{# «Recuerdo del día» (docs/spec/home.md): stable for the day; tapping it opens its event (or the photo, within its day). #}
 {% if memory %}
 <section class="home-memory" aria-labelledby="memory-title">
   {% with photo=memory.photo %}
-  <a class="memory-card" href="{% if memory.now_photo %}{% url 'now_view' photo.pk %}{% else %}{% url 'photo_detail' photo.pk %}{% endif %}">
+  <a class="memory-card" href="{% if memory.now_photo %}{% url 'now_view' photo.pk %}{% elif memory.url %}{{ memory.url }}{% else %}{% url 'photo_detail' photo.pk %}{% endif %}">
     <img class="memory-image" src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }}"
          srcset="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:400 }}w, {% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:1600 }}w"
          sizes="(min-width: 960px) 800px, 100vw" fetchpriority="high" width="{{ photo.width }}" height="{{ photo.height }}"
