@@ -6243,20 +6243,33 @@
     });
   }
   // A link to a panel inside a tab (#questions-panel from «Preguntar sobre esta cara») opens
-  // that tab on load, remembered so later swaps (asking, with HTMX) stay on it.
-  function linkedPanel() {
+  // that tab, remembered so later swaps (asking, with HTMX) stay on it: on load, and on a
+  // click when the link only changes the hash (the browser does not reload then).
+  function linkedPanel(hash) {
     try {
-      const target = window.location.hash && document.querySelector(`.photo-panels ${window.location.hash}`);
+      const target = hash && document.querySelector(`.photo-panels ${hash}`);
       return target && target.closest("[data-photo-tab]") ? target : null;
     } catch (error) { return null; /* not a selector */ }
   }
-  ready(() => {
-    const linked = linkedPanel();
-    if (linked) {
-      try { sessionStorage.setItem(PHOTO_TAB_KEY, linked.closest("[data-photo-tab]").dataset.photoTab); } catch (error) { /* private mode */ }
-    }
+  function showLinkedPanel(hash) {
+    const linked = linkedPanel(hash);
+    if (!linked) return;
+    try { sessionStorage.setItem(PHOTO_TAB_KEY, linked.closest("[data-photo-tab]").dataset.photoTab); } catch (error) { /* private mode */ }
     initPhotoTabs();
-    if (linked) linked.scrollIntoView({ block: "start" });
+    if (linked.tagName === "DETAILS") linked.open = true;
+    linked.scrollIntoView({ block: "start" });
+  }
+  ready(() => {
+    if (!linkedPanel(window.location.hash)) return initPhotoTabs();
+    showLinkedPanel(window.location.hash);
+  });
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest && event.target.closest("a[href*='#']");
+    if (!link) return;
+    const url = new URL(link.href, window.location.href);
+    const here = window.location;
+    if (url.origin + url.pathname + url.search !== here.origin + here.pathname + here.search) return;
+    showLinkedPanel(url.hash);
   });
   // After the settle, not the swap: HTMX gives the new elements with an id the classes of the
   // new HTML once settled, which would take «active» away from every tab panel and leave the
