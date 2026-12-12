@@ -40,9 +40,9 @@ def test_added_directly_in_canonical_form_and_audited(alice, ana, luis):
 
     assert (relationship.person_from, relationship.person_to) == (ana, luis)
     assert relationship.kind == K.PARENT and relationship.created_by == alice
-    assert str(relationship) == "Ana, progenitor de Luis"
+    assert str(relationship) == "Ana, madre de Luis"
     entry = AuditLog.objects.get(action="relationship.add")
-    assert entry.details["label"] == "Ana, progenitor de Luis"
+    assert entry.details["label"] == "Ana, madre de Luis"
 
 
 def test_symmetric_kinds_are_stored_once(alice, ana, luis):

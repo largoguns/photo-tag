@@ -287,6 +287,8 @@ services:
       TEXT_AI_TIMEOUT: ${TEXT_AI_TIMEOUT:-30}
       TEXT_AI_DAILY_MAX: ${TEXT_AI_DAILY_MAX:-200}
       TEXT_AI_POLL_SECONDS: ${TEXT_AI_POLL_SECONDS:-5}
+      # Sex of the persons: Gemini for the first names left undecided (people.md). Off if empty.
+      PERSON_SEX_AI: ${PERSON_SEX_AI:-}
       # The narrations' word timings when web could not get them (anecdote-videos.md).
       STT_URL: ${STT_URL:-http://stt:8000}
       ANECDOTE_NARRATION_MAX_SECONDS: ${ANECDOTE_NARRATION_MAX_SECONDS:-240}

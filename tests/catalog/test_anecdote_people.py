@@ -73,7 +73,7 @@ def test_the_pie_with_the_text_ai(family, ai):
     assert "[P1]" in sent and "[P5]" in sent
     how = {c.person.pk: anecdote_people.how_said(c) for c in found.candidates if c.person}
     assert how[family["aly"].pk] == "dijiste «Aly»"
-    assert how[family["mother"].pk] == "«mamá» → progenitor"
+    assert how[family["mother"].pk] == "«mamá» → madre"
     assert how[family["me"].pk] == "«yo»"
 
 

@@ -20,7 +20,12 @@ def spanish():
 
 
 def person(name, sex="", source="manual"):
-    return Person.objects.create(display_name=name, sex=sex, sex_source=source if sex else "")
+    """A person with exactly this sex: without one, the deduction on saving is undone."""
+    created = Person.objects.create(display_name=name, sex=sex, sex_source=source if sex else "")
+    if not sex:
+        Person.objects.filter(pk=created.pk).update(sex="", sex_source="")
+        created.sex = created.sex_source = ""
+    return created
 
 
 # --- role_label -----------------------------------------------------------------------------

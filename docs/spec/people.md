@@ -42,6 +42,16 @@ Cada persona tiene un **sexo**: Femenino, Masculino o «Sin indicar» (vacío). 
 - **Fusionar personas:** se conserva el sexo de la destino o, si no tiene, el de la absorbida; uno puesto a mano gana a uno deducido.
 - Nunca se deduce de las caras: no se analiza ninguna imagen para esto. Se ve donde se ve la persona, con los mismos vetos.
 
+**Deducirlo del nombre** (`catalog/services/person_sex.py`, sin IA por defecto y sin enviar nombres a nadie). `guess(person) → (sex, source, confidence)`; gana la primera regla que responde:
+1. **Tratamiento** (en el honorífico o al principio del nombre): «Tía», «Tita», «Abuela», «Yaya», «Mamá», «Doña», «Sor» → femenino; «Tío», «Tito», «Abuelo», «Yayo», «Papá», «Don», «Fray» → masculino (`honorific`).
+2. **Nombre de pila**: la primera palabra tras el tratamiento («María José» → femenino, «José María» → masculino), sin tildes ni mayúsculas (la «ñ» se conserva: «Toñi» no es «Toni»). Se busca en una lista de diminutivos que el INE no tiene (Toñi, Charo, Lola, Merche… / Paco, Pepe, Manolo, Quique…) y si no en `catalog/data/first_names_es.csv`, que cuenta solo si el **95 %** o más de quienes lo llevan son de ese sexo (`names`). Trinidad, Reyes, Rosario, Amparo, Cruz y Guadalupe se dejan siempre «Sin indicar».
+3. Si nada responde, queda vacío.
+
+- **Datos:** `first_names_es.csv` (`name,female,male`, primera palabra del nombre) sale de «Nombres de los residentes en España» del **Instituto Nacional de Estadística (INE)**, hojas «Hombres» y «Mujeres» (nombres con frecuencia 20 o más), con `scripts/agents/build_first_names.py <xlsx>`. La atribución va en la cabecera del fichero.
+- **Personas nuevas:** al crearse, si no tienen sexo ni uno puesto a mano, se deduce al guardarlas.
+- **Personas que ya existen:** no lo hace ninguna migración. `python manage.py person_sex_guess` dice cuántas se deducirían y por qué regla y lista las que quedan sin decidir; con `--apply` lo guarda. Nunca toca un sexo `manual`; una regla gana a una propuesta de la IA.
+- **IA opcional** (`PERSON_SEX_AI=gemini`, apagada por defecto): con `--apply`, pregunta a Gemini (el motor de texto de pago, nunca OmniRoute ni proveedores gratuitos; cualquier otro valor da error) solo por las **primeras palabras** de los nombres que siguen sin decidir, en lotes, sin apellidos ni nada más. Las respuestas se guardan como propuestas (`ai`), que no se aplican hasta confirmarlas en «Sin sexo».
+
 ## Mascotas
 
 Las mascotas se etiquetan como cualquier persona del álbum, pero marcadas como **mascota** (`Person.is_pet`).

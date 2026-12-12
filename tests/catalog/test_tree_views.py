@@ -55,7 +55,7 @@ def test_starts_with_the_linked_person(client, alice, family):
     for name in ("Carmen", "José", "Lola", "Luis"):
         assert f'data-node-name="{name}"' in content
     assert 'data-node-name="Manolo"' not in content  # friends are in the other tree
-    assert 'data-node-role="Progenitor"' in content and 'data-node-role="Hermano"' in content
+    assert 'data-node-role="Madre"' in content and 'data-node-role="Hermana"' in content
     assert "edge-partner" in content and "edge-parent" in content
 
 
@@ -121,5 +121,5 @@ def test_a_relative_without_the_people_in_between_shows_the_kinship(client, alic
 
     content = get(client, person=paco.pk)
 
-    assert 'class="node-role"' in content and ">primo</text>" in content
+    assert 'class="node-role"' in content and ">prima</text>" in content
     assert content.count('class="node-role"') == 1  # Lola is joined through their parents

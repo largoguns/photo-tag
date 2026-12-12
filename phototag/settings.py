@@ -310,6 +310,9 @@ TEXT_AI_MODEL = env("TEXT_AI_MODEL", "")
 TEXT_AI_REASONING_EFFORT = env("TEXT_AI_REASONING_EFFORT", "low")
 TEXT_AI_TIMEOUT = float(env("TEXT_AI_TIMEOUT", "30"))
 TEXT_AI_DAILY_MAX = int(env("TEXT_AI_DAILY_MAX", "200"))
+# `person_sex_guess --apply` asks the text engine about the first names still undecided
+# (people.md, «Sexo»): empty = off; only «gemini» (the paid engine) is accepted.
+PERSON_SEX_AI = env("PERSON_SEX_AI", "")
 # Rounded corners (docs/spec/rounded-corners.md): above these shares of the photo the
 # lid left inside a crop is not filled and the scan goes to review.
 CORNERS_MAX_AREA = float(env("CORNERS_MAX_AREA", "0.04"))

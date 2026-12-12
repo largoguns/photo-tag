@@ -6,6 +6,7 @@ dev.env
 
 # Runtime data (scans, photos, exports, backups)
 data/
+!catalog/data/
 db.sqlite3
 staticfiles/
 

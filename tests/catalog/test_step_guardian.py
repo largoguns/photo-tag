@@ -269,4 +269,4 @@ def test_tree_page_shows_lo_crio_and_the_filter(client, alice):
 
     assert "Hijastros y quien los crio" in content
     assert "edge-guardian" in content and "i-favorite" in content
-    assert "Lo crio" in listing
+    assert "La crio" in listing  # «Tía»: a woman, by the treatment

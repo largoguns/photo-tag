@@ -490,6 +490,13 @@ class Person(models.Model):
     def __str__(self):
         return self.shown_name
 
+    def save(self, *args, **kwargs):
+        if self._state.adding and not self.sex and self.sex_source != "manual":
+            from catalog.services import person_sex  # the service imports the models
+
+            person_sex.fill(self)  # «Tita Toñi», «María José»… (family-tree.md)
+        super().save(*args, **kwargs)
+
     @property
     def known_sex(self):
         """The sex used for labels: an AI suggestion does not count until reviewed."""

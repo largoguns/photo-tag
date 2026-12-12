@@ -97,7 +97,7 @@ def test_kinship_to_the_viewer_is_the_inverse_role(alice):
         person_from=grandma, person_to=me, kind=RelationshipKind.GRANDPARENT
     )
     family = presenters.person_sheet_context(grandma, alice)["family_relations"]
-    assert presenters.kinship_to_viewer(family, alice) == "Abuelo"
+    assert presenters.kinship_to_viewer(family, alice) == "Abuela"
     assert presenters.kinship_to_viewer(family, None) == ""
 
 

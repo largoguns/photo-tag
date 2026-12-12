@@ -142,8 +142,8 @@ def test_relations_for_lists_explicit_and_deduced(alice):
     relations = kinship.relations_for(b)
 
     assert [(r.person.display_name, str(r.label), r.tree, r.deduced) for r in relations] == [
-        ("Ana", "Progenitor", "family", False),
-        ("Carla", "Hermano", "family", True),
+        ("Ana", "Madre", "family", False),
+        ("Carla", "Hermana", "family", True),
         ("Dani", "Compañero de actividad", "social", False),
     ]
     assert relations[2].activity == "Fútbol"
