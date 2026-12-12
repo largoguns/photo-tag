@@ -609,11 +609,15 @@ def _kinship_questions(rng):
     ids = {pid for other, subject, _role in chosen for pid in (other, subject)}
     people = _people().in_bulk(list(ids))
     avatars = _avatars(ids)
-    labels = {role: str(kinship.role_label(role)) for role in kinship.FAMILY_ROLES}
     questions = []
     for other, subject, role in chosen:
-        right = str(kinship.role_label(role))
-        wrong = sorted({label for label in labels.values() if label != right})
+        # Gendered as the person asked about: «¿Qué es Carmen de Luis?» → «Tía», «Madre»…
+        sexes = (people[other].known_sex, people[subject].known_sex)
+        labels = {
+            str(kinship.role_label(r, kinship.label_sex(r, *sexes))) for r in kinship.FAMILY_ROLES
+        }
+        right = str(kinship.role_label(role, kinship.label_sex(role, *sexes)))
+        wrong = sorted({label for label in labels if label != right})
         rng.shuffle(wrong)
         questions.append(
             _question(

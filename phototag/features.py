@@ -116,6 +116,7 @@ EXCLUDED_VIEWS = frozenset(
         "face_ignore",
         "person_delete",
         "person_keep",
+        "admin_person_sex",
         "video_admin",
         "music_admin",
         "music_tag_new",

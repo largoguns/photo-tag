@@ -144,7 +144,11 @@ def tree(request):
         if person is None:
             continue
         role = node.role or node.note  # «lo crio» for someone who only raised a relative
-        label = str(kinship.role_label(role)) if role else ""
+        # Gendered as the node's person; «Lo crio» as the person raised: the focus for a
+        # role, unknown for a note (who they raised is another node).
+        subject_sex = focus.known_sex if node.role else ""
+        sex = kinship.label_sex(role, person.known_sex, subject_sex)
+        label = str(kinship.role_label(role, sex)) if role else ""
         if node.activity:
             label = f"{label} · {node.activity}"
         avatar = avatars.get(person.pk)

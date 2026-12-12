@@ -98,12 +98,12 @@
           </div>
           <div class="field">
             <label for="relation-role">{% blocktranslate %}Es … de {{ person }}{% endblocktranslate %}</label>
-            <select id="relation-role" name="role" required data-relation-role>
+            <select id="relation-role" name="role" required data-relation-role data-subject-sex="{{ person.known_sex }}">
               {% if family_roles %}<optgroup label="{% translate 'Familia' %}">
-                {% for role, label in family_roles %}<option value="{{ role }}">{{ label }}</option>{% endfor %}
+                {% for role, label, female, male in family_roles %}<option value="{{ role }}" data-generic="{{ label }}" data-female="{{ female }}" data-male="{{ male }}"{% if role == "guardian" %} data-agrees="subject"{% endif %}>{{ label }}</option>{% endfor %}
               </optgroup>{% endif %}
               <optgroup label="{% translate 'Relaciones' %}">
-                {% for role, label in social_roles %}<option value="{{ role }}">{{ label }}</option>{% endfor %}
+                {% for role, label, female, male in social_roles %}<option value="{{ role }}" data-generic="{{ label }}" data-female="{{ female }}" data-male="{{ male }}"{% if role == "guardian" %} data-agrees="subject"{% endif %}>{{ label }}</option>{% endfor %}
               </optgroup>
             </select>
           </div>

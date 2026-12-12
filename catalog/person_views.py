@@ -66,6 +66,18 @@ def set_pet(request, pk):
 
 
 @require_POST
+def set_sex(request, pk):
+    """«Sexo» segmented control of the person page (family-tree.md)."""
+    person = get_object_or_404(Person, pk=pk)
+    return _run(
+        request,
+        person.pk,
+        "",
+        lambda: person_details.set_sex(request.user, person, request.POST.get("sex", "")),
+    )
+
+
+@require_POST
 def add_nickname(request, pk):
     person = get_object_or_404(Person, pk=pk)
     return _run(

@@ -4,9 +4,10 @@
 {% block content %}
 {% translate "Limpiar personas" as page_title %}{% translate "Volver a Administración" as back_label %}{% url 'admin_home' as back_url %}
 {% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
-<nav class="segmented audit-tabs" aria-label="{% translate 'Secciones' %}">
+<nav class="segmented audit-tabs cleanup-tabs" aria-label="{% translate 'Secciones' %}">
   <a href="?tab=candidates" {% if tab == "candidates" %}aria-current="page"{% endif %}><span><span>{% translate "Candidatas" %}{% if candidate_count %} ({{ candidate_count }}){% endif %}</span></span></a>
   <a href="?tab=provisional" {% if tab == "provisional" %}aria-current="page"{% endif %}><span><span>{% translate "Provisionales" %}</span></span></a>
+  <a href="?tab=sex" {% if tab == "sex" %}aria-current="page"{% endif %}><span><span>{% translate "Sin sexo" %}{% if sex_count %} ({{ sex_count }}){% endif %}</span></span></a>
   <a href="?tab=bin" {% if tab == "bin" %}aria-current="page"{% endif %}><span><span>{% translate "Papelera" %}{% if bin_count %} ({{ bin_count }}){% endif %}</span></span></a>
 </nav>
 
@@ -28,6 +29,28 @@
   {% endfor %}
 </ul>
 <p class="hint muted">{% translate "Las propuestas anuladas y los vídeos borrados no se recuperan; los vídeos se vuelven a hacer solos cuando toca." %}</p>
+
+{% elif tab == "sex" %}
+<p class="muted">{% translate "Personas con el sexo sin indicar: sirve para decir «Madre», «Tía» o «Nuera» en el árbol. Las propuestas de la IA no se aplican hasta que las confirmes." %}</p>
+<ul class="list cleanup-list sex-list">
+  {% for person in people %}
+  <li class="list-item cleanup-item">
+    {% if person.avatar_id %}<img class="cleanup-avatar" src="{% face_url person.avatar_id %}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="cleanup-avatar avatar-placeholder" aria-hidden="true">{{ person.display_name|first|upper }}</span>{% endif %}
+    <div class="list-main">
+      <a href="{% url 'person_detail' person.pk %}"><strong>{{ person }}</strong></a>
+      {% if person.sex_source == "ai" %}<div class="meta muted">{% if person.sex == "female" %}{% translate "La IA propone: Femenino" %}{% else %}{% translate "La IA propone: Masculino" %}{% endif %}</div>{% elif person.is_pet %}<div class="meta muted">🐾 {% translate "Mascota" %}</div>{% endif %}
+    </div>
+    <form method="post" action="{% url 'admin_person_sex' person.pk %}" class="sex-actions">
+      {% csrf_token %}
+      <button type="submit" name="sex" value="female" class="button small{% if person.sex_source == 'ai' and person.sex == 'female' %} tonal{% endif %}">{% if person.is_pet %}{% translate "Hembra" %}{% else %}{% translate "Femenino" %}{% endif %}</button>
+      <button type="submit" name="sex" value="male" class="button small{% if person.sex_source == 'ai' and person.sex == 'male' %} tonal{% endif %}">{% if person.is_pet %}{% translate "Macho" %}{% else %}{% translate "Masculino" %}{% endif %}</button>
+      <button type="submit" name="sex" value="skip" class="button small text">{% translate "Saltar" %}</button>
+    </form>
+  </li>
+  {% empty %}
+  <li class="empty">{% translate "Todas las personas tienen el sexo indicado." %}</li>
+  {% endfor %}
+</ul>
 
 {% else %}
 <p class="muted">{% if tab == "provisional" %}{% translate "Personas provisionales dadas de alta hace más de 90 días: a menudo son altas erróneas." %}{% else %}{% translate "Personas con 1 o 2 fotos, sin relaciones, sin usuario, sin fechas de vida y sin anécdotas ni historias. «Mantener» la quita de esta lista para siempre." %}{% endif %}</p>

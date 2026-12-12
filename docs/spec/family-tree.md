@@ -2,7 +2,7 @@
 
 Las personas del álbum se relacionan entre sí con el mismo mecanismo de propuesta y votación que los nombres. Con esas relaciones se dibujan dos árboles: el **familiar** y el de **relaciones** (todo lo que no es familia).
 
-**Tipos de relación.** Es un catálogo fijo en el código y no se edita desde la administración. Las etiquetas son **neutras**: no hay género en las personas y se usa el genérico.
+**Tipos de relación.** Es un catálogo fijo en el código y no se edita desde la administración. Las etiquetas concuerdan con el **sexo** de la persona que describen ([personas](people.md#sexo)); sin sexo se usa el genérico (ver «Etiquetas con género», más abajo).
 
 | Árbol | Tipo (directo ↔ inverso) | Simétrica |
 |---|---|---|
@@ -93,6 +93,27 @@ Todos los tipos se pueden proponer de forma explícita aunque falte el eslabón 
 - **Sin dependencias nuevas**: el servidor dibuja el árbol como SVG en línea desde una plantilla, con los avatares que sirven las vistas autenticadas de siempre. Los filtros recargan el SVG con HTMX y el movimiento y el zoom reutilizan el JS propio del visor a pantalla completa.
 - Límites: 5 generaciones en cada sentido y profundidad 2 en la red. Objetivo: menos de 300 ms en el servidor con 1 000 personas.
 - `scripts/agents/seed_demo.py` genera una familia de demo de 3–4 generaciones con parejas, una expareja, un hijastro (la nueva pareja de Lola tiene un hijo de antes), una tía abuela soltera que crio a un sobrino, una amiga de la abuela que crio a una de sus hijas y relaciones sociales.
+
+## Etiquetas con género
+
+`kinship.role_label(role, sex)` da la forma que concuerda con el sexo de **la persona que describe la etiqueta**: «<otra> · <rol>» en la ficha de alguien concuerda con <otra>. **Excepción, «Lo crio»:** el pronombre es la persona criada, así que concuerda con ella («Carmen · La crio» en la ficha de Lola); «Criado por» / «Criada por» concuerda con quien fue criado (`kinship.label_sex`). Una persona sin sexo, o con solo una propuesta de la IA, usa el genérico. El dato guardado no cambia: el tipo sigue siendo `parent`, no madre ni padre.
+
+| rol | femenino | masculino | sin sexo |
+|---|---|---|---|
+| parent / child | Madre / Hija | Padre / Hijo | Progenitor / Hijo |
+| grandparent / grandchild | Abuela / Nieta | Abuelo / Nieto | Abuelo / Nieto |
+| uncle / nephew | Tía / Sobrina | Tío / Sobrino | Tío / Sobrino |
+| parent_in_law / child_in_law | Suegra / Nuera | Suegro / Yerno | Suegro / Hijo político |
+| sibling, cousin, sibling_in_law | Hermana, Prima, Cuñada | Hermano, Primo, Cuñado | Hermano, Primo, Cuñado |
+| partner, ex_partner | Pareja, Expareja | Pareja, Expareja | Pareja, Expareja |
+| godparent / godchild | Madrina / Ahijada | Padrino / Ahijado | Padrino / Ahijado |
+| step_parent / step_child / step_sibling | Madrastra / Hijastra / Hermanastra | Padrastro / Hijastro / Hermanastro | Padrastro / Hijastro / Hermanastro |
+| guardian (concuerda con la persona criada) / ward | La crio / Criada por | Lo crio / Criado por | Lo crio / Criado por |
+| friend, compadre, neighbor | Amiga, Comadre, Vecina | Amigo, Compadre, Vecino | Amigo, Compadre, Vecino |
+| coworker, classmate, activity_mate | Compañera de… | Compañero de… | Compañero de… |
+| owner | Dueña | Dueño | Dueño |
+
+Se aplican en la ficha de la persona, el árbol, su «Ver como lista» y las etiquetas bajo los nodos (una persona que solo aparece por «lo crio» a otra del árbol lleva el genérico), «Es tu tía» de la cabecera, el texto de una relación («Ana, madre de Luis»), las anécdotas y el juego de parentescos. En inglés son `pgettext` con el contexto `female` / `male`. El selector de «Añadir relación» enseña el genérico y, al elegir a una persona con sexo, su forma (la de «Lo crio», según el sexo de la ficha). Las webs para la familia agrupan por «Padres», «Hijos»…, sin etiquetas por persona, así que no cambian.
 
 ## En las webs para la familia
 

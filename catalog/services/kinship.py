@@ -15,6 +15,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from catalog.models import ASYMMETRIC_KINDS, Person, Relationship, RelationshipKind
 
@@ -86,6 +87,46 @@ ROLE_LABELS = {
     **{kind.value: kind.label for kind in K if kind not in ASYMMETRIC_KINDS},
 }
 
+# Gendered forms {role: (female, male)} (family-tree.md). The form follows the sex of
+# the person the label describes, except «Lo crio», whose pronoun is the subject: see
+# `label_sex`. Roles not here (partner, ex_partner, pet) do not change.
+ROLE_LABELS_BY_SEX = {
+    "parent": (pgettext_lazy("female", "Madre"), pgettext_lazy("male", "Padre")),
+    "child": (pgettext_lazy("female", "Hija"), pgettext_lazy("male", "Hijo")),
+    "grandparent": (pgettext_lazy("female", "Abuela"), pgettext_lazy("male", "Abuelo")),
+    "grandchild": (pgettext_lazy("female", "Nieta"), pgettext_lazy("male", "Nieto")),
+    "uncle": (pgettext_lazy("female", "Tía"), pgettext_lazy("male", "Tío")),
+    "nephew": (pgettext_lazy("female", "Sobrina"), pgettext_lazy("male", "Sobrino")),
+    "parent_in_law": (pgettext_lazy("female", "Suegra"), pgettext_lazy("male", "Suegro")),
+    "child_in_law": (pgettext_lazy("female", "Nuera"), pgettext_lazy("male", "Yerno")),
+    "sibling": (pgettext_lazy("female", "Hermana"), pgettext_lazy("male", "Hermano")),
+    "cousin": (pgettext_lazy("female", "Prima"), pgettext_lazy("male", "Primo")),
+    "sibling_in_law": (pgettext_lazy("female", "Cuñada"), pgettext_lazy("male", "Cuñado")),
+    "godparent": (pgettext_lazy("female", "Madrina"), pgettext_lazy("male", "Padrino")),
+    "godchild": (pgettext_lazy("female", "Ahijada"), pgettext_lazy("male", "Ahijado")),
+    "step_parent": (pgettext_lazy("female", "Madrastra"), pgettext_lazy("male", "Padrastro")),
+    "step_child": (pgettext_lazy("female", "Hijastra"), pgettext_lazy("male", "Hijastro")),
+    "step_sibling": (pgettext_lazy("female", "Hermanastra"), pgettext_lazy("male", "Hermanastro")),
+    "guardian": (pgettext_lazy("female", "La crio"), pgettext_lazy("male", "Lo crio")),
+    "ward": (pgettext_lazy("female", "Criada por"), pgettext_lazy("male", "Criado por")),
+    "friend": (pgettext_lazy("female", "Amiga"), pgettext_lazy("male", "Amigo")),
+    "compadre": (pgettext_lazy("female", "Comadre"), pgettext_lazy("male", "Compadre")),
+    "neighbor": (pgettext_lazy("female", "Vecina"), pgettext_lazy("male", "Vecino")),
+    "coworker": (
+        pgettext_lazy("female", "Compañera de trabajo"),
+        pgettext_lazy("male", "Compañero de trabajo"),
+    ),
+    "classmate": (
+        pgettext_lazy("female", "Compañera de clase"),
+        pgettext_lazy("male", "Compañero de clase"),
+    ),
+    "activity_mate": (
+        pgettext_lazy("female", "Compañera de actividad"),
+        pgettext_lazy("male", "Compañero de actividad"),
+    ),
+    "owner": (pgettext_lazy("female", "Dueña"), pgettext_lazy("male", "Dueño")),
+}
+
 # Roles offered in the interface, family first, in a natural reading order.
 FAMILY_ROLES = [
     "parent",
@@ -151,8 +192,26 @@ def role_of_other(kind, viewer_is_from):
     return lower if viewer_is_from else upper
 
 
-def role_label(role):
+def role_label(role, sex=""):
+    """Label of a role; with `sex` ("female"/"male") its gendered form, if it has one."""
+    forms = ROLE_LABELS_BY_SEX.get(role)
+    if forms and sex == "female":
+        return forms[0]
+    if forms and sex == "male":
+        return forms[1]
     return ROLE_LABELS[role]
+
+
+def label_sex(role, other_sex, subject_sex=""):
+    """The sex the label of `role` agrees with, in «<other> · <role>» on the page of the
+    subject: the other's, except «Lo crio», whose pronoun is the person raised (the subject)."""
+    return subject_sex if role == "guardian" else other_sex
+
+
+def relation_label(role, other, subject=None):
+    """«Madre», «La crio»…: `role` of the person `other` seen from `subject`."""
+    subject_sex = subject.known_sex if subject is not None else ""
+    return role_label(role, label_sex(role, other.known_sex, subject_sex))
 
 
 # ---------------------------------------------------------------------------
@@ -407,10 +466,11 @@ class Relation:
     deduced: bool = False
     activity: str = ""
     relationship: Relationship | None = None
+    subject_sex: str = ""  # sex of the person whose relationships these are
 
     @property
     def label(self):
-        return role_label(self.role)
+        return role_label(self.role, label_sex(self.role, self.person.known_sex, self.subject_sex))
 
 
 def relations_for(person, graph=None, hidden=()):
@@ -439,6 +499,7 @@ def relations_for(person, graph=None, hidden=()):
                 tree=tree_of(rel.kind),
                 activity=rel.activity,
                 relationship=rel,
+                subject_sex=person.known_sex,
             )
         )
     graph = graph or Graph.load(hidden=hidden)
@@ -447,7 +508,13 @@ def relations_for(person, graph=None, hidden=()):
     for other_id, role in deduced.items():
         if other_id in others:
             relations.append(
-                Relation(person=others[other_id], role=role, tree=FAMILY, deduced=True)
+                Relation(
+                    person=others[other_id],
+                    role=role,
+                    tree=FAMILY,
+                    deduced=True,
+                    subject_sex=person.known_sex,
+                )
             )
     order = {role: i for i, role in enumerate(FAMILY_ROLES + DEDUCED_ROLES + SOCIAL_ROLES)}
     relations.sort(key=lambda r: (r.tree != FAMILY, r.deduced, order[r.role], r.person.shown_name))

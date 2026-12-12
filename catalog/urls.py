@@ -155,6 +155,7 @@ urlpatterns = [
     path("persons/<int:pk>/unclaim/", views.person_unclaim, name="person_unclaim"),
     path("persons/<int:pk>/honorific/", person_views.set_honorific, name="set_honorific"),
     path("persons/<int:pk>/pet/", person_views.set_pet, name="set_pet"),
+    path("persons/<int:pk>/sex/", person_views.set_sex, name="set_sex"),
     path("persons/<int:pk>/nicknames/", person_views.add_nickname, name="add_nickname"),
     path("nicknames/<int:pk>/remove/", person_views.remove_nickname, name="remove_nickname"),
     path("nicknames/<int:pk>/emoji/", person_views.set_nickname_emoji, name="set_nickname_emoji"),
@@ -338,6 +339,7 @@ urlpatterns = [
     path("admin/merge/", admin_views.merge, name="admin_merge"),
     # Deleting people (docs/spec/delete-persons.md).
     path("admin/people/cleanup/", person_admin_views.people_cleanup, name="admin_people_cleanup"),
+    path("admin/people/<int:pk>/sex/", person_admin_views.person_sex, name="admin_person_sex"),
     path(
         "admin/people/delete/",
         person_admin_views.people_bulk_delete,

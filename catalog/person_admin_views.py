@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required
 from catalog.models import DeletedPerson, Face, Person
-from catalog.services import avatars, person_deletion
+from catalog.services import avatars, person_deletion, person_details
 
 
 def _ids(values):
@@ -68,6 +68,10 @@ def people_cleanup(request):
         context["keep_days"] = settings.DELETED_PERSON_KEEP_DAYS
     elif tab == "provisional":
         context["people"] = list(person_deletion.stale_provisional()[:200])
+    elif tab == "sex":
+        context["people"] = list(
+            person_details.undecided_sex(request.session.get(SEX_SKIPPED, []))[:200]
+        )
     else:
         context["people"] = list(person_deletion.candidates()[:200])
     if "people" in context:
@@ -77,7 +81,29 @@ def people_cleanup(request):
     context["candidate_count"] = (
         len(context["people"]) if tab == "candidates" else person_deletion.candidate_count()
     )
+    context["sex_count"] = person_details.undecided_sex(
+        request.session.get(SEX_SKIPPED, [])
+    ).count()
     return render(request, "catalog/admin/people_cleanup.html", context)
+
+
+SEX_SKIPPED = "people_sex_skipped"
+
+
+@admin_required
+@require_POST
+def person_sex(request, pk):
+    """«Personas sin sexo»: Femenino / Masculino in one tap, or «Saltar» (for this session)."""
+    person = get_object_or_404(Person.objects.active(), pk=pk)
+    sex = request.POST.get("sex", "")
+    if sex == "skip":
+        request.session[SEX_SKIPPED] = [*request.session.get(SEX_SKIPPED, []), person.pk]
+    else:
+        try:
+            person_details.set_sex(request.user, person, sex)
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+    return redirect(reverse("admin_people_cleanup") + "?tab=sex")
 
 
 @admin_required

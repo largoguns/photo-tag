@@ -84,7 +84,7 @@
   <button type="button" role="tab" data-person-tab-button="timeline" aria-selected="false" tabindex="-1">{% translate "Línea de tiempo" %}</button>
   {% if nicknames %}<button type="button" role="tab" data-person-tab-button="nicknames" aria-selected="false" tabindex="-1">{% translate "Apodos" %}</button>{% endif %}
 </div>
-<div data-person-tab="timeline">{% include "catalog/_life_dates.html" %}</div>
+<div data-person-tab="timeline">{% include "catalog/_life_dates.html" %}{% include "catalog/_person_sex.html" %}</div>
 <p class="muted person-photo-count" data-person-tab="photos">{% blocktranslate count counter=photo_count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</p>
 {% if candidates %}
 <section class="stack candidates" data-person-tab="photos" aria-labelledby="candidates-title">

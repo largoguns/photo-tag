@@ -455,7 +455,9 @@ def how_said(candidate, narrator=None):
     if candidate.kinship and candidate.person is not None:
         return _("«%(said)s» → %(relation)s") % {
             "said": candidate.evidence,
-            "relation": kinship.role_label(candidate.kinship).lower(),
+            "relation": str(
+                kinship.relation_label(candidate.kinship, candidate.person, narrator)
+            ).lower(),
         }
     return _("dijiste «%(said)s»") % {"said": candidate.evidence}
 

@@ -434,6 +434,16 @@ class Person(models.Model):
     # A pet (spec 5.16): no face suggestions (the model is for human faces), no family
     # tree, only «Mascota de» relationships.
     is_pet = models.BooleanField(_("mascota"), default=False)
+
+    class Sex(models.TextChoices):
+        FEMALE = "female", _("Femenino")
+        MALE = "male", _("Masculino")
+
+    # "" = «Sin indicar»: the generic relationship labels are used (family-tree.md).
+    sex = models.CharField(_("sexo"), max_length=6, choices=Sex.choices, blank=True)
+    # Where `sex` came from: "manual" | "honorific" | "names" | "ai" (an AI suggestion,
+    # never applied: `known_sex` ignores it). A manual one is never overwritten.
+    sex_source = models.CharField(max_length=10, blank=True)
     notes = models.TextField(_("notas"), blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -479,6 +489,11 @@ class Person(models.Model):
 
     def __str__(self):
         return self.shown_name
+
+    @property
+    def known_sex(self):
+        """The sex used for labels: an AI suggestion does not count until reviewed."""
+        return "" if self.sex_source == "ai" else self.sex
 
     @property
     def shown_name(self):
@@ -1518,6 +1533,13 @@ class Relationship(models.Model):
 def relationship_label(obj):
     """'Ana, progenitor de Luis' / 'Ana y Luis: primo' (+ activity), in the active language."""
     role = str(RelationshipKind(obj.kind).label).lower()
+    if obj.kind in ASYMMETRIC_KINDS:
+        from catalog.services import kinship  # kinship imports the models
+
+        # «Ana, madre de Luis»: the role of person_from, gendered as the label says.
+        upper = kinship.role_of_other(obj.kind, False)
+        sex = kinship.label_sex(upper, obj.person_from.known_sex, obj.person_to.known_sex)
+        role = str(kinship.role_label(upper, sex)).lower()
     names = {"from": obj.person_from.shown_name, "to": obj.person_to.shown_name, "role": role}
     if obj.kind in ASYMMETRIC_KINDS:
         text = gettext("%(from)s, %(role)s de %(to)s") % names

@@ -98,6 +98,37 @@ def set_pet(user, person, is_pet):
     return person
 
 
+def undecided_sex(skipped=()):
+    """«Personas sin sexo» (administration): no sex yet, or only an AI suggestion."""
+    from catalog.models import Person
+
+    return (
+        Person.objects.active()
+        .filter(Q(sex="") | Q(sex_source="ai"))
+        .exclude(pk__in=skipped)
+        .order_by("display_name")
+    )
+
+
+@transaction.atomic
+def set_sex(user, person, sex):
+    """«Sexo» on the person page: direct and audited; it becomes `manual` and the
+    deduction never overwrites it again (family-tree.md). "" is «Sin indicar»."""
+    from catalog.models import Person
+
+    if sex not in ("", *Person.Sex.values):
+        raise ValidationError(_("Sexo no válido."))
+    person = _locked_person(person)
+    old = person.sex
+    if sex == old and person.sex_source == "manual":
+        return person
+    person.sex = sex
+    person.sex_source = "manual"
+    person.save(update_fields=["sex", "sex_source"])
+    audit.log(user, "person.sex", person, old=old, new=sex)
+    return person
+
+
 @transaction.atomic
 def set_honorific(user, person, text):
     person = _locked_person(person)
@@ -156,6 +187,10 @@ def move_to(source, target):
     both without duplicates."""
     if not target.honorific and source.honorific:
         target.honorific = source.honorific
+    # The sex too, the same way; one set by hand wins over a deduced one.
+    by_hand = source.sex_source == "manual" and target.sex_source != "manual"
+    if source.known_sex and (not target.known_sex or by_hand):
+        target.sex, target.sex_source = source.sex, source.sex_source
     target_nicknames = {n.text_key: n for n in target.nicknames.all()}
     target_keys = set(target_nicknames)
     for nickname in source.nicknames.all():

@@ -1,0 +1,16 @@
+{% load i18n %}
+{# «Sexo» of a person (family-tree.md): direct, audited; it genders the relationship labels. #}
+<form method="post" action="{% url 'set_sex' person.pk %}" class="person-sex stack" data-autosubmit hx-boost="true">
+  {% csrf_token %}
+  <fieldset class="stack plain-fieldset">
+    <legend class="panel-title">{% translate "Sexo" %}</legend>
+    <div class="segmented" role="radiogroup">
+      <label><input type="radio" name="sex" value="female"{% if person.sex == "female" and person.sex_source != "ai" %} checked{% endif %}><span><span>{% if person.is_pet %}{% translate "Hembra" %}{% else %}{% translate "Femenino" %}{% endif %}</span></span></label>
+      <label><input type="radio" name="sex" value="male"{% if person.sex == "male" and person.sex_source != "ai" %} checked{% endif %}><span><span>{% if person.is_pet %}{% translate "Macho" %}{% else %}{% translate "Masculino" %}{% endif %}</span></span></label>
+      <label><input type="radio" name="sex" value=""{% if not person.known_sex %} checked{% endif %}><span><span>{% translate "Sin indicar" %}</span></span></label>
+    </div>
+  </fieldset>
+  {% if person.known_sex and person.sex_source == "names" %}<p class="helptext">{% translate "Deducido por el nombre · cámbialo si no es correcto" %}</p>
+  {% elif person.known_sex and person.sex_source == "honorific" %}<p class="helptext">{% translate "Deducido por el tratamiento · cámbialo si no es correcto" %}</p>{% endif %}
+  <noscript><button type="submit" class="button tonal">{% translate "Guardar" %}</button></noscript>
+</form>

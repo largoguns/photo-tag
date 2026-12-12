@@ -31,6 +31,17 @@ Cada persona puede tener un **honorífico** y varios **apodos**. Cualquier colab
 - El nombre visible se calcula en un único sitio del modelo (`Person.shown_name`) y lo usan todas las plantillas, los presentadores, las notificaciones y la auditoría.
 - Sin dependencias nuevas.
 
+## Sexo
+
+Cada persona tiene un **sexo**: Femenino, Masculino o «Sin indicar» (vacío). Sirve para que las relaciones se lean con naturalidad («Madre», «Tía», «Nuera», «La crio»; ver [árbol](family-tree.md#etiquetas-con-género)); sin él se usan las etiquetas genéricas.
+
+- **Modelo:** `Person.sex` (`female` / `male` / vacío) y `Person.sex_source`, de dónde salió: `manual`, `honorific` (el tratamiento), `names` (el nombre) o `ai` (una propuesta de la IA, que **nunca se aplica**: `Person.known_sex` la ignora hasta que alguien la confirma).
+- **Ficha de persona**, pestaña «Línea de tiempo», bajo las fechas: un control segmentado «Sexo» Femenino | Masculino | Sin indicar (en una mascota, Hembra | Macho | Sin indicar) que se guarda al tocarlo. Si se dedujo, una nota: «Deducido por el nombre · cámbialo si no es correcto» o «por el tratamiento».
+- **Edición directa:** cualquier colaborador lo cambia sin votación; queda `manual`, se audita (`person.sex`, con el valor anterior y el nuevo) y la deducción ya no lo toca.
+- **Administración → Limpiar personas → «Sin sexo»:** las personas sin sexo y las propuestas de la IA, con su cara o avatar, el nombre y botones de un toque Femenino / Masculino / Saltar (este último, solo durante la sesión). En el móvil los botones ocupan el ancho.
+- **Fusionar personas:** se conserva el sexo de la destino o, si no tiene, el de la absorbida; uno puesto a mano gana a uno deducido.
+- Nunca se deduce de las caras: no se analiza ninguna imagen para esto. Se ve donde se ve la persona, con los mismos vetos.
+
 ## Mascotas
 
 Las mascotas se etiquetan como cualquier persona del álbum, pero marcadas como **mascota** (`Person.is_pet`).

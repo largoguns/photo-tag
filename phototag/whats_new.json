@@ -358,5 +358,17 @@
       "en": "In the Tree, your partner's children now appear as stepchildren, hanging from their own father or mother only, without you adding anything. And on a person's page, in «Family and relationships», you can say who raised them without being their father or mother, even if it was their aunt or a family friend: the tree shows it with a dotted line and a heart, without moving anyone from their place. You can hide them with the «Stepchildren and who raised them» filter."
     },
     "link": {"url": "/tree/", "label": {"es": "Ir al Árbol", "en": "Go to the Tree"}}
+  },
+  {
+    "seq": 28,
+    "id": "person-sex",
+    "date": "2026-12-12",
+    "icon": "group",
+    "title": {"es": "Madre, tía, nuera…", "en": "Mother, aunt, daughter-in-law…"},
+    "body": {
+      "es": "La familia ya se lee como se dice: «Madre», «Tía», «Nuera», «Madrina» o «La crio», en las fichas y en el Árbol. En muchas personas se deduce solo de su nombre o de su tratamiento («Tita», «Abuelo»…). Si alguna está mal o le falta, cámbialo en su ficha, pestaña «Línea de tiempo», en «Sexo».",
+      "en": "The family now reads the way you say it: «Mother», «Aunt», «Daughter-in-law», «Godmother» or «Raised her», on people's pages and in the Tree. For many people it is worked out from their name or their title («Auntie», «Grandpa»…). If someone is wrong or missing, change it on their page, «Timeline» tab, under «Sex»."
+    },
+    "link": {"url": "/persons/", "label": {"es": "Ir a Personas", "en": "Go to People"}}
   }
 ]

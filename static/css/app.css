@@ -1087,6 +1087,13 @@ body.editor-page.has-nav { padding-bottom: 0; }
 .audit-tabs a > span { display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 .75rem; text-align: center; }
 .audit-tabs a + a > span { border-left: 1px solid var(--md-outline); }
 .audit-tabs a[aria-current="page"] > span { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.cleanup-tabs { max-width: 640px; }
+@media (max-width: 599px) {
+  .cleanup-tabs { display: grid; grid-template-columns: 1fr 1fr; border-radius: 16px; }
+  .cleanup-tabs a > span { min-height: var(--tap); }
+  .cleanup-tabs a:nth-child(3) > span { border-left: 0; }
+  .cleanup-tabs a:nth-child(n+3) > span { border-top: 1px solid var(--md-outline); }
+}
 .audit-entry { align-items: flex-start; }
 .audit-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 .audit-code { font-family: ui-monospace, monospace; font-size: .75rem; }
@@ -2398,6 +2405,8 @@ body.immersive-page .banner { display: none !important; }
 .person-life { margin: 0; }
 .life-dates .life-fields { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
 .life-dates .life-fields .field[hidden] { display: none; }
+.person-sex { margin-top: 1rem; max-width: 32rem; }
+.person-sex .segmented label > span { font-size: .95rem; }
 .life-proposal-kind { list-style: none; font-size: .85rem; margin-top: .25rem; }
 .life-suggestion { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .6rem .75rem; border-radius: 12px; background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 .life-suggestion p { display: flex; align-items: center; gap: .4rem; margin: 0; flex: 1 1 12rem; }
@@ -3331,11 +3340,15 @@ dialog.celebration::backdrop { background: #111318; }
 .cleanup-item .list-main { flex: 1; min-width: 0; }
 .cleanup-actions { display: flex; flex-wrap: wrap; gap: .25rem; justify-content: flex-end; }
 .cleanup-bulk { justify-content: flex-end; }
+.sex-actions { display: flex; gap: .5rem; }
+.sex-actions .button { min-height: var(--tap); }
 @media (min-width: 1024px) { .cleanup-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: .5rem; } }
 @media (max-width: 599px) {
   .cleanup-item { flex-wrap: wrap; }
   .cleanup-actions { width: 100%; padding-left: calc(44px + 48px + 1rem); }
   .cleanup-bulk .button { width: 100%; justify-content: center; }
+  .sex-actions { width: 100%; }
+  .sex-actions .button { flex: 1 1 0; justify-content: center; }
 }
 
 

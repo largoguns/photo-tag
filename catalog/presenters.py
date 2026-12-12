@@ -397,7 +397,7 @@ def people_json(exclude=None, user=None):
             )
         )
         .order_by("display_name")
-        .only("pk", "display_name", "honorific", "is_pet")
+        .only("pk", "display_name", "honorific", "is_pet", "sex", "sex_source")
     )
     ids = [person.pk for person in people]
     avatars = person_avatars(ids)
@@ -408,11 +408,28 @@ def people_json(exclude=None, user=None):
             "name": person.display_name,
             "shown": person.shown_name,
             "pet": person.is_pet,
+            "sex": person.known_sex,  # the role picker shows «Madre», «Tía»… for them
             "photos": person.photo_count,
             "nicknames": nicknames.get(person.pk, []),
             "avatar": face_url(avatars.get(person.pk)),
         }
         for person in people
+    ]
+
+
+def role_choices(roles):
+    """(role, generic, female, male) for the role picker: it keeps the generic label and
+    shows the gendered form once the person chosen has a sex (family-tree.md)."""
+    from catalog.services import kinship
+
+    return [
+        (
+            role,
+            kinship.role_label(role),
+            kinship.role_label(role, "female"),
+            kinship.role_label(role, "male"),
+        )
+        for role in roles
     ]
 
 
@@ -435,12 +452,10 @@ def person_sheet_context(person, user=None):
         "social_relations": social,
         "relation_groups": [(_("Familia"), family), (_("Relaciones"), social)],
         # A pet only has owners; a person can have pets but is nobody's pet (spec 5.16).
-        "family_roles": []
+        "family_roles": [] if person.is_pet else role_choices(kinship.FAMILY_ROLES),
+        "social_roles": role_choices(["owner"])
         if person.is_pet
-        else [(role, kinship.role_label(role)) for role in kinship.FAMILY_ROLES],
-        "social_roles": [("owner", kinship.role_label("owner"))]
-        if person.is_pet
-        else [(role, kinship.role_label(role)) for role in kinship.SOCIAL_ROLES if role != "owner"],
+        else role_choices([role for role in kinship.SOCIAL_ROLES if role != "owner"]),
     }
 
 
@@ -1056,7 +1071,10 @@ def kinship_to_viewer(family_relations, user):
     for relation in family_relations:
         if relation.person.pk == mine:
             try:
-                return kinship.role_label(kinship.inverse_role(relation.role))
+                role = kinship.inverse_role(relation.role)
+                # `person` is the other here, and the viewer's person the subject.
+                sex = kinship.label_sex(role, relation.subject_sex, relation.person.known_sex)
+                return kinship.role_label(role, sex)
             except KeyError:
                 return ""
     return ""

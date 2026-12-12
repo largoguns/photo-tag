@@ -1184,6 +1184,18 @@
     field.hidden = !needed;
     field.querySelector("input").required = needed;
   }
+  // «Madre», «Tía»… once the person chosen has a sex; «La crio» agrees with the person of
+  // the page instead (family-tree.md). The value sent is still the role.
+  function genderRoles(form, personId) {
+    const select = form && form.querySelector("[data-relation-role]");
+    if (!select) return;
+    const chosen = personId ? comboboxItems("people").find((item) => String(item.id) === String(personId)) : null;
+    const otherSex = (chosen && chosen.sex) || "";
+    select.querySelectorAll("option[data-generic]").forEach((option) => {
+      const sex = option.dataset.agrees === "subject" ? (chosen ? select.dataset.subjectSex : "") : otherSex;
+      option.textContent = option.dataset[sex] || option.dataset.generic;
+    });
+  }
   document.addEventListener("change", (event) => {
     if (event.target.matches("[data-relation-role]")) syncRelationForm(event.target);
   });
@@ -1338,6 +1350,7 @@
       }
       if (field) field.value = value;
     });
+    genderRoles(input.form, personId);
   }
 
   // data-person-multi (persons a story mentions): each choice becomes a removable chip with
