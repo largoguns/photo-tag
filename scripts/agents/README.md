@@ -17,6 +17,16 @@ Utilidades de desarrollo que usan los agentes (y cualquiera) para tareas repetit
 | `screen_urls.py` | Lista todas las páginas completas de la aplicación (cada ruta, con el primer id que responda, y la foto también en «Editar») sobre la base de demo. |
 | `shell_audit.mjs` | Con esa lista, comprueba en todas las pantallas el marco de escritorio (≥ 1200 px): barra lateral a la izquierda, avatar visible al pie, título sin pisar el buscador y sin scroll horizontal. Hace una captura de cada una. |
 | `test_plan.py` | Dice qué niveles de tests ejecutar según los ficheros cambiados (`--run` los ejecuta). Ver «Tests» en `AGENTS.md`. |
+| `deploy.sh` | Pide a Portainer «Pull and redeploy» del stack mediante su webhook; solo si la rama no tiene cambios sin commitear ni sin subir. Ver «Deploy». |
+
+## Deploy
+
+`scripts/agents/deploy.sh` llama al webhook de Portainer del stack (Pull and redeploy). Antes comprueba que no haya cambios sin commitear ni sin subir: solo se despliega lo que ya está en el remoto. Imprime una o dos líneas y nunca la URL.
+
+- `PHOTOTAG_DEPLOY_WEBHOOK` (obligatoria): URL del webhook. Quien la tenga puede redesplegar el stack: es un secreto. **Nunca pongas la URL en el repositorio**; va en `.claude/settings.local.json` (`env`, no se commitea) o en el entorno de tu shell.
+- `PHOTOTAG_URL` (opcional): URL base de la aplicación; si está, espera hasta ~10 min a que `/healthz` responda.
+
+Los commits no llevan líneas de atribución (`Co-Authored-By`, `Claude-Session`, «🤖 Generated with»): `.claude/settings.json` las desactiva en Claude Code y, como red de seguridad, el hook `.githooks/commit-msg` las borra. El hook se activa una vez por clon con `git config core.hooksPath .githooks`.
 
 ## Flujo de traducciones
 

@@ -25,3 +25,14 @@
 - `ruff check . -q && ruff format --check . -q`.
 - Comandos con salida larga (logs, `makemigrations`, `collectstatic`, docker): limítala con `| tail -n 30`.
 - `ui_check.mjs`: solo las pantallas tocadas, en 390 y 1440. Abre las capturas solo si el script avisa de un fallo o si el cambio es visual y necesitas comprobarlo; cada imagen cuesta tokens.
+
+### Commit, push y deploy
+- **Si al pedirte la tarea te digo explícitamente que hagas commit y push** (o «commit, push y deploy»): al terminar, y solo si pasan los tests que tocan y `ruff`, haz los commits propuestos, `git push` y `scripts/agents/deploy.sh`. Sin preguntar.
+- **Si no te lo digo:** al terminar, propón los comandos git como siempre y pregúntame en una línea: «¿Hago yo el commit, push y deploy?». Actúa solo si respondo que sí; si digo que no, no hagas nada más.
+- Antes de hacer commit:
+  - `git status` para comprobar que solo van los ficheros de la tarea; nada sin seguimiento que no sea de la tarea;
+  - nunca `.env*` ni `.claude/settings.local.json`.
+- Si `git push` falla porque el remoto va por delante: `git pull --rebase` y otra vez `push`. **Nunca `--force`.** Si el rebase da conflictos, para y avísame.
+- Si el deploy falla, dime el código o el error en una línea y no reintentes más de una vez.
+- Commits sin `Co-Authored-By`, `Claude-Session` ni ninguna línea de atribución (ver `AGENTS.md`).
+- Resumen final: los commits hechos (hash corto + mensaje) y «Deploy solicitado» o el error.

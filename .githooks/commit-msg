@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Strip attribution lines (Co-Authored-By, Claude-Session, "🤖 Generated with") from the
+# commit message and drop trailing blank lines. Enable once: git config core.hooksPath .githooks
+set -euo pipefail
+msg="$1"
+tmp="$(mktemp)"
+grep -vE '^(Co-Authored-By|Claude-Session):|^🤖 Generated with' "$msg" \
+  | sed -e ':a' -e '/^[[:space:]]*$/{$d;N;ba' -e '}' >"$tmp" || true
+cat "$tmp" >"$msg"
+rm -f "$tmp"

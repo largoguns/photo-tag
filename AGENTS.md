@@ -87,4 +87,4 @@ Resumen de `docs/spec/security.md`, que manda en caso de duda:
 
 - Propón los comandos git en un único bloque, sin explicar cada commit.
 - Para cambios menores basta con un único commit.
-- **No ejecutes `git commit` ni `git push`**: solo propón los comandos.
+- **No ejecutes `git commit`, `git push` ni el deploy por tu cuenta.** Solo cuando el usuario lo pida explícitamente o lo acepte cuando se lo preguntes (ver `CLAUDE.md` para Claude Code).

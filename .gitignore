@@ -59,3 +59,4 @@ Thumbs.db
 models/*.onnx
 models/*.part
 models/stt_*.txt
+.claude/settings.local.json
