@@ -83,6 +83,41 @@ def refill_pending(limit=20):
     return done
 
 
+def request_refill(user, photo):
+    """«Volver a rellenar» from the photo (rounded-corners.md 4): marked for the worker
+    (`apply_pending_refills`), which counts as pending work: the photo is locked."""
+    from catalog.services import photo_work
+
+    info = {**(photo.corners or {}), photo_work.REFILL_KEY: True}
+    Photo.objects.filter(pk=photo.pk).update(corners=info)
+    photo.corners = info
+    audit.log(user, "photo.corners_refill", photo)
+
+
+def apply_pending_refills(limit=20):
+    """Worker job: the photos marked with «Volver a rellenar», filled again with LaMa, same
+    crop. A photo that cannot be filled loses the mark (not retried forever)."""
+    from catalog.services import photo_work
+
+    pending = list(
+        Photo.objects.filter(corners__has_key=photo_work.REFILL_KEY)
+        .select_related("scan")
+        .order_by("pk")[:limit]
+    )
+    if not pending:
+        return 0
+    done = 0
+    with corners.Filler() as filler:
+        for photo in pending:
+            if _refill(photo, filler):  # saves the new corners, without the mark
+                done += 1
+                continue
+            info = dict(photo.corners or {})
+            info.pop(photo_work.REFILL_KEY, None)
+            Photo.objects.filter(pk=photo.pk).update(corners=info)
+    return done
+
+
 @dataclass
 class Refill:
     """What `corners_refill` found and did."""

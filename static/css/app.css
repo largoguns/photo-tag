@@ -617,10 +617,6 @@ a.admin-row:focus-visible { background: var(--md-surface-container); outline: 2p
 .photo-frame.rotating .face-box { display: none; }
 .button.ready { background: var(--md-primary); color: var(--md-on-primary); } /* share sheet ready: tap again */
 .message .icon { vertical-align: -.2em; }
-.crop-covers { display: flex; align-items: center; gap: .5rem; padding-right: .25rem; }
-.crop-covers p { margin: 0; flex: 1; min-width: 0; }
-.crop-covers form { margin: 0; flex: none; }
-.crop-covers a { color: inherit; font-weight: 500; }
 .draw-rect { position: absolute; border: 2px dashed #8ab4ff; background: rgb(138 180 255 / .2); pointer-events: none; }
 /* Corners of a drawn box: small dots with a finger-sized grip around them. */
 .draw-handle {
@@ -2218,6 +2214,7 @@ body.immersive-page .banner { display: none !important; }
 .tool-menu { padding-right: .5rem; }
 /* On a phone «Mejorar» goes before the framing: Cara, Historia and Mejorar fit at 390 px. */
 @media (max-width: 599px) {
+  .toolbar-notices { order: 2; } /* right after «Mejorar», before the framing */
   .toolbar-catalog { order: 1; }
   .toolbar-improve { order: 2; }
   .toolbar-frame { order: 3; }
@@ -3528,12 +3525,40 @@ dialog.celebration::backdrop { background: #111318; }
 .ai-suggest-warning { margin-top: .25rem; font-size: .875rem; color: var(--md-error); }
 @media (prefers-reduced-motion: reduce) { .ai-suggest-spinner { animation: none; } }
 
-/* Rounded corners of a photo (docs/spec/rounded-corners.md) */
-.photo-corners { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
-.photo-corners p { margin: 0; flex: 1 1 16rem; }
-.photo-corners-actions { margin: 0; flex-wrap: wrap; min-width: 0; }
-.photo-corners-actions form { min-width: 0; max-width: 100%; }
-.photo-corners-actions .button { white-space: normal; max-width: 100%; height: auto; min-height: 44px; text-align: left; }
+/* Notices of the photo as icons of the editing toolbar, each with a panel (rounded
+   corners, «Cubre la foto N», «Posible duplicado»): the panel is the popover or bottom
+   sheet of «Mejorar ▾» (.sheet.popover), placed by app.js. Amber ones ask for something. */
+.tool.photo-notice.warn { background: var(--md-warning-container); color: var(--md-warning); }
+.tool.photo-notice.warn:hover { background: color-mix(in srgb, var(--md-warning) 18%, var(--md-warning-container)); }
+.tool.photo-notice[aria-expanded="true"] { outline: 2px solid currentColor; outline-offset: -2px; }
+.tool.photo-notice.busy { cursor: default; }
+.tool.photo-notice.busy .photo-busy-spinner { width: 16px; height: 16px; border-width: 2px; }
+.photo-chip-body { padding: 0 1.5rem calc(1rem + env(safe-area-inset-bottom)); }
+.photo-chip-body p { margin: 0 0 .5rem; }
+.photo-chip-detail { color: var(--md-on-surface-variant); font-size: .9rem; }
+.photo-chip-detail a { color: inherit; font-weight: 500; }
+.photo-chip-warning { display: flex; align-items: flex-start; gap: .5rem; font-weight: 500; }
+.photo-chip-warning .icon { flex: none; color: var(--md-warning); }
+.photo-chip-actions { list-style: none; margin: .5rem -.75rem 0; padding: 0; }
+.photo-chip-actions form { margin: 0; }
+.photo-chip-action {
+  display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 48px; padding: .4rem .75rem;
+  border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: start; text-decoration: none; cursor: pointer;
+}
+.photo-chip-action:hover { background: color-mix(in srgb, var(--md-on-surface) 8%, transparent); }
+.photo-chip-action .icon { flex: none; color: var(--md-on-surface-variant); }
+/* «Mantén pulsado para ver sin rellenar»: while held the panel lets the photo through. */
+.photo-chip-action.hold { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+.photo-chip-action.hold[aria-pressed="true"] { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.photo-chip-panel { transition: opacity .15s; }
+.photo-chip-panel.holding { opacity: .12; }
+.photo-chip-panel.holding::backdrop { background: transparent; }
+@media (min-width: 840px) {
+  .sheet.popover.photo-chip-panel { width: 340px; }
+  .sheet.popover.photo-chip-panel .sheet-header form { display: none; } /* Esc or a click outside */
+  .sheet.popover.photo-chip-panel .sheet-header { padding: .75rem 1.25rem .25rem; }
+  .sheet.popover .photo-chip-body { padding: 0 1.25rem 1rem; }
+}
 .review-corners { display: inline-flex; align-items: center; gap: .25rem; font-size: .8125rem; }
 .review-corners .icon { width: 1rem; height: 1rem; }
 .corners-toolbar { align-items: center; justify-content: space-between; margin-bottom: 1rem; }

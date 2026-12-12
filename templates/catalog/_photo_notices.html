@@ -1,0 +1,12 @@
+{% load i18n %}
+{# The photo's notices (change-photo-notices-chips.md), `part` "button" (their icons, in the #}
+{# toolbar) or "panel" (their dialogs): the amber ones first (they ask for something), then #}
+{# the neutral ones. #}
+{% if corners.tone == "warn" and not busy_corners %}{% include "catalog/_photo_chip.html" with id="corners-panel" icon="rounded_corner" label=corners.label tone="warn" title=corners.title panel="catalog/_photo_corners.html" busy=False %}{% endif %}
+{% if user.is_catalog_admin and photo.crop_covers and not photo.crop_covers.discarded %}
+{% blocktranslate asvar covers_label with id=photo.crop_covers_id %}Cubre la foto {{ id }}{% endblocktranslate %}
+{% include "catalog/_photo_chip.html" with id="crop-covers-panel" icon="crop" label=covers_label tone="warn" panel="catalog/_photo_chip_covers.html" busy=False %}
+{% endif %}
+{% if photo.duplicate_of_id %}{% translate "Posible duplicado" as duplicate_label %}{% include "catalog/_photo_chip.html" with id="duplicate-panel" icon="content_copy" label=duplicate_label tone="warn" panel="catalog/_photo_chip_duplicate.html" busy=False %}{% endif %}
+{% if user.is_catalog_admin and busy_corners %}{% translate "Rellenando esquinas…" as filling_label %}{% include "catalog/_photo_chip.html" with id="corners-panel" label=filling_label tone="info" busy=True %}
+{% elif corners.tone == "info" %}{% include "catalog/_photo_chip.html" with id="corners-panel" icon="rounded_corner" label=corners.label tone="info" title=corners.title panel="catalog/_photo_corners.html" busy=False %}{% endif %}

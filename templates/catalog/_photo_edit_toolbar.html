@@ -23,6 +23,10 @@
     <button type="button" class="tool tool-menu" data-open-sheet="photo-improve-menu" aria-haspopup="dialog" title="{% translate 'Restaurar, colorear y más' %}">{% icon "auto_awesome" %}<span>{% translate "Mejorar" %}</span>{% icon "keyboard_arrow_down" %}</button>
   </div>
   {% endif %}
+  {% if corners or busy_corners and user.is_catalog_admin or photo.duplicate_of_id or user.is_catalog_admin and photo.crop_covers and not photo.crop_covers.discarded %}
+  {# The photo's notices, as icons with a panel (change-photo-notices-chips.md). #}
+  <div class="toolbar-group toolbar-notices">{% include "catalog/_photo_notices.html" with part="button" %}</div>
+  {% endif %}
   <div class="toolbar-group toolbar-output">
     {% include "catalog/_photo_output_buttons.html" with class="tool" %}
   </div>

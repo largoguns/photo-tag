@@ -1,0 +1,6 @@
+{% load catalog_tags i18n %}{# Panel of the «Posible duplicado» chip. #}
+{% url 'photo_detail' photo.duplicate_of_id as original_url %}
+<p class="photo-chip-detail">{% blocktranslate with id=photo.duplicate_of_id %}Posible duplicado de la <a href="{{ original_url }}">foto {{ id }}</a>.{% endblocktranslate %}</p>
+<ul class="photo-chip-actions">
+  <li><a class="photo-chip-action" href="{{ original_url }}">{% icon "open_in_new" %}<span>{% blocktranslate with id=photo.duplicate_of_id %}Ir a la foto {{ id }}{% endblocktranslate %}</span></a></li>
+</ul>

@@ -1067,6 +1067,23 @@ def photo_corners_mode(request, pk):
 
 
 @admin_required
+@require_POST
+@busy.refuse_while_busy(busy.by_photo)
+def photo_corners_refill(request, pk):
+    """«Volver a rellenar» (docs/spec/rounded-corners.md, 4): the photo is left for the
+    worker, which fills its corners again with LaMa, same crop. Locked meanwhile."""
+    from catalog.services import corner_views
+    from scanner.services import corner_jobs
+
+    photo = get_object_or_404(Photo.objects.select_related("scan"), pk=pk)
+    summary = corner_views.summary(photo)
+    if not summary or not summary["can_refill"]:
+        return HttpResponseBadRequest()
+    corner_jobs.request_refill(request.user, photo)
+    return _after_action(request, photo)
+
+
+@admin_required
 def photo_unfilled(request, pk):
     """«Ver sin rellenar»: the crop as it was before filling its corners, made again from
     the scan's preview (the scan itself is only in the worker)."""

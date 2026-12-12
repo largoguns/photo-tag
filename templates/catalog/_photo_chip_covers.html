@@ -1,0 +1,9 @@
+{% load catalog_tags i18n %}{# Panel of the «Cubre la foto N» chip (administrators). #}
+<p class="photo-chip-detail">{% url 'photo_detail' photo.crop_covers_id as covered_url %}{% blocktranslate with id=photo.crop_covers_id %}Este recorte incluye casi entera la <a href="{{ covered_url }}">foto {{ id }}</a> del mismo escaneo. Si era la misma foto partida en dos, puedes borrarla.{% endblocktranslate %}</p>
+<ul class="photo-chip-actions">
+  <li><a class="photo-chip-action" href="{{ covered_url }}">{% icon "open_in_new" %}<span>{% blocktranslate with id=photo.crop_covers_id %}Ir a la foto {{ id }}{% endblocktranslate %}</span></a></li>
+  <li><form method="post" action="{% url 'dismiss_crop_covers' photo.pk %}" hx-post="{% url 'dismiss_crop_covers' photo.pk %}">
+    {% csrf_token %}
+    <button type="submit" class="photo-chip-action">{% icon "close" %}<span>{% translate "Cerrar el aviso" %}</span></button>
+  </form></li>
+</ul>

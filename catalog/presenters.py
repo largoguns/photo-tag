@@ -137,11 +137,13 @@ def photo_context(photo, user, selected_face=None, nav_query="", editing=False):
         "location_suggestions": scene[photo_suggestions.LOCATION],
         **_neighbour_urls(photo, user, nav_query, editing),
         "has_open_proposals": bool(open_proposals),
-        # Rounded corners filled or cropped out (docs/spec/rounded-corners.md, 4).
-        "corners": _corners(photo, user),
+        # Rounded corners filled or cropped out (docs/spec/rounded-corners.md, 4): a chip
+        # of the editing header only.
+        "corners": _corners(photo, user) if editing else None,
         # A crop, rotation or reprocessing still being applied: the photo is locked.
         "busy": photo_work.pending(photo),
         "busy_text": photo_work.busy_text(photo),
+        "busy_corners": photo_work.filling_corners(photo),
         # Where the screens that leave the photo (crop, then and now) come back to: the
         # same mode and gallery filters; the view adds the version shown (?v=).
         "here_url": here_url(photo, nav_query, editing),

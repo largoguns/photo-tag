@@ -125,6 +125,13 @@ def build_scheduler():
         **common,
     )
     scheduler.add_job(
+        job(corner_jobs.apply_pending_refills, needs_archive=True),
+        "interval",
+        seconds=settings.ROTATION_POLL_SECONDS,
+        id="photo_corner_refills",
+        **common,
+    )
+    scheduler.add_job(
         job(then_now.process_pending, needs_archive=True),
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,

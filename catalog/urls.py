@@ -114,6 +114,11 @@ urlpatterns = [
     ),
     path("photos/<int:pk>/crop/", views.crop_photo, name="crop_photo"),
     path("photos/<int:pk>/corners/", views.photo_corners_mode, name="photo_corners_mode"),
+    path(
+        "photos/<int:pk>/corners/refill/",
+        views.photo_corners_refill,
+        name="photo_corners_refill",
+    ),
     path("photos/<int:pk>/unfilled/", views.photo_unfilled, name="photo_unfilled"),
     path("photos/<int:pk>/crop/detect/", views.crop_detect, name="crop_detect"),
     path("scans/<int:pk>/preview/", views.scan_preview, name="scan_preview"),

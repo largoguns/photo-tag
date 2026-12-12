@@ -1,0 +1,24 @@
+{% load catalog_tags i18n %}
+{# A notice of the photo as an icon of the editing toolbar, with a panel #}
+{# (change-photo-notices-chips.md): `id`, `icon`, `label` (its name and tooltip), `tone` #}
+{# (warn or info), `busy` (a spinner and no panel), `title` (the panel's heading, the label #}
+{# by default), `panel` (the template of its content) and `part`: "button" in the toolbar, #}
+{# "panel" outside it (the toolbar is inert while busy; never in a tab panel or <details>). #}
+{# The panel is a popover under the icon from 840 px and a bottom sheet on a phone, like #}
+{# «Mejorar ▾» (app.js places it). #}
+{% if part == "button" %}
+{% if busy %}
+<span class="tool icon-only photo-notice {{ tone }} busy" id="{{ id }}-chip" role="img" aria-label="{{ label }}" title="{{ label }}"><span class="photo-busy-spinner" aria-hidden="true"></span></span>
+{% else %}
+<button type="button" class="tool icon-only photo-notice {{ tone }}" id="{{ id }}-chip" aria-label="{{ label }}" title="{{ label }}" data-open-sheet="{{ id }}" data-photo-chip aria-haspopup="dialog" aria-expanded="false" aria-controls="{{ id }}">{% icon icon %}</button>
+{% endif %}
+{% elif not busy %}
+<dialog class="sheet photo-chip-panel {{ tone }}" id="{{ id }}" aria-labelledby="{{ id }}-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="{{ id }}-title">{{ title|default:label }}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}" title="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <div class="photo-chip-body">{% include panel %}</div>
+</dialog>
+{% endif %}

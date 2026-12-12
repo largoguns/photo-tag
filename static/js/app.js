@@ -4893,6 +4893,22 @@
     const opener = event.target.closest && event.target.closest('[data-open-sheet="photo-improve-menu"]');
     if (opener) placePopover(document.getElementById("photo-improve-menu"), opener);
   });
+  // The notices of the photo as toolbar icons (change-photo-notices-chips.md): their panel
+  // is placed like «Mejorar ▾», and the icon says whether it is open.
+  document.addEventListener("click", (event) => {
+    const chip = event.target.closest && event.target.closest("[data-photo-chip]");
+    if (!chip) return;
+    const panel = document.getElementById(chip.dataset.openSheet);
+    if (!panel) return;
+    placePopover(panel, chip);
+    chip.setAttribute("aria-expanded", panel.open ? "true" : "false");
+  });
+  document.addEventListener("close", (event) => {
+    const panel = event.target;
+    if (!panel.classList || !panel.classList.contains("photo-chip-panel")) return;
+    const chip = document.querySelector(`[data-photo-chip][aria-controls="${panel.id}"]`);
+    if (chip) chip.setAttribute("aria-expanded", "false");
+  }, true);
   document.addEventListener("click", (event) => {
     const row = event.target.closest && event.target.closest("[data-version-choice]");
     if (!row) return;
@@ -6000,14 +6016,12 @@
       if (box) box.replaceChildren();
     }
   });
-  // «Ver sin rellenar» (docs/spec/rounded-corners.md): the photo as it was before filling
-  // its corners, in place of the original, and back.
-  document.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-unfilled-toggle]");
-    if (!button) return;
-    const image = document.querySelector("#photo-frame .photo-original, .immersive .photo-original");
-    if (!image) return;
-    const on = button.getAttribute("aria-pressed") !== "true";
+  // «Mantén pulsado para ver sin rellenar» (docs/spec/rounded-corners.md, 4): while the
+  // button is held (pointer, or Space/Enter) the photo shows as it was before filling its
+  // corners, and the panel lets it through; let go and the filled one is back.
+  function showUnfilled(button, on) {
+    const image = document.querySelector("#photo-frame .photo-original");
+    if (!image || (button.getAttribute("aria-pressed") === "true") === on) return;
     if (on) {
       image.dataset.filledSrc = image.getAttribute("src");
       image.dataset.filledSrcset = image.getAttribute("srcset") || "";
@@ -6018,8 +6032,44 @@
       if (image.dataset.filledSrcset) image.setAttribute("srcset", image.dataset.filledSrcset);
     }
     button.setAttribute("aria-pressed", on ? "true" : "false");
-    button.textContent = on ? button.dataset.labelOn : button.dataset.labelOff;
+    const panel = button.closest("dialog");
+    if (panel) panel.classList.toggle("holding", on);
+  }
+  const unfilledHold = (event) => event.target.closest && event.target.closest("[data-unfilled-hold]");
+  document.addEventListener("pointerdown", (event) => {
+    const button = unfilledHold(event);
+    if (!button || event.button > 0) return;
+    event.preventDefault();
+    if (button.setPointerCapture) button.setPointerCapture(event.pointerId);
+    showUnfilled(button, true);
   });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach((name) => {
+    document.addEventListener(name, (event) => {
+      const button = unfilledHold(event);
+      if (button) showUnfilled(button, false);
+    });
+  });
+  document.addEventListener("pointerleave", (event) => {
+    const button = unfilledHold(event);
+    if (button && event.target === button) showUnfilled(button, false);
+  }, true);
+  document.addEventListener("contextmenu", (event) => { if (unfilledHold(event)) event.preventDefault(); });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== " " && event.key !== "Enter") return;
+    const button = unfilledHold(event);
+    if (!button) return;
+    event.preventDefault();
+    if (!event.repeat) showUnfilled(button, true);
+  });
+  document.addEventListener("keyup", (event) => {
+    if (event.key !== " " && event.key !== "Enter") return;
+    const button = unfilledHold(event);
+    if (button) showUnfilled(button, false);
+  });
+  document.addEventListener("close", (event) => {
+    const button = event.target.querySelector && event.target.querySelector('[data-unfilled-hold][aria-pressed="true"]');
+    if (button) showUnfilled(button, false);
+  }, true);
   // «Recuperar bordes»: «Seleccionar todas» leaves out the photos with versions (they would
   // be lost; docs/spec/rounded-corners.md, 5).
   document.addEventListener("change", (event) => {

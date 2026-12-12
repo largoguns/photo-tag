@@ -6,25 +6,8 @@
     {# The worker applies a crop, a rotation or a reprocessing (fix-crop-wait-and-return.md): #}
     {# the photo is locked meanwhile. Only the status is polled, never the page (no flashing #}
     {# and nothing lost); when it is done, app.js reloads the workspace once (here_url). #}
-    <p class="message" role="status">{% if busy == "crop" %}{% icon "crop" %}{% elif busy == "reprocess" %}{% icon "restart_alt" %}{% elif photo.pending_rotation == 270 %}{% icon "rotate_left" %}{% else %}{% icon "rotate_right" %}{% endif %} {{ busy_text }}</p>
+    <p class="message" role="status">{% if busy == "crop" %}{% icon "crop" %}{% elif busy == "reprocess" %}{% icon "restart_alt" %}{% elif busy == "corners" %}{% icon "rounded_corner" %}{% elif photo.pending_rotation == 270 %}{% icon "rotate_left" %}{% else %}{% icon "rotate_right" %}{% endif %} {{ busy_text }}</p>
     <div hidden hx-get="{% url 'photo_work_status' photo.pk %}?kind={{ busy }}" hx-trigger="every 3s" hx-swap="none" data-photo-work="{{ here_url }}"></div>
-    {% endif %}
-    {% if user.is_catalog_admin and photo.crop_covers and not photo.crop_covers.discarded %}
-    <div class="message message-warning crop-covers" role="note">
-      <p>{% icon "crop" %}
-        {% url 'photo_detail' photo.crop_covers_id as covered_url %}{% blocktranslate with id=photo.crop_covers_id %}Este recorte incluye casi entera la <a href="{{ covered_url }}">foto {{ id }}</a> del mismo escaneo. Si era la misma foto partida en dos, puedes borrarla.{% endblocktranslate %}
-      </p>
-      <form method="post" action="{% url 'dismiss_crop_covers' photo.pk %}" hx-post="{% url 'dismiss_crop_covers' photo.pk %}">
-        {% csrf_token %}
-        <button type="submit" class="button text icon-only" aria-label="{% translate 'Cerrar el aviso' %}" title="{% translate 'Cerrar el aviso' %}">{% icon "close" %}</button>
-      </form>
-    </div>
-    {% endif %}
-    {% if corners %}{% include "catalog/_photo_corners.html" %}{% endif %}
-    {% if photo.duplicate_of_id %}
-    <p class="message message-warning">{% icon "content_copy" %}
-      {% url 'photo_detail' photo.duplicate_of_id as original_url %}{% blocktranslate with id=photo.duplicate_of_id %}Posible duplicado de la <a href="{{ original_url }}">foto {{ id }}</a>.{% endblocktranslate %}
-    </p>
     {% endif %}
     {# Header (photo-view-edit-redesign.md 4.1): back, «Ver | Editar», where it is, its status #}
     {# and who is in it; then the tools (4.2), once. Below 1200 px only the switch and the #}
@@ -42,6 +25,8 @@
         </p>
       </div>
       {% include "catalog/_photo_edit_toolbar.html" %}
+      {# The panels of the toolbar's notice icons, outside it (it is inert while busy). #}
+      {% include "catalog/_photo_notices.html" with part="panel" %}
     </div>
     {# The original and, on top, its restored and colour versions: app.js fades between them #}
     {# (colorize.md 4.1, restore.md). #}

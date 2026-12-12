@@ -120,9 +120,10 @@ def test_the_crop_editor_has_the_checkbox(client, rounded_photo, admin_user):
 
 def test_the_mode_switch_and_its_text(client, rounded_photo, admin_user):
     client.force_login(admin_user)
-    html = client.get(reverse("photo_detail", args=[rounded_photo.pk])).content.decode()
-    assert "Esquinas redondeadas rellenadas (radio" in html
-    assert "Ver sin rellenar" in html
+    url = reverse("photo_detail", args=[rounded_photo.pk])
+    html = client.get(url, {"edit": "1"}).content.decode()
+    assert "Esquinas redondeadas rellenadas" in html and "Radio " in html
+    assert "Mantén pulsado para ver sin rellenar" in html
     assert "Recortar las esquinas en vez de rellenarlas" in html
     client.post(reverse("photo_corners_mode", args=[rounded_photo.pk]), {"mode": "crop"})
     rounded_photo.refresh_from_db()
@@ -261,7 +262,8 @@ def test_without_lama_the_photo_waits_with_its_corners_unfilled(pending_photo, c
     stored = cv2.imread(str(images.photo_path(pending_photo.file_name)))
     assert lid_in_corners(stored, cropping.lid_reference(rounded_scan())) > 100
     client.force_login(make_user("admin_corners", role="admin"))
-    html = client.get(reverse("photo_detail", args=[pending_photo.pk])).content.decode()
+    url = reverse("photo_detail", args=[pending_photo.pk])
+    html = client.get(url, {"edit": "1"}).content.decode()
     assert "Esquinas pendientes de rellenar: falta el modelo de la IA local" in html
 
 
@@ -278,6 +280,23 @@ def test_the_nightly_job_fills_the_pending_corners_with_lama(pending_photo):
     assert pending_photo.crop_rect == crop
     stored = cv2.imread(str(images.photo_path(pending_photo.file_name)))
     assert lid_in_corners(stored, cropping.lid_reference(rounded_scan())) < 20
+
+
+def test_volver_a_rellenar_is_done_by_the_worker_same_crop(pending_photo, client):
+    """«Volver a rellenar» from the photo's corners chip (change-photo-notices-chips.md)."""
+    from catalog.services import photo_work
+
+    client.force_login(make_user("admin_refill", role="admin"))
+    crop, size = dict(pending_photo.crop_rect), (pending_photo.width, pending_photo.height)
+    client.post(reverse("photo_corners_refill", args=[pending_photo.pk]))
+    pending_photo.refresh_from_db()
+    assert photo_work.pending(pending_photo) == photo_work.CORNERS
+    assert corner_jobs.apply_pending_refills() == 1
+    pending_photo.refresh_from_db()
+    assert pending_photo.corners["filled_with"] == "lama"
+    assert not photo_work.photo_busy(pending_photo)
+    assert pending_photo.crop_rect == crop
+    assert (pending_photo.width, pending_photo.height) == size
 
 
 def test_the_nightly_job_waits_while_lama_is_missing(pending_photo, monkeypatch):

@@ -1,9 +1,12 @@
 """What the screens show of a photo's corners (docs/spec/rounded-corners.md, 4): the
-summary in the photo's information and «Ver sin rellenar»."""
+chip of the photo header, its panel and «Ver sin rellenar»."""
 
 import cv2
+from django.utils.translation import gettext as _
 
 from catalog.models import Photo
+
+WARN_STATES = ("large", "face", "pending")
 
 
 def summary(photo):
@@ -15,7 +18,7 @@ def summary(photo):
         return None
     pending = info.get("filled_with") == "pending"  # waiting for LaMa (corners.PENDING)
     filled = bool(info.get("filled_with")) and not pending
-    return {
+    data = {
         "mode": photo.corners_mode,
         "filled": filled,
         "radius": info.get("radius"),
@@ -27,7 +30,88 @@ def summary(photo):
         # Offering the other mode only makes sense where the lid is looked for.
         "can_switch": bool(info) and recrop.corners_apply(photo),
         "unfilled": filled and photo.corners_mode == Photo.CornersMode.FILL,
+        "method": info.get("filled_with") or "",
+        "lama": info.get("filled_with") == "lama",  # corners.LAMA
     }
+    data["state"] = _state(data)
+    if not data["state"]:
+        return None  # nothing to say: no chip
+    data["can_refill"] = can_refill(photo, data)
+    data["has_versions"] = data["can_refill"] and photo.variants.exists()
+    data.update(_texts(data))
+    return data
+
+
+def _texts(data):
+    """The chip's two words, its tone, and the panel's title, detail line and warning."""
+    state = data["state"]
+    label = {
+        "large": _("Revisa el recorte"),
+        "face": _("Esquina sobre una cara"),
+        "pending": _("Esquinas sin rellenar"),
+        "crop": _("Esquinas recortadas"),
+        "filled": _("Esquinas rellenadas"),
+    }[state]
+    if data["large"]:
+        title = _(
+            "Hay mucho fondo dentro del recorte: no se han rellenado las esquinas. "
+            "Revisa el recorte."
+        )
+    elif data["pending"]:
+        title = _("Esquinas pendientes de rellenar: falta el modelo de la IA local")
+    elif data["mode"] == Photo.CornersMode.CROP:
+        title = _("Las esquinas se recortan en vez de rellenarse.")
+    elif data["radius"]:
+        title = _("Esquinas redondeadas rellenadas")
+    else:
+        title = _("Bordes rellenados")
+    detail = ""
+    if data["mode"] == Photo.CornersMode.CROP:
+        if data["shrink"]:
+            detail = _("El recorte se ha metido %(px)s px por cada lado.") % {"px": data["shrink"]}
+    elif data["filled"]:
+        how = (
+            _("rellenadas con la IA del NAS")
+            if data["lama"]
+            else _("rellenadas con un método anterior (%(method)s)") % {"method": data["method"]}
+        )
+        if data["radius"]:
+            detail = _("Radio %(radius)s px · %(how)s") % {"radius": data["radius"], "how": how}
+        else:
+            detail = how[:1].upper() + how[1:]
+    warning = _("Una esquina rellenada toca una cara: revísala") if data["face"] else ""
+    return {
+        "label": label,
+        "tone": "warn" if state in WARN_STATES else "info",
+        "title": title,
+        "detail": detail,
+        "warning": warning,
+    }
+
+
+def _state(data):
+    """The chip of the photo header (change-photo-notices-chips.md): the first that applies."""
+    if data["large"]:
+        return "large"
+    if data["face"] and data["filled"]:
+        return "face"
+    if data["pending"]:
+        return "pending"
+    if data["mode"] == Photo.CornersMode.CROP:
+        return "crop"
+    if data["filled"]:
+        return "filled"
+    return ""
+
+
+def can_refill(photo, data):
+    """«Volver a rellenar»: filled by an older detection, or waiting for LaMa while it is
+    there."""
+    from scanner.services import corner_jobs, corners
+
+    if data["pending"]:
+        return corners.lama_available()
+    return corner_jobs.old_corners(photo.pk).exists()
 
 
 def unfilled_jpeg(photo):
