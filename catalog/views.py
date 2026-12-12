@@ -26,7 +26,7 @@ from django.views.decorators.http import require_POST
 from accounts.models import User
 from accounts.permissions import admin_required
 from accounts.services import audit
-from catalog import presenters
+from catalog import busy, presenters
 from catalog.http import image_response, photo_image_response
 from catalog.models import (
     EventType,
@@ -50,6 +50,7 @@ from catalog.services import (
     life_dates,
     person_details,
     photo_suggestions,
+    photo_work,
     questions,
     sharing,
     similarity,
@@ -590,6 +591,9 @@ def _render_photo(request, photo, status=200):
     context["color_view"] = colorize["color_view"]
     context["restored_view"] = restore["restored_view"]
     context["variant_view"] = context["versions"]["shown"] != "original"
+    context["here_url"] = presenters.here_url(
+        photo, context["nav_query"], not view_mode, context["versions"]["shown"]
+    )
     context["stage"] = presenters.stage_urls(photo, request.user)
     context["color_stage"] = (
         presenters.stage_urls(photo, request.user, colorize["variant"])
@@ -647,6 +651,23 @@ def photo_detail(request, pk):
     return _render_photo(request, photo)
 
 
+def photo_work_status(request, pk):
+    """Polled while a crop, a rotation or a reprocessing is pending: 204 (HTMX swaps
+    nothing) until it is done, then 200 with the «photo-work-done» event, on which app.js
+    reloads the workspace once. `kind` is what was pending, for the message it then shows."""
+    photo = get_object_or_404(Photo.objects.select_related("scan"), pk=pk)
+    if not photo.scan.reviewed and not request.user.is_catalog_admin:
+        raise Http404
+    if photo_work.photo_busy(photo):
+        return HttpResponse(status=204)
+    text = photo_work.done_text(request.GET.get("kind", ""))
+    if text:
+        messages.success(request, text)
+    response = HttpResponse("")
+    response["HX-Trigger"] = "photo-work-done"
+    return response
+
+
 def next_uncataloged(request):
     after = request.GET.get("after")
     photo = presenters.next_uncataloged(int(after) if after and after.isdigit() else None)
@@ -686,6 +707,7 @@ def _run(request, photo, action):
 
 
 @require_POST
+@busy.refuse_while_busy(busy.by_face)
 def propose_identity(request, face_pk):
     face = get_object_or_404(Face, pk=face_pk)
     person_id = request.POST.get("person_id", "")
@@ -710,6 +732,7 @@ def propose_identity(request, face_pk):
 
 
 @require_POST
+@busy.refuse_while_busy(busy.by_face)
 def propose_remove_face(request, face_pk):
     face = get_object_or_404(Face, pk=face_pk)
     return _run(
@@ -722,6 +745,7 @@ def propose_remove_face(request, face_pk):
 
 
 @require_POST
+@busy.refuse_while_busy(busy.by_photo)
 def propose_add_face(request, pk):
     photo = get_object_or_404(Photo, pk=pk)
     box = {k: request.POST.get(k) for k in ("x", "y", "w", "h")}
@@ -995,6 +1019,7 @@ def log_share(request):
 
 @admin_required
 @require_POST
+@busy.refuse_while_busy(busy.by_photo)
 def set_color_mode(request, pk):
     """An administrator corrects the detected colour mode, or goes back to it."""
     from scanner.services import color
@@ -1013,6 +1038,7 @@ def set_color_mode(request, pk):
 
 @admin_required
 @require_POST
+@busy.refuse_while_busy(busy.by_photo)
 def rotate_photo(request, pk):
     from scanner.services.rotation import DIRECTION_DEGREES, request_rotation
 
@@ -1026,6 +1052,7 @@ def rotate_photo(request, pk):
 
 @admin_required
 @require_POST
+@busy.refuse_while_busy(busy.by_photo)
 def photo_corners_mode(request, pk):
     """«Recortar las esquinas en vez de rellenarlas» or «Rellenar las esquinas»
     (docs/spec/rounded-corners.md, 4): the crop is made again with the new mode."""
@@ -1064,13 +1091,19 @@ def dismiss_crop_covers(request, pk):
 
 
 @admin_required
+@busy.refuse_while_busy(busy.by_photo)
 def crop_photo(request, pk):
     """Editor to move the edges of a photo over its scan and straighten it."""
     from scanner.services import recrop
 
     photo = get_object_or_404(Photo.objects.select_related("scan"), pk=pk)
-    # From the review queue on desktop it goes back there (desktop-layout.md 4.2).
-    back = _safe_next(request, reverse("photo_detail", args=[photo.pk]))
+    # Back where it was opened from: the photo being edited (its toolbar passes `next`, with
+    # the mode, filters and version) or the review queue (desktop-layout.md 4.2). Without
+    # `next`, the editing view, since cropping is only reached from editing.
+    back = _safe_next(
+        request,
+        presenters.here_url(photo, request.session.get(PHOTO_NAV_KEY, ""), editing=True),
+    )
     error = None
     if request.method == "POST":
         try:

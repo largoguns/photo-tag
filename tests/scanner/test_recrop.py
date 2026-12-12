@@ -542,6 +542,6 @@ def test_the_editor_goes_back_to_the_review_queue_when_opened_from_it(client, sc
         "angle": "0",
     }
     assert client.post(url, box).url == back
-    assert client.post(url.split("?")[0] + "?next=https://evil.example/", box).url == reverse(
-        "photo_detail", args=[scanned.pk]
-    )
+    # Never outside the site: back to editing the photo instead.
+    evil = client.post(url.split("?")[0] + "?next=https://evil.example/", box).url
+    assert evil == reverse("photo_detail", args=[scanned.pk]) + "?edit=1"

@@ -6,7 +6,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
 from catalog.models import Face, Photo, Proposal, Vote
-from catalog.services import photo_events, photo_suggestions, vetoes
+from catalog.services import photo_events, photo_suggestions, photo_work, vetoes
 from catalog.services.avatars import face_url
 from catalog.services.similarity import IdentityIndex
 
@@ -139,7 +139,27 @@ def photo_context(photo, user, selected_face=None, nav_query="", editing=False):
         "has_open_proposals": bool(open_proposals),
         # Rounded corners filled or cropped out (docs/spec/rounded-corners.md, 4).
         "corners": _corners(photo, user),
+        # A crop, rotation or reprocessing still being applied: the photo is locked.
+        "busy": photo_work.pending(photo),
+        "busy_text": photo_work.busy_text(photo),
+        # Where the screens that leave the photo (crop, then and now) come back to: the
+        # same mode and gallery filters; the view adds the version shown (?v=).
+        "here_url": here_url(photo, nav_query, editing),
     }
+
+
+def here_url(photo, nav_query="", editing=False, version=""):
+    from urllib.parse import urlencode
+
+    from django.urls import reverse
+
+    query = {"edit": "1"} if editing else {}
+    if nav_query or editing:
+        query["g"] = nav_query
+    if version and version != "original":
+        query["v"] = version
+    url = reverse("photo_detail", args=[photo.pk])
+    return f"{url}?{urlencode(query)}" if query else url
 
 
 def _corners(photo, user):

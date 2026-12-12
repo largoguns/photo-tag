@@ -11,7 +11,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required
-from catalog import presenters
+from catalog import busy, presenters
 from catalog.http import photo_image_response
 from catalog.models import ColorizeJob, Photo
 from catalog.services import colorize_jobs, thumbnails, variant_storage
@@ -40,6 +40,7 @@ def _back(request, photo):
 
 
 @admin_required
+@busy.refuse_while_busy(busy.by_photo)
 def colorize_box(request, pk):
     """The colorize box, polled while a job is queued or running.
 
@@ -220,6 +221,7 @@ def color_download(request, pk):
 
 @admin_required
 @require_POST
+@busy.refuse_while_busy(busy.by_photo)
 def color_delete(request, pk):
     photo = get_object_or_404(Photo, pk=pk)
     variant = _variant_or_404(photo, request.POST.get("engine"))

@@ -10,7 +10,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required
-from catalog import presenters
+from catalog import busy, presenters
 from catalog.colorize_views import variant_image
 from catalog.models import ColorizeJob, Photo
 from catalog.services import colorize_jobs, variant_storage, vetoes
@@ -63,6 +63,7 @@ def _box(request, photo, error=""):
 
 
 @admin_required
+@busy.refuse_while_busy(busy.by_photo)
 def restore_box(request, pk):
     """The restore box, polled while a job is queued or running; when the job being
     followed has finished, the page moves to the restored version."""
@@ -252,6 +253,7 @@ def restored_download(request, pk):
 
 @admin_required
 @require_POST
+@busy.refuse_while_busy(busy.by_photo)
 def restored_delete(request, pk):
     photo = get_object_or_404(Photo, pk=pk)
     variant = _variant_or_404(photo)

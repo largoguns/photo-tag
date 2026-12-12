@@ -98,13 +98,17 @@ def test_rotate_button_queues_and_worker_applies(client, photo, alice, monkeypat
     client.force_login(admin_user)
 
     client.post(reverse("rotate_photo", args=[photo.pk]))
-    client.post(reverse("rotate_photo", args=[photo.pk]), HTTP_HX_REQUEST="true")
+    # A second turn waits until the first is applied (fix-crop-wait-and-return.md).
+    refused = client.post(reverse("rotate_photo", args=[photo.pk]), HTTP_HX_REQUEST="true")
+    assert refused.status_code == 409
     photo.refresh_from_db()
-    assert photo.pending_rotation == 180
-    assert AuditLog.objects.filter(action="photo.rotate").count() == 2
+    assert photo.pending_rotation == 90
     content = client.get(reverse("photo_detail", args=[photo.pk]), {"edit": "1"}).content.decode()
     assert "Aplicando el giro" in content and 'hx-trigger="every 3s"' in content
+    assert apply_pending_rotations() == 1
 
+    client.post(reverse("rotate_photo", args=[photo.pk]), HTTP_HX_REQUEST="true")
+    assert AuditLog.objects.filter(action="photo.rotate").count() == 2
     assert apply_pending_rotations() == 1
 
     photo.refresh_from_db()
@@ -155,15 +159,16 @@ def test_rotate_direction(client, photo, alice, data, pending, admin_user):
     assert photo.pending_rotation == pending
 
 
-def test_rotate_left_and_right_cancel_out(client, photo, alice, admin_user):
+def test_another_turn_waits_for_the_pending_one(client, photo, alice, admin_user):
+    """While a turn is being applied the tools are locked, and the server refuses another
+    one (fix-crop-wait-and-return.md): it would turn a geometry about to change."""
     client.force_login(admin_user)
     rotate(client, photo, direction="left")
-    content = rotate(client, photo, direction="right").content.decode()
+    response = rotate(client, photo, direction="right")
+    assert response.status_code == 409
+    assert "Espera a que termine de aplicarse" in response.content.decode()
     photo.refresh_from_db()
-    assert photo.pending_rotation == 0
-    assert "Aplicando el giro" not in content
-    assert 'hx-trigger="every 3s"' not in content
-    assert apply_pending_rotations() == 0
+    assert photo.pending_rotation == 270
 
 
 def test_pending_left_turn_shows_its_icon(client, photo, alice, admin_user):

@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required
 from accounts.services import audit, audit_catalog
-from catalog import presenters
+from catalog import busy, presenters
 from catalog.forms import EventTypeForm, MergePersonsForm, ThresholdsForm
 from catalog.models import CatalogSettings, EventType, Location, Person, Photo, Scan
 from catalog.services import admin_home as admin_home_service
@@ -476,6 +476,7 @@ def _safe_next(request):
 
 @admin_required
 @require_POST
+@busy.refuse_while_busy(busy.by_photo)
 def photo_delete(request, pk):
     from scanner.services import deletion
 

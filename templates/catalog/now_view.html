@@ -30,7 +30,7 @@
   <button type="button" class="button" data-share-file="{% url 'now_image' now.pk 'share' 'full' %}" data-share-name="antes-y-ahora-{{ photo.pk }}.jpg" data-share-type="image/jpeg" data-download-url="{% url 'now_image' now.pk 'share' 'full' %}?download=1">{% icon "share" %}<span>{% translate "Compartir imagen" %}</span></button>
   {% if now.video_key %}<button type="button" class="button" data-share-file="{% url 'now_video' now.pk %}" data-share-name="antes-y-ahora-{{ photo.pk }}.mp4" data-share-type="video/mp4" data-download-url="{% url 'now_video' now.pk %}?download=1">{% icon "movie" %}<span>{% translate "Compartir vídeo" %}</span></button>{% endif %}
   {% if can_change %}<a class="button" href="{% url 'now_align' now.pk %}">{% icon "compare" %}<span>{% translate "Alinear a mano" %}</span></a>{% endif %}
-  <a class="button" href="{% url 'now_new' photo.pk %}">{% icon "photo_camera" %}<span>{% translate "Hacer otra" %}</span></a>
+  <a class="button" href="{% url 'now_new' photo.pk %}?next={{ back_url|urlencode }}">{% icon "photo_camera" %}<span>{% translate "Hacer otra" %}</span></a>
   {% if can_change %}
   <form method="post" action="{% url 'now_delete' now.pk %}" data-confirm="{% translate '¿Borrar esta foto de hoy? La foto antigua no cambia.' %}" data-confirm-ok="{% translate 'Borrar' %}" data-confirm-variant="danger">
     {% csrf_token %}<button type="submit" class="button danger">{% icon "delete" %}<span>{% translate "Borrar" %}</span></button>

@@ -3,7 +3,7 @@
 {# framing and «Mejorar» (administrators), output, and «Borrar» at the far right. From #}
 {# 1200 px in the stage's header; below, the same row above the photo, scrolling sideways #}
 {# (on a phone «Mejorar» goes before the framing, so Cara, Historia and Mejorar fit). #}
-<div class="photo-toolbar" role="toolbar" aria-label="{% translate 'Herramientas de la foto' %}">
+<div class="photo-toolbar{% if busy %} is-busy{% endif %}" role="toolbar" aria-label="{% translate 'Herramientas de la foto' %}"{% if busy %} inert{% endif %}>
   {% if not variant_view %}
   <div class="toolbar-group toolbar-catalog">
     <button type="button" class="tool" data-action="draw-face" aria-pressed="false" title="{% translate 'Dibujar el recuadro de una cara que falta' %}">{% icon "draw" %}<span>{% translate "Cara" %}</span></button>
@@ -17,7 +17,7 @@
       <button type="submit" name="direction" value="left" class="tool icon-only" aria-label="{% translate 'Girar 90° a la izquierda' %}" title="{% translate 'Girar 90° a la izquierda' %}">{% icon "rotate_left" %}</button>
       <button type="submit" name="direction" value="right" class="tool icon-only" aria-label="{% translate 'Girar 90° a la derecha' %}" title="{% translate 'Girar 90° a la derecha' %}">{% icon "rotate_right" %}</button>
     </form>
-    <a class="tool icon-only" href="{% url 'crop_photo' photo.pk %}" aria-label="{% translate 'Recortar' %}" title="{% translate 'Recortar' %}">{% icon "crop" %}</a>
+    <a class="tool icon-only" href="{% url 'crop_photo' photo.pk %}?next={{ here_url|urlencode }}" aria-label="{% translate 'Recortar' %}" title="{% translate 'Recortar' %}">{% icon "crop" %}</a>
   </div>
   <div class="toolbar-group toolbar-improve">
     <button type="button" class="tool tool-menu" data-open-sheet="photo-improve-menu" aria-haspopup="dialog" title="{% translate 'Restaurar, colorear y más' %}">{% icon "auto_awesome" %}<span>{% translate "Mejorar" %}</span>{% icon "keyboard_arrow_down" %}</button>

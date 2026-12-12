@@ -9,6 +9,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from accounts.services import audit
+from catalog import busy
 from catalog.models import ExternalUpload, Photo
 from catalog.services import (
     colorize_jobs,
@@ -119,6 +120,7 @@ def _max_mb():
     return settings.EXTERNAL_VERSION_MAX_UPLOAD_MB
 
 
+@busy.refuse_while_busy(busy.by_photo)
 def upload_form(request, pk):
     """«Subir versiones hechas fuera»: GET the form, POST the images (then it is polled)."""
     _admin(request)

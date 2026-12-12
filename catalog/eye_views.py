@@ -18,6 +18,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required
+from catalog import busy
 from catalog.http import image_response
 from catalog.models import (
     EventType,
@@ -281,6 +282,7 @@ def eye_tool(request, pk):
 
 @admin_required
 @require_POST
+@busy.refuse_while_busy(busy.by_variant)
 def eye_tool_preview(request, pk):
     """«Ver cómo queda»."""
     variant = get_object_or_404(
@@ -311,6 +313,7 @@ def eye_tool_status(request, pk):
 
 @admin_required
 @require_POST
+@busy.refuse_while_busy(busy.by_eye_job)
 def eye_tool_apply(request, pk):
     job = get_object_or_404(EyeFixJob.objects.select_related("variant__photo"), pk=pk)
     try:
@@ -334,6 +337,7 @@ def eye_tool_discard(request, pk):
 
 @admin_required
 @require_POST
+@busy.refuse_while_busy(busy.by_variant)
 def eye_tool_remove(request, pk):
     """«Quitar ajustes»."""
     variant = get_object_or_404(

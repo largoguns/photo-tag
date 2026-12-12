@@ -1904,6 +1904,24 @@ body.nav-hidden .video-submit { bottom: calc(var(--nav-gap) + env(safe-area-inse
 .color-switch-spinner { display: none; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: color-spin .8s linear infinite; }
 .color-switch a.loading .color-switch-spinner { display: inline-block; }
 @keyframes color-spin { to { transform: rotate(360deg); } }
+/* A crop or rotation being applied (fix-crop-wait-and-return.md): the photo, its faces,
+   the tools and the panels stay still and dimmed, out of reach; the arrows, the strip and
+   the header still work, to move to another photo and come back. */
+.is-busy { opacity: .55; pointer-events: none; cursor: progress; }
+/* The frame itself stays usable (its arrows, swiping): only what is in it is dimmed. */
+.photo-frame.locked { cursor: progress; }
+.photo-frame.locked > :not(.photo-nav):not(.photo-busy) { opacity: .55; pointer-events: none; }
+.photo-busy {
+  position: absolute; inset: 50% auto auto 50%; z-index: 4; transform: translate(-50%, -50%);
+  display: flex; align-items: center; gap: .75rem; width: max-content; max-width: min(90%, 26rem); padding: .75rem 1rem;
+  border-radius: 16px; background: rgb(12 13 16 / .85); color: #e2e2e9; font-size: .9rem; line-height: 1.35;
+  pointer-events: none; text-align: left;
+}
+.photo-busy-spinner {
+  flex: none; width: 22px; height: 22px; border: 3px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; animation: color-spin .8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) { .photo-busy-spinner { animation-duration: 2.4s; } }
 /* The colour version on top of the original: it fades in and out (400 ms), and the face
    boxes fade with the original. */
 [data-color-frame] .photo-color, [data-color-frame] .photo-restored { position: absolute; inset: 0; opacity: 0; transition: opacity .4s ease-in-out; }

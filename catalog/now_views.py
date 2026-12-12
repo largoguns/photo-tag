@@ -1,6 +1,8 @@
 """Then and now (docs/spec/then-and-now.md): take the photo of today, compare, align by
 hand, share and delete. The rules live in catalog/services/then_now.py."""
 
+from urllib.parse import urlencode
+
 import cv2
 from django.conf import settings
 from django.contrib import messages
@@ -15,14 +17,28 @@ from accounts.permissions import admin_required
 from catalog import presenters
 from catalog.models import NowPhoto, Photo
 from catalog.services import then_now
-from catalog.views import IMAGE_CACHE
+from catalog.views import IMAGE_CACHE, _safe_next
 from scanner.services import images
 from videos.http import ranged_file_response
 
 
-def _now_url(photo, now=None):
+def _now_url(photo, now=None, back=""):
     url = reverse("now_view", args=[photo.pk])
-    return f"{url}?now={now.pk}" if now else url
+    query = {"now": now.pk} if now else {}
+    if back:
+        query["next"] = back
+    return f"{url}?{urlencode(query)}" if query else url
+
+
+def _back(request, photo):
+    """Back to the photo as it was left (mode, filters, version): the `next` the photo
+    page passes, kept across these screens."""
+    return _safe_next(request, reverse("photo_detail", args=[photo.pk]))
+
+
+def _given_back(request):
+    """The `next` the photo page passed, to carry it on; "" without one."""
+    return _safe_next(request, "")
 
 
 def now_view(request, pk):
@@ -61,7 +77,7 @@ def now_view(request, pk):
                 and not location.is_placed
                 and chosen.latitude is not None
             ),
-            "back_url": reverse("photo_detail", args=[photo.pk]),
+            "back_url": _back(request, photo),
             # The old photo as this user sees it (vetoed faces blurred).
             "before_src": presenters.stage_urls(photo, request.user)["1600"],
             "after_src": reverse("now_image", args=[chosen.pk, "aligned", "1600"])
@@ -78,9 +94,11 @@ def now_new(request, pk):
             now = then_now.receive(request.user, photo, request.FILES.get("photo"))
         except ValidationError as exc:
             messages.error(request, " ".join(exc.messages))
-            return redirect("now_new", pk=photo.pk)
+            url = reverse("now_new", args=[photo.pk])
+            back = _given_back(request)
+            return redirect(f"{url}?{urlencode({'next': back})}" if back else url)
         messages.success(request, _("Foto de hoy guardada. Se alinea en unos segundos."))
-        return redirect(_now_url(photo, now))
+        return redirect(_now_url(photo, now, _given_back(request)))
     return render(
         request,
         "catalog/now_new.html",
@@ -88,6 +106,7 @@ def now_new(request, pk):
             "photo": photo,
             "max_mb": settings.THEN_NOW_MAX_UPLOAD_MB,
             "landscape": photo.width > photo.height,
+            "back_url": _back(request, photo),
         },
     )
 

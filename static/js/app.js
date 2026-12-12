@@ -348,7 +348,7 @@
     if (Math.abs(dx) >= SWIPE_MIN_X && Math.abs(dy) <= SWIPE_MAX_Y) {
       const url = dx < 0 ? frame.dataset.nextUrl : frame.dataset.prevUrl;
       if (url) window.location.href = url;
-    } else if (Math.abs(dx) < TAP_MAX_MOVE && Math.abs(dy) < TAP_MAX_MOVE) {
+    } else if (Math.abs(dx) < TAP_MAX_MOVE && Math.abs(dy) < TAP_MAX_MOVE && !frame.classList.contains("locked")) {
       openViewer(); // tap on the photo (not on a face): full screen with zoom
     }
   });
@@ -6214,6 +6214,25 @@
     try { sessionStorage.setItem(PHOTO_TAB_KEY, next.dataset.photoTabButton); } catch (error) { /* private mode */ }
     photoTab(button.closest(".photo-panels"), next.dataset.photoTabButton, true);
   });
+  // ---- A crop or rotation being applied (fix-crop-wait-and-return.md) ----
+  // The page polls only the status; when the work is done, the workspace is reloaded once,
+  // in the same mode, filters and version (the poller's data-photo-work), with the new image.
+  document.body.addEventListener("photo-work-done", (event) => {
+    const poller = event.target && event.target.closest && event.target.closest("[data-photo-work]");
+    if (!poller || !window.htmx || !document.getElementById("photo-workspace")) return;
+    const url = poller.dataset.photoWork;
+    poller.remove(); // only once, even if another answer is on its way
+    window.htmx.ajax("GET", url, { target: "#photo-workspace", swap: "outerHTML" });
+  });
+  // An action refused because the photo is busy (409) brings the workspace with the
+  // message: show it, as any other answer.
+  document.addEventListener("htmx:beforeSwap", (event) => {
+    if (event.detail.xhr && event.detail.xhr.status === 409 && event.detail.serverResponse) {
+      event.detail.shouldSwap = true;
+      event.detail.isError = false;
+    }
+  });
+
   // ---- Person page on desktop: its sections in tabs (docs/spec/desktop-layout.md, 3.2) ----
   // Every section is in the HTML in the mobile order; CSS shows only the active tab's from
   // 1200 px. It opens on «Fotos», and stays on the same tab when a form reloads the page.

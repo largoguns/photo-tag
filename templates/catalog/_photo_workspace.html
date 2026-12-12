@@ -2,18 +2,12 @@
 <div id="photo-workspace" class="photo-layout{% if variant_view %} color-mode{% endif %}" hx-target="#photo-workspace" hx-swap="outerHTML">
   <section class="photo-stage" aria-label="{% translate 'Foto' %}">
     {% if request.htmx_partial %}{% include "_messages.html" %}{% endif %}
-    {% if photo.pending_rotation %}
-    {# The worker applies the rotation in a few seconds; meanwhile preview it and poll. #}
-    <p class="message" role="status">{% if photo.pending_rotation == 270 %}{% icon "rotate_left" %}{% else %}{% icon "rotate_right" %}{% endif %} {% translate "Aplicando el giro…" %}</p>
-    {% endif %}
-    {% if photo.pending_crop %}
-    <p class="message" role="status">{% icon "crop" %} {% translate "Aplicando el recorte…" %}</p>
-    {% endif %}
-    {% if photo.scan.reprocess_requested %}
-    <p class="message" role="status">{% icon "restart_alt" %} {% translate "Reprocesando el escaneo…" %}</p>
-    {% endif %}
-    {% if photo.pending_rotation or photo.pending_crop or photo.scan.reprocess_requested %}
-    <div hidden hx-get="{% url 'photo_detail' photo.pk %}{% if variant_view %}?v={{ versions.shown }}{% endif %}" hx-trigger="every 3s" hx-target="#photo-workspace" hx-swap="outerHTML"></div>
+    {% if busy %}
+    {# The worker applies a crop, a rotation or a reprocessing (fix-crop-wait-and-return.md): #}
+    {# the photo is locked meanwhile. Only the status is polled, never the page (no flashing #}
+    {# and nothing lost); when it is done, app.js reloads the workspace once (here_url). #}
+    <p class="message" role="status">{% if busy == "crop" %}{% icon "crop" %}{% elif busy == "reprocess" %}{% icon "restart_alt" %}{% elif photo.pending_rotation == 270 %}{% icon "rotate_left" %}{% else %}{% icon "rotate_right" %}{% endif %} {{ busy_text }}</p>
+    <div hidden hx-get="{% url 'photo_work_status' photo.pk %}?kind={{ busy }}" hx-trigger="every 3s" hx-swap="none" data-photo-work="{{ here_url }}"></div>
     {% endif %}
     {% if user.is_catalog_admin and photo.crop_covers and not photo.crop_covers.discarded %}
     <div class="message message-warning crop-covers" role="note">
@@ -52,7 +46,7 @@
     {# The original and, on top, its restored and colour versions: app.js fades between them #}
     {# (colorize.md 4.1, restore.md). #}
     {# Both keep their element across HTMX swaps (hx-preserve, ids that change with the image). #}
-    <div class="photo-frame{% if photo.pending_rotation %} rotating{% endif %}{% if color_view %} show-color{% elif restored_view %} show-restored{% endif %}" id="photo-frame" data-color-frame
+    <div class="photo-frame{% if busy %} locked{% endif %}{% if photo.pending_rotation %} rotating{% endif %}{% if color_view %} show-color{% elif restored_view %} show-restored{% endif %}" id="photo-frame" data-color-frame
          style="aspect-ratio: {{ photo.width }} / {{ photo.height }};{% if photo.pending_rotation %} --pending: {% if photo.pending_rotation == 270 %}-90{% else %}{{ photo.pending_rotation }}{% endif %}deg; --fit: {{ photo|rotation_fit }};{% endif %}"
          data-width="{{ photo.width }}" data-height="{{ photo.height }}"
          data-src="{{ stage.1600 }}" data-full-url="{{ stage.full }}"
@@ -82,7 +76,7 @@
       {% endfor %}
       {# In the colour version the boxes fade out with the original (no cataloging there). #}
       {% for face in faces %}
-      <button type="button" class="face-box status-{{ face.status }}{% if face.person %} known{% elif face.ignored %} ignored{% endif %}{% if selected_face == face.pk|stringformat:'s' %} selected{% endif %}"
+      <button type="button"{% if busy %} inert{% endif %} class="face-box status-{{ face.status }}{% if face.person %} known{% elif face.ignored %} ignored{% endif %}{% if selected_face == face.pk|stringformat:'s' %} selected{% endif %}"
               data-face="{{ face.pk }}"
               style="left: {{ face.box.left|css_num }}%; top: {{ face.box.top|css_num }}%; width: {{ face.box.width|css_num }}%; height: {{ face.box.height|css_num }}%;"
               aria-label="{% blocktranslate with number=face.number %}Cara {{ number }}{% endblocktranslate %}{% if face.person %}: {{ face.person }}{% elif face.ignored %}: {% translate 'Sin identificar' %}{% endif %}">
@@ -91,6 +85,10 @@
       {% endfor %}
       <div class="draw-rect" hidden aria-hidden="true"><span class="draw-handle" data-corner="nw"></span><span class="draw-handle" data-corner="ne"></span><span class="draw-handle" data-corner="sw"></span><span class="draw-handle" data-corner="se"></span></div>
       <p class="draw-hint" hidden>{% translate "Arrastra sobre la foto para dibujar el recuadro de la cara." %}</p>
+      {% if busy %}
+      {# Over the photo while it is locked; the arrows over it still work. #}
+      <div class="photo-busy" role="status"><span class="photo-busy-spinner" aria-hidden="true"></span><span>{{ busy_text }} {% translate "No toques la foto hasta que termine." %}</span></div>
+      {% endif %}
       {# Previous / next with a mouse (the phone swipes); the keyboard arrows also work. #}
       {% if prev_photo %}<a class="photo-nav photo-nav-prev" href="{{ prev_url }}" rel="prev" aria-label="{% translate 'Foto anterior' %}" title="{% translate 'Foto anterior' %}">{% icon "chevron_left" %}</a>{% endif %}
       {% if next_photo %}<a class="photo-nav photo-nav-next" href="{{ next_url }}" rel="next" aria-label="{% translate 'Foto siguiente' %}" title="{% translate 'Foto siguiente' %}">{% icon "chevron_right" %}</a>{% endif %}
@@ -137,7 +135,7 @@
     {% if versions.count > 1 %}{% include "catalog/_color_switch.html" %}{% endif %}
     {# Restoring and colorizing are administrators' work: progress and their sheets. #}
     {% if user.is_catalog_admin %}
-    <div class="version-boxes">
+    <div class="version-boxes{% if busy %} is-busy{% endif %}"{% if busy %} inert{% endif %}>
       {% include "catalog/_colorize_box.html" %}
       {% include "catalog/_restore_box.html" %}
     </div>
@@ -150,7 +148,7 @@
   {# The same tabs as on the original, with «Versiones» open: its switch goes back to the #}
   {# original, and the other tabs open it (cataloguing is done there). On a phone the tabs #}
   {# are hidden and the switch is above the photo. #}
-  <aside class="photo-panels" aria-label="{% translate 'Versión de la foto' %}" data-photo-tab-only="versions">
+  <aside class="photo-panels{% if busy %} is-busy{% endif %}" aria-label="{% translate 'Versión de la foto' %}" data-photo-tab-only="versions"{% if busy %} inert{% endif %}>
     <div class="photo-tabs" role="tablist" aria-label="{% translate 'Información de la foto' %}" data-photo-tabs>
       {% url 'photo_detail' photo.pk as original_url %}
       <a role="tab" href="{{ original_url }}?edit=1&amp;{{ nav }}" aria-selected="false" tabindex="-1" data-photo-tab-button="info">{% translate "Información" %}</a>
@@ -179,7 +177,7 @@
     </form>
   </dialog>
 
-  <aside class="photo-panels" aria-label="{% translate 'Catalogación' %}">
+  <aside class="photo-panels{% if busy %} is-busy{% endif %}" aria-label="{% translate 'Catalogación' %}"{% if busy %} inert{% endif %}>
     <div class="photo-status">
       <span class="badge status-{{ photo.status }}">{{ photo.get_status_display }}</span>
       {% include "catalog/_color_mode_badge.html" %}
@@ -417,10 +415,10 @@
       <summary><span class="panel-title">{% icon "compare" %}{% translate "Antes y ahora" %}</span>{% if now_photos %}<span class="badge">{{ now_photos|length }}</span>{% endif %}</summary>
       <div class="panel-body stack">
         {% if now_photos %}
-        <a class="now-thumb" href="{% url 'now_view' photo.pk %}"><img src="{% url 'now_image' now_photos.0.pk 'share' '400' %}" alt="{% translate 'Antes y ahora' %}" loading="lazy"></a>
-        <a class="button" href="{% url 'now_view' photo.pk %}">{% icon "compare" %}<span>{% translate "Ver antes y ahora" %}</span></a>
+        <a class="now-thumb" href="{% url 'now_view' photo.pk %}?next={{ here_url|urlencode }}"><img src="{% url 'now_image' now_photos.0.pk 'share' '400' %}" alt="{% translate 'Antes y ahora' %}" loading="lazy"></a>
+        <a class="button" href="{% url 'now_view' photo.pk %}?next={{ here_url|urlencode }}">{% icon "compare" %}<span>{% translate "Ver antes y ahora" %}</span></a>
         {% else %}<p class="muted">{% translate "Haz hoy una foto desde el mismo sitio y compáralas con un deslizador." %}</p>{% endif %}
-        <a class="button tonal" href="{% url 'now_new' photo.pk %}">{% icon "photo_camera" %}<span>{% translate "Hacer la foto de hoy" %}</span></a>
+        <a class="button tonal" href="{% url 'now_new' photo.pk %}?next={{ here_url|urlencode }}">{% icon "photo_camera" %}<span>{% translate "Hacer la foto de hoy" %}</span></a>
       </div>
     </details>
 

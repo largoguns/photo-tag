@@ -44,7 +44,7 @@
     </a>{% endif %}
     <div class="immersive-bar-end">
       {% if versions.count > 1 %}{% include "catalog/_color_switch.html" with compact=True %}{% endif %}
-      {% if now_photos %}<a class="immersive-icon" href="{% url 'now_view' photo.pk %}" aria-label="{% translate 'Antes y ahora' %}" title="{% translate 'Antes y ahora' %}">{% icon "compare" %}</a>{% endif %}
+      {% if now_photos %}<a class="immersive-icon" href="{% url 'now_view' photo.pk %}?next={{ here_url|urlencode }}" aria-label="{% translate 'Antes y ahora' %}" title="{% translate 'Antes y ahora' %}">{% icon "compare" %}</a>{% endif %}
       {% if ready_stories %}<button type="button" class="immersive-icon immersive-stories" data-immersive-info data-info-target="stories" aria-controls="immersive-info" aria-expanded="false" aria-label="{% blocktranslate count counter=ready_stories %}{{ counter }} historia contada{% plural %}{{ counter }} historias contadas{% endblocktranslate %}">{% icon "mic" %}<span>{{ ready_stories }}</span></button>{% endif %}
       <button type="button" class="immersive-icon" data-immersive-info aria-controls="immersive-info" aria-expanded="false" aria-label="{% translate 'Información' %}" title="{% translate 'Información (i)' %}">{% icon "info" %}</button>
     </div>
@@ -84,8 +84,8 @@
       {% include "catalog/_stories_section.html" with in_view=True %}
       <section class="stack now-section" aria-labelledby="now-title">
         <h2 id="now-title" class="facts-title">{% translate "Antes y ahora" %}</h2>
-        {% if now_photos %}<a class="button" href="{% url 'now_view' photo.pk %}">{% icon "compare" %}<span>{% translate "Ver antes y ahora" %}</span></a>{% endif %}
-        <a class="button tonal" href="{% url 'now_new' photo.pk %}">{% icon "photo_camera" %}<span>{% translate "Hacer la foto de hoy" %}</span></a>
+        {% if now_photos %}<a class="button" href="{% url 'now_view' photo.pk %}?next={{ here_url|urlencode }}">{% icon "compare" %}<span>{% translate "Ver antes y ahora" %}</span></a>{% endif %}
+        <a class="button tonal" href="{% url 'now_new' photo.pk %}?next={{ here_url|urlencode }}">{% icon "photo_camera" %}<span>{% translate "Hacer la foto de hoy" %}</span></a>
       </section>
       {% if colorize.variants|length > 1 %}
       <section class="stack" aria-labelledby="styles-title">
