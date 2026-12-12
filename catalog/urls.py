@@ -136,6 +136,7 @@ urlpatterns = [
     path("faces/<int:face_pk>/ignore/", person_admin_views.face_ignore, name="face_ignore"),
     path("proposals/<int:pk>/vote/", views.vote, name="vote"),
     path("proposals/<int:pk>/decide/", views.decide, name="decide"),
+    path("proposals/<int:pk>/withdraw/", views.withdraw_proposal, name="withdraw_proposal"),
     path("events/", event_views.events, name="events"),
     path("events/<int:type_pk>/", event_views.event_detail, name="event_detail"),
     path("events/<int:type_pk>/rename/", event_views.event_rename, name="event_rename"),

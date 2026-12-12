@@ -15,6 +15,8 @@ def with_tally(proposals, user):
     return proposals.annotate(
         ups=Count("votes", filter=Q(votes__value=Vote.UP)),
         downs=Count("votes", filter=Q(votes__value=Vote.DOWN)),
+        # Votes of others: while there are none, the author can withdraw it.
+        other_votes=Count("votes", filter=~Q(votes__user=user)),
         my_vote=Subquery(
             Vote.objects.filter(proposal=OuterRef("pk"), user=user).values("value")[:1]
         ),

@@ -395,7 +395,10 @@ def collect(user, prefs, now=None):
         accepted = decided.filter(status=Proposal.Status.ACCEPTED).count()
         rejected = decided.filter(status=Proposal.Status.REJECTED).count()
         # Cancelled because their person was deleted (docs/spec/delete-persons.md).
-        cancelled = decided.filter(status=Proposal.Status.CANCELLED).count()
+        # Not the ones they withdrew themselves (suggestions-faces-withdraw-compare.md, 2.2).
+        cancelled = (
+            decided.filter(status=Proposal.Status.CANCELLED).exclude(decided_by=user).count()
+        )
         if accepted or rejected or cancelled:
             digests.append(
                 Digest(

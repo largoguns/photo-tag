@@ -3,6 +3,15 @@
   <div class="proposal-body">
     <span class="proposal-label">{{ proposal.label }}</span>
     <span class="meta muted">{% blocktranslate with author=proposal.author %}propuesta por {{ author }}{% endblocktranslate %}</span>
+    {% if proposal.author_id == user.pk and not proposal.other_votes %}
+    {# Nobody else has voted it: the author can take it back (suggestions-faces-withdraw-compare.md, 2.2). #}
+    <form method="post" class="proposal-withdraw" action="{% url 'withdraw_proposal' proposal.pk %}" hx-post="{% url 'withdraw_proposal' proposal.pk %}"
+          hx-confirm="{% blocktranslate with label=proposal.label %}¿Retirar tu propuesta «{{ label }}»?{% endblocktranslate %}" data-confirm-ok="{% translate 'Retirar' %}">
+      {% csrf_token %}
+      {% if face %}<input type="hidden" name="selected_face" value="{{ face.pk }}">{% endif %}{% if panel %}<input type="hidden" name="panel" value="{{ panel }}">{% endif %}
+      <button type="submit" class="button text small">{% translate "Retirar" %}</button>
+    </form>
+    {% endif %}
     {% if proposal.in_review %}<span class="badge warn" title="{% translate 'Es nuevo: lo decide un administrador, no se vota.' %}">{% translate "En revisión" %}</span>{% endif %}
   </div>
   {% if not proposal.in_review %}
@@ -10,12 +19,12 @@
     <form method="post" action="{% url 'vote' proposal.pk %}" hx-post="{% url 'vote' proposal.pk %}">
       {% csrf_token %}<input type="hidden" name="value" value="up">
       {% if face %}<input type="hidden" name="selected_face" value="{{ face.pk }}">{% endif %}{% if panel %}<input type="hidden" name="panel" value="{{ panel }}">{% endif %}
-      <button type="submit" class="vote up" aria-pressed="{% if proposal.my_vote == 1 %}true{% else %}false{% endif %}" aria-label="{% blocktranslate with label=proposal.label votes=proposal.ups %}A favor de {{ label }} ({{ votes }}){% endblocktranslate %}">👍 <span>{{ proposal.ups }}</span></button>
+      <button type="submit" class="vote up" aria-pressed="{% if proposal.my_vote == 1 %}true{% else %}false{% endif %}" aria-label="{% if proposal.my_vote == 1 %}{% blocktranslate with label=proposal.label votes=proposal.ups %}Quitar tu voto a favor de {{ label }} ({{ votes }}){% endblocktranslate %}{% else %}{% blocktranslate with label=proposal.label votes=proposal.ups %}A favor de {{ label }} ({{ votes }}){% endblocktranslate %}{% endif %}"{% if proposal.my_vote == 1 %} title="{% translate 'Toca otra vez para quitar tu voto' %}"{% endif %}>👍 <span>{{ proposal.ups }}</span></button>
     </form>
     <form method="post" action="{% url 'vote' proposal.pk %}" hx-post="{% url 'vote' proposal.pk %}">
       {% csrf_token %}<input type="hidden" name="value" value="down">
       {% if face %}<input type="hidden" name="selected_face" value="{{ face.pk }}">{% endif %}{% if panel %}<input type="hidden" name="panel" value="{{ panel }}">{% endif %}
-      <button type="submit" class="vote down" aria-pressed="{% if proposal.my_vote == -1 %}true{% else %}false{% endif %}" aria-label="{% blocktranslate with label=proposal.label votes=proposal.downs %}En contra de {{ label }} ({{ votes }}){% endblocktranslate %}">👎 <span>{{ proposal.downs }}</span></button>
+      <button type="submit" class="vote down" aria-pressed="{% if proposal.my_vote == -1 %}true{% else %}false{% endif %}" aria-label="{% if proposal.my_vote == -1 %}{% blocktranslate with label=proposal.label votes=proposal.downs %}Quitar tu voto en contra de {{ label }} ({{ votes }}){% endblocktranslate %}{% else %}{% blocktranslate with label=proposal.label votes=proposal.downs %}En contra de {{ label }} ({{ votes }}){% endblocktranslate %}{% endif %}"{% if proposal.my_vote == -1 %} title="{% translate 'Toca otra vez para quitar tu voto' %}"{% endif %}>👎 <span>{{ proposal.downs }}</span></button>
     </form>
   </div>
   {% endif %}

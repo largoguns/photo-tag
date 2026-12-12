@@ -1348,6 +1348,17 @@ def vote(request, pk):
     return _run(request, proposal.photo, action)
 
 
+@require_POST
+def withdraw_proposal(request, pk):
+    """«Retirar»: the author takes back an open proposal nobody else has voted
+    (suggestions-faces-withdraw-compare.md, 2.2)."""
+    proposal = get_object_or_404(Proposal, pk=pk)
+    action = lambda: voting.withdraw(request.user, proposal)  # noqa: E731
+    if proposal.about_person:
+        return _run_about_person(request, proposal, action)
+    return _run(request, proposal.photo, action)
+
+
 @admin_required
 @require_POST
 def decide(request, pk):

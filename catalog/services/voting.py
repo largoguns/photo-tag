@@ -347,6 +347,14 @@ def cast_vote(user, proposal, value):
     proposal = Proposal.objects.select_for_update().get(pk=proposal.pk)
     if not proposal.is_open:
         raise ValidationError(_("La propuesta ya está cerrada."))
+    existing = Vote.objects.filter(proposal=proposal, user=user).first()
+    if existing is not None and existing.value == value:
+        # The same vote again takes it away (suggestions-faces-withdraw-compare.md, 2.1).
+        existing.delete()
+        audit.log(user, "vote.removed", proposal, value=value)
+        evaluate(proposal)
+        proposal.refresh_from_db()
+        return proposal
     vote, _created = Vote.objects.update_or_create(
         proposal=proposal, user=user, defaults={"value": value}
     )
@@ -357,6 +365,47 @@ def cast_vote(user, proposal, value):
         from gamification.services import scoring
 
         scoring.vote_decided(vote)
+    return proposal
+
+
+@transaction.atomic
+def withdraw(user, proposal):
+    """The author takes back an open proposal nobody else has voted
+    (suggestions-faces-withdraw-compare.md, 2.2): it is cancelled, with no points and no
+    rejection for anyone. Once someone else has voted it, only an administrator can reject it."""
+    proposal = Proposal.objects.select_for_update().get(pk=proposal.pk)
+    if proposal.author_id != user.pk:
+        raise PermissionDenied
+    if not proposal.is_open:
+        raise ValidationError(_("La propuesta ya está cerrada."))
+    if proposal.votes.exclude(user=user).exists():
+        raise ValidationError(
+            _("Ya la ha votado alguien más: pide a un administrador que la rechace.")
+        )
+    previous = proposal.status
+    proposal.status = Status.CANCELLED
+    proposal.decided_at = timezone.now()
+    proposal.decided_by = user  # the author: nothing to tell them in the digest
+    proposal.save(update_fields=["status", "decided_at", "decided_by"])
+    proposal.votes.filter(user=user).delete()
+    audit.log(user, "proposal.withdrawn", proposal, label=proposal.label())
+    from gamification.services import scoring
+
+    scoring.proposal_closed(proposal, previous)  # awards nothing for a cancelled proposal
+    if proposal.about_person:
+        return proposal
+    if proposal.kind == Kind.ADD_FACE and proposal.face:
+        # The face drawn for it goes with it, as when it is rejected.
+        proposal.face.status = Face.Status.REJECTED
+        proposal.face.save(update_fields=["status"])
+        Proposal.objects.filter(face=proposal.face, status=Status.OPEN).update(
+            status=Status.SUPERSEDED, decided_at=timezone.now()
+        )
+    cleanup_provisional_person(proposal.person)
+    _cleanup_event_persons(proposal)
+    _cleanup_provisional_event_type(proposal.event_type)
+    cleanup_provisional_location(proposal.location)
+    refresh_photo_status(Photo.objects.select_for_update().get(pk=proposal.photo_id))
     return proposal
 
 

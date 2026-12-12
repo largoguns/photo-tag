@@ -31,6 +31,8 @@ CATEGORIES = {
 EVENTS = {
     "proposal.create": ("catalog", _("Propuesta creada")),
     "vote.cast": ("catalog", _("Voto")),
+    "vote.removed": ("catalog", _("Voto quitado")),
+    "proposal.withdrawn": ("catalog", _("Propuesta retirada por su autor")),
     "question.create": ("catalog", _("Pregunta hecha")),
     "story.create": ("catalog", _("Historia contada")),
     "anecdote.create": ("catalog", _("Anécdota publicada")),

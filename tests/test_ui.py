@@ -30,7 +30,7 @@ def test_destructive_actions_ask_for_confirmation():
         "accounts/user_list.html": 2,  # reset password, deactivate
         "catalog/admin/review_queue.html": 3,  # discard crop, delete photo, delete scan
         "catalog/admin/merge.html": 1,
-        "catalog/_proposal.html": 2,  # admin accept / reject
+        "catalog/_proposal.html": 3,  # admin accept / reject, withdraw
         # not a face, remove an event, reprocess scan, delete scan
         "catalog/_photo_workspace.html": 4,
         "catalog/_photo_edit_toolbar.html": 1,  # delete photo
