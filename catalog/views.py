@@ -45,6 +45,7 @@ from catalog.services import (
     archive,
     avatars,
     batch_tagging,
+    compare,
     event_people,
     image_cache,
     life_dates,
@@ -666,6 +667,58 @@ def photo_work_status(request, pk):
     response = HttpResponse("")
     response["HX-Trigger"] = "photo-work-done"
     return response
+
+
+COMPARE_ACTIONS = {
+    compare.EVENT: "propose_event",
+    compare.DATE: "propose_date",
+    compare.LOCATION: "propose_location",
+}
+_GONE = (Face.Status.REMOVED, Face.Status.REJECTED)
+
+
+def photo_compare(request, pk):
+    """A suggestion side by side with the photo (suggestions-faces-withdraw-compare.md, 3):
+    the content of the comparison sheet. A reference, face or match the user cannot see
+    answers 404."""
+    photo = get_object_or_404(Photo.objects.select_related("scan", "location"), pk=pk)
+    if not photo.scan.reviewed and not request.user.is_catalog_admin:
+        raise Http404
+    field = request.GET.get("field", "")
+    if field not in compare.FIELDS:
+        raise Http404
+    context = {"photo": photo, "field": field, "image_key": vetoes.image_key(request.user)}
+    if field == compare.FACE:
+        face = get_object_or_404(
+            photo.faces.exclude(status__in=_GONE), pk=_digits(request.GET.get("face"))
+        )
+        match = compare.visible_face(_digits(request.GET.get("match")), request.user)
+        if vetoes.hidden_among(request.user, [face.pk]) or not match.person_id:
+            raise Http404
+        matches = compare.more_faces(face, match, request.user)
+        context.update(
+            mine=compare.describe([photo], request.user, {photo.pk: face})[0],
+            others=[compare.describe([m.photo], request.user, {m.photo_id: m})[0] for m in matches],
+            person=match.person,
+            face=face,
+        )
+    else:
+        reference = get_object_or_404(
+            Photo.objects.visible().select_related("location"), pk=_digits(request.GET.get("ref"))
+        )
+        found = compare.suggestion(request.GET, field)
+        others = compare.more_photos(photo, reference, found)
+        context.update(
+            mine=compare.describe([photo], request.user)[0],
+            others=compare.describe(others, request.user),
+            suggestion=found,
+            action=reverse(COMPARE_ACTIONS[field], args=[photo.pk]),
+        )
+    return render(request, "catalog/_photo_compare.html", context)
+
+
+def _digits(value):
+    return int(value) if value and value.isdigit() else 0
 
 
 def next_uncataloged(request):

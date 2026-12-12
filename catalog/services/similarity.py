@@ -18,6 +18,8 @@ EMBEDDING_DIM = 128
 class Suggestion:
     person: Person
     score: float
+    # The face of that person most similar to this one (shown in the suggestion).
+    face_id: int | None = None
 
     @property
     def strong(self):
@@ -61,19 +63,22 @@ class IdentityIndex:
     """Embeddings of every accepted face, loaded once per request."""
 
     def __init__(self):
-        rows = list(_identified_faces().values_list("person_id", "embedding"))
+        rows = list(_identified_faces().values_list("person_id", "pk", "embedding"))
         self.person_ids = np.array([r[0] for r in rows], dtype=np.int64)
-        self.matrix = _matrix([r[1] for r in rows])
+        self.face_ids = [r[1] for r in rows]
+        self.matrix = _matrix([r[2] for r in rows])
 
     def best_by_person(self, vector):
-        """{person_id: best cosine similarity} for one embedding."""
+        """{person_id: (best cosine similarity, pk of that face)} for one embedding."""
         if not len(self.person_ids):
             return {}
         scores = self.matrix @ vector
         best = {}
-        for person_id, score in zip(self.person_ids.tolist(), scores.tolist(), strict=True):
-            if score > best.get(person_id, -1.0):
-                best[person_id] = score
+        for person_id, face_id, score in zip(
+            self.person_ids.tolist(), self.face_ids, scores.tolist(), strict=True
+        ):
+            if score > best.get(person_id, (-1.0, None))[0]:
+                best[person_id] = (score, face_id)
         return best
 
     def suggestions_for_face(self, face, limit=3):
@@ -91,18 +96,36 @@ class IdentityIndex:
         )
         ranked = sorted(
             (
-                (score, person_id)
-                for person_id, score in self.best_by_person(_vector(face.embedding)).items()
+                (score, person_id, face_id)
+                for person_id, (score, face_id) in self.best_by_person(
+                    _vector(face.embedding)
+                ).items()
                 if score >= settings.FACE_MATCH_THRESHOLD and person_id not in excluded
             ),
+            key=lambda item: (item[0], item[1]),
             reverse=True,
         )[:limit]
-        people = Person.objects.in_bulk([person_id for _, person_id in ranked])
+        people = Person.objects.in_bulk([person_id for _, person_id, _f in ranked])
         return [
-            Suggestion(person=people[person_id], score=round(score, 3))
-            for score, person_id in ranked
+            Suggestion(person=people[person_id], score=round(score, 3), face_id=face_id)
+            for score, person_id, face_id in ranked
             if person_id in people
         ]
+
+    def similar_faces(self, vector, person_id, limit=6):
+        """Pks of the faces of `person_id`, the most similar to `vector` first."""
+        if not len(self.person_ids):
+            return []
+        scores = self.matrix @ vector
+        mine = [
+            (score, face_id)
+            for pid, face_id, score in zip(
+                self.person_ids.tolist(), self.face_ids, scores.tolist(), strict=True
+            )
+            if pid == person_id
+        ]
+        mine.sort(key=lambda item: -item[0])
+        return [face_id for _score, face_id in mine[:limit]]
 
 
 def suggestions_for_face(face, limit=3):

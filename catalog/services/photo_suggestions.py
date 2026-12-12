@@ -103,6 +103,17 @@ class Suggestion:
         return str(self.year)
 
     @property
+    def compare_query(self):
+        """Its value as the query of the comparison (suggestions-faces-withdraw-compare.md)."""
+        from urllib.parse import urlencode
+
+        if self.field == EVENT:
+            return urlencode({"event_type": self.event_type.pk, "description": self.description})
+        if self.field == LOCATION:
+            return urlencode({"location": self.location.pk})
+        return urlencode({"precision": self.precision, "year": self.year})
+
+    @property
     def key(self):
         if self.field == EVENT:
             return (self.event_type.pk, self.description)

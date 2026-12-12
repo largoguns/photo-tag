@@ -328,5 +328,20 @@
       "en": "All photos now open full screen, for viewing. If one is missing something (who is in it, the date, the place…), «Incomplete» shows at the top with what is missing: tap it, or «Edit» at the bottom, to complete it. In «Edit», the tools are in a single row above the photo, and moving on to the next one keeps you editing. When you share or download a photo with a colour or restored version, you choose which."
     },
     "link": {"url": "/gallery/", "label": {"es": "Ir a la Galería", "en": "Go to the Gallery"}}
+  },
+  {
+    "seq": 26,
+    "id": "suggestions-compare",
+    "date": "2026-12-12",
+    "icon": "swap_horiz",
+    "title": {
+      "es": "Compara las sugerencias con tu foto",
+      "en": "Compare suggestions with your photo"
+    },
+    "body": {
+      "es": "Al catalogar una foto en «Editar», las sugerencias de quién es muestran la cara que más se parece: tócala para ver las dos caras juntas y otras fotos de esa persona. En las sugerencias de evento, fecha y lugar, toca la miniatura para ver tu foto al lado de la parecida, con quién sale y qué tiene cada una, y pasa a otras fotos de ese evento o lugar. Además, si te equivocas al votar, toca otra vez tu voto para quitarlo, y puedes retirar una propuesta tuya con «Retirar» mientras nadie más la haya votado.",
+      "en": "When you catalogue a photo in «Edit», the suggestions of who someone is show the face that looks most alike: tap it to see both faces together and other photos of that person. In the event, date and place suggestions, tap the thumbnail to see your photo next to the similar one, with who is in each and what each one has, and move on to other photos of that event or place. Also, if you vote by mistake, tap your vote again to remove it, and you can take back a proposal of yours with «Withdraw» while nobody else has voted on it."
+    },
+    "link": {"url": "/gallery/", "label": {"es": "Ir a la Galería", "en": "Go to the Gallery"}}
   }
 ]

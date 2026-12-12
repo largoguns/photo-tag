@@ -1,0 +1,43 @@
+{% load i18n catalog_tags %}
+{# A suggestion side by side with the photo (suggestions-faces-withdraw-compare.md, 3.2): #}
+{# the content of #compare-sheet. Two columns from 840 px, one over the other below. #}
+<div class="compare-grid{% if field == 'face' %} compare-faces{% endif %}">
+  <section class="compare-side" aria-labelledby="compare-mine">
+    <div class="compare-head"><h3 id="compare-mine">{% translate "Tu foto" %}</h3></div>
+    {% include "catalog/_compare_side.html" with side=mine %}
+  </section>
+  <section class="compare-side" aria-labelledby="compare-other" data-compare-pager>
+    <div class="compare-head">
+      <h3 id="compare-other">{% if field == "face" %}{{ person }}{% else %}{% translate "Foto parecida" %}{% endif %}</h3>
+      {% if others|length > 1 %}
+      <div class="compare-pager">
+        <button type="button" class="button text icon-only" data-compare-step="-1" aria-label="{% translate 'Anterior' %}" title="{% translate 'Anterior' %}">{% icon "chevron_left" %}</button>
+        <span class="compare-count" aria-live="polite">{% blocktranslate with total=others|length %}<span data-compare-index>1</span> de {{ total }}{% endblocktranslate %}</span>
+        <button type="button" class="button text icon-only" data-compare-step="1" aria-label="{% translate 'Siguiente' %}" title="{% translate 'Siguiente' %}">{% icon "chevron_right" %}</button>
+      </div>
+      {% endif %}
+    </div>
+    {% for side in others %}
+    <div class="compare-item" data-compare-item{% if not forloop.first %} hidden{% endif %}>
+      {% include "catalog/_compare_side.html" with reference=forloop.first %}
+    </div>
+    {% endfor %}
+  </section>
+</div>
+<div class="compare-actions">
+  {% if field == "face" %}
+  <form method="post" action="{% url 'propose_identity' face.pk %}" hx-post="{% url 'propose_identity' face.pk %}">
+    {% csrf_token %}
+    <input type="hidden" name="person_id" value="{{ person.pk }}">
+    <input type="hidden" name="suggested" value="1">
+    <input type="hidden" name="selected_face" value="{{ face.pk }}">
+    <button type="submit" class="button primary">{% blocktranslate %}Sí, es {{ person }}{% endblocktranslate %}</button>
+  </form>
+  {% else %}
+  <form method="post" action="{{ action }}" hx-post="{{ action }}">
+    {% include "catalog/_suggestion_fields.html" %}
+    <button type="submit" class="button primary">{% if field == "event" %}{% translate "Sí, es este evento" %}{% elif field == "date" %}{% translate "Sí, es esta fecha" %}{% else %}{% translate "Sí, es este lugar" %}{% endif %}</button>
+  </form>
+  {% endif %}
+  <form method="dialog"><button class="button">{% translate "Cerrar" %}</button></form>
+</div>

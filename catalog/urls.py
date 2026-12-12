@@ -44,6 +44,7 @@ urlpatterns = [
     path("photos/shared/", views.log_share, name="log_share"),
     path("photos/<int:pk>/", views.photo_detail, name="photo_detail"),
     path("photos/<int:pk>/image/<str:size>/", views.photo_image, name="photo_image"),
+    path("photos/<int:pk>/compare/", views.photo_compare, name="photo_compare"),
     path("photos/<int:pk>/rotate/", views.rotate_photo, name="rotate_photo"),
     path("photos/<int:pk>/work-status/", views.photo_work_status, name="photo_work_status"),
     path(

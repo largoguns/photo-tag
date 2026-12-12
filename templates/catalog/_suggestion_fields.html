@@ -1,0 +1,12 @@
+{# The fields of an event, date or location suggestion, posted as an ordinary proposal: from #}
+{# its card and from «Sí, es…» of the comparison (suggestions-faces-withdraw-compare.md, 3.2). #}
+{% csrf_token %}<input type="hidden" name="panel" value="{{ field }}">
+{% if field == "event" %}
+<input type="hidden" name="event_type" value="{{ suggestion.event_type.pk }}">
+<input type="hidden" name="description" value="{{ suggestion.description }}">
+{% elif field == "date" %}
+<input type="hidden" name="precision" value="{{ suggestion.precision }}">
+<input type="hidden" name="year" value="{{ suggestion.year }}">
+{% else %}
+<input type="hidden" name="location" value="{{ suggestion.location.name }}">
+{% endif %}

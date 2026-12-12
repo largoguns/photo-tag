@@ -157,6 +157,27 @@ def hidden_face_ids(user, faces):
     return hidden
 
 
+def hidden_among(user, face_ids):
+    """Pks among `face_ids` that `user` must not see: faces of a vetoed person or with an
+    open identity proposal naming one (the ones `face_image` blurs)."""
+    ids = vetoed_ids(user)
+    face_ids = {pk for pk in face_ids if pk}
+    if not ids or not face_ids:
+        return set()
+    return set(
+        Face.objects.filter(pk__in=face_ids)
+        .filter(
+            Q(person_id__in=ids)
+            | Q(
+                proposals__status=Proposal.Status.OPEN,
+                proposals__kind=Proposal.Kind.FACE_IDENTITY,
+                proposals__person_id__in=ids,
+            )
+        )
+        .values_list("pk", flat=True)
+    )
+
+
 def blur(image, boxes, photo_width):
     """Copy of the Pillow `image` with the face `boxes` (photo pixels) blurred away.
 

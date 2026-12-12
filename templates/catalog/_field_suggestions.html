@@ -1,24 +1,23 @@
-{% load i18n %}
+{% load i18n catalog_tags %}
 {# Event, date or location suggested from similar photos (spec 5.18). Each one posts an ordinary proposal. #}
 {% if suggestions %}
 <div class="suggestions stack">
   <h3 class="small-title">{% translate "Sugerencias por fotos parecidas" %}</h3>
   <ul class="scene-suggestions">
     {% for suggestion in suggestions %}
-    <li>
+    <li class="scene-suggestion-item{% if suggestion.strong %} strong{% endif %}">
+      {# The reference photo compares it side by side (3.1); the rest of the card proposes. #}
+      {% if suggestion.reference %}
+      <button type="button" class="scene-suggestion-compare" data-open-sheet="compare-sheet" data-compare-open
+              hx-get="{% url 'photo_compare' photo.pk %}?field={{ field }}&amp;ref={{ suggestion.reference.pk }}&amp;{{ suggestion.compare_query }}" hx-target="#compare-body" hx-swap="innerHTML"
+              aria-label="{% translate 'Comparar con tu foto' %}" title="{% translate 'Comparar con tu foto' %}">
+        <img src="{% url 'photo_image' suggestion.reference.pk 400 %}?v={{ suggestion.reference.image_version }}{{ image_key }}" alt="" loading="lazy">
+        <span class="scene-suggestion-compare-icon">{% icon "swap_horiz" %}</span>
+      </button>
+      {% endif %}
       <form method="post" action="{{ action }}" hx-post="{{ action }}">
-        {% csrf_token %}<input type="hidden" name="panel" value="{{ field }}">
-        {% if field == "event" %}
-        <input type="hidden" name="event_type" value="{{ suggestion.event_type.pk }}">
-        <input type="hidden" name="description" value="{{ suggestion.description }}">
-        {% elif field == "date" %}
-        <input type="hidden" name="precision" value="{{ suggestion.precision }}">
-        <input type="hidden" name="year" value="{{ suggestion.year }}">
-        {% else %}
-        <input type="hidden" name="location" value="{{ suggestion.location.name }}">
-        {% endif %}
-        <button type="submit" class="scene-suggestion{% if suggestion.strong %} strong{% endif %}">
-          {% if suggestion.reference %}<img src="{% url 'photo_image' suggestion.reference.pk 400 %}?v={{ suggestion.reference.image_version }}{{ image_key }}" alt="" loading="lazy">{% endif %}
+        {% include "catalog/_suggestion_fields.html" %}
+        <button type="submit" class="scene-suggestion">
           <span class="scene-suggestion-text">
             <span class="scene-suggestion-value">{% blocktranslate with value=suggestion.text %}¿{{ value }}?{% endblocktranslate %}</span>
             <span class="muted">{{ suggestion.label }}{% if suggestion.reason_label %} · {{ suggestion.reason_label }}{% endif %}</span>

@@ -90,6 +90,7 @@ def photo_context(photo, user, selected_face=None, nav_query="", editing=False):
             for suggestion in (index.suggestions_for_face(face) if index else [])
             if suggestion.person.pk not in vetoed
         ]
+    suggestion_faces([s for face in faces for s in face.suggestions], user)
     # Age of each person in the photo, when both dates are known (life-dates.md).
     from catalog.services import life_dates
 
@@ -298,6 +299,21 @@ def next_uncataloged(after=None):
 # ---------------------------------------------------------------------------
 # Gallery: sections by year and filter chips
 # ---------------------------------------------------------------------------
+
+
+def suggestion_faces(suggestions, user):
+    """The face each identity suggestion shows: the one that matched best, else the person's
+    main photo, else none (an initial). Never a face `user` may not see (vetoes)."""
+    if not suggestions:
+        return
+    avatars = person_avatars({s.person.pk for s in suggestions})
+    hidden = vetoes.hidden_among(user, {s.face_id for s in suggestions} | set(avatars.values()))
+    for suggestion in suggestions:
+        if suggestion.face_id in hidden:
+            suggestion.face_id = None
+        if not suggestion.face_id:
+            avatar = avatars.get(suggestion.person.pk)
+            suggestion.face_id = avatar if avatar not in hidden else None
 
 
 def person_avatars(person_ids):

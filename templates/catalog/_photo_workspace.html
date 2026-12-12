@@ -116,6 +116,16 @@
         <button type="button" class="button icon-only" data-viewer="zoom-out" aria-label="{% translate 'Alejar' %}">{% icon "zoom_out" %}</button>
       </div>
     </dialog>
+    {# Comparing a suggestion side by side (suggestions-faces-withdraw-compare.md, 3.2): out of #}
+    {# the tab panels; its suggestion buttons load #compare-body. #}
+    <dialog class="sheet sheet-wide compare-sheet" id="compare-sheet" aria-labelledby="compare-sheet-title">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 id="compare-sheet-title">{% translate "Comparar con tu foto" %}</h2>
+        <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}" title="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+      </div>
+      <div class="sheet-body compare-body" id="compare-body" data-loading="{% translate 'Cargando…' %}"></div>
+    </dialog>
 
     {% if versions.count > 1 %}{% include "catalog/_color_switch.html" %}{% endif %}
     {# Restoring and colorizing are administrators' work: progress and their sheets. #}
@@ -210,13 +220,23 @@
           <h3 class="small-title">{% translate "Sugerencias automáticas" %}</h3>
           <div class="suggestion-list">
             {% for suggestion in face.suggestions %}
-            <form method="post" action="{% url 'propose_identity' face.pk %}" hx-post="{% url 'propose_identity' face.pk %}">
-              {% csrf_token %}
-              <input type="hidden" name="person_id" value="{{ suggestion.person.pk }}">
-              <input type="hidden" name="suggested" value="1">
-              <input type="hidden" name="selected_face" value="{{ face.pk }}">
-              <button type="submit" class="button suggestion{% if suggestion.strong %} strong{% endif %}">{% blocktranslate with person=suggestion.person %}¿Es {{ person }}?{% endblocktranslate %} <span class="muted">· {{ suggestion.label }}</span></button>
-            </form>
+            {# The face that matched best: tapping it compares both faces (3.4); the text proposes. #}
+            <div class="suggestion-chip{% if suggestion.strong %} strong{% endif %}">
+              {% if suggestion.face_id %}
+              <button type="button" class="suggestion-face" data-open-sheet="compare-sheet" data-compare-open
+                      hx-get="{% url 'photo_compare' photo.pk %}?field=face&amp;face={{ face.pk }}&amp;match={{ suggestion.face_id }}" hx-target="#compare-body" hx-swap="innerHTML"
+                      aria-label="{% blocktranslate with person=suggestion.person %}Comparar la cara con {{ person }}{% endblocktranslate %}" title="{% translate 'Comparar las caras' %}"><img src="{% face_url suggestion.face_id %}" alt="" width="40" height="40" loading="lazy"></button>
+              {% else %}
+              <span class="suggestion-face suggestion-initial" aria-hidden="true">{{ suggestion.person.display_name|first|upper }}</span>
+              {% endif %}
+              <form method="post" action="{% url 'propose_identity' face.pk %}" hx-post="{% url 'propose_identity' face.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="person_id" value="{{ suggestion.person.pk }}">
+                <input type="hidden" name="suggested" value="1">
+                <input type="hidden" name="selected_face" value="{{ face.pk }}">
+                <button type="submit" class="suggestion-propose">{% blocktranslate with person=suggestion.person %}¿Es {{ person }}?{% endblocktranslate %} <span class="muted">· {{ suggestion.label }}</span></button>
+              </form>
+            </div>
             {% endfor %}
           </div>
           <p class="hint muted">{% if user.is_catalog_admin %}{% translate "Pulsar una sugerencia la guarda directamente." %}{% else %}{% translate "Pulsar una sugerencia crea una propuesta con tu voto; la deciden los votos." %}{% endif %}</p>

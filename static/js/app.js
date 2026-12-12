@@ -477,6 +477,7 @@
     const parts = partsOf(document.getElementById("photo-viewer"));
     const frame = document.getElementById("photo-frame");
     if (!parts || !frame || frame.classList.contains("drawing") || parts.el.open) return;
+    ownPhotoInViewer(parts);
     track("photo.fullscreen");
     const version = shownVersion(frame);
     const variant = version !== "original";
@@ -498,6 +499,69 @@
       full.src = fullUrl;
     }
   }
+
+  // Comparing a suggestion (suggestions-faces-withdraw-compare.md, 3.2): the same viewer,
+  // with its zoom, shows another photo; the next openViewer() puts the page's photo back.
+  function openViewerWith(src, width, height) {
+    const parts = partsOf(document.getElementById("photo-viewer"));
+    if (!parts || parts.el.open || !width || !height) return;
+    const el = parts.el;
+    if (!el.dataset.ownWidth) {
+      el.dataset.ownWidth = el.dataset.width;
+      el.dataset.ownHeight = el.dataset.height;
+      el.dataset.ownColor = el.classList.contains("color") ? "1" : "";
+    }
+    el.dataset.width = width;
+    el.dataset.height = height;
+    el.classList.add("color", "other-photo"); // no face boxes of the page's photo
+    const img = parts.content.querySelector("img");
+    img.src = src;
+    img.dataset.version = "other";
+    delete img.dataset.full;
+    el.showModal();
+    resetViewer();
+    history.pushState({ photoViewer: true }, "");
+  }
+
+  function ownPhotoInViewer(parts) {
+    const el = parts.el;
+    if (!el.dataset.ownWidth) return;
+    el.dataset.width = el.dataset.ownWidth;
+    el.dataset.height = el.dataset.ownHeight;
+    el.classList.toggle("color", el.dataset.ownColor === "1");
+    el.classList.remove("other-photo");
+    delete el.dataset.ownWidth;
+    delete el.dataset.ownHeight;
+    delete el.dataset.ownColor;
+    parts.width = Number(el.dataset.width);
+    parts.height = Number(el.dataset.height);
+  }
+
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest) return;
+    // Opening the sheet: what was compared before goes while the new one loads.
+    const opener = event.target.closest("[data-compare-open]");
+    const body = document.getElementById("compare-body");
+    if (opener && body) {
+      body.replaceChildren(Object.assign(document.createElement("p"), { className: "muted compare-loading", textContent: body.dataset.loading }));
+      return;
+    }
+    const zoom = event.target.closest("[data-compare-zoom]");
+    if (zoom) {
+      openViewerWith(zoom.dataset.src, Number(zoom.dataset.width), Number(zoom.dataset.height));
+      return;
+    }
+    // ‹ › through the other photos or faces of the suggestion.
+    const step = event.target.closest("[data-compare-step]");
+    const pager = step && step.closest("[data-compare-pager]");
+    if (!pager) return;
+    const items = [...pager.querySelectorAll("[data-compare-item]")];
+    const current = items.findIndex((item) => !item.hidden);
+    const next = (current + Number(step.dataset.compareStep) + items.length) % items.length;
+    items.forEach((item, index) => { item.hidden = index !== next; });
+    const index = pager.querySelector("[data-compare-index]");
+    if (index) index.textContent = String(next + 1);
+  });
 
   function closeViewer(fromHistory) {
     const parts = partsOf(document.getElementById("photo-viewer"));

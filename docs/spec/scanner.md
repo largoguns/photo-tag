@@ -59,6 +59,7 @@ El sistema **sugiere** quién puede ser una cara, pero **nunca asigna** una iden
 - Las huellas se calculan al procesar el escaneo y, para las caras nuevas o sin huella, en una tarea periódica (`EMBEDDING_POLL_SECONDS`, por defecto 60). Al reprocesar un escaneo se recalculan. Comando `python manage.py compute_embeddings [--all]`.
 - Similitud coseno contra las caras con persona aceptada; la puntuación de cada persona es la de su cara más parecida. Se sugiere a partir de `FACE_MATCH_THRESHOLD` (por defecto 0.363) y se marca como «muy probable» a partir de `FACE_MATCH_STRONG` (por defecto 0.5).
 - No se sugieren personas ya aceptadas en otra cara de la misma foto ni personas que ya tengan una propuesta abierta para esa cara.
+- Cada sugerencia muestra en un círculo de 40 px **la cara de esa persona que más se parece** (la que dio su puntuación), servida por `face_image`. Si no hay ninguna cara suya en el índice, o el usuario no puede verla (sus vetos), se usa la foto principal de la persona; sin ella, su inicial. Tocar la cara abre la **comparación de caras** ([comparar sugerencias](photo-suggestions.md#comparar-con-tu-foto)); tocar el texto propone, como siempre.
 
 ## Ajuste manual del recorte
 
