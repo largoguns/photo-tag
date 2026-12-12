@@ -40,7 +40,7 @@ include = ["phototag*", "accounts*", "catalog*", "scanner*", "exporter*"]
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "phototag.settings_test"
 testpaths = ["tests"]
-addopts = "-ra"
+addopts = "-q -ra --tb=short"
 markers = [
     "smoke: quick checks that the app holds together (settings, static files, translations)",
     "image: real image processing (scans, crops, colour, faces); run with --heavy or -m image",

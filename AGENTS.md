@@ -8,7 +8,7 @@ Este fichero define **cómo trabajar** en el proyecto. **Qué** construir está 
 - Si algo no está en la especificación o es ambiguo, pregunta antes de decidir. No inventes requisitos.
 - Pregunta antes de añadir dependencias que no figuren en la especificación.
 - No modifiques `docs/spec/` salvo que se te pida expresamente. Cuando se te pida, cambia solo el fichero de la capacidad afectada; una funcionalidad nueva va en un fichero propio con su fila en el índice.
-- Trabaja por fases (plan de implementación del índice de la especificación) e implementa solo lo que se te pida.
+- Implementa solo lo que se te pida; si es un change request, sigue sus pasos sin replantearlo.
 
 ## Comandos
 
@@ -85,5 +85,6 @@ Resumen de `docs/spec/security.md`, que manda en caso de duda:
   git commit -m "test(scanner): add synthetic scans for face detection"
   ```
 
+- Propón los comandos git en un único bloque, sin explicar cada commit.
 - Para cambios menores basta con un único commit.
 - **No ejecutes `git commit` ni `git push`**: solo propón los comandos.
