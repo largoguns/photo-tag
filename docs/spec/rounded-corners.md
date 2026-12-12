@@ -86,10 +86,20 @@ La imagen de la foto es la rellenada. El escaneo se conserva como siempre, así 
 ## 4. En pantalla (solo administradores)
 
 - **Cola de revisión**: las miniaturas ya salen rellenadas; las que tienen esquinas rellenadas llevan el icono `rounded_corner` con «4 esquinas rellenadas» (o «Bordes rellenados» si solo eran tiras).
-- **Vista de la foto**, un aviso con:
-  - «Esquinas redondeadas rellenadas (radio 38 px)» (o «Bordes rellenados», «Esquinas recortadas: el recorte se ha metido N px por cada lado», o el aviso de demasiado fondo) y, si el relleno tocó una cara, «Una esquina rellenada toca una cara: revísala»;
-  - **«Ver sin rellenar»**: alterna en el visor con el recorte sin rellenar (botón «Ver rellenada» para volver). Se reconstruye en `web` a partir de la vista previa del escaneo (`PREVIEWS_DIR`, 2000 px de lado mayor), porque el escaneo original solo lo tiene el `worker`; se sirve con sesión, solo a administradores y sin caché (`photo_unfilled`);
-  - **«Recortar las esquinas en vez de rellenarlas»** (o **«Rellenar las esquinas»** en modo `crop`): pide confirmación y vuelve a hacer el recorte con el modo nuevo por el mismo camino que «Volver a recortar», con sus consecuencias (las versiones restauradas o coloreadas se descartan). Queda en la auditoría (`photo.corners_mode`).
+- **Vista de la foto, en «Editar»**: un **icono «Esquinas»** (`rounded_corner`) en la barra de herramientas, con los demás avisos (nunca una franja a lo ancho; ver [diseño de escritorio](desktop-layout.md), 2.2). Su nombre y su tooltip dicen el estado en dos palabras; gana el primero que aplique:
+  - «Rellenando esquinas…», un spinner sin panel, mientras el `worker` aplica un recorte con relleno o «Volver a rellenar» (la foto está bloqueada);
+  - en ámbar, con fondo ámbar (piden algo): «Revisa el recorte» (demasiado fondo), «Esquina sobre una cara», «Esquinas sin rellenar» (pendientes de LaMa);
+  - neutros: «Esquinas recortadas» (modo `crop`) o «Esquinas rellenadas».
+
+  Al pulsarlo se abre un **panel** (popover bajo el icono desde 840 px, hoja inferior en el móvil; se cierra con Esc, pulsando fuera o con ✕ en el móvil) con:
+  - como título, la frase completa: «Esquinas redondeadas rellenadas» (o «Bordes rellenados», «Las esquinas se recortan en vez de rellenarse.», «Esquinas pendientes de rellenar…» o el aviso de demasiado fondo);
+  - una línea de detalle: «Radio 110 px · rellenadas con la IA del NAS», el método si se rellenaron con uno anterior, o «El recorte se ha metido N px por cada lado.»;
+  - si el relleno tocó una cara, «Una esquina rellenada toca una cara: revísala», con un icono ámbar;
+  - **«Mantén pulsado para ver sin rellenar»** (solo si hay relleno): mientras se mantiene pulsado (o Espacio/Intro) la foto muestra el recorte sin rellenar y el panel se vuelve transparente; al soltar vuelve la rellenada. Se reconstruye en `web` a partir de la vista previa del escaneo (`PREVIEWS_DIR`, 2000 px de lado mayor), porque el escaneo original solo lo tiene el `worker`; se sirve con sesión, solo a administradores y sin caché (`photo_unfilled`);
+  - **«Recortar las esquinas en vez de rellenarlas»** (o **«Rellenar las esquinas»** en modo `crop`): pide confirmación y vuelve a hacer el recorte con el modo nuevo por el mismo camino que «Volver a recortar», con sus consecuencias (las versiones restauradas o coloreadas se descartan). Queda en la auditoría (`photo.corners_mode`);
+  - **«Volver a rellenar»**, solo si la foto está en `corner_jobs.old_corners` (rellenada con una detección anterior) o tiene las esquinas pendientes y LaMa está disponible (`photo_corners_refill`, POST, administradores). No ejecuta LaMa en la petición: marca la foto (`corners["refill"]`) y el `worker` (`apply_pending_refills`, junto a los recortes pendientes) la rellena con el mismo `_refill` que `corners_refill`, sin cambiar el recorte. Mientras tanto cuenta como trabajo pendiente: la foto queda bloqueada y el icono es un spinner («Rellenando esquinas…»). Si la foto tiene versiones, la confirmación avisa de que «Las versiones restauradas o coloreadas mantienen las esquinas antiguas». Queda en la auditoría (`photo.corners_refill`).
+
+  En «Ver» no se muestra, ni a la familia ni a los administradores.
 - **«Volver a recortar»**: la casilla **«Rellenar esquinas y bordes»**, marcada según `corners_mode`, solo en recortes rectangulares de escaneos con la tapa.
 
 ## 5. Recuperar lo que ya se perdió

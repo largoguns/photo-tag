@@ -121,6 +121,15 @@ Tablero «Foto». Menú lateral completo, como el resto.
   - **arriba**: la cabecera «← Galería», el selector «Ver | Editar», «Foto 37 de 238», el estado y quién sale; debajo, **la barra de herramientas por grupos** (Catalogar · Encuadre · Mejorar ▾ · Salida, y Borrar a la derecha), la misma que en móvil va sobre la foto ([pantallas](screens.md), «Edición»);
   - **en el centro**: la foto, lo más grande posible sin recortar. Las flechas de anterior y siguiente, a los lados y siempre visibles;
   - **abajo, una tira de 11 miniaturas** de las fotos cercanas en el mismo orden de navegación (`neighbours`, ampliado para devolver 5 antes y 5 después). La actual va más grande y con borde, y al pulsar otra se va a ella **sin salir de la edición**; empieza con la nota «Sigues editando al cambiar de foto».
+- **Avisos como iconos de la barra** (en «Editar»): los avisos de la foto ya no son franjas a lo ancho sobre ella, sino botones de solo icono en un grupo propio de la barra de herramientas (justo después de «Mejorar ▾» en el móvil), con su texto corto como nombre y tooltip. Cada uno abre un panel (popover bajo el icono desde 840 px, hoja inferior en el móvil; parcial `catalog/_photo_chip.html`, el mismo popover que «Mejorar ▾»), que va fuera de la barra porque esta queda `inert` mientras se aplica un trabajo. Primero los ámbar (fondo ámbar: piden algo) y luego los neutros.
+
+  | Icono | Tono | Panel |
+  |---|---|---|
+  | `rounded_corner` «Esquinas …» (administradores) | ámbar o neutro, según el estado | ver [esquinas redondeadas](rounded-corners.md), 4 |
+  | `crop` «Cubre la foto N» (administradores) | ámbar | el texto completo, «Ir a la foto N» y «Cerrar el aviso» |
+  | `content_copy` «Posible duplicado» | ámbar | el texto con el enlace a la foto original |
+
+  El mensaje del trabajo en curso («Aplicando el recorte…», con la foto bloqueada) y los mensajes flash siguen como estaban.
 - **Panel derecho de 420 px con pestañas**, en lugar de la columna larga de paneles desplegables (`.photo-panels`):
 
   | Pestaña | Contenido |
