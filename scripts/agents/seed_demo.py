@@ -1259,7 +1259,8 @@ def seed_map(demo):
 
 
 def seed_family(maria):
-    """Four generations with partners, an ex-partner, honorifics, nicknames and friends."""
+    """Four generations with partners, an ex-partner, a stepson, two who raised someone,
+    honorifics, nicknames and friends."""
     from catalog.models import Person
     from catalog.services import person_details, relationships, voting
 
@@ -1289,6 +1290,15 @@ def seed_family(maria):
         (paco, "friend", person("Manolo Pérez")),
         (paco, "compadre", person("Manolo Pérez")),
         (luis, "classmate", person("Jorge Díaz")),
+        # Step relationships and who raised someone (family-tree.md): Lola's new partner
+        # has a son from before (her stepson, Sofía's stepbrother); Carmen's single sister
+        # raised her nephew Paco; a friend of Carmen raised her daughter Lola.
+        (lola, "partner", person("Ramón Ortiz")),
+        (person("Ramón Ortiz"), "child", person("Daniel Ortiz")),
+        (bisabuela, "child", person("Pilar Vega")),
+        (paco, "guardian", person("Pilar Vega")),
+        (carmen, "friend", person("Engracia Soto")),
+        (lola, "guardian", person("Engracia Soto")),
     ]
     for subject, role, other in steps:
         try:

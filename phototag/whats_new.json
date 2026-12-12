@@ -343,5 +343,20 @@
       "en": "When you catalogue a photo in «Edit», the suggestions of who someone is show the face that looks most alike: tap it to see both faces together and other photos of that person. In the event, date and place suggestions, tap the thumbnail to see your photo next to the similar one, with who is in each and what each one has, and move on to other photos of that event or place. Also, if you vote by mistake, tap your vote again to remove it, and you can take back a proposal of yours with «Withdraw» while nobody else has voted on it."
     },
     "link": {"url": "/gallery/", "label": {"es": "Ir a la Galería", "en": "Go to the Gallery"}}
+  },
+  {
+    "seq": 27,
+    "id": "step-and-raised",
+    "date": "2026-12-12",
+    "icon": "family_history",
+    "title": {
+      "es": "Hijastros y quién crio a quién",
+      "en": "Stepchildren and who raised whom"
+    },
+    "body": {
+      "es": "En el Árbol, los hijos de tu pareja aparecen ya como hijastros, colgando solo de su padre o su madre, sin que tengas que añadir nada. Y en la ficha de una persona, en «Familia y relaciones», puedes decir quién la crio sin ser su padre o su madre, aunque sea su tía o una amiga de la familia: en el árbol se ve con una línea de puntos y un corazón, sin mover a nadie de su sitio. Puedes ocultarlos con el filtro «Hijastros y quien los crio».",
+      "en": "In the Tree, your partner's children now appear as stepchildren, hanging from their own father or mother only, without you adding anything. And on a person's page, in «Family and relationships», you can say who raised them without being their father or mother, even if it was their aunt or a family friend: the tree shows it with a dotted line and a heart, without moving anyone from their place. You can hide them with the «Stepchildren and who raised them» filter."
+    },
+    "link": {"url": "/tree/", "label": {"es": "Ir al Árbol", "en": "Go to the Tree"}}
   }
 ]

@@ -33,9 +33,14 @@ FAMILY_KINDS = frozenset(
         K.SIBLING_IN_LAW,
         K.PARTNER,
         K.EX_PARTNER,
+        K.STEP_PARENT,
     }
 )
-SOCIAL_KINDS = frozenset(set(K) - FAMILY_KINDS)
+# Family kinds added on top of the pair's family relationship (family-tree.md): drawn in
+# the family tree, but not one of the «one family relationship per pair»; validated like
+# the social ones (one per pair and kind).
+ADDITIVE_FAMILY_KINDS = frozenset({K.GUARDIAN})
+SOCIAL_KINDS = frozenset(set(K) - FAMILY_KINDS - ADDITIVE_FAMILY_KINDS)
 # Kinds that make `person_from` an ancestor of `person_to`.
 ANCESTRY_KINDS = frozenset({K.PARENT, K.GRANDPARENT})
 
@@ -47,6 +52,8 @@ _ASYMMETRIC_ROLES = {
     K.PARENT_IN_LAW: ("parent_in_law", "child_in_law"),
     K.GODPARENT: ("godparent", "godchild"),
     K.OWNER: ("owner", "pet"),
+    K.STEP_PARENT: ("step_parent", "step_child"),
+    K.GUARDIAN: ("guardian", "ward"),
 }
 
 # role → (kind, True if the role is the `person_from` side).
@@ -71,6 +78,11 @@ ROLE_LABELS = {
     "godchild": _("Ahijado"),
     "owner": _("Dueño"),
     "pet": _("Mascota"),
+    "step_parent": _("Padrastro"),
+    "step_child": _("Hijastro"),
+    "step_sibling": _("Hermanastro"),  # deduced only, never stored
+    "guardian": _("Lo crio"),
+    "ward": _("Criado por"),
     **{kind.value: kind.label for kind in K if kind not in ASYMMETRIC_KINDS},
 }
 
@@ -81,6 +93,10 @@ FAMILY_ROLES = [
     "sibling",
     "partner",
     "ex_partner",
+    "step_parent",
+    "step_child",
+    "guardian",
+    "ward",
     "grandparent",
     "grandchild",
     "uncle",
@@ -105,8 +121,12 @@ SOCIAL_ROLES = [
 PET_ROLES = {"pet", "owner"}
 
 
+# Roles only deduced, never offered nor stored (their place when listing).
+DEDUCED_ROLES = ["step_sibling"]
+
+
 def tree_of(kind):
-    return FAMILY if kind in FAMILY_KINDS else SOCIAL
+    return FAMILY if kind in FAMILY_KINDS or kind in ADDITIVE_FAMILY_KINDS else SOCIAL
 
 
 def canonical(subject_id, role, other_id):
@@ -155,7 +175,12 @@ class Graph:
         self.siblings = defaultdict(set)  # explicit sibling relationships only
         self.cousins = defaultdict(set)  # explicit cousin relationships only
         self.uncles = defaultdict(set)  # explicit: person → their uncles
+        self.step_parents = defaultdict(set)  # explicit: person → their stepparents
+        self.step_children = defaultdict(set)  # explicit: stepparent → their stepchildren
+        self.guardians = defaultdict(set)  # person → who raised them (never deduced)
+        self.wards = defaultdict(set)  # guardian → the persons they raised
         self._closure = None
+        self._step = None
         self.upper = defaultdict(set)  # ancestors one explicit step away (parent/grandparent)
         self.family = {}  # frozenset(pair) → kind, the explicit family relationship of a pair
         for row in rows:
@@ -180,6 +205,12 @@ class Graph:
                 self.cousins[person_to].add(person_from)
             elif kind == K.UNCLE:
                 self.uncles[person_to].add(person_from)
+            elif kind == K.STEP_PARENT:
+                self.step_parents[person_to].add(person_from)
+                self.step_children[person_from].add(person_to)
+            elif kind == K.GUARDIAN:
+                self.guardians[person_to].add(person_from)
+                self.wards[person_from].add(person_to)
             if kind in ANCESTRY_KINDS:
                 self.upper[person_to].add(person_from)
 
@@ -281,6 +312,49 @@ class Graph:
         self._closure = (uncles, cousins, nephews)
         return self._closure
 
+    def ancestors_with_steps(self, pid):
+        """Ancestors counting a stepparent as one generation up (only to refuse cycles)."""
+        seen, stack = set(), list(self.upper[pid] | self.step_parents[pid])
+        while stack:
+            current = stack.pop()
+            if current not in seen:
+                seen.add(current)
+                stack.extend(self.upper[current] | self.step_parents[current])
+        return seen
+
+    def step_relations(self):
+        """{person: {other: role}} of the deduced step relationships, computed once:
+
+        - the current partner of my progenitor who is not my progenitor is my stepparent
+          (never an ex-partner: an explicit one stays when they split up);
+        - the children of my stepparents (explicit or deduced) who are not my siblings are
+          my stepsiblings.
+        Nothing further: no step-cousins, step-uncles or step-grandparents.
+        """
+        if self._step is not None:
+            return self._step
+        step = defaultdict(dict)
+        step_parents = defaultdict(set)
+        for child, parents in list(self.parents.items()):
+            for parent in parents:
+                for partner in self.partners[parent]:
+                    if partner != child and partner not in parents:
+                        step_parents[child].add(partner)
+                        step[child].setdefault(partner, "step_parent")
+                        step[partner].setdefault(child, "step_child")
+        for child, explicit in list(self.step_parents.items()):
+            step_parents[child] |= explicit
+        for child, uppers in step_parents.items():
+            siblings = self.siblings_of(child)
+            for upper in uppers:
+                for other in self.children[upper]:
+                    if other == child or other in siblings:
+                        continue
+                    step[child].setdefault(other, "step_sibling")
+                    step[other].setdefault(child, "step_sibling")
+        self._step = step
+        return step
+
     def deduced(self, pid):
         """{other_id: role} of the family relationships that follow from the primary ones.
 
@@ -306,8 +380,11 @@ class Graph:
                 | {q for s in siblings for q in self.partners[s]},
             ),
         ]
+        step = self.step_relations().get(pid, {})
+        for role in ("step_parent", "step_child", "step_sibling"):
+            groups.append((role, {other for other, r in step.items() if r == role}))
         result = {}
-        for role, others in groups:  # closest relationship first
+        for role, others in groups:  # closest relationship first; steps last
             for other in others:
                 if other == pid or other in result:
                     continue
@@ -372,13 +449,15 @@ def relations_for(person, graph=None, hidden=()):
             relations.append(
                 Relation(person=others[other_id], role=role, tree=FAMILY, deduced=True)
             )
-    order = {role: i for i, role in enumerate(FAMILY_ROLES + SOCIAL_ROLES)}
+    order = {role: i for i, role in enumerate(FAMILY_ROLES + DEDUCED_ROLES + SOCIAL_ROLES)}
     relations.sort(key=lambda r: (r.tree != FAMILY, r.deduced, order[r.role], r.person.shown_name))
     return relations
 
 
 def inverse_role(role):
     """«nephew» → «uncle»: the role seen from the other side of the relationship."""
+    if role in DEDUCED_ROLES:  # symmetric
+        return role
     kind, other_is_from = ROLES[role]
     if other_is_from is None:
         return role

@@ -1445,6 +1445,10 @@ class RelationshipKind(models.TextChoices):
     ACTIVITY_MATE = "activity_mate", _("Compañero de actividad")
     # person_from owns person_to, a pet (spec 5.16).
     OWNER = "owner", _("Dueño")
+    # person_from is the partner of a parent of person_to, not a parent (family-tree.md).
+    STEP_PARENT = "step_parent", _("Padrastro")
+    # person_from raised person_to or had them in their care without being a parent.
+    GUARDIAN = "guardian", _("Lo crio")
 
 
 ASYMMETRIC_KINDS = (
@@ -1454,6 +1458,8 @@ ASYMMETRIC_KINDS = (
     RelationshipKind.PARENT_IN_LAW,
     RelationshipKind.GODPARENT,
     RelationshipKind.OWNER,
+    RelationshipKind.STEP_PARENT,
+    RelationshipKind.GUARDIAN,
 )
 
 

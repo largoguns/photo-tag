@@ -78,6 +78,6 @@ def tree_graph(circle_ids, include_ex_partners=False, graph=None):
         for edge in graph.edges
         if edge[0] in members
         and edge[1] in members
-        and edge[2] in kinship.FAMILY_KINDS
+        and kinship.tree_of(edge[2]) == kinship.FAMILY  # «Lo crio» too (family-tree.md)
         and edge[2] not in skip
     )

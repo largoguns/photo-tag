@@ -1175,6 +1175,9 @@
 
   // Relationship sheet: the activity field only for "activity mate" (visible without JS).
   function syncRelationForm(select) {
+    // «Lo crio» / «Criado por»: what it means, under the picker (family-tree.md).
+    const hint = select.closest("form").querySelector("[data-relation-guardian-hint]");
+    if (hint) hint.hidden = !["guardian", "ward"].includes(select.value);
     const field = select.closest("form").querySelector("[data-relation-activity]");
     if (!field) return;
     const needed = select.value === "activity_mate";

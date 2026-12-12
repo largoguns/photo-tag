@@ -12,13 +12,15 @@ Las personas del álbum se relacionan entre sí con el mismo mecanismo de propue
 | Familiar | Suegro ↔ Hijo político | no |
 | Familiar | Hermano, Primo, Cuñado | sí |
 | Familiar | Pareja, Expareja | sí |
+| Familiar | Padrastro ↔ Hijastro | no |
+| Familiar, añadida | Lo crio ↔ Criado por | no |
 | Relaciones | Padrino ↔ Ahijado | no |
 | Relaciones | Dueño ↔ Mascota (solo con mascotas, [mascotas](people.md#mascotas)) | no |
 | Relaciones | Amigo, Compadre, Vecino, Compañero de trabajo, Compañero de clase | sí |
 | Relaciones | Compañero de actividad (con la actividad como texto libre: «fútbol», «coro») | sí |
 
 **Reciprocidad.** Cada relación se guarda una sola vez, en **forma canónica**:
-- Las asimétricas van en sentido descendente: progenitor→hijo, abuelo→nieto, tío→sobrino, suegro→hijo político, padrino→ahijado. Proponer «X es hijo de Y» guarda `parent(Y→X)`.
+- Las asimétricas van en sentido descendente: progenitor→hijo, abuelo→nieto, tío→sobrino, suegro→hijo político, padrino→ahijado, padrastro→hijastro, quien lo crio→criado. Proponer «X es hijo de Y» guarda `parent(Y→X)`.
 - Las simétricas van con `person_from.id < person_to.id`.
 
 Desde cada persona se muestra con la etiqueta que le corresponde: si A es progenitor de B, la ficha de B dice «A · Progenitor» y la de A, «B · Hijo». La forma canónica se garantiza con restricciones de base de datos.
@@ -27,6 +29,7 @@ Desde cada persona se muestra con la etiqueta que le corresponde: si A es progen
 - Crear una propuesta cuenta como voto +1 del autor. Se aplican los umbrales `VOTE_MIN_APPROVALS` y `VOTE_APPROVAL_RATIO` y la decisión directa del administrador.
 - Por cada par de personas hay como mucho **una relación familiar** aceptada. Las propuestas familiares abiertas para el mismo par compiten entre sí; al aceptarse una, el resto pasan a `superseded`. Una relación familiar aceptada se **reabre** con una propuesta de otro tipo y sigue vigente hasta que esa nueva se acepta. Por ejemplo, Pareja → Expareja.
 - Las relaciones sociales se suman: un par puede ser primo, compañero de trabajo y vecino a la vez, con una relación de cada tipo como mucho.
+- **«Lo crio» se suma también**: es familiar (se dibuja en el árbol familiar) pero no ocupa la relación familiar del par ni compite con ella; la tía abuela que crio a un sobrino sigue siendo «Tía» y además «Lo crio». Se valida como las sociales: una por par.
 - Una relación aceptada se elimina con una propuesta de **«Quitar relación»**, que también se vota.
 - Si la otra persona no existe, se crea como `Person` provisional, igual que al proponer un nombre. Así entran familiares sin fotos, como los bisabuelos. Si la propuesta se rechaza y la persona no tiene otras referencias (caras, propuestas o relaciones), se elimina.
 
@@ -35,6 +38,8 @@ Desde cada persona se muestra con la etiqueta que le corresponde: si A es progen
 - No se puede duplicar una relación aceptada ni una propuesta abierta igual.
 - Una persona no puede tener más de dos progenitores aceptados.
 - No se pueden crear ciclos de ascendencia (progenitor y abuelo cuentan como ascendencia).
+- «Padrastro» no se admite si el par ya es progenitor e hijo («Ya es su progenitor») ni si el hijastro es antepasado del padrastro (para esta comprobación el padrastro cuenta como una generación). «Lo crio» no se admite para el propio progenitor («Ya es su progenitor»).
+- Ni «Padrastro» ni «Lo crio» cuentan como ascendencia ni ocupan uno de los dos progenitores: no dan hermanos, primos ni tíos.
 - No se puede contradecir una relación familiar deducida, como proponer «Primo» cuando ya se deduce «Hermano».
 
 **Relaciones deducidas.** Las relaciones primarias son Progenitor/Hijo y Pareja. A partir de ellas, y de los hermanos, primos y tíos explícitos, se deducen sin votación hermanos, abuelos, tíos, sobrinos, primos, suegros y cuñados. Se muestran como «deducida». Si alguien propone una relación que ya se deduce, no se crea y se le avisa. Reglas:
@@ -42,6 +47,9 @@ Desde cada persona se muestra con la etiqueta que le corresponde: si A es progen
 - Los hermanos comparten tíos y primos: A hermano de B y A primo de C ⇒ B y C primos; un tío explícito de A lo es también de B.
 - Tíos: los hermanos de mis progenitores y los **progenitores de mis primos** (C hijo de D y C primo de A ⇒ D tío de A y de sus hermanos). Primos: los hijos de mis tíos y los hermanos de mis primos. Sobrinos, el inverso de tíos.
 - No existen «primo segundo» ni «tío abuelo»: el primo de mi primo no es mi primo (salvo que sea su hermano) y nada se deduce más allá.
+- **Padrastro / Hijastro**: la pareja **actual** (`partner`) de mi progenitor que no es mi progenitor es mi padrastro, deducido. Con una expareja no se deduce; si aplica se añade explícita, y la explícita se mantiene aunque se separen. Un padrastro, explícito o deducido, no impide añadir «Progenitor» al mismo par (una adopción), que sustituye al explícito y quita la deducción.
+- **Hermanastro**: los hijos de mi padrastro (explícito o deducido) que no son mis hermanos. Simétrico y solo deducido; si hay que guardarlo sin el eslabón se usa «Hermano». Los medios hermanos siguen siendo «Hermano». De los padrastros no se deduce nada más: ni primastros, ni tíos ni abuelos.
+- **Lo crio / Criado por**: alguien que crio o tuvo a su cargo a una persona sin ser su progenitor, sea o no de la familia (una tía abuela soltera que cuida a un primo, una abuela que cría a un nieto, la amiga de la abuela que crio a una tía). Siempre explícito; no se deduce nada. En la ficha de quien fue criado se lee «Carmen · Lo crio» y en la de quien lo crio, «Luis · Criado por».
 
 Todos los tipos se pueden proponer de forma explícita aunque falte el eslabón intermedio, por ejemplo un suegro sin fotos de la pareja. En el árbol no se unen con ninguna línea: mientras falte el eslabón, la persona aparece en su fila, junto a las demás, con su parentesco respecto a la persona central bajo el nombre («primo»). Cuando el eslabón se añade, cuelga de él y la etiqueta desaparece. Con esa persona entran también sus **hermanos**, que son parientes deducidos del mismo tipo (los hermanos de una prima son primos), en la misma fila y seguidos, y sus **descendientes** y parejas, dentro del límite de generaciones.
 
@@ -61,7 +69,9 @@ Todos los tipos se pueden proponer de forma explícita aunque falte el eslabón 
   - Filtros en chips:
     - Persona central: por defecto la vinculada con «Soy yo» ([identificarse como persona](people.md#identificarse-como-persona)); si no hay ninguna, se pide elegir.
     - Generaciones hacia arriba y hacia abajo: de 1 a 5, por defecto 3.
-    - Tipos (parejas y exparejas, familia política, enlaces directos).
+    - Tipos (parejas y exparejas, familia política, enlaces directos, «Hijastros y quien los crio», activado por defecto).
+  - **Hijastros**: el hijo de la pareja cuelga **solo de su progenitor**, no de la línea de la pareja, así se ve que no es hijo de los dos; la pareja sigue al lado. Con un «Padrastro» explícito sin pareja de por medio, una línea fina de puntos une a padrastro e hijastro, y bajo el nombre se lee «hijastro» si no está en la línea de la persona central.
+  - **Lo crio**: una línea de puntos con un pequeño corazón (`favorite`) en medio, de quien lo crio a quien fue criado. No cambia la fila de nadie. Quien lo crio sin otro parentesco con la persona central aparece en la fila de los progenitores de quien crio, con «lo crio» bajo el nombre (la amiga de la abuela, junto a la fila de la abuela). La línea va detrás de las de parentesco, por los huecos entre filas, y nunca cruza un nodo: si hay filas en medio, baja por una columna libre. La leyenda muestra «Hijastro» y «Lo crio» cuando aparecen.
     - «Mostrar propuestas abiertas», que se dibujan atenuadas y discontinuas.
 - **Relaciones**: red centrada en una persona, con las relaciones directas en un primer anillo y, opcionalmente, las de segundo grado en un segundo anillo. Las líneas se distinguen por tipo. Filtros: tipo de relación, actividad concreta y profundidad (1 o 2).
 - Al tocar un nodo se abre una hoja inferior (panel lateral desde 840 px) con «Centrar aquí», «Ver ficha» y «Añadir relación».
@@ -72,7 +82,7 @@ Todos los tipos se pueden proponer de forma explícita aunque falte el eslabón 
 - Las propuestas de relación cuentan como «pendientes de mi voto» en Inicio, que enlaza a la ficha de la persona, y en los avisos push ([notificaciones push](notifications.md)). Si solo hay propuestas de relación pendientes, el aviso abre Inicio. Los textos siguen sin nombres de personas.
 - Se auditan la creación, el voto, la decisión y el borrado de relaciones, con eventos en la categoría «Personas».
 - [Gamificación](gamification.md): las relaciones aceptadas puntúan, cuenta el voto que coincide con el resultado y hay un logro nuevo, Genealogista. Si una relación aceptada se sustituye o se quita, sus puntos se retiran. `rebuild_scores` las incluye.
-- **Fusionar personas** pasa las relaciones a la persona destino. Se descartan las relaciones de la persona consigo misma, se juntan los duplicados y las propuestas que entren en conflicto pasan a `superseded`.
+- **Fusionar personas** pasa las relaciones a la persona destino. Se descartan las relaciones de la persona consigo misma, se juntan los duplicados (también dos «Lo crio» del mismo par) y las propuestas que entren en conflicto pasan a `superseded`. Un «Padrastro» que coincide con un «Progenitor» del mismo par desaparece: gana el progenitor.
 
 **Implementación:**
 - Toda la lógica va en servicios testeables:
@@ -82,11 +92,11 @@ Todos los tipos se pueden proponer de forma explícita aunque falte el eslabón 
 - Solo la tabla `Relationship` alimenta el árbol, la ficha y las deducciones.
 - **Sin dependencias nuevas**: el servidor dibuja el árbol como SVG en línea desde una plantilla, con los avatares que sirven las vistas autenticadas de siempre. Los filtros recargan el SVG con HTMX y el movimiento y el zoom reutilizan el JS propio del visor a pantalla completa.
 - Límites: 5 generaciones en cada sentido y profundidad 2 en la red. Objetivo: menos de 300 ms en el servidor con 1 000 personas.
-- `scripts/agents/seed_demo.py` genera una familia de demo de 3–4 generaciones con parejas, una expareja y relaciones sociales.
+- `scripts/agents/seed_demo.py` genera una familia de demo de 3–4 generaciones con parejas, una expareja, un hijastro (la nueva pareja de Lola tiene un hijo de antes), una tía abuela soltera que crio a un sobrino, una amiga de la abuela que crio a una de sus hijas y relaciones sociales.
 
 ## En las webs para la familia
 
-El mismo diseño (`tree_layout.py`) dibuja el árbol de las [webs para la familia](family-sites.md), pero **limitado al círculo** de sus personas semilla: el grafo solo tiene las relaciones familiares entre dos personas del círculo (las exparejas, solo si la web las incluye), centrado en la primera semilla, como SVG estático con su propio movimiento y zoom y la alternativa «Ver como lista». Nunca aparece nadie de fuera ni ninguna propuesta.
+El mismo diseño (`tree_layout.py`) dibuja el árbol de las [webs para la familia](family-sites.md), pero **limitado al círculo** de sus personas semilla: el grafo solo tiene las relaciones familiares entre dos personas del círculo (las exparejas, solo si la web las incluye), con «Lo crio» y los hijastros como en la aplicación, centrado en la primera semilla, como SVG estático con su propio movimiento y zoom y la alternativa «Ver como lista». Nunca aparece nadie de fuera ni ninguna propuesta.
 
 ## Personas vetadas
 

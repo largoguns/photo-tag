@@ -47,6 +47,10 @@ ROLE_OFFSET = {
     "sibling_in_law": 0,
     "partner": 0,
     "ex_partner": 0,
+    "step_parent": -1,
+    "step_child": 1,
+    "guardian": -1,
+    "ward": 1,
 }
 IN_LAW_KINDS = {K.PARENT_IN_LAW, K.SIBLING_IN_LAW}
 DIRECT_KINDS = {K.GRANDPARENT, K.UNCLE, K.SIBLING, K.COUSIN}
@@ -62,12 +66,17 @@ class Node:
     activity: str = ""
     focus: bool = False
     unlinked: bool = False  # family tree: no line joins them to the central person yet
+    # Family tree: how they came in when it is not through kinship («guardian»: they raised
+    # someone in the tree), shown under the name when they are unlinked.
+    note: str = ""
 
 
 @dataclass
 class Edge:
     d: str  # SVG path
-    style: str  # partner, ex_partner, parent, direct, in_law or a social kind
+    style: str  # partner, ex_partner, parent, step, guardian or a social kind
+    icon_x: float | None = None  # «Lo crio»: where its small heart goes
+    icon_y: float | None = None
 
 
 @dataclass
@@ -112,8 +121,9 @@ def _explicit_roles(graph, focus):
 # ---------------------------------------------------------------------------
 
 
-def _select_family(graph, focus, up, down, partners, in_laws, direct):
-    """{person_id: generation} of the people drawn, and whether the cap was hit."""
+def _select_family(graph, focus, up, down, partners, in_laws, direct, steps=False):
+    """{person_id: generation} of the people drawn, whether the cap was hit, and
+    {person_id: note} of those who came in through a step or «lo crio» link."""
     gen = {focus: 0}
     truncated = False
 
@@ -174,7 +184,46 @@ def _select_family(graph, focus, up, down, partners, in_laws, direct):
         for child in sorted(graph.children[current]):
             if gen[current] + 1 <= down and add(child, gen[current] + 1):
                 queue.append(child)
-    return gen, truncated
+    notes = _add_steps(graph, gen, add, up, down, partners) if steps else {}
+    return gen, truncated, notes
+
+
+def _add_steps(graph, gen, add, up, down, partners):
+    """Stepchildren and who raised someone (family-tree.md), after everyone related by
+    blood, so they never move anyone from their row: a partner's own children (hanging
+    from that partner only), explicit stepparents and stepchildren, and the guardians and
+    wards of the people drawn. Returns {person_id: note} of those with no other way in."""
+    notes = {}
+
+    def bring(pid, level, note):
+        if -up <= level <= down and add(pid, level):
+            notes[pid] = note
+            return True
+        return False
+
+    queue = []
+    if partners:
+        for pid in sorted(gen, key=lambda p: (gen[p], p)):
+            for partner in sorted(graph.partners[pid] & set(gen)):
+                for child in sorted(graph.children[partner]):
+                    if gen[partner] + 1 <= down and add(child, gen[partner] + 1):
+                        queue.append(child)
+    while queue:  # their descendants, as for anyone else
+        current = queue.pop(0)
+        for child in sorted(graph.children[current]):
+            if gen[current] + 1 <= down and add(child, gen[current] + 1):
+                queue.append(child)
+    for pid in sorted(gen, key=lambda p: (gen[p], p)):
+        for child in sorted(graph.step_children[pid]):
+            bring(child, gen[pid] + 1, "step_child")
+        for parent in sorted(graph.step_parents[pid]):
+            bring(parent, gen[pid] - 1, "step_parent")
+    for pid in sorted(gen, key=lambda p: (gen[p], p)):
+        for guardian in sorted(graph.guardians[pid]):
+            bring(guardian, gen[pid] - 1, "guardian")
+        for ward in sorted(graph.wards[pid]):
+            bring(ward, gen[pid] + 1, "ward")
+    return notes
 
 
 def _units(graph, gen, partners):
@@ -201,9 +250,9 @@ def _units(graph, gen, partners):
     return units, unit_of
 
 
-def family_tree(graph, focus, up=3, down=3, partners=True, in_laws=True, direct=True):
+def family_tree(graph, focus, up=3, down=3, partners=True, in_laws=True, direct=True, steps=True):
     up, down = clamp_generations(up), clamp_generations(down)
-    gen, truncated = _select_family(graph, focus, up, down, partners, in_laws, direct)
+    gen, truncated, notes = _select_family(graph, focus, up, down, partners, in_laws, direct, steps)
     units, unit_of = _units(graph, gen, partners)
     level = [gen[members[0]] for members in units]
 
@@ -307,9 +356,12 @@ def family_tree(graph, focus, up=3, down=3, partners=True, in_laws=True, direct=
                 role=role,
                 focus=pid == focus,
                 unlinked=pid not in connected,
+                note=notes.get(pid, ""),
             )
         )
-    layout.edges = _family_edges(graph, gen, units, unit_of, x_of, y_of)
+    # Step and «lo crio» lines go first: drawn behind the kinship lines.
+    layout.edges = _step_edges(graph, gen, x_of, y_of) if steps else []
+    layout.edges += _family_edges(graph, gen, units, unit_of, x_of, y_of)
     layout.width = max(x_of.values()) + MARGIN
     layout.height = max(y_of.values()) + NODE_R + LABEL + MARGIN
     return layout
@@ -439,6 +491,75 @@ def _family_edges(graph, gen, units, unit_of, x_of, y_of):
             mid = cy - (ROW - NODE_R * 2 - LABEL) / 2 + offsets[key]
             edges.append(Edge(f"M{sx},{sy} V{mid} H{cx} V{cy}", "parent"))
     return edges
+
+
+GAP_Y = NODE_R + LABEL + 18  # below a row's names and years, above the parents' lines
+CLEAR_X = SLOT / 2 - 8  # a vertical line this far from a node never touches it
+
+
+def _step_edges(graph, gen, x_of, y_of):
+    """Dotted lines of «lo crio» (with a small heart in the middle) and of explicit
+    stepparents who are not the partner of the child's progenitor. Lines that would run
+    along the same gap go at different heights, as the families' lines do."""
+    wanted = []
+    for person_from, person_to, kind, _activity in graph.edges:
+        if person_from not in gen or person_to not in gen:
+            continue
+        if kind == K.STEP_PARENT:
+            if graph.partners[person_from] & graph.parents[person_to]:
+                continue  # the partner of their progenitor: they hang from that progenitor
+            wanted.append((person_from, person_to, "step"))
+        elif kind == K.GUARDIAN:
+            wanted.append((person_from, person_to, "guardian"))
+    spans = defaultdict(dict)  # gap → {index: (left, right)}
+    for index, (a, b, _style) in enumerate(wanted):
+        _d, _icon, (gap, left, right) = _detour(a, b, x_of, y_of)
+        spans[gap][index] = (left, right)
+    shift = {}
+    for row in spans.values():
+        for index, offset in _parent_lanes(row).items():
+            shift[index] = offset + (len(row) > 1) * LANE_STEP / 2
+    edges = []
+    for index, (a, b, style) in enumerate(wanted):
+        d, (ix, iy), _span = _detour(a, b, x_of, y_of, shift.get(index, 0))
+        if style == "guardian":
+            edges.append(Edge(d, style, icon_x=ix, icon_y=iy))
+        else:
+            edges.append(Edge(d, style))
+    return edges
+
+
+def _free_x(x_of, y_of, wanted, rows):
+    """An x near `wanted` with no node of `rows` (their y) close enough to touch."""
+    busy = [x_of[p] for p in x_of if y_of[p] in rows]
+    for step in range(0, 40):
+        for x in (wanted + step * SLOT / 4, wanted - step * SLOT / 4):
+            if all(abs(x - other) >= CLEAR_X for other in busy):
+                return x
+    return wanted
+
+
+def _detour(a, b, x_of, y_of, shift=0):
+    """Path from `a` to `b` along the gaps between rows, never across a node, `shift`
+    lower than the middle of the gap; the point in the middle of its first horizontal
+    stretch (for the heart); and that stretch as (gap row, left, right)."""
+    (ax, ay), (bx, by) = (x_of[a], y_of[a]), (x_of[b], y_of[b])
+    if ay > by:  # route from the upper one; the line looks the same
+        (ax, ay), (bx, by) = (bx, by), (ax, ay)
+    start = ay + NODE_R + LABEL
+    gap = ay + GAP_Y + shift
+    span = (ay, min(ax, bx), max(ax, bx))
+    if ay == by:  # same row: below the names, then back up
+        d = f"M{ax},{start} V{gap} H{bx} V{by + NODE_R + LABEL}"
+        return d, ((ax + bx) / 2, gap), span
+    if by - ay <= ROW:  # next row: across the gap between them
+        return f"M{ax},{start} V{gap} H{bx} V{by - NODE_R}", ((ax + bx) / 2, gap), span
+    # Rows in between: down a free column, then across the gap above `b`.
+    between = {y for y in y_of.values() if ay < y < by}
+    column = _free_x(x_of, y_of, (ax + bx) / 2, between)
+    last_gap = by - ROW + GAP_Y + shift
+    d = f"M{ax},{start} V{gap} H{column} V{last_gap} H{bx} V{by - NODE_R}"
+    return d, ((ax + column) / 2, gap), (ay, min(ax, column), max(ax, column))
 
 
 def _connected(graph, gen, unit_of, focus):

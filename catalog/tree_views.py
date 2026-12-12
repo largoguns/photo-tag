@@ -92,7 +92,9 @@ def tree(request):
             partners=_flag(params, "partners"),
             in_laws=_flag(params, "in_laws"),
             direct=_flag(params, "direct"),
+            steps=_flag(params, "steps"),
         )
+        styles = {edge.style for edge in layout.edges}
         context.update(
             up=up,
             down=down,
@@ -101,6 +103,13 @@ def tree(request):
                 ("partners", _("Parejas"), _flag(params, "partners")),
                 ("in_laws", _("Familia política"), _flag(params, "in_laws")),
                 ("direct", _("Enlaces directos"), _flag(params, "direct")),
+                ("steps", _("Hijastros y quien los crio"), _flag(params, "steps")),
+            ],
+            # Only the lines that are not plain kinship (family-tree.md).
+            legend=[
+                (style, label)
+                for style, label in (("step", _("Hijastro")), ("guardian", _("Lo crio")))
+                if style in styles
             ],
         )
     else:
@@ -134,7 +143,8 @@ def tree(request):
         person = persons.get(node.person_id)
         if person is None:
             continue
-        label = str(kinship.role_label(node.role)) if node.role else ""
+        role = node.role or node.note  # «lo crio» for someone who only raised a relative
+        label = str(kinship.role_label(role)) if role else ""
         if node.activity:
             label = f"{label} · {node.activity}"
         avatar = avatars.get(person.pk)

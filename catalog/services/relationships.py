@@ -65,15 +65,28 @@ def validate(person_from, person_to, kind, activity=""):
     if current and _same_value(current, kind, activity):
         raise ValidationError(_("Esa relación ya está guardada."))
     _validate_pets(person_from, person_to, kind)
+    if kind == K.GUARDIAN:
+        # «Lo crio» goes on top of any other relationship, but not on one's own progenitor.
+        if Relationship.objects.filter(
+            person_from=person_from, person_to=person_to, kind=K.PARENT
+        ).exists():
+            raise ValidationError(_("Ya es su progenitor."))
+        return
     if kind not in kinship.FAMILY_KINDS:
         return
+    if kind == K.STEP_PARENT and current and current.kind == K.PARENT:
+        raise ValidationError(_("Ya es su progenitor."))
     # The pair's current family relationship would be replaced: ignore it.
     graph = kinship.Graph.load(exclude_family_pair=(person_from, person_to))
     if kind == K.PARENT and len(graph.parents[person_to] - {person_from}) >= 2:
         raise ValidationError(_("Esa persona ya tiene dos progenitores."))
     if kind in kinship.ANCESTRY_KINDS and person_to in graph.ancestors(person_from):
         raise ValidationError(_("Nadie puede ser antepasado de uno de sus antepasados."))
+    if kind == K.STEP_PARENT and person_to in graph.ancestors_with_steps(person_from):
+        raise ValidationError(_("Nadie puede ser antepasado de uno de sus antepasados."))
     deduced = graph.deduced(person_to).get(person_from)
+    if deduced == "step_parent" and kind == K.PARENT:
+        deduced = None  # a stepparent who adopts: «Progenitor» takes its place
     if deduced:
         proposed = kinship.role_of_other(kind, viewer_is_from=False)
         if deduced == proposed:
@@ -158,6 +171,9 @@ def move_to(source, target):
     involving = Q(person_from=source) | Q(person_to=source)
     for relationship in Relationship.objects.filter(involving):
         a, b = _moved(relationship, source.pk, target.pk)
+        if relationship.kind == K.PARENT and a != b:
+            # The parent wins over a stepparent of the same pair (family-tree.md).
+            Relationship.objects.filter(field_filter(a, b, K.PARENT), kind=K.STEP_PARENT).delete()
         clash = (
             a == b
             or Relationship.objects.filter(field_filter(a, b, relationship.kind))

@@ -1,10 +1,10 @@
-{% load i18n catalog_tags %}
+{% load i18n static catalog_tags %}
 <div class="tree-canvas" data-pan-zoom aria-label="{% if mode == 'family' %}{% translate 'Árbol familiar' %}{% else %}{% translate 'Red de relaciones' %}{% endif %}">
   <div class="tree-stage" data-pan-content>
     <svg class="tree-svg" width="{{ layout.width|css_num }}" height="{{ layout.height|css_num }}" viewBox="0 0 {{ layout.width|css_num }} {{ layout.height|css_num }}" role="group">
       <defs><clipPath id="tree-avatar" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath></defs>
       <g class="tree-edges" aria-hidden="true">
-        {% for edge in layout.edges %}<path class="edge edge-{{ edge.style }}" d="{{ edge.d }}"/>{% endfor %}
+        {% for edge in layout.edges %}<path class="edge edge-{{ edge.style }}" d="{{ edge.d }}"/>{% if edge.icon_x is not None %}<use class="edge-icon" href="{% static 'img/icons.svg' %}#i-favorite" x="{{ edge.icon_x|add:-8|css_num }}" y="{{ edge.icon_y|add:-8|css_num }}" width="16" height="16"/>{% endif %}{% endfor %}
       </g>
       <g class="tree-nodes">
         {% for item in nodes %}

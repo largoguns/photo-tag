@@ -97,6 +97,7 @@ def test_deduces_grandparents_uncles_nephews_and_cousins(graph):
         4: "uncle",
         7: "uncle",
         6: "cousin",
+        10: "step_parent",  # the partner of their progenitor 3 (family-tree.md)
     }
     assert graph.deduced(1)[5] == "grandchild"
     assert graph.deduced(4)[5] == "nephew"
