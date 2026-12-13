@@ -8,6 +8,7 @@ from django.utils import translation
 from catalog.models import Person, Relationship
 from catalog.services import kinship, relationships, tree_layout
 from catalog.services.persons import merge_persons
+from tests.catalog.test_tree_golden import _ends, _strokes
 
 pytestmark = pytest.mark.django_db
 
@@ -207,8 +208,8 @@ def test_a_stepchild_hangs_from_their_progenitor_only():
     x = {n.person_id: n.x for n in layout.nodes}
     parent_lines = [e.d for e in layout.edges if e.style == "parent"]
 
-    three = [d for d in parent_lines if d.endswith(f"H{x[3]} V{layout.node(3).y - 28}")]
-    assert len(three) == 1 and three[0].startswith(f"M{x[2]},")  # from 2, not the couple
+    three = [d for d in parent_lines if _ends(d)[1] == (x[3], layout.node(3).y - 28)]
+    assert len(three) == 1 and _ends(three[0])[0][0] == x[2]  # from 2, not the couple
     assert layout.node(3).level == 1
 
 
@@ -224,7 +225,8 @@ def test_the_lo_crio_line_is_dotted_and_moves_nobody():
         assert levels[node.person_id] == node.level
     five = with_steps.node(5)
     assert five.unlinked and five.note == "guardian"
-    assert with_steps.edges.index(guardian[0]) == 0  # behind the kinship lines
+    styles = [e.style for e in with_steps.edges]
+    assert styles.index("guardian") > max(i for i, s in enumerate(styles) if s == "parent")
 
 
 def test_the_line_never_crosses_a_node():
@@ -235,10 +237,10 @@ def test_the_line_never_crosses_a_node():
     layout = tree_layout.family_tree(graph, 7)
     edge = next(e for e in layout.edges if e.style == "guardian")
     middle_row = [n for n in layout.nodes if n.level == -1]
-    verticals = [part for part in edge.d.split() if part.startswith("H")]
-    column = float(verticals[0][1:])
     for node in middle_row:
-        assert abs(node.x - column) >= tree_layout.CLEAR_X
+        for kind, at, low, high in _strokes(edge.d):
+            if kind == "V" and low < node.y < high:  # down past the row in between
+                assert abs(node.x - at) >= tree_layout.CLEAR_X
 
 
 def test_the_filter_hides_stepchildren_and_guardians():

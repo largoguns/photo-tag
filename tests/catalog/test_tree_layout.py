@@ -90,10 +90,10 @@ def test_children_hang_from_their_parents():
     assert min(kids) - SLOT <= (left + right) / 2 <= max(kids) + SLOT
     parent_edges = [e for e in layout.edges if e.style == "parent"]
     middle = (pos[1][0] + pos[2][0]) / 2
-    assert any(e.d.startswith(f"M{middle},{pos[1][1]}") for e in parent_edges)
+    assert any(_start(e.d) == (middle, pos[1][1]) for e in parent_edges)
     # Half siblings: one connector from each couple.
-    assert any(f"H{pos[41][0]} V{pos[41][1] - NODE_R}" in e.d for e in parent_edges)
-    assert any(f"H{pos[40][0]} V{pos[40][1] - NODE_R}" in e.d for e in parent_edges)
+    assert any(_end(e.d) == (pos[41][0], pos[41][1] - NODE_R) for e in parent_edges)
+    assert any(_end(e.d) == (pos[40][0], pos[40][1] - NODE_R) for e in parent_edges)
 
 
 def test_partner_and_ex_partner_edges():
@@ -110,10 +110,15 @@ def test_generation_limits():
     assert tree_layout.clamp_generations("x") == 3
 
 
-def test_partners_filter():
-    ids = {n.person_id for n in tree_layout.family_tree(graph(), 3, partners=False).nodes}
-    assert 30 not in ids and 31 not in ids
-    assert 40 in ids  # children still appear
+def test_partners_filter_hides_only_partners_without_children():
+    rows = [*ROWS, (4, 32, K.PARTNER)]  # 32: the sibling's partner, no children
+    layout = tree_layout.family_tree(graph(rows), 3, partners=False)
+    pos = positions(layout)
+    assert 32 not in pos
+    # Co-parents stay, side by side: the partner and the ex-partner of the focus.
+    assert {30, 31, 40, 41} <= set(pos)
+    assert {abs(pos[3][0] - pos[30][0]), abs(pos[3][0] - pos[31][0])} <= {SLOT, 2 * SLOT}
+    assert 32 in positions(tree_layout.family_tree(graph(rows), 3))
 
 
 def test_in_laws_and_direct_links_filters():
@@ -202,11 +207,10 @@ def _bars(layout):
     for edge in layout.edges:
         if edge.style != "parent":
             continue
-        start, rest = edge.d[1:].split(" V", 1)
-        sx = float(start.split(",")[0])
-        mid, rest = rest.split(" H", 1)
-        cx = float(rest.split(" V")[0])
-        bars.add((float(mid), sx, min(sx, cx), max(sx, cx)))
+        sx = _start(edge.d)[0]
+        for kind, y, low, high in _strokes(edge.d):
+            if kind == "H":
+                bars.add((y, sx, low, high))
     return bars
 
 
@@ -330,12 +334,45 @@ def _grandparents(extra=()):
     return tree_layout.family_tree(Graph(rows), ADRIAN)
 
 
-def _strokes(d):
-    """Horizontal and vertical stretches of an SVG path of M, H and V commands, as
-    ("H", y, x0, x1) and ("V", x, y0, y1)."""
-    strokes, x, y = [], 0.0, 0.0
-    for token in d.split():
+def _start(d):
+    return tuple(float(v) for v in d.split()[0][1:].split(","))
+
+
+def _end(d):
+    x = y = 0.0
+    tokens = d.split()
+    for i, token in enumerate(tokens):
         if token[0] == "M":
+            x, y = (float(v) for v in token[1:].split(","))
+        elif token[0] == "H":
+            x = float(token[1:])
+        elif token[0] == "V":
+            y = float(token[1:])
+        elif token[0] == "Q":
+            x, y = (float(v) for v in tokens[i + 1].split(","))
+    return x, y
+
+
+def _strokes(d):
+    """Horizontal and vertical stretches of an SVG path of M, H, V and Q (rounded corner)
+    commands, as ("H", y, x0, x1) and ("V", x, y0, y1); a corner counts as its square
+    corner, so the stretches are those of the orthogonal polyline."""
+    strokes, x, y = [], 0.0, 0.0
+    tokens = d.split()
+    skip = False
+    for token in tokens:
+        if skip:
+            skip = False
+            continue
+        if token[0] == "Q":  # the stretch so far reaches the corner, the next leaves it
+            cx, cy = (float(v) for v in token[1:].split(","))
+            if strokes:
+                kind, at, low, high = strokes[-1]
+                corner = cx if kind == "H" else cy
+                strokes[-1] = (kind, at, min(low, corner), max(high, corner))
+            x, y = cx, cy
+            skip = True
+        elif token[0] == "M":
             x, y = (float(v) for v in token[1:].split(","))
         elif token[0] == "H":
             nx = float(token[1:])
@@ -396,7 +433,7 @@ def test_a_child_of_one_parent_goes_on_that_parents_side():
     couple = [
         stroke
         for edge in layout.edges
-        if edge.style == "parent" and edge.d.startswith(f"M{(pos[ANA][0] + pos[PEPE][0]) / 2},")
+        if edge.style == "parent" and _start(edge.d)[0] == (pos[ANA][0] + pos[PEPE][0]) / 2
         for stroke in _strokes(edge.d)
         if stroke[0] == "H"
     ]
@@ -416,7 +453,10 @@ def test_overlapping_lines_go_at_different_heights_the_shorter_nearer_the_childr
 
 def test_a_crossing_line_leaves_a_bridge():
     d = tree_layout._path([(0, 0), (0, 50), (200, 50), (200, 100)], [(100, 0, 80)])
-    assert d == "M0,0 V50 H95 M105,50 H200 V100"
+    assert d == "M0,0 V44 Q0,50 6,50 H95 M105,50 H194 Q200,50 200,56 V100"
+    # A vertical stretch leaves one where a horizontal line crosses it.
+    d = tree_layout._path([(0, 0), (0, 100)], across=[(50, -10, 10)], bridge=2)
+    assert d == "M0,0 V48 M0,52 V100"
 
 
 def test_a_guardian_sits_next_to_the_friend_who_is_the_wards_mother():
@@ -460,3 +500,10 @@ def test_the_guardian_label_follows_who_they_raised():
     assert str(kinship.guardian_label(["male"])) == "Lo crio"
     assert str(kinship.guardian_label(["male", "male"])) == "Los crio"
     assert str(kinship.guardian_label(["female", "male"])) == "Crio a 2"
+
+
+def test_lines_whose_ends_nearly_touch_go_14_px_apart():
+    lanes = tree_layout._parent_lanes({"alone": (0, 100), "couple": (104, 300)})
+    assert abs(lanes["alone"] - lanes["couple"]) == 14
+    lanes = tree_layout._parent_lanes({"alone": (0, 100), "couple": (124, 300)})
+    assert lanes["alone"] == lanes["couple"]  # 24 px apart: the same height
