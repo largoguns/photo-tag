@@ -293,7 +293,10 @@ Incluyen el título del vídeo, el rango de años, «Creado con PhotoTag» y, si
 ### 10.5 Robustez y conexión
 
 - Si Navidrome no responde o no hay credenciales, el formulario solo ofrece «Sin música» con un aviso discreto, y los vídeos automáticos se generan sin música.
-- Si la descarga de la canción falla durante la tarea, el vídeo se genera sin música y se indica en el resultado.
+- **Descarga de la canción.** Tiene su propio tiempo de espera, `NAVIDROME_DOWNLOAD_TIMEOUT_SECONDS` (60 s), para la conexión y cada lectura: el disco del NAS puede estar despertando. El resto de llamadas (playlists, búsqueda, previsualización) siguen con 10 s.
+- **Reintentos.** Si la descarga o `ffprobe` fallan, se reintenta la misma canción hasta 2 veces más, esperando 5 s y luego 15 s. Si sigue fallando y la música es automática, se prueba otra canción del mismo grupo, elegida igual y sin repetir las que fallaron, hasta 3 canciones; una canción elegida a mano solo se reintenta. Todo ocurre antes de codificar, y el vídeo se sigue ajustando a la canción que se use. Los vídeos de anécdotas usan el mismo camino.
+- **Sin música.** Solo cuando fallan todas, el vídeo se genera sin música con el aviso «No se pudo descargar la canción: el vídeo se generó sin música.» y `VideoJob.music_error` guarda el último error (`download: TimeoutError`, `download: HTTP 404`, `ffprobe: …`), que el historial de Administración → Vídeos muestra junto al aviso. Cada fallo deja `event=video_music_retry job=… song=… attempt=… error=…` en el log y, al final, `event=video_music_failed` con las canciones y los intentos.
+- **Rehacer los que quedaron sin música.** `manage.py video_music_redo [--ids 52 53] [--since 2026-12-10] [--dry-run]` vuelve a poner en cola los vídeos automáticos o manuales terminados, sin música y con ese aviso, con las mismas opciones y fotos; el vídeo nuevo sustituye al fichero anterior. El vídeo actual de una anécdota solo rehace su audio, como `anecdote_video_remix`. Escribe una línea por vídeo.
 - Navidrome está en otro stack de Portainer: conexión por red Docker compartida o por la IP del NAS, según `NAVIDROME_URL`. Se usa un **usuario de Navidrome propio para PhotoTag, sin permisos de administración**.
 
 ## 11. Vídeos en la interfaz
@@ -318,6 +321,7 @@ Incluyen el título del vídeo, el rango de años, «Creado con PhotoTag» y, si
 | `NAVIDROME_PASSWORD` | — | Contraseña de ese usuario |
 | `NAVIDROME_PLAYLIST` | `PhotoTag` | Playlist general y prefijo de las playlists por tipo de evento |
 | `NAVIDROME_PLAYLIST_SHAREABLE` | — | Playlist opcional de música Creative Commons |
+| `NAVIDROME_DOWNLOAD_TIMEOUT_SECONDS` | `60` | Tiempo de espera de la descarga de la canción (conexión y cada lectura) |
 | `VIDEO_MIN_FACE_PX` | `80` | Alto mínimo de cara en la foto original |
 | `VIDEO_MAX_YAW_RATIO` | `0.35` | Asimetría máxima para considerar una cara frontal |
 | `VIDEO_MAX_FRAMES` | `60` | Número máximo de caras por vídeo y de fotos por vídeo automático |
