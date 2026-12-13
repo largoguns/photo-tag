@@ -1316,6 +1316,8 @@ input[type="text"].emoji-input { flex: none; width: 5.5rem; min-height: 44px; te
 .tree-svg .edge-step { stroke: var(--md-on-surface-variant); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; }
 .tree-svg .edge-guardian { stroke: var(--md-tertiary, var(--md-primary)); stroke-width: 2; stroke-dasharray: 1 5; stroke-linecap: round; }
 .tree-svg .edge-icon { fill: var(--md-tertiary, var(--md-primary)); }
+.tree-svg .edge-social { stroke: var(--md-on-surface-variant); stroke-width: 1.5; stroke-dasharray: 1 4; stroke-linecap: round; }
+.tree-svg .edge-label { fill: var(--md-on-surface-variant); font-size: 11px; }
 .tree-svg .edge-classmate { stroke: var(--md-success, var(--md-primary)); }
 .tree-svg .edge-activity_mate { stroke: var(--md-primary); stroke-dasharray: 1 5; stroke-linecap: round; stroke-width: 3; }
 .tree-node { cursor: pointer; }

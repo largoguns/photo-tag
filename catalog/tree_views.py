@@ -138,6 +138,10 @@ def tree(request):
 
     persons = Person.objects.in_bulk([node.person_id for node in layout.nodes])
     avatars = presenters.person_avatars(list(persons))
+    for edge in layout.edges:  # «amiga»: the link of a guardian with the one beside them
+        if edge.label_role and edge.label_person in persons:
+            sex = persons[edge.label_person].known_sex
+            edge.label = str(kinship.role_label(edge.label_role, sex)).lower()
     nodes = []
     for node in layout.nodes:
         person = persons.get(node.person_id)
@@ -145,10 +149,14 @@ def tree(request):
             continue
         role = node.role or node.note  # «lo crio» for someone who only raised a relative
         # Gendered as the node's person; «Lo crio» as the person raised: the focus for a
-        # role, unknown for a note (who they raised is another node).
-        subject_sex = focus.known_sex if node.role else ""
-        sex = kinship.label_sex(role, person.known_sex, subject_sex)
-        label = str(kinship.role_label(role, sex)) if role else ""
+        # role, the persons they raised drawn in the tree for a note.
+        if not node.role and node.note == "guardian" and node.note_for:
+            raised = [persons[pid].known_sex for pid in node.note_for if pid in persons]
+            label = str(kinship.guardian_label(raised))
+        else:
+            subject_sex = focus.known_sex if node.role else ""
+            sex = kinship.label_sex(role, person.known_sex, subject_sex)
+            label = str(kinship.role_label(role, sex)) if role else ""
         if node.activity:
             label = f"{label} · {node.activity}"
         avatar = avatars.get(person.pk)

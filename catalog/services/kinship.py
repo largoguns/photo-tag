@@ -208,6 +208,18 @@ def label_sex(role, other_sex, subject_sex=""):
     return subject_sex if role == "guardian" else other_sex
 
 
+def guardian_label(sexes):
+    """«La crio» / «Lo crio» for one person raised, by their sex; «Las crio» / «Los crio»
+    for several of one sex; «Crio a 3» when they are mixed or unknown."""
+    if len(sexes) <= 1:
+        return role_label("guardian", sexes[0] if sexes else "")
+    if all(sex == "female" for sex in sexes):
+        return pgettext_lazy("female plural", "Las crio")
+    if all(sex == "male" for sex in sexes):
+        return pgettext_lazy("male plural", "Los crio")
+    return _("Crio a %(count)d") % {"count": len(sexes)}
+
+
 def relation_label(role, other, subject=None):
     """«Madre», «La crio»…: `role` of the person `other` seen from `subject`."""
     subject_sex = subject.known_sex if subject is not None else ""

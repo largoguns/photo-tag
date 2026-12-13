@@ -382,5 +382,17 @@
       "en": "When a photo does not fit whole in its space, it is now framed where the faces are: in the Memory of the day on Home, in the covers and cards of Events and in the decades. On a computer, if the memory is a portrait photo, it is shown whole next to the text, over a blurred background."
     },
     "link": {"url": "/", "label": {"es": "Ir a Inicio", "en": "Go to Home"}}
+  },
+  {
+    "seq": 30,
+    "id": "tree-clearer-lines",
+    "date": "2026-12-13",
+    "icon": "family_history",
+    "title": {"es": "Un Árbol más fácil de leer", "en": "A Tree that is easier to read"},
+    "body": {
+      "es": "En el Árbol, los hermanos van juntos según sus padres: los hijos de una pareja bajo su línea y los de uno solo de ellos, a su lado. Las líneas de dos familias ya no se pisan. Y quien crio a alguien sin ser de la familia aparece junto a la persona que conoce, por ejemplo su amiga, unidas por una línea de puntos que lo dice.",
+      "en": "In the Tree, siblings now go together by their parents: a couple's children under their line, and those of only one of them at their side. The lines of two families no longer run over each other. And someone who raised a relative without being family appears next to the person they know, for example their friend, joined by a dotted line that says so."
+    },
+    "link": {"url": "/tree/", "label": {"es": "Ir al Árbol", "en": "Go to the Tree"}}
   }
 ]

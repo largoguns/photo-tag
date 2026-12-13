@@ -4,7 +4,7 @@
     <svg class="tree-svg" width="{{ layout.width|css_num }}" height="{{ layout.height|css_num }}" viewBox="0 0 {{ layout.width|css_num }} {{ layout.height|css_num }}" role="group">
       <defs><clipPath id="tree-avatar" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath></defs>
       <g class="tree-edges" aria-hidden="true">
-        {% for edge in layout.edges %}<path class="edge edge-{{ edge.style }}" d="{{ edge.d }}"/>{% if edge.icon_x is not None %}<use class="edge-icon" href="{% static 'img/icons.svg' %}#i-favorite" x="{{ edge.icon_x|add:-8|css_num }}" y="{{ edge.icon_y|add:-8|css_num }}" width="16" height="16"/>{% endif %}{% endfor %}
+        {% for edge in layout.edges %}<path class="edge edge-{{ edge.style }}" d="{{ edge.d }}"/>{% if edge.label %}<text class="edge-label" x="{{ edge.label_x|css_num }}" y="{{ edge.label_y|css_num }}" text-anchor="middle">{{ edge.label }}</text>{% endif %}{% if edge.icon_x is not None %}<use class="edge-icon" href="{% static 'img/icons.svg' %}#i-favorite" x="{{ edge.icon_x|add:-8|css_num }}" y="{{ edge.icon_y|add:-8|css_num }}" width="16" height="16"/>{% endif %}{% endfor %}
       </g>
       <g class="tree-nodes">
         {% for item in nodes %}
