@@ -1,0 +1,13 @@
+{% load i18n catalog_tags %}
+{# Photos that look like the same moment (photo-suggestions.md, «Mismo momento»): one event for all of them. #}
+{% with count=moment.candidates|length %}
+<div class="moment-card">
+  <p class="moment-card-text">{% icon "history" %}<strong>{% blocktranslate count counter=count %}{{ counter }} foto parece del mismo momento{% plural %}{{ counter }} fotos parecen del mismo momento{% endblocktranslate %}</strong></p>
+  <ul class="moment-stack" aria-hidden="true">
+    {% for candidate in moment.candidates|slice:":4" %}
+    <li><img src="{% url 'photo_image' candidate.photo.pk 400 %}?v={{ candidate.photo.image_version }}{{ image_key }}" alt="" loading="lazy" width="44" height="44"></li>
+    {% endfor %}
+  </ul>
+  <button type="button" class="button tonal" data-open-sheet="moment-sheet" aria-haspopup="dialog">{% icon "event" %}<span>{% translate "Crear evento para este momento" %}</span></button>
+</div>
+{% endwith %}

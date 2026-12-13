@@ -469,5 +469,19 @@
         "en": "Go to the gallery"
       }
     }
+  },
+  {
+    "seq": 35,
+    "id": "same-moment-event",
+    "date": "2026-12-13",
+    "icon": "history",
+    "title": {
+      "es": "Un evento para todas las fotos del mismo momento",
+      "en": "One event for every photo of the same moment"
+    },
+    "body": {
+      "es": "Al editar una foto, en «Evento», si hay otras fotos que parecen del mismo momento (el mismo baño, la misma tarde…) verás «Crear evento para este momento»: eliges las fotos, escribes qué fue y se propone el evento para todas a la vez, y también la fecha y el lugar si alguna ya los tiene.",
+      "en": "When editing a photo, under «Event», if other photos look like the same moment (the same bath, the same afternoon…) you will see «Create an event for this moment»: pick the photos, write what it was and the event is proposed for all of them at once, plus the date and place if one of them already has them."
+    }
   }
 ]

@@ -37,6 +37,7 @@
   <div class="sheet-body sheet-form stack">{% include "catalog/_event_form.html" with form_id=event.form_id event_action="replace" target=event %}</div>
 </dialog>
 {% endfor %}
+{% if moment and event_room %}{% include "catalog/_moment_sheet.html" %}{% endif %}
 {% if photo_events and event_room %}
 <dialog class="sheet sheet-side" id="event-sheet-add" aria-labelledby="event-sheet-add-title">
   <div class="sheet-handle" aria-hidden="true"></div>

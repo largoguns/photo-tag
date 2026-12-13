@@ -287,6 +287,7 @@ def main():
     seed_family_site(demo)
     seed_anecdotes(maria)
     seed_anecdote_video()
+    seed_same_moment()
     seed_home()
     print(
         f"Seeded {Photo.objects.count()} photos. Users: demo / maria / pablo / lucia, "
@@ -679,6 +680,43 @@ ANECDOTE_QUESTIONS = [
     "¿Quién cantó demasiado alto en la misa del gallo?",
     "¿Quién dejó el coche nuevo atascado en la playa?",
 ]
+
+
+def seed_same_moment():
+    """Four photos of the same moment (photo-suggestions.md, «Mismo momento»): almost the
+    same scene fingerprint, one in «Misceláneo» and two dated 1978, so the event panel shows
+    «3 fotos parecen del mismo momento» on the first one."""
+    from catalog.models import Scan
+    from scanner.services import scene
+
+    misc, _created = EventType.objects.get_or_create(
+        name="Misceláneo", defaults={"order": 99, "auto_theme_videos": False}
+    )
+    EventType.objects.filter(pk=misc.pk).update(is_catch_all=True)
+    # A scan of its own, reusing the files of the first demo photos (like seed_many).
+    sources = list(Photo.objects.order_by("pk")[:4])
+    scan = Scan.objects.create(reviewed=True, sha256=f"{9300:064d}", file_name="bano-1978.png")
+    group = [
+        Photo.objects.create(
+            scan=scan,
+            file_name=source.file_name,
+            index=index,
+            width=source.width,
+            height=source.height,
+        )
+        for index, source in enumerate(sources)
+    ]
+    rng = np.random.default_rng(1978)
+    base = rng.normal(size=scene.SCENE_DIM).astype(np.float32)
+    for index, photo in enumerate(group):
+        vector = base + rng.normal(scale=0.12, size=scene.SCENE_DIM).astype(np.float32)
+        dated = index in (1, 2)
+        Photo.objects.filter(pk=photo.pk).update(
+            scene_embedding=scene.to_bytes(vector / np.linalg.norm(vector)),
+            date_value=datetime.date(1978, 1, 1) if dated else None,
+            date_precision="year" if dated else "",
+        )
+    PhotoEvent.objects.create(photo=group[3], event_type=misc)
 
 
 def seed_home():

@@ -580,6 +580,58 @@ async function multipleEventsFlows(page, variant, problems) {
   }
 }
 
+// Same moment (docs/spec/photo-suggestions.md): the card in the event panel, its sheet
+// (comparing a photo keeps it open) and the event created for all of them.
+async function sameMomentFlows(page, variant, problems) {
+  const found = await page.evaluate(async () => {
+    for (let pk = 1; pk <= 120; pk++) {
+      const response = await fetch(`/photos/${pk}/?edit=1`);
+      if (!response.ok) continue;
+      if ((await response.text()).includes('class="moment-card"')) return `/photos/${pk}/`;
+    }
+    return null;
+  });
+  if (!found) {
+    problems.push({ variant: variant.name, url: "moment", issues: ["no photo with a same-moment card in the demo data"] });
+    return;
+  }
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (issue) => problems.push({ variant: variant.name, width, url: "moment", issues: [issue] });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-moment-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `moment-${name}`, issues });
+    };
+    await page.goto(`${base}${found}?edit=1&panel=event`, { waitUntil: "networkidle" });
+    await page.locator(".moment-card").scrollIntoViewIfNeeded();
+    const open = page.locator('.moment-card [data-open-sheet="moment-sheet"]');
+    const box = await open.boundingBox();
+    if (box && box.height < 44) fail(`card button ${box.width}x${box.height}`);
+    await check("card");
+    await open.click();
+    await page.waitForTimeout(250);
+    await check("sheet");
+    const thumb = page.locator("#moment-sheet .moment-thumb[data-keep-sheet]").first();
+    if (await thumb.count()) {
+      await thumb.click();
+      await page.waitForTimeout(600);
+      if (!(await page.locator("#moment-sheet").evaluate((d) => d.open))) fail("comparing closed the sheet");
+      await check("compare");
+      await page.locator("#compare-sheet form[method=dialog] button").first().click();
+    }
+    if (width === 1440) {
+      await page.fill("#moment-description", "Baño en casa de la abuela");
+      const type = page.locator("#moment-event-type");
+      if (!(await type.inputValue())) await type.selectOption({ index: 1 });
+      await Promise.all([page.waitForResponse((r) => r.url().includes("/moment-event/")), page.locator("#moment-sheet button[type=submit]").click()]);
+      await page.waitForTimeout(400);
+      if (!(await page.locator(".message").first().isVisible())) fail("no message after creating the event");
+      await check("created");
+    }
+  }
+}
+
 // Old events without protagonists (docs/spec/events.md): «Sin enlazar a sus personas» with
 // «Enlazar» in the photo panel, and «Eventos sin protagonistas» in Administration with
 // its shared «Elegir personas» sheet.
@@ -2405,7 +2457,7 @@ for (const variant of variants) {
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
     thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
     photoView: photoViewFlows, eyes: eyeFlows, eventDetail: eventDetailFlows, reviewQueue: reviewQueueFlows,
-    segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows, selectionBar: selectionBarFlows,
+    segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows, selectionBar: selectionBarFlows, sameMoment: sameMomentFlows,
   };
   if (onlyPages.length) {
     // Only these pages (and the flows in UI_FLOWS, if any): a change that touches a few screens.

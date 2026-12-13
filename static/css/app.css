@@ -737,6 +737,33 @@ button.suggestion-face:hover img, button.suggestion-face:focus-visible img { out
 .suggestion-initial { width: 40px; height: 40px; margin: 2px; background: var(--md-surface-container-highest); color: var(--md-on-surface-variant); font-weight: 500; cursor: default; }
 .suggestion-propose { min-height: 44px; max-width: 100%; padding: 0 .75rem 0 .25rem; border: 0; border-radius: 22px; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
 .suggestion-propose:hover, .suggestion-propose:focus-visible { text-decoration: underline; }
+/* Same moment (photo-suggestions.md): a card in the event panel and its sheet. */
+.moment-card { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem; border-radius: 12px; background: var(--md-tertiary-container, var(--md-secondary-container)); color: var(--md-on-tertiary-container, var(--md-on-secondary-container)); }
+.moment-card-text { display: flex; align-items: center; gap: .4rem; margin: 0; flex: 1 1 12rem; min-width: 0; }
+.moment-card-text .icon { flex: none; }
+.moment-stack { display: flex; list-style: none; margin: 0; padding: 0; }
+.moment-stack li + li { margin-inline-start: -14px; }
+.moment-stack img { display: block; width: 44px; height: 44px; object-fit: cover; border-radius: 8px; border: 2px solid var(--md-surface); }
+.moment-card .button { min-height: 44px; flex: 1 1 100%; justify-content: center; }
+.moment-toast { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.moment-toast .button { min-height: 44px; }
+.moment-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: .6rem; }
+.moment-photo { display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
+.moment-thumb { display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: var(--md-surface-container-high); cursor: pointer; }
+.moment-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.moment-photo.is-fixed .moment-thumb { outline: 3px solid var(--md-primary); outline-offset: -3px; cursor: default; }
+.moment-photo-label { display: flex; align-items: center; gap: .4rem; min-height: 44px; font-size: .8rem; min-width: 0; }
+.moment-photo-label input { width: 1.25rem; height: 1.25rem; flex: none; accent-color: var(--md-primary); }
+.moment-photo-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.moment-actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
+.moment-actions .button { min-height: 48px; }
+@media (max-width: 599px) {
+  .moment-actions { position: sticky; bottom: 0; padding: .5rem 0; background: var(--md-surface-container-low); }
+  .moment-actions .button { flex: 1 1 100%; }
+}
+@media (min-width: 840px) {
+  .moment-grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+}
 /* Scene suggestions: the reference photo compares (3.1), the rest of the card proposes. */
 .scene-suggestion-item { display: flex; align-items: stretch; gap: .4rem; }
 .scene-suggestion-item form { flex: 1 1 auto; min-width: 0; display: flex; }

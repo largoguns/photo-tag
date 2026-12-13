@@ -33,11 +33,13 @@
     <input type="hidden" name="selected_face" value="{{ face.pk }}">
     <button type="submit" class="button primary">{% blocktranslate %}Sí, es {{ person }}{% endblocktranslate %}</button>
   </form>
-  {% else %}
+  {% elif not moment_view %}
   <form method="post" action="{{ action }}" hx-post="{{ action }}">
     {% include "catalog/_suggestion_fields.html" %}
     <button type="submit" class="button primary">{% if field == "event" %}{% translate "Sí, es este evento" %}{% elif field == "date" %}{% translate "Sí, es esta fecha" %}{% else %}{% translate "Sí, es este lugar" %}{% endif %}</button>
   </form>
+  {# The reference looks like the same moment (photo-suggestions.md): one event for all. #}
+  {% if same_moment %}<button type="button" class="button" data-open-sheet="moment-sheet" aria-haspopup="dialog">{% icon "history" %}<span>{% translate "Crear evento para este momento" %}</span></button>{% endif %}
   {% endif %}
   <form method="dialog"><button class="button">{% translate "Cerrar" %}</button></form>
 </div>

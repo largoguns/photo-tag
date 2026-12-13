@@ -2374,6 +2374,13 @@
     field.hidden = !other;
     if (other) field.querySelector("input").focus();
   });
+  // «Crear evento para este momento»: the button counts the photo plus the ticked ones.
+  document.addEventListener("change", (event) => {
+    const form = event.target.closest && event.target.closest("[data-moment-form]");
+    if (!form || event.target.name !== "photos") return;
+    const count = form.querySelectorAll('input[name="photos"]:checked').length + 1;
+    form.querySelectorAll("[data-moment-count]").forEach((el) => { el.textContent = String(count); });
+  });
   // A «Cancelar» inside a form that is not method="dialog".
   document.addEventListener("click", (event) => {
     const button = event.target.closest && event.target.closest("[data-close-dialog]");
@@ -5224,6 +5231,8 @@
   document.addEventListener("click", (event) => {
     const opener = event.target.closest && event.target.closest("[data-open-sheet]");
     const parent = opener && opener.closest("dialog");
+    // data-keep-sheet: the new sheet goes on top and this one is there when it closes.
+    if (opener && opener.hasAttribute("data-keep-sheet")) return;
     if (parent && parent.id !== opener.dataset.openSheet && parent.open) parent.close();
   });
 

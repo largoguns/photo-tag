@@ -4,6 +4,7 @@
 {% if field == "event" %}
 <input type="hidden" name="event_type" value="{{ suggestion.event_type.pk }}">
 <input type="hidden" name="description" value="{{ suggestion.description }}">
+<input type="hidden" name="suggested" value="1">
 {% elif field == "date" %}
 <input type="hidden" name="precision" value="{{ suggestion.precision }}">
 <input type="hidden" name="year" value="{{ suggestion.year }}">

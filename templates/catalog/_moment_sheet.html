@@ -1,0 +1,55 @@
+{% load i18n catalog_tags %}
+{# «Crear evento para este momento» (photo-suggestions.md): the photo and those of the same #}
+{# moment get one event, as ordinary proposals with the user's vote. Outside any tab panel. #}
+{% url 'moment_event' photo.pk as moment_url %}
+<dialog class="sheet sheet-wide moment-sheet" id="moment-sheet" aria-labelledby="moment-sheet-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="moment-sheet-title">{% translate "Crear evento para este momento" %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}" title="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <form class="sheet-body sheet-form stack moment-form" method="post" action="{{ moment_url }}" hx-post="{{ moment_url }}" data-moment-form>
+    {% csrf_token %}<input type="hidden" name="panel" value="event">
+    <ul class="moment-grid">
+      <li class="moment-photo is-fixed">
+        <span class="moment-thumb"><img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}" alt="" loading="lazy" width="{{ photo|thumb_width:400 }}" height="{{ photo|thumb_height:400 }}"></span>
+        <span class="moment-photo-label"><strong>{% translate "Esta foto" %}</strong></span>
+      </li>
+      {% for candidate in moment.strong %}{% include "catalog/_moment_photo.html" with checked=True %}{% endfor %}
+    </ul>
+    {% if moment.maybe %}
+    <h3 class="small-title">{% translate "Quizá también" %}</h3>
+    <ul class="moment-grid">
+      {% for candidate in moment.maybe %}{% include "catalog/_moment_photo.html" with checked=False %}{% endfor %}
+    </ul>
+    {% endif %}
+    <div class="field">
+      <label for="moment-event-type">{% translate "Tipo de evento" %}</label>
+      <select id="moment-event-type" name="event_type" required>
+        <option value=""{% if not moment.event_type_id %} selected{% endif %}>{% translate "— Elige —" %}</option>
+        {% for event_type in event_types %}{% if not event_type.subjects %}
+        <option value="{{ event_type.pk }}"{% if event_type.pk == moment.event_type_id %} selected{% endif %}>{{ event_type }}</option>
+        {% endif %}{% endfor %}
+      </select>
+      {% if moment.catch_all_hint %}<span class="helptext">{% translate "Elige un tipo más concreto si lo hay" %}</span>{% endif %}
+    </div>
+    <div class="field">
+      <label for="moment-description">{% translate "Descripción" %}</label>
+      <input type="text" id="moment-description" name="description" required maxlength="255" placeholder="{% translate 'Baño en casa de la abuela' %}">
+    </div>
+    {% if moment.date %}
+    <label class="checkbox"><input type="checkbox" name="with_date" value="1"{% if moment.date_checked %} checked{% endif %}>
+      <span>{% blocktranslate with year=moment.date_text %}Poner también la fecha {{ year }} a las que no la tienen{% endblocktranslate %}</span></label>
+    <input type="hidden" name="precision" value="{% if moment.date.0 == 'decade' %}decade{% else %}year{% endif %}">
+    <input type="hidden" name="year" value="{{ moment.date.1 }}">
+    {% endif %}
+    {% if moment.location %}
+    <label class="checkbox"><input type="checkbox" name="with_location" value="{{ moment.location.pk }}"{% if moment.location_checked %} checked{% endif %}>
+      <span>{% blocktranslate with place=moment.location.name %}Poner también el lugar {{ place }} a las que no lo tienen{% endblocktranslate %}</span></label>
+    {% endif %}
+    <div class="moment-actions">
+      <button type="submit" class="button primary"><span>{% with count=moment.strong|length|add:1 %}{% blocktranslate count counter=count %}Crear evento para <span data-moment-count>{{ counter }}</span> foto{% plural %}Crear evento para <span data-moment-count>{{ counter }}</span> fotos{% endblocktranslate %}{% endwith %}</span></button>
+      <button type="button" class="button" data-close-dialog>{% translate "Cancelar" %}</button>
+    </div>
+  </form>
+</dialog>

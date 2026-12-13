@@ -111,9 +111,21 @@ def photo_context(photo, user, selected_face=None, nav_query="", editing=False):
         _protagonists(event, photo, vetoed)
     room = photo_events.has_room(photo, events)
     scene = {field: [] for field in photo_suggestions.FIELDS}
+    index = None
     if room or not (photo.date_value and photo.location_id):
-        scene = photo_suggestions.suggestions_for_photo(photo, photo_suggestions.SceneIndex())
+        index = photo_suggestions.SceneIndex()
+        scene = photo_suggestions.suggestions_for_photo(photo, index)
         photo_suggestions.attach_references(scene)
+    # Photos from the same moment (photo-suggestions.md): one event for all of them.
+    moment = None
+    if editing and room:
+        from catalog.services import moments
+
+        candidates = photo_suggestions.same_moment(photo, index, user)
+        suggested = scene[photo_suggestions.EVENT]
+        moment = moments.sheet_for(
+            photo, candidates, suggested[0].event_type if suggested else None
+        )
     return {
         "photo": photo,
         "faces": faces,
@@ -136,6 +148,7 @@ def photo_context(photo, user, selected_face=None, nav_query="", editing=False):
         "life_suggestion": life_dates.suggestion(photo),
         "location_proposals": [p for p in open_proposals if p.kind == Proposal.Kind.LOCATION],
         "event_suggestions": scene[photo_suggestions.EVENT],
+        "moment": moment,
         "date_suggestions": scene[photo_suggestions.DATE],
         "location_suggestions": scene[photo_suggestions.LOCATION],
         **_neighbour_urls(photo, user, nav_query, editing),

@@ -32,6 +32,7 @@ from catalog.models import (
     EventType,
     Face,
     LifePrecision,
+    Location,
     Person,
     Photo,
     PhotoEvent,
@@ -51,7 +52,9 @@ from catalog.services import (
     focal,
     image_cache,
     life_dates,
+    moments,
     person_details,
+    photo_events,
     photo_suggestions,
     photo_work,
     questions,
@@ -538,6 +541,8 @@ def _render_photo(request, photo, status=200):
     # Panels start folded; the one just used stays open (its result or error shows).
     panel = request.POST.get("panel") or request.GET.get("panel", "")
     context["open_panel"] = panel if panel in ("event", "date", "location", "questions") else ""
+    # A non-specific event suggestion was just used: offer the same moment (a toast).
+    context["moment_prompt"] = getattr(request, "moment_prompt", False)
     # Questions (spec 5.17): the panel opens when there are open ones or one is being asked.
     context["questions"] = questions.for_photo(photo, request.user)
     context["open_questions"] = sum(1 for q in context["questions"] if q.is_open)
@@ -709,8 +714,24 @@ def photo_compare(request, pk):
         reference = get_object_or_404(
             Photo.objects.visible().select_related("location"), pk=_digits(request.GET.get("ref"))
         )
+        if field == compare.EVENT and request.GET.get("moment"):
+            # A photo of the «Crear evento para este momento» sheet: just side by side.
+            context.update(
+                mine=compare.describe([photo], request.user)[0],
+                others=compare.describe([reference], request.user),
+                moment_view=True,
+            )
+            return render(request, "catalog/_photo_compare.html", context)
         found = compare.suggestion(request.GET, field)
         others = compare.more_photos(photo, reference, found)
+        if field == compare.EVENT:
+            # «Crear evento para este momento» when the reference is from the same moment.
+            candidates = photo_suggestions.same_moment(
+                photo, photo_suggestions.SceneIndex(), request.user
+            )
+            context["same_moment"] = photo_events.has_room(photo) and any(
+                c.photo_id == reference.pk for c in candidates
+            )
         context.update(
             mine=compare.describe([photo], request.user)[0],
             others=compare.describe(others, request.user),
@@ -844,7 +865,7 @@ def propose_event(request, pk):
         event_type = (
             voting.event_types().filter(pk=selected).first() if selected.isdigit() else None
         )
-        voting.create_proposal(
+        proposal = voting.create_proposal(
             request.user,
             photo,
             Proposal.Kind.EVENT,
@@ -856,6 +877,41 @@ def propose_event(request, pk):
             target_event=target,
             value={"description": request.POST.get("description", "")},
         )
+        # A suggestion that is not a specific event («¿Misceláneo?»): the photos of the same
+        # moment are offered one event of their own (photo-suggestions.md).
+        if request.POST.get("suggested") and not photo_events.is_specific(
+            proposal.event_type, proposal.value.get("description", "")
+        ):
+            request.moment_prompt = True
+
+    return _run(request, photo, action)
+
+
+@require_POST
+def moment_event(request, pk):
+    """«Crear evento para este momento» (photo-suggestions.md): one event for the photo and
+    the photos of the same moment ticked in the sheet."""
+    photo = get_object_or_404(Photo.objects.visible(), pk=pk)
+
+    def action():
+        selected = request.POST.get("event_type", "")
+        event_type = (
+            voting.event_types().filter(pk=selected, subjects=0).first()
+            if selected.isdigit()
+            else None
+        )
+        ids = [int(v) for v in request.POST.getlist("photos") if v.isdigit()]
+        date = None
+        if request.POST.get("with_date") and request.POST.get("year", "").isdigit():
+            date = (request.POST.get("precision"), int(request.POST["year"]))
+        location = None
+        if request.POST.get("with_location", "").isdigit():
+            location = Location.objects.enabled().filter(pk=request.POST["with_location"]).first()
+        description = request.POST.get("description", "")
+        result = moments.create_for_moment(
+            request.user, photo, ids, event_type, description, date=date, location=location
+        )
+        messages.success(request, result.message(request.user, " ".join(description.split())))
 
     return _run(request, photo, action)
 

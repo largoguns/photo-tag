@@ -1,0 +1,11 @@
+{% load i18n catalog_tags %}
+{# One photo of the same moment: its thumbnail compares it (the sheet stays open) and the box ticks it. #}
+<li class="moment-photo">
+  <button type="button" class="moment-thumb" data-open-sheet="compare-sheet" data-compare-open data-keep-sheet
+          hx-get="{% url 'photo_compare' photo.pk %}?field=event&amp;ref={{ candidate.photo.pk }}&amp;moment=1" hx-target="#compare-body" hx-swap="innerHTML"
+          aria-label="{% translate 'Comparar con tu foto' %}" title="{% translate 'Comparar con tu foto' %}">
+    <img src="{% url 'photo_image' candidate.photo.pk 400 %}?v={{ candidate.photo.image_version }}{{ image_key }}" alt="" loading="lazy" width="{{ candidate.photo|thumb_width:400 }}" height="{{ candidate.photo|thumb_height:400 }}">
+  </button>
+  <label class="moment-photo-label"><input type="checkbox" name="photos" value="{{ candidate.photo.pk }}"{% if checked %} checked{% endif %}>
+    <span class="muted">{{ candidate.event_label }}</span></label>
+</li>

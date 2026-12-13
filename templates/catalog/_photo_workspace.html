@@ -2,6 +2,11 @@
 <div id="photo-workspace" class="photo-layout{% if variant_view %} color-mode{% endif %}" hx-target="#photo-workspace" hx-swap="outerHTML">
   <section class="photo-stage" aria-label="{% translate 'Foto' %}">
     {% if request.htmx_partial %}{% include "_messages.html" %}{% endif %}
+    {% if moment_prompt and moment %}
+    {# A non-specific event suggestion was used («¿Misceláneo?»): the same moment, offered. #}
+    <p class="message message-info moment-toast" role="status">{% with count=moment.candidates|length %}<span>{% blocktranslate count counter=count %}Hay {{ counter }} foto del mismo momento{% plural %}Hay {{ counter }} fotos del mismo momento{% endblocktranslate %}</span>
+      <button type="button" class="button small tonal" data-open-sheet="moment-sheet" aria-haspopup="dialog">{% translate "Crear un evento para ellas" %}</button>{% endwith %}</p>
+    {% endif %}
     {% if busy %}
     {# The worker applies a crop, a rotation or a reprocessing (fix-crop-wait-and-return.md): #}
     {# the photo is locked meanwhile. Only the status is polled, never the page (no flashing #}
@@ -322,6 +327,7 @@
         </ul>
         {% endif %}
         {% if add_event_proposals %}<ul class="proposals">{% for proposal in add_event_proposals %}{% include "catalog/_proposal.html" with face=None panel="event" %}{% endfor %}</ul>{% endif %}
+        {% if event_room and moment %}{% include "catalog/_moment_card.html" %}{% endif %}
         {% if event_room %}{% include "catalog/_field_suggestions.html" with suggestions=event_suggestions field="event" action=propose_event_url %}{% endif %}
         {% if not photo_events %}
         {% include "catalog/_event_form.html" with form_id="event" event_action="add" target=None %}
