@@ -2,5 +2,5 @@
 <nav class="segmented audit-tabs persons-tabs" aria-label="{% translate 'Qué ver' %}">
   <a href="{% url 'persons' %}" {% if current == "persons" %}aria-current="page"{% endif %}><span><span>{% translate "Personas" %}</span></span></a>
   {% if has_pets %}<a href="{% url 'persons' %}?type=pets" {% if current == "pets" %}aria-current="page"{% endif %}><span><span>🐾 {% translate "Mascotas" %}</span></span></a>{% endif %}
-  <a href="{% url 'persons' %}?filter=birthdays" {% if current == "birthdays" %}aria-current="page"{% endif %}><span><span>🎂 {% translate "Próximos cumpleaños" %}</span></span></a>
+  <a href="{% url 'persons' %}?filter=birthdays" {% if current == "birthdays" %}aria-current="page"{% endif %} aria-label="{% translate 'Próximos cumpleaños' %}" title="{% translate 'Próximos cumpleaños' %}"><span><span>🎂 {% translate "Cumpleaños" %}</span></span></a>
 </nav>
