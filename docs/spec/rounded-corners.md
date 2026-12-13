@@ -100,7 +100,7 @@ La imagen de la foto es la rellenada. El escaneo se conserva como siempre, así 
   - **«Volver a rellenar»**, solo si la foto está en `corner_jobs.old_corners` (rellenada con una detección anterior) o tiene las esquinas pendientes y LaMa está disponible (`photo_corners_refill`, POST, administradores). No ejecuta LaMa en la petición: marca la foto (`corners["refill"]`) y el `worker` (`apply_pending_refills`, junto a los recortes pendientes) la rellena con el mismo `_refill` que `corners_refill`, sin cambiar el recorte. Mientras tanto cuenta como trabajo pendiente: la foto queda bloqueada y el icono es un spinner («Rellenando esquinas…»). Si la foto tiene versiones, la confirmación avisa de que «Las versiones restauradas o coloreadas mantienen las esquinas antiguas». Queda en la auditoría (`photo.corners_refill`).
 
   En «Ver» no se muestra, ni a la familia ni a los administradores.
-- **«Volver a recortar»**: la casilla **«Rellenar esquinas y bordes»**, marcada según `corners_mode`, solo en recortes rectangulares de escaneos con la tapa.
+- **«Volver a recortar»**: la casilla **«Rellenar esquinas y bordes»**, desmarcada por defecto, solo en recortes rectangulares de escaneos con la tapa.
 
 ## 5. Recuperar lo que ya se perdió
 

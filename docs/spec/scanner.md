@@ -76,7 +76,7 @@ Cuando el recorte automático no acierta (bordes de anchura variable, esquinas r
 - **Modo Perspectiva** (fotos de una copia en papel hechas con el móvil): se muestra la imagen original entera, girada como la foto, con 4 esquinas libres que se llevan a las de la copia; una lupa ampliada ayuda a afinar al arrastrar. Al guardar, la foto se aplana con una transformación de perspectiva (`Photo.crop_quad`). El cuadrilátero debe ser convexo, estar dentro de la imagen y tener lados de al menos 64 px. Una foto con recorte en perspectiva solo se edita en este modo.
 - **Detección de esquinas**: en las subidas de una sola foto el modo Perspectiva arranca con las esquinas de la copia detectadas automáticamente (bordes y contornos de 4 vértices con OpenCV sobre la vista previa), y el botón «Detectar esquinas» lo repite en cualquier foto. Es solo una sugerencia: nunca se recorta nada sin que un administrador lo guarde.
 - El recorte queda marcado como manual (`Photo.crop_manual`) y **se respeta al reprocesar** el escaneo con `--force`.
-- **Esquinas**: la casilla «Rellenar esquinas y bordes» (marcada según `Photo.corners_mode`) decide si el fondo de la tapa que quede en el recorte nuevo se rellena o si el recorte se mete lo justo para dejarlo fuera ([esquinas redondeadas](rounded-corners.md)).
+- **Esquinas**: la casilla «Rellenar esquinas y bordes» (desmarcada por defecto; sin marcar, el recorte pasa a `Photo.corners_mode = crop`) decide si el fondo de la tapa que quede en el recorte nuevo se rellena o si el recorte se mete lo justo para dejarlo fuera ([esquinas redondeadas](rounded-corners.md)).
 - Queda en la auditoría (`photo.crop`).
 
 ## Añadir una foto a mano
