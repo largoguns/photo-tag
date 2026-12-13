@@ -30,7 +30,10 @@ def test_claiming_links_the_user(client, alice, ana):
     assert person.user == alice
     assert AuditLog.objects.filter(user=alice, action="user.claim_person").exists()
     content = client.get(reverse("person_detail", args=[person.pk])).content.decode()
-    assert "Eres tú" in content and reverse("person_unclaim", args=[person.pk]) in content
+    assert "Es tu cuenta" in content
+    # «No soy yo» is in «Mi perfil» (the person page has no ⋮ menu any more).
+    profile = client.get(reverse("profile")).content.decode()
+    assert reverse("person_unclaim", args=[person.pk]) in profile
 
 
 def test_a_person_of_someone_else_cannot_be_claimed(client, alice, bob, ana):

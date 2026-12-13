@@ -17,17 +17,26 @@ from catalog.models import Person, PersonNickname, Relationship
 from catalog.services import person_details, relationships
 
 
-def _back(request, person_id, sheet=""):
-    """Back to the person page, opening again the sheet the form came from."""
+def data_sheet_url(person_id, section):
+    """The person page with «Editar datos» open on `section` (person-page-redesign.md, 2)."""
+    return f"{reverse('person_detail', args=[person_id])}?sheet=data&section={section}"
+
+
+def _back(request, person_id, sheet="", section=""):
+    """Back to the person page, opening again the sheet the form came from (and its
+    block). A form of the «Familia» tab (from_tab) goes back to the tab, with no sheet."""
     url = request.POST.get("next")
     if not url or not url_has_allowed_host_and_scheme(
         url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
     ):
         url = reverse("person_detail", args=[person_id])
-    return redirect(f"{url}?sheet={sheet}" if sheet else url)
+    if request.POST.get("from_tab"):
+        sheet = ""
+    query = f"sheet={sheet}" + (f"&section={section}" if section else "")
+    return redirect(f"{url}?{query}" if sheet else url)
 
 
-def _run(request, person_id, sheet, action, success=None):
+def _run(request, person_id, sheet, action, success=None, section=""):
     try:
         action()
     except ValidationError as exc:
@@ -35,7 +44,7 @@ def _run(request, person_id, sheet, action, success=None):
     else:
         if success:
             messages.success(request, success)
-    return _back(request, person_id, sheet)
+    return _back(request, person_id, sheet, section)
 
 
 @require_POST
@@ -44,36 +53,39 @@ def set_honorific(request, pk):
     return _run(
         request,
         person.pk,
-        "",
+        "data",
         lambda: person_details.set_honorific(
             request.user, person, request.POST.get("honorific", "")
         ),
+        section="person-data-name",
     )
 
 
 @require_POST
 def set_pet(request, pk):
-    """«Es una mascota» / «Es una persona» from the person's ⋮ menu (spec 5.16)."""
+    """«Es una mascota» / «Es una persona» from «Editar datos» (spec 5.16)."""
     person = get_object_or_404(Person, pk=pk)
     is_pet = request.POST.get("is_pet") == "1"
     return _run(
         request,
         person.pk,
-        "",
+        "data",
         lambda: person_details.set_pet(request.user, person, is_pet),
         _("Marcada como mascota.") if is_pet else _("Marcada como persona."),
+        section="person-data-pet",
     )
 
 
 @require_POST
 def set_sex(request, pk):
-    """«Sexo» segmented control of the person page (family-tree.md)."""
+    """«Sexo» segmented control of «Editar datos» (family-tree.md)."""
     person = get_object_or_404(Person, pk=pk)
     return _run(
         request,
         person.pk,
-        "",
+        "data",
         lambda: person_details.set_sex(request.user, person, request.POST.get("sex", "")),
+        section="person-data-sex",
     )
 
 
@@ -83,10 +95,11 @@ def add_nickname(request, pk):
     return _run(
         request,
         person.pk,
-        "nicknames",
+        "data",
         lambda: person_details.add_nickname(
             request.user, person, request.POST.get("nickname", ""), request.POST.get("emoji", "")
         ),
+        section="person-data-nicknames",
     )
 
 
@@ -96,10 +109,11 @@ def set_nickname_emoji(request, pk):
     return _run(
         request,
         nickname.person_id,
-        "nicknames",
+        "data",
         lambda: person_details.set_nickname_emoji(
             request.user, nickname, request.POST.get("emoji", "")
         ),
+        section="person-data-nicknames",
     )
 
 
@@ -109,8 +123,9 @@ def remove_nickname(request, pk):
     return _run(
         request,
         nickname.person_id,
-        "nicknames",
+        "data",
         lambda: person_details.remove_nickname(request.user, nickname),
+        section="person-data-nicknames",
     )
 
 

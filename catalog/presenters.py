@@ -1060,6 +1060,16 @@ def side_family(family_relations):
     return sorted(rows, key=lambda r: (order[r.role], r.person.shown_name))
 
 
+def sex_label(person):
+    """The known sex as shown on the person page: «Masculino»/«Femenino», or
+    «Macho»/«Hembra» for a pet. Empty when unknown (an AI guess does not count)."""
+    if person.is_pet:
+        labels = {"female": _("Hembra"), "male": _("Macho")}
+    else:
+        labels = {"female": _("Femenino"), "male": _("Masculino")}
+    return labels.get(person.known_sex, "")
+
+
 def kinship_to_viewer(family_relations, user):
     """«Tío», «Abuela»…: what `person` is to `user`, read from the relation `user`'s
     person has in `person`'s family (its inverse role). Empty if none."""

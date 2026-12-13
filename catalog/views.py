@@ -40,6 +40,7 @@ from catalog.models import (
     Scan,
     Vote,
 )
+from catalog.person_views import data_sheet_url
 from catalog.services import (
     anecdotes,
     archive,
@@ -386,6 +387,8 @@ def person_detail(request, pk):
             "person": person,
             # Desktop only (docs/spec/desktop-layout.md, 3.2): header facts and side column.
             "kinship_label": presenters.kinship_to_viewer(sheet["family_relations"], request.user),
+            # «Masculino», «Hembra»…: first on the header's data line (person-page-redesign.md).
+            "sex_label": presenters.sex_label(person),
             "photo_years": [d.year for d in (years["first"], years["last"]) if d],
             "side_family": presenters.side_family(sheet["family_relations"]),
             "often_with": presenters.often_with(person, request.user),
@@ -477,7 +480,7 @@ def person_rename(request, pk):
                 )
                 % {"name": person.display_name},
             )
-    return redirect("person_detail", pk=person.pk)
+    return redirect(data_sheet_url(person.pk, "person-data-name"))
 
 
 @require_POST
@@ -1388,7 +1391,7 @@ def _run_about_person(request, proposal, action):
         action()
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
-    return redirect(f"{reverse('person_detail', args=[proposal.person_id])}#life-dates")
+    return redirect(data_sheet_url(proposal.person_id, "life-dates"))
 
 
 @require_POST
@@ -1447,7 +1450,7 @@ def propose_life_date(request, pk):
     else:
         for warning in warnings:
             messages.warning(request, warning)
-    return redirect(f"{reverse('person_detail', args=[person.pk])}#life-dates")
+    return redirect(data_sheet_url(person.pk, "life-dates"))
 
 
 # ---------------------------------------------------------------------------

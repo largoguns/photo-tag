@@ -192,14 +192,17 @@ def test_database_enforces_the_canonical_form(ana, luis):
 # ---------------------------------------------------------------------------
 
 
-def test_person_page_keeps_photos_first_and_relationships_in_the_menu(client, alice, ana, luis):
+def test_person_page_shows_relationships_in_the_family_card_tab_and_sheet(client, alice, ana, luis):
     relationships.add(alice, ana, "child", other=luis)
     client.force_login(alice)
 
     content = client.get(reverse("person_detail", args=[ana.pk])).content.decode()
 
     assert 'data-open-sheet="sheet-family"' in content and 'id="sheet-family"' in content
-    assert '<span class="menu-count">1</span>' in content
+    side = content.split('class="person-side"')[1].split("</aside>")[0]
+    assert "Ver la relación" in side and 'data-sheet-focus="relation-add"' in side
+    tab = content.split('data-person-tab="family"')[1].split("</section>")[0]
+    assert "Luis" in tab and 'id="tab-relation-name"' in tab and 'name="from_tab"' in tab
     sheet = content.split('id="sheet-family"')[1].split("</dialog>")[0]
     assert "Luis" in sheet and "Hijo" in sheet
     assert 'id="people-data"' in content

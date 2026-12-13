@@ -113,9 +113,10 @@ def test_person_page_has_tabs_side_column_and_photos_by_decade(client, alice, ph
     _face(a, luis)
     client.force_login(alice)
     content = client.get(reverse("person_detail", args=[rosa.pk])).content.decode()
-    tabs = content.split('class="person-tabs desk-only"', 1)[1].split("</div>", 1)[0]
-    assert tabs.count('role="tab"') == 4  # no nicknames: no «Apodos» tab
-    for name in ("photos", "videos", "anecdotes", "timeline"):
+    tabs = content.split('class="person-tabs"', 1)[1].split("</div>", 1)[0]
+    # «Familia» (phone only) and no «Línea de tiempo»: no events nor stories to show.
+    assert tabs.count('role="tab"') == 4
+    for name in ("photos", "family", "videos", "anecdotes"):
         assert f'data-person-tab-button="{name}"' in tabs
     side = content.split('class="person-side"', 1)[1].split("</aside>", 1)[0]
     assert "Familia" in side and "Luis" in side and "Hijo" in side
@@ -128,7 +129,7 @@ def test_person_page_has_tabs_side_column_and_photos_by_decade(client, alice, ph
     order = [
         content.index(m)
         for m in (
-            'data-person-tab="timeline"',
+            'data-person-tab="family"',
             'person-anecdotes"',
             'person-videos"',
             'class="person-side"',

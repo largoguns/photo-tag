@@ -115,7 +115,7 @@ def test_dialog_sizes(client, alice):
     person = Person.objects.create(display_name="Inés")
     client.force_login(alice)
     html = client.get(reverse("person_detail", args=[person.pk])).content.decode()
-    assert 'class="sheet sheet-side" id="sheet-name"' in html
+    assert 'class="sheet sheet-side" id="sheet-person-data"' in html
     html = client.get(reverse("gallery")).content.decode()
     assert "sheet sheet-wide filter-sheet" in html
     assert "fab fab-upload" in html

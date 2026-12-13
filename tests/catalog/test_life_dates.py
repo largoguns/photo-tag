@@ -112,13 +112,15 @@ def test_person_page_proposes_and_votes(client, carmen, alice, bob):
         reverse("propose_life_date", args=[carmen.pk]),
         {"which": "birth", "precision": "month", "year": "1950", "month": "6"},
     )
-    assert response.status_code == 302 and response["Location"].endswith("#life-dates")
+    assert response.status_code == 302 and response["Location"].endswith(
+        "?sheet=data&section=life-dates"
+    )
     proposal = Proposal.objects.get(kind=Kind.PERSON_BIRTH)
     client.force_login(bob)
     content = client.get(page).content.decode()
     assert 'id="life-dates"' in content and "jun 1950" in content
     response = client.post(reverse("vote", args=[proposal.pk]), {"value": "up"})
-    assert response["Location"] == f"{page}#life-dates"
+    assert response["Location"] == f"{page}?sheet=data&section=life-dates"
     carmen.refresh_from_db()
     assert carmen.birth_precision == "month"
     content = client.get(page).content.decode()

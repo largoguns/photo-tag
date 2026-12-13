@@ -1,75 +1,88 @@
 {% load i18n catalog_tags %}
-{# Sheets of the person page. After saving, ?sheet=<name> opens the same sheet again. #}
-<dialog class="sheet sheet-side" id="sheet-name" aria-labelledby="sheet-name-title"{% if request.GET.sheet == "name" %} data-autoopen{% endif %}>
+{# Sheets of the person page. After saving, ?sheet=<name> opens the same sheet again and #}
+{# ?section=<id> scrolls it to the block that was saved. #}
+{# «Editar datos» (person-page-redesign.md, 2): every block saves on its own, with its own form. #}
+<dialog class="sheet sheet-side" id="sheet-person-data" aria-labelledby="sheet-person-data-title"{% if request.GET.sheet == "data" %} data-autoopen{% if request.GET.section %} data-autoopen-section="{{ request.GET.section }}"{% endif %}{% endif %}>
   <div class="sheet-handle" aria-hidden="true"></div>
   <div class="sheet-header">
-    <h2 id="sheet-name-title">{% translate "Nombre y tratamiento" %}</h2>
+    <h2 id="sheet-person-data-title">{% translate "Editar datos" %}</h2>
     <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
   </div>
-  <div class="sheet-body sheet-form stack">
-    <form method="post" class="stack" action="{% url 'set_honorific' person.pk %}" hx-boost="true">
-      {% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
-      <div class="field">
-        <label for="honorific-text">{% translate "Honorífico" %}</label>
-        <input type="text" id="honorific-text" name="honorific" value="{{ person.honorific }}" maxlength="50" autocomplete="off" placeholder="{% translate 'Tito, Tita, Abuela…' %}">
-        <span class="helptext">{% blocktranslate with name=person.display_name %}Va delante del nombre: «Tito {{ name }}». Déjalo vacío para quitarlo.{% endblocktranslate %}</span>
-      </div>
-      <div class="actions"><button type="submit" class="button primary">{% translate "Guardar" %}</button></div>
-    </form>
-    {% if user.is_catalog_admin %}
-    <form method="post" class="stack" action="{% url 'person_rename' person.pk %}">
-      {% csrf_token %}
-      <div class="field">
-        <label for="rename-name">{% translate "Nombre a mostrar (administración)" %}</label>
-        <input type="text" id="rename-name" name="display_name" value="{{ person.display_name }}" maxlength="150" required autocomplete="off">
-      </div>
-      <div class="actions"><button type="submit" class="button">{% translate "Cambiar nombre" %}</button></div>
-    </form>
-    {% endif %}
+  <div class="sheet-body sheet-form stack person-data">
+    <section class="stack person-data-block" id="person-data-name" aria-labelledby="person-data-name-title">
+      <h3 class="panel-title" id="person-data-name-title">{% translate "Nombre y tratamiento" %}</h3>
+      <form method="post" class="stack" action="{% url 'set_honorific' person.pk %}" hx-boost="true">
+        {% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+        <div class="field">
+          <label for="honorific-text">{% translate "Honorífico" %}</label>
+          <input type="text" id="honorific-text" name="honorific" value="{{ person.honorific }}" maxlength="50" autocomplete="off" placeholder="{% translate 'Tito, Tita, Abuela…' %}">
+          <span class="helptext">{% blocktranslate with name=person.display_name %}Va delante del nombre: «Tito {{ name }}». Déjalo vacío para quitarlo.{% endblocktranslate %}</span>
+        </div>
+        <div class="actions"><button type="submit" class="button primary">{% translate "Guardar" %}</button></div>
+      </form>
+      {% if user.is_catalog_admin %}
+      <form method="post" class="stack" action="{% url 'person_rename' person.pk %}" hx-boost="true">
+        {% csrf_token %}
+        <div class="field">
+          <label for="rename-name">{% translate "Nombre a mostrar (administración)" %}</label>
+          <input type="text" id="rename-name" name="display_name" value="{{ person.display_name }}" maxlength="150" required autocomplete="off">
+        </div>
+        <div class="actions"><button type="submit" class="button">{% translate "Cambiar nombre" %}</button></div>
+      </form>
+      {% endif %}
+    </section>
+    <section class="person-data-block" id="person-data-sex">{% include "catalog/_person_sex.html" %}</section>
+    <section class="person-data-block" id="person-data-dates">{% include "catalog/_life_dates.html" %}</section>
+    <section class="stack person-data-block" id="person-data-nicknames" aria-labelledby="person-data-nicknames-title">
+      <h3 class="panel-title" id="person-data-nicknames-title">{% translate "Apodos" %}</h3>
+      {% if nicknames %}
+      <ul class="nickname-list">
+        {% for nickname in nicknames %}
+        <li class="nickname">
+          {# The emoji stands for the nickname in the «Emojis» quiz; typed with the system emoji keyboard. #}
+          <form method="post" class="nickname-emoji" action="{% url 'set_nickname_emoji' nickname.pk %}" hx-boost="true">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+            <input type="text" name="emoji" value="{{ nickname.emoji }}" class="emoji-input" maxlength="32" autocomplete="off" placeholder="😀"
+                   aria-label="{% blocktranslate with text=nickname.text %}Emoji de «{{ text }}»{% endblocktranslate %}">
+            <button type="submit" class="button text icon-only small" aria-label="{% blocktranslate with text=nickname.text %}Guardar el emoji de «{{ text }}»{% endblocktranslate %}">{% icon "check" %}</button>
+          </form>
+          <span class="nickname-text">{{ nickname.text }}</span>
+          <form method="post" action="{% url 'remove_nickname' nickname.pk %}" hx-boost="true"
+                data-confirm="{% blocktranslate with text=nickname.text %}¿Quitar el apodo «{{ text }}»?{% endblocktranslate %}" data-confirm-ok="{% translate 'Quitar' %}" data-confirm-variant="danger">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+            <button type="submit" class="button text icon-only small" aria-label="{% blocktranslate with text=nickname.text %}Quitar el apodo «{{ text }}»{% endblocktranslate %}">{% icon "close" %}</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">{% translate "Sin apodos todavía." %}</p>
+      {% endif %}
+      <p class="muted">{% translate "Ponle a cada apodo de 1 a 3 emojis que lo recuerden: se usan en el quiz «Emojis»." %}</p>
+      <form method="post" class="inline-form" action="{% url 'add_nickname' person.pk %}" hx-boost="true">
+        {% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+        <label for="nickname-text">{% translate "Añadir apodo" %}</label>
+        <div class="input-row">
+          <input type="text" name="emoji" class="emoji-input" maxlength="32" autocomplete="off" placeholder="😀" aria-label="{% translate 'Emoji (opcional)' %}">
+          <input type="text" id="nickname-text" name="nickname" maxlength="100" required autocomplete="off" placeholder="{% translate 'Pico pata' %}">
+          <button type="submit" class="button primary">{% translate "Añadir" %}</button>
+        </div>
+      </form>
+    </section>
+    <section class="person-data-block" id="person-data-pet">
+      <form method="post" action="{% url 'set_pet' person.pk %}" hx-boost="true"
+            data-confirm="{% if person.is_pet %}{% blocktranslate with name=person %}¿{{ name }} es una persona? Volverá a tener sugerencias de caras y podrá estar en el árbol.{% endblocktranslate %}{% else %}{% blocktranslate with name=person %}¿{{ name }} es una mascota? Dejará de recibir sugerencias de caras de personas y quedará fuera del árbol familiar.{% endblocktranslate %}{% endif %}"
+            data-confirm-ok="{% if person.is_pet %}{% translate 'Es una persona' %}{% else %}{% translate 'Es una mascota' %}{% endif %}">
+        {% csrf_token %}<input type="hidden" name="next" value="{{ next }}"><input type="hidden" name="is_pet" value="{% if person.is_pet %}0{% else %}1{% endif %}">
+        {# A switch that sends the form: nothing changes until the confirmation is accepted. #}
+        <button type="submit" class="person-pet-switch" role="switch" aria-checked="{% if person.is_pet %}true{% else %}false{% endif %}">
+          <span class="person-pet-text">🐾 {% translate "Es una mascota" %}</span>
+          <span class="person-pet-track" aria-hidden="true"><span class="person-pet-thumb"></span></span>
+        </button>
+      </form>
+    </section>
   </div>
-</dialog>
-
-<dialog class="sheet sheet-side" id="sheet-nicknames" aria-labelledby="sheet-nicknames-title"{% if request.GET.sheet == "nicknames" %} data-autoopen{% endif %}>
-  <div class="sheet-handle" aria-hidden="true"></div>
-  <div class="sheet-header">
-    <h2 id="sheet-nicknames-title">{% translate "Apodos" %}</h2>
-    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
-  </div>
-  <div class="sheet-body sheet-form stack">
-    {% if nicknames %}
-    <ul class="nickname-list">
-      {% for nickname in nicknames %}
-      <li class="nickname">
-        {# The emoji stands for the nickname in the «Emojis» quiz; typed with the system emoji keyboard. #}
-        <form method="post" class="nickname-emoji" action="{% url 'set_nickname_emoji' nickname.pk %}" hx-boost="true">
-          {% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
-          <input type="text" name="emoji" value="{{ nickname.emoji }}" class="emoji-input" maxlength="32" autocomplete="off" placeholder="😀"
-                 aria-label="{% blocktranslate with text=nickname.text %}Emoji de «{{ text }}»{% endblocktranslate %}">
-          <button type="submit" class="button text icon-only small" aria-label="{% blocktranslate with text=nickname.text %}Guardar el emoji de «{{ text }}»{% endblocktranslate %}">{% icon "check" %}</button>
-        </form>
-        <span class="nickname-text">{{ nickname.text }}</span>
-        <form method="post" action="{% url 'remove_nickname' nickname.pk %}" hx-boost="true"
-              data-confirm="{% blocktranslate with text=nickname.text %}¿Quitar el apodo «{{ text }}»?{% endblocktranslate %}" data-confirm-ok="{% translate 'Quitar' %}" data-confirm-variant="danger">
-          {% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
-          <button type="submit" class="button text icon-only small" aria-label="{% blocktranslate with text=nickname.text %}Quitar el apodo «{{ text }}»{% endblocktranslate %}">{% icon "close" %}</button>
-        </form>
-      </li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <p class="muted">{% translate "Sin apodos todavía." %}</p>
-    {% endif %}
-    <p class="muted">{% translate "Ponle a cada apodo de 1 a 3 emojis que lo recuerden: se usan en el quiz «Emojis»." %}</p>
-    <form method="post" class="inline-form" action="{% url 'add_nickname' person.pk %}" hx-boost="true">
-      {% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
-      <label for="nickname-text">{% translate "Añadir apodo" %}</label>
-      <div class="input-row">
-        <input type="text" name="emoji" class="emoji-input" maxlength="32" autocomplete="off" placeholder="😀" aria-label="{% translate 'Emoji (opcional)' %}">
-        <input type="text" id="nickname-text" name="nickname" maxlength="100" required autocomplete="off" placeholder="{% translate 'Pico pata' %}">
-        <button type="submit" class="button primary">{% translate "Añadir" %}</button>
-      </div>
-    </form>
-  </div>
+  <form method="dialog" class="sheet-actions"><button class="button primary">{% translate "Hecho" %}</button></form>
 </dialog>
 
 <dialog class="sheet sheet-side" id="sheet-family" aria-labelledby="sheet-family-title"{% if request.GET.sheet == "family" %} data-autoopen{% endif %}>
@@ -79,71 +92,6 @@
     <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
   </div>
   <div class="sheet-body sheet-form stack">
-    {# Always on top: the actions, then the list (the form opens under both buttons). #}
-    <div class="relation-top">
-      {% if person.is_pet %}<a class="button tree-link" href="{% url 'tree' %}?mode=social&amp;person={{ person.pk }}" hx-boost="false">{% icon "family_history" %}{% translate "Ver relaciones" %}</a>
-      {% else %}<a class="button tree-link" href="{% url 'tree' %}?person={{ person.pk }}" hx-boost="false">{% icon "family_history" %}{% translate "Ver árbol" %}</a>{% endif %}
-      <details class="relation-add"{% if not family_relations and not social_relations %} open{% endif %}>
-        <summary class="button">{% icon "add" %}{% translate "Añadir relación" %}</summary>
-        <form method="post" class="stack relation-form" action="{% url 'add_relationship' person.pk %}" hx-boost="true">
-          {% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
-          <div class="field">
-            <label for="relation-name">{% translate "Persona" %}</label>
-            <div class="combobox">
-              <input type="text" id="relation-name" name="name" autocomplete="off" required
-                     role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="relation-name-list"
-                     data-person-combobox placeholder="{% translate 'Nombre, honorífico o apodo' %}">
-              <ul class="combobox-list" id="relation-name-list" role="listbox" hidden></ul>
-            </div>
-          </div>
-          <div class="field">
-            <label for="relation-role">{% blocktranslate %}Es … de {{ person }}{% endblocktranslate %}</label>
-            <select id="relation-role" name="role" required data-relation-role data-subject-sex="{{ person.known_sex }}">
-              {% if family_roles %}<optgroup label="{% translate 'Familia' %}">
-                {% for role, label, female, male in family_roles %}<option value="{{ role }}" data-generic="{{ label }}" data-female="{{ female }}" data-male="{{ male }}"{% if role == "guardian" %} data-agrees="subject"{% endif %}>{{ label }}</option>{% endfor %}
-              </optgroup>{% endif %}
-              <optgroup label="{% translate 'Relaciones' %}">
-                {% for role, label, female, male in social_roles %}<option value="{{ role }}" data-generic="{{ label }}" data-female="{{ female }}" data-male="{{ male }}"{% if role == "guardian" %} data-agrees="subject"{% endif %}>{{ label }}</option>{% endfor %}
-              </optgroup>
-            </select>
-          </div>
-          <p class="helptext" data-relation-guardian-hint hidden>{% translate "Lo crio o lo tuvo a su cargo sin ser su progenitor, sea o no de la familia." %}</p>
-          <div class="field" data-relation-activity>
-            <label for="relation-activity">{% translate "Actividad" %}</label>
-            <input type="text" id="relation-activity" name="activity" maxlength="100" autocomplete="off" placeholder="{% translate 'Fútbol, coro…' %}">
-          </div>
-          <p class="helptext">{% translate "Si la persona no está en el álbum, se añade con este nombre." %}</p>
-          <div class="actions"><button type="submit" class="button primary">{% translate "Guardar" %}</button></div>
-        </form>
-      </details>
-    </div>
-    {% for title, relations in relation_groups %}
-    {% if relations %}
-    <h3 class="sheet-subtitle">{{ title }}</h3>
-    <ul class="relation-list">
-      {% for relation in relations %}
-      <li class="relation{% if relation.deduced %} deduced{% endif %}">
-        <a class="relation-person" href="{% url 'person_detail' relation.person.pk %}" hx-boost="false">
-          {% if relation.avatar_id %}<img src="{% face_url relation.avatar_id %}" alt="" loading="lazy" width="40" height="40">{% else %}<span class="avatar-mini" aria-hidden="true">{{ relation.person.display_name|first|upper }}</span>{% endif %}
-          <span class="relation-text">
-            <span class="relation-name">{{ relation.person }}</span>
-            <span class="relation-role">{{ relation.label }}{% if relation.activity %} · {{ relation.activity }}{% endif %}{% if relation.deduced %} · {% translate "deducida" %}{% endif %}</span>
-          </span>
-        </a>
-        {% if relation.relationship %}
-        <form method="post" action="{% url 'remove_relationship' relation.relationship.pk %}" hx-boost="true"
-              data-confirm="{% blocktranslate with name=relation.person label=relation.label %}¿Quitar la relación con {{ name }} ({{ label }})?{% endblocktranslate %}" data-confirm-ok="{% translate 'Quitar' %}" data-confirm-variant="danger">
-          {% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
-          <button type="submit" class="button text icon-only small" aria-label="{% blocktranslate with name=relation.person label=relation.label %}Quitar la relación con {{ name }} ({{ label }}){% endblocktranslate %}">{% icon "close" %}</button>
-        </form>
-        {% endif %}
-      </li>
-      {% endfor %}
-    </ul>
-    {% endif %}
-    {% endfor %}
-    {% if not family_relations and not social_relations %}
-    <p class="muted">{% blocktranslate %}Todavía no se sabe con quién está relacionado {{ person }}.{% endblocktranslate %}</p>
-    {% endif %}
+    {% include "catalog/_person_family.html" with fid="" %}
   </div>
 </dialog>

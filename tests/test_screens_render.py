@@ -85,6 +85,14 @@ DESKTOP_CLASSES = [
     "photo-tabs",
     "gallery-filters",
     "desk-only",
+    # The person page (person-page-redesign.md).
+    "mobile-only",
+    "person-actions",
+    "person-meta",
+    "person-more",
+    "person-chips",
+    "person-avatar-badge",
+    "person-pet-switch",
 ]
 DESKTOP_PREFIXES = (
     "nav-",

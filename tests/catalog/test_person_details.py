@@ -145,17 +145,16 @@ def test_person_page_sets_honorific_and_nicknames(client, paco, alice):
     response = client.post(
         reverse("add_nickname", args=[paco.pk]), {"nickname": "Pico", "next": url}
     )
-    assert response.url == f"{url}?sheet=nicknames"
+    # Back with «Editar datos» open on its nicknames (person-page-redesign.md, 2).
+    assert response.url == f"{url}?sheet=data&section=person-data-nicknames"
 
     content = client.get(url).content.decode()
     assert "<h1>Tito Paco</h1>" in content
-    sheet = content.split('id="sheet-nicknames"')[1].split("</dialog>")[0]
+    sheet = content.split('id="sheet-person-data"')[1].split("</dialog>")[0]
     assert "Pico" in sheet
-    # Nicknames are under the name, as chips that open the sheet; not in the ⋮ menu.
-    header = content.split('class="chips person-nicknames"')[1].split("</ul>")[0]
-    assert ">Pico</button>" in header and 'data-sheet-focus="nickname-text"' in header
-    menu = content.split('class="user-menu person-menu"')[1].split("</details>")[0]
-    assert "sheet-nicknames" not in menu
+    # Nicknames are under the name, as read-only chips that open the sheet on them.
+    header = content.split('class="chips person-chips"')[1].split("</ul>")[0]
+    assert ">Pico</button>" in header and 'data-sheet-focus="person-data-nicknames"' in header
 
     nickname = PersonNickname.objects.get()
     client.post(reverse("remove_nickname", args=[nickname.pk]), {"next": url})

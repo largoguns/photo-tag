@@ -165,17 +165,12 @@ Tablero «Inicio».
 
 Tablero «Ficha de persona».
 
-- **Cabecera** en una fila:
-  - el retrato de 148 px;
-  - el nombre a 40 px;
-  - una línea con el parentesco contigo, la fecha de nacimiento y la edad;
-  - chips de datos (fotos, eventos, rango de años);
-  - a la derecha, **«Crear vídeo»** (principal) y **«Ver en el árbol»**.
-  
-  Las acciones de administrador, en un «Administrar ▾», como en el detalle de evento.
+Rediseñada después en [la ficha de persona](people.md#la-ficha-de-persona) (prototipo «PhotoTag · Ficha de persona»), que manda:
+
+- **Cabecera**: el retrato de 148 px; el nombre a 40 px; una línea con el parentesco contigo, el sexo, la fecha de nacimiento y la edad; chips de apodos y de datos (fotos, eventos, rango de años) y, **bajo los chips**, «Crear vídeo» (principal), «Ver árbol» (tonal) y «Editar datos» (con borde). Sin menú ⋮: las acciones de administrador están en «Más opciones», al final de la página.
 - **Dos columnas**: contenido y una lateral de 340 px.
-  - **Contenido**: pestañas **Fotos · Vídeos · Anécdotas · Línea de tiempo · Apodos** (las que tengan contenido). Las fotos, agrupadas por década, en 6 columnas cuadradas.
-  - **Lateral**: **Familia** (padres, hermanos, pareja e hijos, con cara y nombre), **Sale a menudo con** (chips con el número de fotos juntos) y **Color de ojos** (si existe la referencia, con la muestra y «Calculado con N fotos»).
+  - **Contenido**: pestañas **Fotos · Vídeos · Anécdotas · Línea de tiempo** (las que tengan contenido). Las fotos, agrupadas por década, en 6 columnas cuadradas.
+  - **Lateral**: **Familia** (hasta 6 parientes con cara, nombre y parentesco, «Ver las N» y «Añadir relación»), **Sale a menudo con** (chips con el número de fotos juntos) y **Color de ojos** (si existe la referencia, con la muestra y «Calculado con N fotos»).
 - Las secciones que hoy están en la ficha van a la pestaña o a la tarjeta lateral que corresponda. Ninguna desaparece.
 
 ### 3.3 Árbol (≥ 1200 px)
@@ -274,7 +269,7 @@ Textos nuevos de la interfaz («Para ti», «Buscar personas, eventos o lugares�
 
   | Variante | Diálogos |
   |---|---|
-  | `sheet-side` | Restaurar (`_restore_sheet`), Colorear (`_colorize_sheet`), Modo de color (`_color_mode_sheet`), Ojos (`eyes/_sheet`), Historia de voz (`_story_sheet`), Música del vídeo (`videos/_music_sheet`), los eventos de la foto (`event-sheet-*` en `_photo_workspace`) y los de la persona (`_person_sheets`: nombre, apodos y familia) |
+  | `sheet-side` | Restaurar (`_restore_sheet`), Colorear (`_colorize_sheet`), Modo de color (`_color_mode_sheet`), Ojos (`eyes/_sheet`), Historia de voz (`_story_sheet`), Música del vídeo (`videos/_music_sheet`), los eventos de la foto (`event-sheet-*` en `_photo_workspace`) y los de la persona (`_person_sheets`: «Editar datos» y familia) |
   | `sheet-wide` | Nueva anécdota (`anecdotes/_sheet`), Novedades (`_whats_new_dialog`) y los filtros de la galería (`_filter_sheet` con `wide=True`, y `_person_sheet` y `_event_sheet`, que son los filtros de persona y evento), con las opciones en varias columnas |
   | Normal (28rem) | Confirmación, «Más» de la foto, los filtros del árbol, de la auditoría y de la actividad de propuestas (`_filter_sheet` sin `wide`), cambiar foto principal, eliminar persona y el resto de hojas cortas |
   | Sin cambios | Celebraciones, reproductor de vídeo, visor de la foto, dibujar cara (`draw-dialog`) y selección en lote (`batch-sheet`, ya era un panel lateral) |
@@ -304,9 +299,9 @@ Textos nuevos de la interfaz («Para ti», «Buscar personas, eventos o lugares�
 
 - **Inicio** (`home.html`): las secciones van en dos contenedores, `home-main` (recuerdo, pregunta de uso, vídeos, historias, «Entre todos» y décadas) y `home-side` (cumpleaños, Juega y Siguiente paso), cada una en un `.home-slot` con su orden de hoy (`--o`). Por debajo de 1100 px los dos contenedores son `display: contents` y `order` devuelve el orden del móvil. A partir de 1200 px: 1600 px de ancho como máximo, lateral de 360 px, recuerdo de 420 px con el texto abajo a la izquierda sobre un degradado lateral y «Ver recuerdo» blanco, vídeos en 4 columnas y las tarjetas laterales con borde y 24 px de radio. Los cumpleaños son **los de hoy**, como hasta ahora (no los de la semana).
 - **Ficha de persona** (`person_detail.html`):
-  - cabecera: retrato de 148 px, nombre a 40 px, «Es tu tío» (el rol inverso de la relación de tu persona con la suya, `kinship.inverse_role`), fechas y edad, chips de fotos, eventos y años de sus fotos, y «Crear vídeo» y «Ver en el árbol». Las acciones de administrador **siguen en el menú ⋮**, que también tiene las de todos (vetar, «Es una mascota»…);
-  - pestañas Fotos · Vídeos · Anécdotas · Línea de tiempo · Apodos. No se mueve nada en el HTML: cada sección lleva `data-person-tab` y la página es una rejilla cuya última fila (`1fr`) absorbe la altura de la columna lateral. Fotos: el número de fotos, «Puede que aparezca en» y la vista previa (las 10 más recientes, en 6 columnas cuadradas con encabezados por década); Línea de tiempo: fechas, eventos e historias; Apodos (solo si tiene): tarjetas con su emoji. Al recargar con un formulario se queda en la misma pestaña;
-  - columna lateral de 340 px: **Familia** (padres, hermanos, parejas e hijos, explícitos o deducidos, con cara y rol), **Sale a menudo con** (las 8 personas con más fotos en común, sin vetadas, con el número; el chip abre la galería con las dos) y **Color de ojos** (administradores, la sección de siempre, que en móvil queda donde estaba).
+  - cabecera: retrato de 148 px, nombre a 40 px, «Es tu tío» (el rol inverso de la relación de tu persona con la suya, `kinship.inverse_role`), sexo, fechas y edad, chips de apodos, fotos, eventos y años de sus fotos, y bajo ellos `person-actions`: «Crear vídeo», «Ver árbol» y «Editar datos» (`sheet-person-data`). Sin menú ⋮: vetar, fusionar y eliminar están en `person-more`, al final;
+  - pestañas Fotos · Vídeos · Anécdotas · Línea de tiempo (y «Familia», solo por debajo de 1200 px). Cada sección lleva `data-person-tab` y la página es una rejilla cuya última fila (`1fr`) absorbe la altura de la columna lateral. Fotos: «Puede que aparezca en» y la vista previa (las 10 más recientes, en 6 columnas cuadradas con encabezados por década); Línea de tiempo: eventos e historias. La pestaña se recuerda en `sessionStorage` por persona;
+  - columna lateral de 340 px: **Familia** (hasta 6: padres, hermanos, parejas e hijos, explícitos o deducidos, con cara y rol; «Ver las N» y «Añadir relación» abren `sheet-family`), **Sale a menudo con** (las 8 personas con más fotos en común, sin vetadas, con el número; el chip abre la galería con las dos) y **Color de ojos** (administradores). Por debajo de 1200 px la columna no se ve.
 - **Árbol** (`tree.html`, `_tree_panel.html`):
   - cabecera con el título, «Ir a una persona» (la hoja de persona central de siempre, que recarga el árbol centrado en ella), «Centrar en mí» (si el usuario tiene persona y no es la central) y el zoom (−, porcentaje, +, centrar). Los botones flotantes del lienzo se ocultan;
   - panel derecho de 340 px: al principio, la persona del usuario («Tú») o un texto de ayuda. Un clic en un nodo lo marca y carga el panel (`tree_person_panel`: cara, nombre, el parentesco que ya muestra el nodo, años, 6 fotos, «Abrir su ficha», «Añadir pariente», que abre su hoja de familia, y «Ver solo su rama», que centra el árbol en ella); doble clic abre la ficha. Por debajo de 1200 px el clic abre la hoja de siempre.

@@ -999,11 +999,12 @@ body.has-banner { padding-bottom: calc(var(--nav-h) + 12rem); }
 .person-header-main { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
 .person-header-main h1 { margin: 0; overflow-wrap: anywhere; }
 .person-avatar { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; flex: none; display: block; }
+.person-avatar.avatar-placeholder { display: grid; place-items: center; }
 .person-avatar-button { position: relative; flex: none; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
 .person-avatar-button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 3px; }
-.person-avatar-edit { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+.person-avatar-badge { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
   background: var(--md-primary-container); color: var(--md-on-primary-container); border: 2px solid var(--md-surface); }
-.person-avatar-edit .icon { width: 18px; height: 18px; }
+.person-avatar-badge .icon { width: 18px; height: 18px; }
 .avatar-choices { list-style: none; margin: 0; padding: 0 0 var(--space); display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: .75rem; }
 .veto-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
 .veto-list li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 44px; flex-wrap: wrap; }
@@ -1156,16 +1157,69 @@ input[type="text"].emoji-input { flex: none; width: 5.5rem; min-height: 44px; te
 .crop-stage { position: relative; }
 .crop-zoom { position: absolute; right: .5rem; bottom: .5rem; display: flex; gap: .25rem; }
 .crop-zoom .button { background: color-mix(in srgb, var(--md-surface) 85%, transparent); backdrop-filter: blur(4px); }
-.person-header { align-items: flex-start; }
-.person-header > .person-avatar-button, .person-header > .person-avatar { align-self: center; }
-.person-header-main { flex: 1; align-self: center; }
-.person-name { display: flex; align-items: center; gap: .25rem; min-width: 0; }
-/* Nicknames under the name: tapping one (or «+ Apodo») opens the nicknames sheet. */
-.person-nicknames { list-style: none; padding: 0; margin: 0; gap: .4rem; }
-.person-nicknames .chip { white-space: normal; text-align: start; min-height: 28px; padding: 0 .6rem; font-size: .8rem; gap: .25rem; }
-.person-nicknames .chip .icon { width: 16px; height: 16px; }
-.person-menu { margin-left: auto; flex: none; }
-.person-menu > summary { list-style: none; }
+/* Header (person-page-redesign.md, 1): avatar and name, then the actions under them. */
+.person-header { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space); row-gap: 1rem; }
+.person-header-main { align-self: center; }
+/* Nicknames (tapping one opens «Editar datos» on them), «Es tu cuenta», a date to vote… */
+.person-chips { list-style: none; padding: 0; margin: 0; gap: .4rem; }
+.person-chips .chip { white-space: normal; text-align: start; min-height: 28px; padding: 0 .6rem; font-size: .8rem; gap: .25rem; }
+.person-chips .chip .icon { width: 16px; height: 16px; }
+.person-chips .person-date-vote { background: var(--md-tertiary-container, var(--md-secondary-container)); color: var(--md-on-tertiary-container, var(--md-on-secondary-container)); border-color: transparent; }
+.person-fact .icon { color: var(--md-primary); }
+.person-meta { margin: 0; font-size: .875rem; }
+.person-meta a { color: inherit; }
+/* Phone: «Crear vídeo» across, «Ver árbol» and «Editar datos» in two columns under it. */
+.person-actions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.person-actions > .primary { grid-column: 1 / -1; }
+@media (min-width: 600px) {
+  .person-actions { grid-column: 2; display: flex; flex-wrap: wrap; }
+}
+
+/* «Editar datos»: one block under another, each with its own save. */
+.person-data-block + .person-data-block { padding-top: 1rem; border-top: 1px solid var(--md-outline-variant); }
+.person-data-block > h3 { margin: 0; font-size: 1rem; font-weight: 500; }
+.person-data-block .person-sex { margin-top: 0; }
+.person-data-block .life-dates { margin: 0; }
+.person-pet-switch { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 52px; padding: 0;
+  border: 0; background: none; color: var(--md-on-surface); font: inherit; text-align: start; cursor: pointer; }
+.person-pet-switch:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; border-radius: 8px; }
+.person-pet-track { position: relative; flex: none; width: 52px; height: 32px; border-radius: 16px; border: 2px solid var(--md-outline); background: var(--md-surface-container-highest, var(--md-surface-container)); }
+.person-pet-thumb { position: absolute; top: 50%; left: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--md-outline); transform: translateY(-50%); transition: left .15s, width .15s, height .15s; }
+.person-pet-switch[aria-checked="true"] .person-pet-track { background: var(--md-primary); border-color: var(--md-primary); }
+.person-pet-switch[aria-checked="true"] .person-pet-thumb { left: 24px; width: 24px; height: 24px; background: var(--md-on-primary); }
+@media (prefers-reduced-motion: reduce) { .person-pet-thumb { transition: none; } }
+
+/* Tabs at every width (person-page-redesign.md, 3): they scroll sideways on a phone. */
+.person-tabs {
+  display: flex; gap: .25rem; margin: 0 0 1rem; overflow-x: auto; scrollbar-width: none; position: sticky; top: var(--top-bar-h); z-index: 5;
+  background: var(--md-surface); border-bottom: 1px solid var(--md-outline-variant);
+}
+.person-tabs::-webkit-scrollbar { display: none; }
+.person-tabs button {
+  flex: none; min-height: 48px; padding: 0 1rem; border: 0; border-bottom: 3px solid transparent; background: none; cursor: pointer;
+  color: var(--md-on-surface-variant); font: inherit; font-size: .875rem; font-weight: 500; white-space: nowrap;
+}
+.person-tabs button:hover { background: color-mix(in srgb, var(--md-on-surface) 6%, transparent); }
+.person-tabs button[aria-selected="true"] { color: var(--md-primary); border-bottom-color: var(--md-primary); }
+.person-tabs button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: -2px; }
+.person-body[data-tab] > [data-person-tab]:not(.active) { display: none; }
+
+/* «Más opciones», at the end of the page (person-page-redesign.md, 4). */
+.person-more { margin-top: 1.5rem; padding: 1rem 1.25rem; border: 1px solid var(--md-outline-variant); border-radius: 20px; }
+.person-more h2 { font-size: 1.05rem; margin: 0 0 .75rem; }
+.person-more-caption { margin: 1rem 0 .5rem; font-size: .75rem; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--md-on-surface-variant); }
+.person-more-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.person-more-actions form { margin: 0; }
+.person-more-item.danger { border-color: var(--md-error); }
+.person-more-text { display: flex; flex-direction: column; min-width: 0; }
+.person-more-help { font-size: .8rem; font-weight: 400; color: var(--md-on-surface-variant); white-space: normal; }
+/* Phone: rows of 52 px with an icon and their text. */
+@media (max-width: 1199.98px) {
+  .person-more-actions { flex-direction: column; gap: .25rem; }
+  .person-more-actions form { display: contents; }
+  .person-more-item { width: 100%; min-height: 52px; justify-content: flex-start; gap: .75rem; padding: .25rem 1rem; border-radius: 16px; border-color: transparent; white-space: normal; text-align: start; }
+  .person-more-item.danger { border-color: transparent; }
+}
 .person-me { display: inline-flex; align-items: center; gap: .25rem; width: fit-content; } .person-me .icon { width: 16px; height: 16px; }
 
 /* Ranking and progress. */
@@ -3977,17 +4031,17 @@ dialog.celebration::backdrop { background: #111318; }
   .photo-strip a[aria-current="page"] img { height: 72px; max-width: 120px; }
   .desk-dup { display: none !important; }
 
-  .photo-tabs, .person-tabs {
+  .photo-tabs {
     display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); position: sticky; top: var(--top-bar-h); z-index: 5;
     background: var(--md-surface); border-bottom: 1px solid var(--md-outline-variant);
   }
-  .photo-tabs [role="tab"], .person-tabs button {
+  .photo-tabs [role="tab"] {
     min-height: 48px; padding: 0 .25rem; border: 0; border-bottom: 3px solid transparent; background: none; cursor: pointer;
     color: var(--md-on-surface-variant); font: inherit; font-size: .875rem; font-weight: 500;
   }
-  .photo-tabs [role="tab"]:hover, .person-tabs button:hover { background: color-mix(in srgb, var(--md-on-surface) 6%, transparent); }
-  .photo-tabs [role="tab"][aria-selected="true"], .person-tabs button[aria-selected="true"] { color: var(--md-primary); border-bottom-color: var(--md-primary); }
-  .photo-tabs [role="tab"]:focus-visible, .person-tabs button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: -2px; }
+  .photo-tabs [role="tab"]:hover { background: color-mix(in srgb, var(--md-on-surface) 6%, transparent); }
+  .photo-tabs [role="tab"][aria-selected="true"] { color: var(--md-primary); border-bottom-color: var(--md-primary); }
+  .photo-tabs [role="tab"]:focus-visible { outline: 2px solid var(--md-primary); outline-offset: -2px; }
   /* A version's other tabs are links to the original: they look like the buttons. */
   .photo-tabs a[role="tab"] { display: flex; align-items: center; justify-content: center; text-decoration: none; border-bottom: 3px solid transparent; }
   .photo-tab-versions { display: flex; }
@@ -4016,22 +4070,22 @@ dialog.celebration::backdrop { background: #111318; }
 }
 
 /* ---- Person page (≥ 1200, desktop-layout.md 3.2): header row, tabs and a side column ---- */
-/* Below 1200 px the page is the same as before: the new parts are hidden and the sections */
-/* keep their order (the side column holds only the eye colour, where it always was). */
+/* Below 1200 px the side column is not shown: the family is a tab of its own. */
 @media (max-width: 1199.98px) {
   .desk-only { display: none !important; }
+  .person-side { display: none; }
+}
+@media (min-width: 1200px) {
+  .mobile-only { display: none !important; }
 }
 @media (min-width: 1200px) {
   .container:has(> #person-page) { max-width: 1440px; }
   .person-header { align-items: center; gap: 1.5rem; margin-bottom: 1.5rem; }
   .person-header .person-avatar { width: 148px; height: 148px; }
   .person-header .person-avatar.avatar-placeholder { font-size: 3.5rem; }
-  .person-header-main { flex: 1; }
   .person-header-main h1 { font-size: 40px; line-height: 1.15; }
-  .person-header .person-menu { align-self: flex-start; }
-  .person-desk-actions { display: flex; align-items: center; gap: .5rem; flex: none; }
-  .person-facts, .person-side .chips { list-style: none; padding: 0; margin: 0; }
-  .person-facts .icon { color: var(--md-primary); }
+  .person-chips .chip { min-height: 32px; font-size: .875rem; }
+  .person-side .chips { list-style: none; padding: 0; margin: 0; }
 
   .person-body {
     display: grid; grid-template-columns: minmax(0, 1fr) 340px; column-gap: 2rem;
@@ -4041,11 +4095,8 @@ dialog.celebration::backdrop { background: #111318; }
   }
   .person-body > * { grid-column: 1; min-width: 0; margin-block: 0 1rem; }
   .person-body > .person-side { grid-column: 2; grid-row: 1 / -1; display: flex; flex-direction: column; gap: 1rem; }
-  .person-body[data-tab] > [data-person-tab]:not(.active) { display: none; }
-  .person-tabs { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: max-content; gap: .25rem; margin-bottom: 1.25rem; }
+  .person-tabs { margin-bottom: 1.25rem; overflow: visible; }
   .person-tabs button { padding: 0 1.25rem; font-size: .95rem; }
-  .person-photo-count { display: none; }
-  .person-photos > h2 { display: none; }
   .person-photos .photo-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
   .person-photos .photo-card img { aspect-ratio: 1; }
   .person-photos .photo-decade { grid-column: 1 / -1; background: none; }
@@ -4070,13 +4121,7 @@ dialog.celebration::backdrop { background: #111318; }
   .person-side .chips { flex-wrap: wrap; }
   .person-chip img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; margin-left: -.375rem; }
   .chip-count { min-width: 1.5rem; padding: 0 .375rem; border-radius: 999px; background: var(--md-secondary-container); color: var(--md-on-secondary-container); font-size: .75rem; text-align: center; }
-
-  .person-nickname-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .75rem; }
-  .person-nickname-cards li {
-    display: flex; align-items: center; gap: .75rem; min-height: 64px; padding: .75rem 1rem; border-radius: 16px;
-    border: 1px solid var(--md-outline-variant); background: var(--md-surface-container-low); font-weight: 500;
-  }
-  .person-nickname-emoji { font-size: 1.5rem; }
+  .person-side-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
 }
 
 /* ---- Tree (≥ 1200, desktop-layout.md 3.3): header, full-width canvas and a side panel ---- */

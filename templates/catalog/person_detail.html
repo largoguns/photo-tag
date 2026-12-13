@@ -4,31 +4,34 @@
 {# Forms with hx-boost swap only the main content and keep the scroll position. #}
 <div id="person-page" hx-target="#main" hx-select="#main" hx-swap="outerHTML show:none">
 {% with next=request.path %}
-<div class="person-header">
+{# Header (person-page-redesign.md, 1): the same at all widths; no ⋮ menu. #}
+<div class="person-header" id="person-header">
   {% if avatar_id %}
   <button type="button" class="person-avatar-button" data-open-sheet="sheet-avatar" aria-haspopup="dialog" aria-label="{% translate 'Cambiar foto principal' %}" title="{% translate 'Cambiar foto principal' %}">
     <img class="person-avatar" src="{% face_url avatar_id %}" alt="" width="96" height="96">
-    <span class="person-avatar-edit" aria-hidden="true">{% icon "draw" %}</span>
+    <span class="person-avatar-badge" aria-hidden="true">{% icon "photo_camera" %}</span>
+  </button>
+  {% elif avatar_choices %}
+  <button type="button" class="person-avatar-button" data-open-sheet="sheet-avatar" aria-haspopup="dialog" aria-label="{% translate 'Cambiar foto principal' %}" title="{% translate 'Cambiar foto principal' %}">
+    <span class="person-avatar avatar-placeholder" aria-hidden="true">{{ person.display_name|first|upper }}</span>
+    <span class="person-avatar-badge" aria-hidden="true">{% icon "photo_camera" %}</span>
   </button>
   {% else %}<span class="person-avatar avatar-placeholder" aria-hidden="true">{{ person.display_name|first|upper }}</span>{% endif %}
   <div class="person-header-main">
-    <div class="person-name">
-      <h1>{{ person }}</h1>
-      <button type="button" class="button text icon-only" data-open-sheet="sheet-name" aria-haspopup="dialog" aria-label="{% translate 'Cambiar nombre o tratamiento' %}" title="{% translate 'Cambiar nombre o tratamiento' %}">{% icon "edit" %}</button>
-    </div>
-    {% if life_label or kinship_label %}<p class="person-life muted{% if not life_label %} desk-only{% endif %}">{% if kinship_label %}<span class="desk-only">{% blocktranslate with kin=kinship_label|lower %}Es tu {{ kin }}{% endblocktranslate %}{% if life_label %} · {% endif %}</span>{% endif %}{{ life_label }}{% if age_label %} · {{ age_label }}{% endif %}</p>{% endif %}
-    <ul class="chips person-facts desk-only" aria-label="{% translate 'Datos' %}">
-      <li><a class="chip" href="{% url 'gallery' %}?person={{ person.pk }}">{% icon "photo_library" %}<span>{% blocktranslate count counter=photo_count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</span></a></li>
-      {% if person_events %}<li><span class="chip">{% icon "event" %}{% blocktranslate count counter=person_events|length %}{{ counter }} evento{% plural %}{{ counter }} eventos{% endblocktranslate %}</span></li>{% endif %}
-      {% if photo_years %}<li><span class="chip">{% icon "calendar_month" %}{{ photo_years.0 }}{% if photo_years.1 != photo_years.0 %}–{{ photo_years.1 }}{% endif %}</span></li>{% endif %}
+    <h1>{{ person }}</h1>
+    {% if sex_label or life_label or kinship_label %}<p class="person-life muted{% if not sex_label and not life_label %} desk-only{% endif %}">{% if kinship_label %}<span class="desk-only">{% blocktranslate with kin=kinship_label|lower %}Es tu {{ kin }}{% endblocktranslate %}{% if sex_label or life_label %} · {% endif %}</span>{% endif %}{{ sex_label }}{% if sex_label and life_label %} · {% endif %}{{ life_label }}{% if age_label %} · {{ age_label }}{% endif %}</p>{% endif %}
+    <ul class="chips person-chips" aria-label="{% translate 'Datos' %}">
+      {% for nickname in nicknames %}<li><button type="button" class="chip" data-open-sheet="sheet-person-data" data-sheet-focus="person-data-nicknames" aria-haspopup="dialog">{% if nickname.emoji %}<span aria-hidden="true">{{ nickname.emoji }}</span> {% endif %}{{ nickname.text }}</button></li>{% endfor %}
+      {% if person.is_pet %}<li><span class="chip person-pet">🐾 {% translate "Mascota" %}</span></li>
+      {% elif person.user_id == user.pk %}<li><span class="chip person-me">{% icon "check" %}{% translate "Es tu cuenta" %}</span></li>{% endif %}
+      {% if life_proposals %}<li><button type="button" class="chip person-date-vote" data-open-sheet="sheet-person-data" data-sheet-focus="life-dates" aria-haspopup="dialog">{% icon "how_to_vote" %}<span>{% translate "Fecha propuesta · vota" %}</span></button></li>{% endif %}
+      <li class="desk-only"><a class="chip person-fact" href="{% url 'gallery' %}?person={{ person.pk }}">{% icon "photo_library" %}<span>{% blocktranslate count counter=photo_count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</span></a></li>
+      {% if person_events %}<li class="desk-only"><span class="chip person-fact">{% icon "event" %}{% blocktranslate count counter=person_events|length %}{{ counter }} evento{% plural %}{{ counter }} eventos{% endblocktranslate %}</span></li>{% endif %}
+      {% if photo_years %}<li class="desk-only"><span class="chip person-fact">{% icon "calendar_month" %}{{ photo_years.0 }}{% if photo_years.1 != photo_years.0 %}–{{ photo_years.1 }}{% endif %}</span></li>{% endif %}
     </ul>
-    <ul class="chips person-nicknames" aria-label="{% translate 'Apodos' %}">
-      {% for nickname in nicknames %}<li><button type="button" class="chip" data-open-sheet="sheet-nicknames" aria-haspopup="dialog">{% if nickname.emoji %}<span aria-hidden="true">{{ nickname.emoji }}</span> {% endif %}{{ nickname.text }}</button></li>{% endfor %}
-      <li><button type="button" class="chip" data-open-sheet="sheet-nicknames" data-sheet-focus="nickname-text" aria-haspopup="dialog">{% icon "add" %}{% translate "Apodo" %}</button></li>
-    </ul>
-    {% if person.is_pet %}<span class="badge person-pet">🐾 {% translate "Mascota" %}</span>
-    {% elif person.user_id == user.pk %}<span class="badge ok person-me">{% icon "check" %}{% translate "Eres tú" %}</span>
-    {% elif not person.user_id %}
+    {# On a phone the counters are a muted line of text. #}
+    <p class="person-meta muted mobile-only"><a href="{% url 'gallery' %}?person={{ person.pk }}">{% blocktranslate count counter=photo_count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</a>{% if person_events %} · {% blocktranslate count counter=person_events|length %}{{ counter }} evento{% plural %}{{ counter }} eventos{% endblocktranslate %}{% endif %}{% if photo_years %} · {{ photo_years.0 }}{% if photo_years.1 != photo_years.0 %}–{{ photo_years.1 }}{% endif %}{% endif %}</p>
+    {% if not person.is_pet and not person.user_id %}
     <form method="post" action="{% url 'person_claim' person.pk %}"
           data-confirm="{% if user.person %}{% blocktranslate with current=user.person name=person %}Ahora eres {{ current }}. ¿Cambiar a {{ name }}?{% endblocktranslate %}{% else %}{% blocktranslate with name=person %}¿Eres {{ name }}? Te vincularás a esta persona del álbum y podrás usar sus fotos como foto de perfil.{% endblocktranslate %}{% endif %}"
           data-confirm-ok="{% translate 'Soy yo' %}">
@@ -36,56 +39,24 @@
     </form>
     {% endif %}
   </div>
-  <div class="person-desk-actions desk-only">
+  <div class="person-actions">
     {% if not person.is_pet %}<a class="button primary" href="{% url 'new_person_video' person.pk %}">{% icon "movie" %}<span>{% translate "Crear vídeo" %}</span></a>{% endif %}
-    <a class="button tonal" href="{% url 'tree' %}?{% if person.is_pet %}mode=social&amp;{% endif %}person={{ person.pk }}">{% icon "family_history" %}<span>{% translate "Ver en el árbol" %}</span></a>
+    {% if person.is_pet %}<a class="button tonal" href="{% url 'tree' %}?mode=social&amp;person={{ person.pk }}">{% icon "family_history" %}<span>{% translate "Ver relaciones" %}</span></a>
+    {% else %}<a class="button tonal" href="{% url 'tree' %}?person={{ person.pk }}">{% icon "family_history" %}<span>{% translate "Ver árbol" %}</span></a>{% endif %}
+    <button type="button" class="button" data-open-sheet="sheet-person-data" aria-haspopup="dialog">{% icon "edit" %}<span>{% translate "Editar datos" %}</span></button>
   </div>
-  <details class="user-menu person-menu">
-    <summary class="button text icon-only" aria-label="{% translate 'Más acciones' %}" title="{% translate 'Más acciones' %}">{% icon "more_vert" %}</summary>
-    <div class="menu">
-      {% if person.is_pet %}<a class="menu-item" href="{% url 'tree' %}?mode=social&amp;person={{ person.pk }}">{% icon "family_history" %}<span>{% translate "Ver relaciones" %}</span></a>
-      {% else %}<a class="menu-item" href="{% url 'tree' %}?person={{ person.pk }}">{% icon "family_history" %}<span>{% translate "Ver árbol" %}</span></a>{% endif %}
-      <button type="button" class="menu-item" data-open-sheet="sheet-family" aria-haspopup="dialog">{% icon "group" %}<span>{% translate "Familia y relaciones" %}</span>{% if relation_count %}<span class="menu-count">{{ relation_count }}</span>{% endif %}</button>
-      {% if avatar_choices|length > 1 %}<button type="button" class="menu-item" data-open-sheet="sheet-avatar" aria-haspopup="dialog">{% icon "face" %}<span>{% translate "Cambiar foto principal" %}</span></button>{% endif %}
-      {% if user.is_catalog_admin %}<a class="menu-item" href="{% url 'admin_merge' %}?source={{ person.pk }}">{% icon "merge" %}<span>{% translate "Fusionar con otra persona" %}</span></a>{% endif %}
-      <form method="post" action="{% url 'set_pet' person.pk %}"
-            data-confirm="{% if person.is_pet %}{% blocktranslate with name=person %}¿{{ name }} es una persona? Volverá a tener sugerencias de caras y podrá estar en el árbol.{% endblocktranslate %}{% else %}{% blocktranslate with name=person %}¿{{ name }} es una mascota? Dejará de recibir sugerencias de caras de personas y quedará fuera del árbol familiar.{% endblocktranslate %}{% endif %}"
-            data-confirm-ok="{% if person.is_pet %}{% translate 'Es una persona' %}{% else %}{% translate 'Es una mascota' %}{% endif %}">
-        {% csrf_token %}<input type="hidden" name="is_pet" value="{% if person.is_pet %}0{% else %}1{% endif %}">
-        <button type="submit" class="menu-item">{% if person.is_pet %}{% icon "person" %}<span>{% translate "Es una persona" %}</span>{% else %}<span class="menu-emoji" aria-hidden="true">🐾</span><span>{% translate "Es una mascota" %}</span>{% endif %}</button>
-      </form>
-      {% if person.user_id == user.pk %}
-      <form method="post" action="{% url 'person_unclaim' person.pk %}"
-            data-confirm="{% blocktranslate with name=person %}¿Dejar de identificarte como {{ name }}?{% endblocktranslate %}" data-confirm-ok="{% translate 'No soy yo' %}" data-confirm-variant="danger">
-        {% csrf_token %}<button type="submit" class="menu-item">{% icon "close" %}<span>{% translate "No soy yo" %}</span></button>
-      </form>
-      {% endif %}
-      {% if can_veto %}
-      <form method="post" action="{% url 'person_veto' person.pk %}"
-            data-confirm="{% blocktranslate with name=person %}¿Vetar a {{ name }}? Solo para ti: dejará de salir en el árbol, las listas, el quiz y sus vídeos, y su cara se verá difuminada en las fotos. Nadie más deja de verla, los administradores verán que la has vetado y puedes quitar el veto en Mi perfil.{% endblocktranslate %}"
-            data-confirm-ok="{% translate 'Vetar' %}" data-confirm-variant="danger">
-        {% csrf_token %}<button type="submit" class="menu-item">{% icon "visibility_off" %}<span>{% translate "Vetar" %}</span></button>
-      </form>
-      {% endif %}
-      {% if user.is_catalog_admin %}
-      <button type="button" class="menu-item danger" data-open-sheet="sheet-delete" aria-haspopup="dialog"
-              hx-get="{% url 'person_delete' person.pk %}" hx-target="#sheet-delete-body" hx-select="unset" hx-swap="innerHTML">{% icon "person_remove" %}<span>{% translate "Eliminar persona" %}</span></button>
-      {% endif %}
-    </div>
-  </details>
 </div>
 {% if person.user %}<p class="muted">{% blocktranslate with linked=person.user %}Usuario vinculado: {{ linked }}{% endblocktranslate %}</p>{% endif %}
 {% if person.notes %}<p>{{ person.notes|linebreaksbr }}</p>{% endif %}
 <div class="person-body" data-person-tabs>
-<div class="person-tabs desk-only" role="tablist" aria-label="{% translate 'Secciones de la ficha' %}">
+{# «Familia» is a tab below 1200 px only; on desktop it is the side card. #}
+<div class="person-tabs" role="tablist" aria-label="{% translate 'Secciones de la ficha' %}">
   <button type="button" role="tab" data-person-tab-button="photos" aria-selected="true">{% translate "Fotos" %}</button>
+  <button type="button" role="tab" class="mobile-only" data-person-tab-button="family" aria-selected="false" tabindex="-1">{% translate "Familia" %}</button>
   {% if not person.is_pet or videos %}<button type="button" role="tab" data-person-tab-button="videos" aria-selected="false" tabindex="-1">{% translate "Vídeos" %}</button>{% endif %}
   <button type="button" role="tab" data-person-tab-button="anecdotes" aria-selected="false" tabindex="-1">{% translate "Anécdotas" %}</button>
-  <button type="button" role="tab" data-person-tab-button="timeline" aria-selected="false" tabindex="-1">{% translate "Línea de tiempo" %}</button>
-  {% if nicknames %}<button type="button" role="tab" data-person-tab-button="nicknames" aria-selected="false" tabindex="-1">{% translate "Apodos" %}</button>{% endif %}
+  {% if person_events or person_stories %}<button type="button" role="tab" data-person-tab-button="timeline" aria-selected="false" tabindex="-1">{% translate "Línea de tiempo" %}</button>{% endif %}
 </div>
-<div data-person-tab="timeline">{% include "catalog/_life_dates.html" %}{% include "catalog/_person_sex.html" %}</div>
-<p class="muted person-photo-count" data-person-tab="photos">{% blocktranslate count counter=photo_count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</p>
 {% if candidates %}
 <section class="stack candidates" data-person-tab="photos" aria-labelledby="candidates-title">
   <h2 id="candidates-title">{% translate "Puede que aparezca en" %}</h2>
@@ -107,6 +78,10 @@
   </ul>
 </section>
 {% endif %}
+<section class="stack person-family mobile-only" data-person-tab="family" aria-labelledby="person-family-title">
+  <h2 class="visually-hidden" id="person-family-title">{% translate "Familia y relaciones" %}</h2>
+  {% include "catalog/_person_family.html" with fid="tab-" %}
+</section>
 {% if person_events %}
 <section class="stack person-events" data-person-tab="timeline" aria-labelledby="person-events-title">
   <h2 id="person-events-title">{% translate "Sus eventos" %}</h2>
@@ -141,22 +116,25 @@
 </section>
 {% endif %}
 <aside class="person-side" aria-label="{% translate 'Más sobre esta persona' %}">
-  {% if side_family %}
-  <section class="person-side-card desk-only" aria-labelledby="side-family-title">
+  <section class="person-side-card" aria-labelledby="side-family-title">
     <h2 id="side-family-title">{% translate "Familia" %}</h2>
+    {% if side_family %}
     <ul class="person-side-people">
-      {% for relation in side_family %}
+      {% for relation in side_family|slice:":6" %}
       <li><a href="{% url 'person_detail' relation.person.pk %}">
         {% if relation.avatar_id %}<img src="{% face_url relation.avatar_id %}" alt="" width="40" height="40" loading="lazy">{% else %}<span class="avatar-placeholder" aria-hidden="true">{{ relation.person.shown_name|first|upper }}</span>{% endif %}
         <span><span class="person-side-name">{{ relation.person.shown_name }}</span><span class="muted">{{ relation.label }}</span></span>
       </a></li>
       {% endfor %}
     </ul>
-    <button type="button" class="button text small" data-open-sheet="sheet-family" aria-haspopup="dialog">{% icon "group" %}<span>{% translate "Familia y relaciones" %}</span></button>
+    {% endif %}
+    <div class="person-side-actions">
+      {% if relation_count %}<button type="button" class="button text small" data-open-sheet="sheet-family" aria-haspopup="dialog">{% blocktranslate count counter=relation_count %}Ver la relación{% plural %}Ver las {{ counter }}{% endblocktranslate %}</button>{% endif %}
+      <button type="button" class="button small" data-open-sheet="sheet-family" data-sheet-focus="relation-add" aria-haspopup="dialog">{% icon "add" %}<span>{% translate "Añadir relación" %}</span></button>
+    </div>
   </section>
-  {% endif %}
   {% if often_with %}
-  <section class="person-side-card desk-only" aria-labelledby="often-with-title">
+  <section class="person-side-card" aria-labelledby="often-with-title">
     <h2 id="often-with-title">{% translate "Sale a menudo con" %}</h2>
     <ul class="chips">
       {% for other, shared, other_avatar in often_with %}
@@ -167,19 +145,8 @@
   {% endif %}
   {% if user.is_catalog_admin and not person.is_pet %}{% include "catalog/eyes/_person_section.html" %}{% endif %}
 </aside>
-{% if nicknames %}
-<section class="stack person-nickname-list desk-only" data-person-tab="nicknames" aria-labelledby="nicknames-title">
-  <div class="section-header">
-    <h2 id="nicknames-title">{% translate "Apodos" %}</h2>
-    <button type="button" class="button tonal small" data-open-sheet="sheet-nicknames" data-sheet-focus="nickname-text" aria-haspopup="dialog">{% icon "add" %}<span>{% translate "Apodo" %}</span></button>
-  </div>
-  <ul class="person-nickname-cards">
-    {% for nickname in nicknames %}<li><span class="person-nickname-emoji" aria-hidden="true">{{ nickname.emoji|default:"🏷️" }}</span><span>{{ nickname.text }}</span></li>{% endfor %}
-  </ul>
-</section>
-{% endif %}
 <section class="person-photos" data-person-tab="photos" aria-labelledby="person-photos-title">
-<h2 id="person-photos-title">{% translate "Fotos" %}</h2>
+<h2 class="visually-hidden" id="person-photos-title">{% translate "Fotos" %}</h2>
 <ul class="photo-grid">
   {% for photo in photos %}{% ifchanged photo.decade %}<li class="photo-decade desk-only"><h3>{{ photo.decade|decade_label }}</h3></li>{% endifchanged %}{% include "catalog/_photo_card.html" %}{% empty %}<li class="empty">{% translate "Sin fotos." %}</li>{% endfor %}
 </ul>
@@ -187,6 +154,29 @@
 <a class="button person-all-photos" href="{% url 'gallery' %}?person={{ person.pk }}">{% icon "photo_library" %}{% blocktranslate with total=photo_count %}Ver todas las fotos ({{ total }}){% endblocktranslate %}</a>
 {% endif %}
 </section>
+{# «Más opciones» (person-page-redesign.md, 4): outside the tabs, always at the end. #}
+{% if can_veto or user.is_catalog_admin %}
+<section class="person-more" aria-labelledby="person-more-title">
+  <h2 id="person-more-title">{% translate "Más opciones" %}</h2>
+  {% if can_veto %}
+  <div class="person-more-actions">
+    <form method="post" action="{% url 'person_veto' person.pk %}"
+          data-confirm="{% blocktranslate with name=person %}¿Vetar a {{ name }}? Solo para ti: dejará de salir en el árbol, las listas, el quiz y sus vídeos, y su cara se verá difuminada en las fotos. Nadie más deja de verla, los administradores verán que la has vetado y puedes quitar el veto en Mi perfil.{% endblocktranslate %}"
+          data-confirm-ok="{% translate 'Vetar' %}" data-confirm-variant="danger">
+      {% csrf_token %}<button type="submit" class="button person-more-item">{% icon "visibility_off" %}<span class="person-more-text"><span>{% translate "Vetar" %}<span class="desk-only"> · {% translate "solo para ti" %}</span></span><span class="person-more-help mobile-only">{% translate "Solo para ti: deja de salirte" %}</span></span></button>
+    </form>
+  </div>
+  {% endif %}
+  {% if user.is_catalog_admin %}
+  <p class="person-more-caption">{% translate "Administración" %}</p>
+  <div class="person-more-actions">
+    <a class="button person-more-item" href="{% url 'admin_merge' %}?source={{ person.pk }}">{% icon "merge" %}<span class="person-more-text">{% translate "Fusionar con otra persona" %}</span></a>
+    <button type="button" class="button danger person-more-item" data-open-sheet="sheet-delete" aria-haspopup="dialog"
+            hx-get="{% url 'person_delete' person.pk %}" hx-target="#sheet-delete-body" hx-select="unset" hx-swap="innerHTML">{% icon "person_remove" %}<span class="person-more-text">{% translate "Eliminar persona" %}</span></button>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
 </div>
 {% include "catalog/_person_sheets.html" %}
 {% if user.is_catalog_admin %}
@@ -201,7 +191,7 @@
   </div>
 </dialog>
 {% endif %}
-{% if avatar_id %}
+{% if avatar_id or avatar_choices %}
 <dialog class="sheet" id="sheet-avatar" aria-labelledby="sheet-avatar-title">
   <div class="sheet-handle" aria-hidden="true"></div>
   <div class="sheet-header">

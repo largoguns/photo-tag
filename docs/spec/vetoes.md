@@ -8,7 +8,7 @@ Que un miembro de la familia pueda dejar de ver a una persona (por ejemplo, una 
 
 ## Vetar y quitar el veto
 
-- **Vetar**: en la ficha de la persona, menú ⋮ → «Vetar», con una confirmación que explica sus efectos. Después se vuelve a Personas.
+- **Vetar**: en la ficha de la persona, «Más opciones», al final → «Vetar · solo para ti», con una confirmación que explica sus efectos. Después se vuelve a Personas.
 - No se puede vetar a la persona con la que uno se ha identificado («Soy yo»).
 - **Quitar el veto**: en Mi perfil, sección «Personas vetadas», con la lista de personas vetadas (solo el nombre) y «Quitar veto» en cada una. Es el único sitio donde quien veta ve su nombre.
 - **Auditoría**: vetar (`person.veto`) y quitar el veto (`person.unveto`) quedan registrados con quién y a quién. Los administradores lo ven en el inicio de Administración y el superadmin en la auditoría completa. La persona vetada no recibe ningún aviso.

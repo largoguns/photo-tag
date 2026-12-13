@@ -394,5 +394,17 @@
       "en": "In the Tree, siblings now go together by their parents: a couple's children under their line, and those of only one of them at their side. The lines of two families no longer run over each other. And someone who raised a relative without being family appears next to the person they know, for example their friend, joined by a dotted line that says so."
     },
     "link": {"url": "/tree/", "label": {"es": "Ir al Árbol", "en": "Go to the Tree"}}
+  },
+  {
+    "seq": 31,
+    "id": "person-page-buttons",
+    "date": "2026-12-13",
+    "icon": "edit",
+    "title": {"es": "La ficha de cada persona, más clara", "en": "A clearer page for each person"},
+    "body": {
+      "es": "En la ficha de una persona, sus acciones ya son botones a la vista: «Crear vídeo», «Ver árbol» y «Editar datos», bajo su nombre. En «Editar datos» cambias en un solo sitio el nombre, el sexo, las fechas, los apodos y si es una mascota, y la hoja no se cierra al guardar. El sexo se ve junto a sus fechas. En el móvil, la familia tiene su propia pestaña, y «Vetar» está en «Más opciones», al final de la ficha.",
+      "en": "On a person's page, their actions are now buttons in plain sight: «Create video», «See tree» and «Edit details», under their name. In «Edit details» you change their name, sex, dates, nicknames and whether they are a pet, all in one place, and the sheet stays open when you save. Their sex is shown next to their dates. On a phone, the family has a tab of its own, and «Veto» is in «More options», at the end of the page."
+    },
+    "link": {"url": "/persons/", "label": {"es": "Ir a Personas", "en": "Go to People"}}
   }
 ]

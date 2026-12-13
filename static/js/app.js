@@ -1163,11 +1163,22 @@
   });
   document.addEventListener("htmx:afterSwap", (event) => initEventForms(event.target));
 
-  // Sheets marked data-autoopen (the person page after saving) open by themselves.
+  // Opening a sheet on one of its blocks (data-sheet-focus, ?section=): a field gets the
+  // focus, a <details> opens, and the sheet scrolls to it (person-page-redesign.md, 2).
+  function focusInSheet(target) {
+    if (!target) return;
+    if (target.tagName === "DETAILS") target.open = true;
+    target.scrollIntoView({ block: "start" });
+    if (target.matches("input, select, textarea, button")) target.focus({ preventScroll: true });
+  }
+  // Sheets marked data-autoopen (the person page after saving) open by themselves, on the
+  // block that was saved (data-autoopen-section).
   function openAutoSheets() {
     document.querySelectorAll("dialog[data-autoopen]:not([open])").forEach((dialog) => {
       dialog.removeAttribute("data-autoopen");
       if (typeof dialog.showModal === "function") dialog.showModal();
+      const section = dialog.dataset.autoopenSection;
+      if (section) focusInSheet(dialog.querySelector(`[id="${CSS.escape(section)}"]`));
     });
   }
   ready(openAutoSheets);
@@ -1462,14 +1473,14 @@
         console.warn(`data-open-sheet: no #${opener.dataset.openSheet} on this page`);
         return;
       }
-      // Opened from a menu (the person's ⋮): the menu closes behind the sheet. A panel of
-      // the photo (events: «Cambiar», «Añadir evento») stays open.
+      // Opened from a menu: the menu closes behind the sheet. A panel of the photo
+      // (events: «Cambiar», «Añadir evento») stays open.
       const menu = opener.closest("details[open]:not(.panel)");
       if (menu) menu.removeAttribute("open");
       if (sheet && typeof sheet.showModal === "function") sheet.showModal();
-      // «+ Apodo»: straight to the field.
+      // A nickname chip: straight to «Apodos»; «Añadir relación»: the form, open.
       const field = opener.dataset.sheetFocus && document.getElementById(opener.dataset.sheetFocus);
-      if (field) field.focus();
+      if (field) focusInSheet(field);
       return;
     }
     // Tapping the backdrop closes sheets and the confirmation dialog.
@@ -6391,15 +6402,17 @@
     }
   });
 
-  // ---- Person page on desktop: its sections in tabs (docs/spec/desktop-layout.md, 3.2) ----
-  // Every section is in the HTML in the mobile order; CSS shows only the active tab's from
-  // 1200 px. It opens on «Fotos», and stays on the same tab when a form reloads the page.
-  let personTabOf = { path: "", name: "photos" };
+  // ---- Person page: its sections in tabs (person-page-redesign.md, 3) ----------------
+  // Every section is in the HTML; CSS shows only the active tab's. It opens on «Fotos», and
+  // the tab is remembered per person in sessionStorage, so a form that reloads the page
+  // stays on it. A tab that is not there (any more, «Apodos», or «Familia» on desktop, where
+  // it is hidden) falls back to «Fotos».
+  const PERSON_TAB_KEY = "phototag:person-tab:";
   function personTab(body, name, focus) {
     const buttons = [...body.querySelectorAll("[data-person-tab-button]")];
-    if (!buttons.some((b) => b.dataset.personTabButton === name)) name = "photos";
+    if (!buttons.some((b) => b.dataset.personTabButton === name && b.getClientRects().length)) name = "photos";
     body.dataset.tab = name;
-    personTabOf = { path: location.pathname, name };
+    try { sessionStorage.setItem(PERSON_TAB_KEY + location.pathname, name); } catch (error) { /* private mode */ }
     buttons.forEach((button) => {
       const on = button.dataset.personTabButton === name;
       button.setAttribute("aria-selected", on ? "true" : "false");
@@ -6408,12 +6421,17 @@
     });
     body.querySelectorAll(":scope > [data-person-tab]").forEach((part) => part.classList.toggle("active", part.dataset.personTab === name));
   }
+  function savedPersonTab() {
+    try { return sessionStorage.getItem(PERSON_TAB_KEY + location.pathname) || "photos"; } catch (error) { return "photos"; }
+  }
   function initPersonTabs() {
     // Applied again after every swap: a section replaced by HTMX arrives without «active».
-    document.querySelectorAll("[data-person-tabs]").forEach((body) => personTab(body, body.dataset.tab || (personTabOf.path === location.pathname ? personTabOf.name : "photos"), false));
+    document.querySelectorAll("[data-person-tabs]").forEach((body) => personTab(body, body.dataset.tab || savedPersonTab(), false));
   }
   ready(initPersonTabs);
   document.body.addEventListener("htmx:afterSettle", initPersonTabs);
+  // Crossing 1200 px hides or shows «Familia»: on desktop its tab falls back to «Fotos».
+  window.matchMedia("(min-width: 1200px)").addEventListener("change", initPersonTabs);
   document.addEventListener("click", (event) => {
     const button = event.target.closest && event.target.closest("[data-person-tab-button]");
     if (button) personTab(button.closest("[data-person-tabs]"), button.dataset.personTabButton, false);

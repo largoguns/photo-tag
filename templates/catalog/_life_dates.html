@@ -6,7 +6,7 @@
   <div class="panel-body stack">
     {% if life_label %}<p>{% translate "Aceptadas:" %} <strong>{{ life_label }}</strong>{% if age_label %} · {{ age_label }}{% endif %}</p>{% endif %}
     {% if life_proposals %}<ul class="proposals">{% for proposal in life_proposals %}<li class="life-proposal-kind muted">{{ proposal.get_kind_display }}</li>{% include "catalog/_proposal.html" with face=None panel="" %}{% endfor %}</ul>{% endif %}
-    <form method="post" class="stack life-form" action="{% url 'propose_life_date' person.pk %}">
+    <form method="post" class="stack life-form" action="{% url 'propose_life_date' person.pk %}" hx-boost="true">
       {% csrf_token %}
       <div class="segmented" role="radiogroup" aria-label="{% translate 'Qué fecha' %}">
         <label><input type="radio" name="which" value="birth" checked><span><span>{% translate "Nacimiento" %}</span></span></label>

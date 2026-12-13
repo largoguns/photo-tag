@@ -23,7 +23,7 @@ Eliminar una persona la quita de todas partes: listas, buscador, árbol, juegos,
 
 ## Dónde
 
-- **Ficha de la persona** → menú ⋮ → **«Eliminar persona»** (solo administradores).
+- **Ficha de la persona** → «Más opciones», al final → **«Eliminar persona»** (solo administradores).
 - **Administración → Catálogo → «Limpiar personas»** (`/admin/people/cleanup/`), con tres pestañas: **Candidatas** (ver abajo, eliminación de una en una o en lote), **Provisionales** y **Papelera**.
 
 ## Qué pasa al eliminar

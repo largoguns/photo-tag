@@ -166,8 +166,9 @@ async function videoCreatorFlows(page, variant, problems) {
   }
 }
 
-// Vetoes (docs/spec/vetoes.md): the person ⋮ menu with «Vetar» and «Personas vetadas» in
-// Mi perfil (open it to see the vetoed list when the demo user has vetoed someone).
+// Vetoes (docs/spec/vetoes.md): «Más opciones» at the end of the person page, with «Vetar»,
+// and «Personas vetadas» in Mi perfil (open it to see the vetoed list when the demo user has
+// vetoed someone).
 async function vetoFlows(page, variant, problems) {
   const person = await page.evaluate(async () => {
     const html = await (await fetch("/persons/")).text();
@@ -182,14 +183,47 @@ async function vetoFlows(page, variant, problems) {
     };
     if (person) {
       await page.goto(base + person, { waitUntil: "networkidle" });
-      await page.click(".person-menu > summary");
-      await page.waitForTimeout(200);
-      await check("person-menu");
+      await page.locator(".person-more").scrollIntoViewIfNeeded();
+      await check("person-more");
     }
     await page.goto(`${base}/accounts/profile/#setting-vetoes`, { waitUntil: "networkidle" });
     await page.evaluate(() => { document.getElementById("setting-vetoes").open = true; });
     await page.locator("#setting-vetoes").scrollIntoViewIfNeeded();
     await check("profile");
+  }
+}
+
+// Person page (person-page-redesign.md): the header with its actions, «Editar datos» open
+// (also on «Apodos», as a nickname chip opens it) and, on a phone, the «Familia» tab.
+async function personFlows(page, variant, problems) {
+  const person = await page.evaluate(async () => {
+    const html = await (await fetch("/persons/")).text();
+    return html.match(/href="(\/persons\/\d+\/)"/)?.[1];
+  });
+  if (!person) return;
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-person-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `person-${name}`, issues });
+    };
+    await page.goto(base + person, { waitUntil: "networkidle" });
+    await check("header");
+    await page.click('.person-actions [data-open-sheet="sheet-person-data"]');
+    await page.waitForSelector("#sheet-person-data[open]");
+    await page.waitForTimeout(300);
+    await check("data-sheet");
+    await page.evaluate(() => document.querySelector("#person-data-nicknames").scrollIntoView({ block: "start" }));
+    await check("data-sheet-nicknames");
+    await page.keyboard.press("Escape");
+    const family = page.locator('[data-person-tab-button="family"]');
+    if (await family.isVisible()) {
+      await family.click();
+      await page.waitForTimeout(200);
+      await check("family-tab");
+      await page.locator('[data-person-tab-button="photos"]').click();
+    }
   }
 }
 
@@ -2094,7 +2128,7 @@ for (const variant of variants) {
   await page.fill("#id_password", password);
   await Promise.all([page.waitForNavigation(), page.click('button[type="submit"]')]);
   const flows = {
-    quiz: quizFlows, tab: tabFlows, videoCreator: videoCreatorFlows, veto: vetoFlows, eventPeople: eventPeopleFlows,
+    quiz: quizFlows, tab: tabFlows, videoCreator: videoCreatorFlows, veto: vetoFlows, person: personFlows, eventPeople: eventPeopleFlows,
     colorMode: colorModeFlows, rotate: rotateFlows, crop: cropFlows, cropCovers: cropCoversFlows,
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
