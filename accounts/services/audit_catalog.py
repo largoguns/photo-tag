@@ -103,6 +103,8 @@ EVENTS = {
     "event.rename": ("catalog", _("Evento renombrado")),
     "event.link_protagonists": ("catalog", _("Protagonistas enlazados a un evento")),
     "event.link_protagonists_skip": ("catalog", _("Evento sin protagonistas revisado")),
+    "event.superseded": ("catalog", _("Evento cajón de sastre sustituido por uno concreto")),
+    "event.moment_created": ("catalog", _("Evento creado para las fotos de un mismo momento")),
     "upload.create": ("scans", _("Subida")),
     "upload.mobile": ("scans", _("Escaneo con el móvil")),
     "scan.request": ("scans", _("Escaneo pedido")),

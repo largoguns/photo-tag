@@ -179,6 +179,35 @@ def conflict(photo, proposal):
     return planned != action
 
 
+def is_specific(event_type, description):
+    """A specific event: neither of a catch-all type («Misceláneo») nor without a
+    description (photo-suggestions.md, «Mismo momento»)."""
+    return not event_type.is_catch_all and bool((description or "").strip())
+
+
+def catch_all_to_replace(photo, proposal):
+    """The photo's only event, when accepting `proposal` (an «add» of a specific event)
+    should replace it instead of adding a second one: that event is not specific and is of
+    the same type or a catch-all one. None otherwise."""
+    if proposal.event_action != Action.ADD or proposal.event_type is None:
+        return None
+    description = ((proposal.value or {}).get("description") or "").strip()
+    if not description:
+        return None
+    events = events_of(photo)
+    if len(events) != 1:
+        return None
+    only = events[0]
+    if is_specific(only.event_type, only.description):
+        return None
+    same_type = only.event_type_id == proposal.event_type_id
+    if proposal.event_type.is_catch_all and not (same_type and not only.description.strip()):
+        return None  # «Misceláneo · algo» never replaces another catch-all event
+    if same_type or only.event_type.is_catch_all:
+        return only
+    return None
+
+
 def competitors(proposal):
     """Open proposals that lose when `proposal` is accepted."""
     others = Proposal.objects.filter(

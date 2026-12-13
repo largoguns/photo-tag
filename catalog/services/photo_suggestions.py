@@ -22,6 +22,7 @@ from django.db.models import Q
 from django.utils.translation import gettext as _
 
 from catalog.models import EventType, Face, Location, Photo, PhotoEvent, Proposal, event_key
+from catalog.services import photo_events
 
 EVENT, DATE, LOCATION = "event", "date", "location"
 FIELDS = (EVENT, DATE, LOCATION)
@@ -298,6 +299,31 @@ class SceneIndex:
         dated.sort(key=lambda item: -item[0])
         return dated[:DATE_NEIGHBOURS]
 
+    # --- same moment ---------------------------------------------------------------------
+
+    def moment_pool(self):
+        """(pks, scan ids, fingerprints) of every visible photo with one, loaded once."""
+        if getattr(self, "_moment_pool", None) is None:
+            rows = list(
+                Photo.objects.visible()
+                .exclude(scene_embedding=None)
+                .values_list("pk", "scan_id", "scene_embedding")
+            )
+            dim = self.vectors.shape[1] or (
+                len(np.frombuffer(bytes(rows[0][2]), dtype=np.float16)) if rows else 0
+            )
+            vectors = np.zeros((len(rows), dim), dtype=np.float32)
+            for i, (_pk, _scan, blob) in enumerate(rows):
+                vector = np.frombuffer(bytes(blob), dtype=np.float16)
+                if len(vector) == dim:
+                    vectors[i] = vector
+            self._moment_pool = (
+                np.array([r[0] for r in rows], dtype=np.int64),
+                np.array([r[1] for r in rows], dtype=np.int64),
+                vectors,
+            )
+        return self._moment_pool
+
 
 def _weighted_median(values, weights):
     order = np.argsort(values)
@@ -357,6 +383,134 @@ def estimate_dates(neighbours):
     if in_decade:
         results.append((Photo.DatePrecision.DECADE, decade, *in_decade))
     return results
+
+
+# Same moment (photo-suggestions.md, «Mismo momento»): the same scene, or the same scan and
+# quite alike; grown by single link, at most MOMENT_HOPS steps and MOMENT_MAX photos.
+MOMENT_SAME_SCAN = 0.7
+MOMENT_STRONG = 0.9
+MOMENT_HOPS = 2
+MOMENT_MAX = 30
+# Lowest cosine to the photo that a photo two steps away can have (each step at least
+# MOMENT_SAME_SCAN apart): only those rows are compared again in the second step.
+_TWO_HOPS_FLOOR = float(np.cos(2 * np.arccos(MOMENT_SAME_SCAN)))
+
+
+@dataclass
+class Candidate:
+    """A photo that looks like it is from the same moment as another one."""
+
+    photo_id: int
+    score: float  # cosine of the scene fingerprints with the photo
+    strong: bool
+    same_scan: bool = False
+    hop: int = 1
+    # (type, description) of each accepted event, and the accepted date and place.
+    events: list = field(default_factory=list)
+    date: tuple | None = None
+    location: Location | None = None
+    photo: Photo | None = None
+
+    @property
+    def event_label(self):
+        """Its current event, in small text: «Misceláneo», «—»."""
+        if not self.events:
+            return "—"
+        return ", ".join(
+            f"{t.localized_name} · {d}" if d else t.localized_name for t, d in self.events
+        )
+
+
+def _linked(scores, scans, scan_id):
+    """Rows of the pool linked to one photo: the same scene, or the same scan and alike."""
+    return (scores >= VISUAL_FULL) | ((scans == scan_id) & (scores >= MOMENT_SAME_SCAN))
+
+
+def _moment_events(pks):
+    """{photo pk: [(event type, description)]} of the accepted events."""
+    found = defaultdict(list)
+    rows = PhotoEvent.objects.filter(photo_id__in=list(pks)).select_related("event_type")
+    for event in rows:
+        found[event.photo_id].append((event.event_type, event.description))
+    return found
+
+
+def same_moment(photo, index, user=None):
+    """Other photos that look like they are from the same moment as `photo`.
+
+    A candidate has the same scene (cosine >= VISUAL_FULL) or comes from the same scan with
+    cosine >= MOMENT_SAME_SCAN; their candidates join too (single link, MOMENT_HOPS steps),
+    up to MOMENT_MAX photos with `photo`. Only visible photos (not discarded, reviewed scan),
+    and never one with a specific event `photo` does not have. The pool is compared with the
+    photo once; the second step only compares the rows that can still be two steps away.
+    """
+    pks, scans, vectors = index.moment_pool()
+    own = np.flatnonzero(pks == photo.pk)
+    if not len(pks) or not len(own) or not vectors.shape[1]:
+        return []
+    seed = own[0]
+    seed_scores = vectors @ vectors[seed]
+    own_events = _moment_events([photo.pk])[photo.pk]
+    own_keys = {(t.pk, event_key(d)) for t, d in own_events}
+    seen = {int(seed)}
+    allowed_events = {}
+
+    def admit(rows):
+        """The rows that may join: not seen yet, and without another specific event."""
+        rows = [int(r) for r in rows if int(r) not in seen]
+        events = _moment_events(int(pks[r]) for r in rows)
+        kept = []
+        for r in rows:
+            seen.add(r)
+            found = events.get(int(pks[r]), [])
+            if any(
+                photo_events.is_specific(t, d) and (t.pk, event_key(d)) not in own_keys
+                for t, d in found
+            ):
+                continue
+            allowed_events[r] = found
+            kept.append(r)
+        return kept
+
+    room = MOMENT_MAX - 1
+    first = np.flatnonzero(_linked(seed_scores, scans, scans[seed]))
+    first = sorted(admit(first), key=lambda r: -seed_scores[r])[:room]
+    group = [(r, 1) for r in first]
+    if MOMENT_HOPS > 1 and first and len(group) < room:
+        near = np.flatnonzero(seed_scores >= _TWO_HOPS_FLOOR)
+        near = np.union1d(near, np.flatnonzero(np.isin(scans, scans[first])))
+        near = np.array([r for r in near if int(r) not in seen], dtype=np.int64)
+        if len(near):
+            scores = vectors[first] @ vectors[near].T  # frontier x shortlist, one product
+            same_scan = scans[first][:, None] == scans[near][None, :]
+            linked = (scores >= VISUAL_FULL) | (same_scan & (scores >= MOMENT_SAME_SCAN))
+            reached = near[linked.any(axis=0)]
+            second = sorted(admit(reached), key=lambda r: -seed_scores[r])
+            group += [(r, 2) for r in second[: room - len(group)]]
+
+    photos = Photo.objects.select_related("location").in_bulk([int(pks[r]) for r, _h in group])
+    candidates = []
+    for r, hop in group:
+        found = photos.get(int(pks[r]))
+        if found is None:
+            continue
+        score = float(seed_scores[r])
+        same_scan = bool(scans[r] == scans[seed])
+        candidates.append(
+            Candidate(
+                photo_id=found.pk,
+                score=round(score, 3),
+                strong=score >= MOMENT_STRONG or (same_scan and score >= MOMENT_SAME_SCAN),
+                same_scan=same_scan,
+                hop=hop,
+                events=allowed_events[r],
+                date=(found.date_precision, found.date_value.year) if found.date_value else None,
+                location=found.location,
+                photo=found,
+            )
+        )
+    candidates.sort(key=lambda c: (not c.strong, -c.score))
+    return candidates
 
 
 def _open_values(photo):

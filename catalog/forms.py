@@ -14,7 +14,15 @@ class EventTypeForm(forms.ModelForm):
 
     class Meta:
         model = EventType
-        fields = ["name", "name_en", "subjects", "order", "active", "auto_theme_videos"]
+        fields = [
+            "name",
+            "name_en",
+            "subjects",
+            "order",
+            "active",
+            "auto_theme_videos",
+            "is_catch_all",
+        ]
 
     def __init__(self, *args, **kwargs):
         from videos.models import MusicTag

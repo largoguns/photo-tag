@@ -654,6 +654,17 @@ class EventType(models.Model):
         ),
     )
 
+    # A catch-all type («Misceláneo», photo-suggestions.md): its events are not specific,
+    # and accepting a specific event on a photo whose only event is one replaces it.
+    is_catch_all = models.BooleanField(
+        _("Tipo cajón de sastre"),
+        default=False,
+        help_text=_(
+            "Como «Misceláneo»: sus eventos no son concretos y, al aceptar un evento concreto "
+            "en una foto que solo tiene uno de este tipo, lo sustituye."
+        ),
+    )
+
     class Subjects(models.IntegerChoices):
         NONE = 0, _("Ninguna (descripción libre)")
         ONE = 1, _("Una persona")

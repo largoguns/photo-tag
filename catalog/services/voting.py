@@ -480,6 +480,25 @@ def _accept_about_person(proposal):
         _close(other, Status.SUPERSEDED)
 
 
+def _supersede_catch_all(photo, proposal):
+    """A specific event accepted on a photo whose only event is «Misceláneo» (or of its type
+    without a description) replaces it instead of being added (photo-suggestions.md)."""
+    only = photo_events.catch_all_to_replace(photo, proposal)
+    if only is None:
+        return
+    previous = photo_events.label(only)
+    proposal.event_action, proposal.target_event = EventAction.REPLACE, only
+    proposal.save(update_fields=["event_action", "target_event"])
+    audit.log(
+        proposal.decided_by,
+        "event.superseded",
+        proposal,
+        photo_id=photo.pk,
+        previous=previous,
+        label=proposal.label(),
+    )
+
+
 def _accept(proposal):
     if proposal.about_person:
         _accept_about_person(proposal)
@@ -497,6 +516,7 @@ def _accept(proposal):
             person.is_provisional = False
             person.save(update_fields=["is_provisional"])
     elif proposal.kind == Kind.EVENT:
+        _supersede_catch_all(photo, proposal)
         if photo_events.conflict(photo, proposal):
             # Another proposal took its place meanwhile (the last free place, the same
             # type, or its event is gone): it no longer applies.
