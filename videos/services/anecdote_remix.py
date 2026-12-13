@@ -141,7 +141,11 @@ def remix(anecdote, workdir):
     notice = " ".join(filter(None, [song.notice, plan.notice]))[:255]
     with transaction.atomic():
         VideoJob.objects.filter(pk=job.pk).update(
-            video_key=new_key, video_size=size, music=song.info, notice=notice
+            video_key=new_key,
+            video_size=size,
+            music=song.info,
+            notice=notice,
+            music_error=song.error[:255],
         )
         FileCleanup.objects.create(kind=FileCleanup.Kind.VIDEO, name=old_key)
     logger.info("event=anecdote_video_remixed anecdote=%s job=%s", anecdote.pk, job.pk)

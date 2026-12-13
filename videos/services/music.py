@@ -241,18 +241,21 @@ def choices_for(found, event_type=None):
     return groups
 
 
-def automatic_song(found, event_type, natural_seconds, avoid_id=None, rng=random, tags=None):
+def automatic_song(
+    found, event_type, natural_seconds, avoid_id=None, rng=random, tags=None, exclude=()
+):
     """A song for a video of about `natural_seconds`, or None if there is no music.
 
     Songs with all the tags of the video (its event type's, or a person's), else with the
     first one, else the general playlist (the shareable one only when it is the only one
     with songs). Among the closest in length, at random, avoiding the song used last for
-    the same source.
+    the same source. `exclude`: ids that failed to download, never chosen again.
     """
     wanted = [normalize(tag) for tag in tags] if tags else video_tags(event_type)
     pool = found.tagged(wanted, own_names(event_type)) or found.general
     if not pool and not any(found.by_tag.values()):
         pool = found.shareable
+    pool = [song for song in pool if song.id not in exclude]
     if not pool:
         return None
     if avoid_id and len(pool) > 1:

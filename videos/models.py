@@ -94,6 +94,9 @@ class VideoJob(models.Model):
     # «Navidrome did not answer: the video has no music» (docs/spec/videos.md, 10.5).
     music = models.JSONField(null=True, blank=True)
     notice = models.CharField(max_length=255, blank=True)
+    # Last error downloading the song when the video has none (10.5): «download:
+    # TimeoutError», «download: HTTP 404», «ffprobe: …». Shown in the video admin.
+    music_error = models.CharField(max_length=255, blank=True, default="")
     # The source changed since the video was made (docs/spec/videos.md, 9.3).
     stale = models.BooleanField(default=False)
     # An automatic video that replaces an outdated one: deleted when this one is done.

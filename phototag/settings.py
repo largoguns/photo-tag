@@ -468,6 +468,8 @@ NAVIDROME_PASSWORD = env("NAVIDROME_PASSWORD", "")
 NAVIDROME_PLAYLIST = env("NAVIDROME_PLAYLIST", "PhotoTag")
 NAVIDROME_PLAYLIST_SHAREABLE = env("NAVIDROME_PLAYLIST_SHAREABLE", "")
 NAVIDROME_TIMEOUT_SECONDS = 10
+# Downloading a video's song, connection and every read: the NAS disk may be waking up.
+NAVIDROME_DOWNLOAD_TIMEOUT_SECONDS = int(env("NAVIDROME_DOWNLOAD_TIMEOUT_SECONDS", "60"))
 NAVIDROME_CACHE_SECONDS = 600
 NAVIDROME_MAX_SONG_MB = int(env("NAVIDROME_MAX_SONG_MB", "200"))
 # Tagged music for the videos (docs/spec/music-tags.md): Jamendo importer and tag folders.

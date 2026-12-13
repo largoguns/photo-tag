@@ -30,6 +30,14 @@ class SubsonicError(Exception):
     """Navidrome did not answer as expected. The message never contains credentials."""
 
 
+def _read(response, size):
+    """A block of a download; a read that times out is a SubsonicError too."""
+    try:
+        return response.read(size)
+    except OSError as exc:  # TimeoutError included
+        raise SubsonicError(f"download: {type(exc).__name__}") from None
+
+
 @dataclass(frozen=True)
 class Song:
     id: str
@@ -59,11 +67,14 @@ class Song:
 
 
 class Client:
-    def __init__(self, url, user, password, timeout=10):
+    def __init__(self, url, user, password, timeout=10, download_timeout=None):
         self.url = (url or "").rstrip("/")
         self.user = user or ""
         self.password = password or ""
         self.timeout = timeout
+        # Downloading a whole song may wait for a sleeping disk: its own, longer timeout,
+        # for the connection and every read (docs/spec/videos.md, 10.5).
+        self.download_timeout = download_timeout or timeout
 
     @classmethod
     def from_settings(cls):
@@ -72,6 +83,7 @@ class Client:
             settings.NAVIDROME_USER,
             settings.NAVIDROME_PASSWORD,
             settings.NAVIDROME_TIMEOUT_SECONDS,
+            settings.NAVIDROME_DOWNLOAD_TIMEOUT_SECONDS,
         )
 
     @property
@@ -95,12 +107,12 @@ class Client:
         query = urllib.parse.urlencode({**self.auth_params(), **params}, doseq=True)
         return f"{self.url}/rest/{endpoint}.view?{query}"
 
-    def _open(self, endpoint, **params):
+    def _open(self, endpoint, _timeout=None, **params):
         if not self.configured:
             raise SubsonicError("Navidrome is not configured")
         request = urllib.request.Request(self._url(endpoint, **params))
         try:
-            return urllib.request.urlopen(request, timeout=self.timeout)  # noqa: S310
+            return urllib.request.urlopen(request, timeout=_timeout or self.timeout)  # noqa: S310
         except urllib.error.HTTPError as exc:
             raise SubsonicError(f"{endpoint}: HTTP {exc.code}") from None
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
@@ -175,11 +187,14 @@ class Client:
     def download(self, song_id, path, max_bytes):
         """Save the original file of a song to `path`. Returns its size."""
         written = 0
-        with self._open("download", id=song_id) as response, open(path, "wb") as output:
+        with (
+            self._open("download", _timeout=self.download_timeout, id=song_id) as response,
+            open(path, "wb") as output,
+        ):
             content_type = response.headers.get("Content-Type", "")
             if content_type.startswith(("application/json", "text/xml", "application/xml")):
                 raise SubsonicError("download: the server answered with an error")
-            while block := response.read(CHUNK):
+            while block := _read(response, CHUNK):
                 written += len(block)
                 if written > max_bytes:
                     raise SubsonicError("download: the song is too big")

@@ -14,6 +14,7 @@ import cv2
 from django.conf import settings
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from videos.models import VideoJob
 from videos.services import canvas as canvases
@@ -25,6 +26,11 @@ logger = logging.getLogger("videos")
 
 Status = VideoJob.Status
 THUMBNAIL_WIDTH = 640
+# A song that fails to download is tried again after these waits (s); then another song
+# of the same pool, up to MUSIC_MAX_SONGS in all (docs/spec/videos.md, 10.5).
+MUSIC_RETRY_WAITS = (5, 15)
+MUSIC_MAX_SONGS = 3
+DOWNLOAD_NOTICE = gettext_lazy("No se pudo descargar la canción: el vídeo se generó sin música.")
 
 
 class JobCancelled(Exception):
@@ -58,6 +64,8 @@ class Music:
     # Why the automatic music chose it (anecdotes, 3.5): {"reason": "mood", "mood": …},
     # {"reason": "fallback", "tag": …} or {"reason": "general"}.
     reason: dict | None = None
+    # Last download error when there is no music after the retries (VideoJob.music_error).
+    error: str = ""
 
 
 def _previous_song(job):
@@ -78,6 +86,33 @@ def _previous_song(job):
     return (previous.music or {}).get("id") if previous else None
 
 
+def _download(job, song, workdir):
+    """Download and probe `song`, retrying after each wait of MUSIC_RETRY_WAITS.
+    → (path, probed, last error, attempts); path is None when every attempt failed."""
+    path = Path(workdir) / f"song.{song.suffix or 'audio'}"
+    error = ""
+    for attempt, wait in enumerate((*MUSIC_RETRY_WAITS, None), start=1):
+        try:
+            Client.from_settings().download(
+                song.id, path, settings.NAVIDROME_MAX_SONG_MB * 1024 * 1024
+            )
+            return path, encoder.probe(path), "", attempt
+        except (SubsonicError, encoder.EncoderError) as exc:
+            prefix = "ffprobe: " if isinstance(exc, encoder.EncoderError) else ""
+            error = f"{prefix}{exc}"[:255]
+            path.unlink(missing_ok=True)
+            logger.warning(
+                "event=video_music_retry job=%s song=%s attempt=%s error=%s",
+                job.pk,
+                song.id,
+                attempt,
+                error,
+            )
+        if wait is not None:
+            time.sleep(wait)
+    return None, None, error, attempt
+
+
 def _music(job, workdir, style, selection):
     """Choose and download the song of the job (10.2–10.5). Never fails the video."""
     options = job.options or {}
@@ -89,40 +124,63 @@ def _music(job, workdir, style, selection):
     if not found.available:
         return Music(notice=_("Navidrome no respondió: el vídeo se generó sin música."))
     if choice == "auto":
+        previous = _previous_song(job)
         if style is None:  # an anecdote: its length is the voice's (anecdote-videos.md)
             natural = float(options.get("natural_seconds") or 60)
             mood = job.anecdote.mood if job.anecdote_id else ""
-            song, reason = anecdote_song(found, natural, _previous_song(job), mood)
+
+            def pick(failed):
+                return anecdote_song(found, natural, previous, mood, exclude=failed)
         else:
             natural = timing.natural_seconds(style, selection, options)
-            song = music_library.automatic_song(
-                found,
-                job.event_type,
-                natural,
-                _previous_song(job),
-                tags=options.get("music_tags") or None,  # a birthday's (life-dates.md)
-            )
+
+            def pick(failed):
+                song = music_library.automatic_song(
+                    found,
+                    job.event_type,
+                    natural,
+                    previous,
+                    tags=options.get("music_tags") or None,  # a birthday's (life-dates.md)
+                    exclude=failed,
+                )
+                return song, None
+
+        song, reason = pick(set())
         if song is None:
             return Music(
                 notice=_("No hay canciones en las playlists: el vídeo se generó sin música.")
             )
-        kind = found.find(song.id)[1]
     else:
         hit = found.find(choice)
         if hit is None:
             return Music(
                 notice=_("La canción ya no está en las playlists: el vídeo se generó sin música.")
             )
-        song, kind = hit
+        song = hit[0]
+        pick = None  # a song chosen by hand is only retried, never swapped
 
-    path = Path(workdir) / f"song.{song.suffix or 'audio'}"
-    try:
-        Client.from_settings().download(song.id, path, settings.NAVIDROME_MAX_SONG_MB * 1024 * 1024)
-        probed = encoder.probe(path)
-    except (SubsonicError, encoder.EncoderError) as exc:
-        logger.warning("event=video_music_failed job=%s error=%s", job.pk, exc)
-        path.unlink(missing_ok=True)
-        return Music(notice=_("No se pudo descargar la canción: el vídeo se generó sin música."))
+    # A failed download or probe is retried, then another song of the same pool (10.5).
+    failed, attempts, error = set(), 0, ""
+    while song is not None:
+        path, probed, error, tries = _download(job, song, workdir)
+        attempts += tries
+        if path is not None:
+            break
+        failed.add(song.id)
+        if pick is None or len(failed) >= MUSIC_MAX_SONGS:
+            song = None
+        else:
+            song, reason = pick(failed)
+    if song is None:
+        logger.warning(
+            "event=video_music_failed job=%s songs=%s attempts=%s error=%s",
+            job.pk,
+            len(failed),
+            attempts,
+            error,
+        )
+        return Music(notice=str(DOWNLOAD_NOTICE), error=error)
+    kind = found.find(song.id)[1]
     seconds = probed["duration"] or song.duration
     # The shareable playlist's licence, and that of any imported song (Creative Commons
     # BY licences require crediting the author, docs/spec/music-tags.md).
@@ -152,14 +210,12 @@ def anecdote_music(found, mood=""):
     return "none", ""
 
 
-def anecdote_song(found, natural, avoid_id=None, mood=""):
+def anecdote_song(found, natural, avoid_id=None, mood="", exclude=()):
     """(song, why) for an anecdote's automatic music: among the candidates of
-    `anecdote_music`, the closest in length and not the last one."""
+    `anecdote_music`, the closest in length and not the last one (nor one in `exclude`)."""
     reason, tag = anecdote_music(found, mood)
-    if reason in ("mood", "fallback"):
-        song = music_library.automatic_song(found, None, natural, avoid_id, tags=[tag])
-    else:
-        song = music_library.automatic_song(found, None, natural, avoid_id)
+    tags = [tag] if reason in ("mood", "fallback") else None
+    song = music_library.automatic_song(found, None, natural, avoid_id, tags=tags, exclude=exclude)
     why = {"reason": reason}
     if reason == "mood":
         why["mood"] = mood
@@ -283,6 +339,8 @@ def _run(job, load_image):
     started = time.monotonic()
     logger.info("event=video_started job=%s style=%s", job.pk, job.style)
     video_key = thumbnail_key = ""
+    # A video made again (video_music_redo) replaces its files once the new ones are stored.
+    old_keys = [key for key in (job.video_key, job.thumbnail_key) if key]
     try:
         with tempfile.TemporaryDirectory(prefix="phototag-video-") as workdir:
             video_path, thumbnail_path, song = render(job, workdir, load_image)
@@ -301,7 +359,14 @@ def _run(job, load_image):
             thumbnail_key=thumbnail_key,
             music=song.info,
             notice=song.notice[:255],
+            music_error=song.error[:255],
         )
+        if old_keys:
+            from catalog.models import FileCleanup
+
+            FileCleanup.objects.bulk_create(
+                [FileCleanup(kind=FileCleanup.Kind.VIDEO, name=key) for key in old_keys]
+            )
         try:
             from videos.services import auto
 

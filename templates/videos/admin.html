@@ -51,6 +51,7 @@
         <a href="{% url 'video_detail' job.pk %}">{{ job.title }}</a>
         <span class="badge{% if job.status == 'done' %} ok{% elif job.status == 'failed' %} off{% endif %}">{{ job.get_status_display }}</span>
         <span class="muted">{{ job.get_origin_display }}{% if job.requested_by %} · {{ job.requested_by }}{% endif %} · {{ job.created_at|date:"SHORT_DATETIME_FORMAT" }}{% if job.video_size %} · {{ job.video_size|filesizeformat }}{% endif %}</span>
+        {% if job.notice %}<span class="muted video-admin-notice">{{ job.notice }}{% if job.music_error %} <code>{{ job.music_error }}</code>{% endif %}</span>{% endif %}
         {% if job.remake_from %}<span class="muted">{% blocktranslate with day=job.remake_from|date:"SHORT_DATE_FORMAT" %}Se podrá rehacer a partir del {{ day }}{% endblocktranslate %}</span>{% endif %}
       </li>
       {% empty %}<li class="empty">{% translate "Todavía no se ha generado ningún vídeo." %}</li>{% endfor %}
