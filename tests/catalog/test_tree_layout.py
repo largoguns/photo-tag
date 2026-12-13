@@ -307,3 +307,156 @@ def test_a_loose_cousin_brings_their_siblings_and_children():
     start = ids.index(min(77, 80, 81, key=ids.index))
     assert set(ids[start : start + 3]) == {77, 80, 81}  # the three siblings together
     assert_no_overlaps(layout)
+
+
+# --- Siblings by their parents, lines apart, guardians anchored (family-tree.md) ---------
+
+ANA, PEPE, MARI_CARMEN, TITO_PEPE, PAPA, MAMA, ADRIAN, TATA = range(100, 108)
+
+
+def _grandparents(extra=()):
+    """Abuela Ana and Abuelo Pepe → Tita Mari Carmen and Papá; Tito Pepe is Ana's alone
+    (his id between theirs). Papá and Mamá → Adrián (focus). La Tata raised Mari Carmen."""
+    rows = [
+        (ANA, PEPE, K.PARTNER),
+        (PAPA, MAMA, K.PARTNER),
+        (ANA, TITO_PEPE, K.PARENT),
+        (TATA, MARI_CARMEN, K.GUARDIAN),
+        *extra,
+    ]
+    for child in (MARI_CARMEN, PAPA):
+        rows += [(ANA, child, K.PARENT), (PEPE, child, K.PARENT)]
+    rows += [(PAPA, ADRIAN, K.PARENT), (MAMA, ADRIAN, K.PARENT)]
+    return tree_layout.family_tree(Graph(rows), ADRIAN)
+
+
+def _strokes(d):
+    """Horizontal and vertical stretches of an SVG path of M, H and V commands, as
+    ("H", y, x0, x1) and ("V", x, y0, y1)."""
+    strokes, x, y = [], 0.0, 0.0
+    for token in d.split():
+        if token[0] == "M":
+            x, y = (float(v) for v in token[1:].split(","))
+        elif token[0] == "H":
+            nx = float(token[1:])
+            strokes.append(("H", y, min(x, nx), max(x, nx)))
+            x = nx
+        elif token[0] == "V":
+            ny = float(token[1:])
+            strokes.append(("V", x, min(y, ny), max(y, ny)))
+            y = ny
+    return strokes
+
+
+def _families(layout):
+    """{start of the family's line: (horizontal stretches, vertical stretches)}."""
+    families = defaultdict(lambda: ([], []))
+    for edge in layout.edges:
+        if edge.style != "parent":
+            continue
+        bars, drops = families[edge.d.split()[0]]
+        for kind, at, low, high in _strokes(edge.d):
+            (bars if kind == "H" else drops).append((at, low, high))
+    return families
+
+
+def assert_family_lines_apart(layout):
+    families = _families(layout)
+    for key, (bars, _drops) in families.items():
+        if not bars:
+            continue
+        left = min(low for _y, low, _high in bars)
+        right = max(high for _y, _low, high in bars)
+        for other, (other_bars, other_drops) in families.items():
+            if other == key:
+                continue
+            # No drop of another family between the ends of this line (in its gap)…
+            y = bars[0][0]
+            gap = (y - tree_layout.ROW / 3, y + tree_layout.ROW / 3)
+            inside = [
+                x
+                for x, low, high in other_drops
+                if left < x < right and low < gap[1] and high > gap[0]
+            ]
+            assert not inside, (key, other)
+            # …and never the same height over overlapping stretches.
+            for y, low, high in bars:
+                for oy, olow, ohigh in other_bars:
+                    if abs(y - oy) < 10:
+                        assert high < olow or ohigh < low, (key, other, y)
+
+
+def test_a_child_of_one_parent_goes_on_that_parents_side():
+    layout = _grandparents()
+    pos = positions(layout)
+    assert_no_overlaps(layout)
+    assert pos[ANA][0] < pos[PEPE][0]
+    tito = pos[TITO_PEPE][0]
+    assert tito < pos[MARI_CARMEN][0] < pos[PAPA][0]  # on Ana's side, outside the couple's
+    couple = [
+        stroke
+        for edge in layout.edges
+        if edge.style == "parent" and edge.d.startswith(f"M{(pos[ANA][0] + pos[PEPE][0]) / 2},")
+        for stroke in _strokes(edge.d)
+        if stroke[0] == "H"
+    ]
+    assert couple and all(not low <= tito <= high for _h, _y, low, high in couple)
+
+
+def test_family_lines_never_cover_another_familys_drops():
+    assert_family_lines_apart(_grandparents())
+    assert_family_lines_apart(_family_of_the_screenshots())
+    assert_family_lines_apart(tree_layout.family_tree(graph(), 3))
+
+
+def test_overlapping_lines_go_at_different_heights_the_shorter_nearer_the_children():
+    lanes = tree_layout._parent_lanes({"wide": (0, 500), "short": (100, 200), "apart": (600, 700)})
+    assert lanes["short"] - lanes["wide"] >= 10  # lower: nearer the children
+
+
+def test_a_crossing_line_leaves_a_bridge():
+    d = tree_layout._path([(0, 0), (0, 50), (200, 50), (200, 100)], [(100, 0, 80)])
+    assert d == "M0,0 V50 H95 M105,50 H200 V100"
+
+
+def test_a_guardian_sits_next_to_the_friend_who_is_the_wards_mother():
+    layout = _grandparents(extra=[(ANA, TATA, K.FRIEND)])
+    pos = positions(layout)
+    assert_no_overlaps(layout)
+    assert pos[TATA][1] == pos[ANA][1]  # the anchor's row
+    assert pos[TATA][0] == pos[ANA][0] - SLOT  # right next to her, away from Pepe
+    social = [e for e in layout.edges if e.style == "social"]
+    assert len(social) == 1
+    assert social[0].label_role == "friend" and social[0].label_person == TATA
+    assert social[0].icon_x is None  # no heart
+    guardian = next(e for e in layout.edges if e.style == "guardian")
+    ends = {TATA, MARI_CARMEN}
+    for kind, at, low, high in _strokes(guardian.d):
+        for node in layout.nodes:
+            if node.person_id in ends:
+                continue
+            top, bottom = node.y - NODE_R, node.y + NODE_R + tree_layout.LABEL
+            if kind == "V":
+                assert not (abs(at - node.x) < NODE_R and low < bottom and high > top)
+            else:
+                assert not (top < at < bottom and low < node.x + NODE_R and high > node.x - NODE_R)
+    assert_family_lines_apart(layout)
+
+
+def test_without_a_social_link_the_guardian_sits_next_to_the_nearest_parent():
+    layout = _grandparents()
+    pos = positions(layout)
+    assert_no_overlaps(layout)
+    neighbours = [p for p in (ANA, PEPE) if pos[p][1] == pos[TATA][1]]
+    assert any(abs(pos[p][0] - pos[TATA][0]) == SLOT for p in neighbours)
+    assert not [e for e in layout.edges if e.style == "social"]
+    assert layout.node(TATA).note_for == (MARI_CARMEN,)
+
+
+def test_the_guardian_label_follows_who_they_raised():
+    from catalog.services import kinship
+
+    assert str(kinship.guardian_label(["female"])) == "La crio"
+    assert str(kinship.guardian_label(["male"])) == "Lo crio"
+    assert str(kinship.guardian_label(["male", "male"])) == "Los crio"
+    assert str(kinship.guardian_label(["female", "male"])) == "Crio a 2"
