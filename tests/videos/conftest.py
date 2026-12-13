@@ -186,8 +186,11 @@ def navidrome(settings, monkeypatch):
     settings.NAVIDROME_PASSWORD = "test-password"
     settings.NAVIDROME_PLAYLIST = "PhotoTag"
     settings.NAVIDROME_PLAYLIST_SHAREABLE = ""
+    from videos.services import runner
+
     fake = FakeNavidrome()
     monkeypatch.setattr(subsonic.urllib.request, "urlopen", fake.urlopen)
+    monkeypatch.setattr(runner, "MUSIC_RETRY_WAITS", (0, 0))  # failed downloads retry at once
     cache.clear()
     yield fake
     cache.clear()
