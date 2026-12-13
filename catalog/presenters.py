@@ -201,7 +201,13 @@ def _neighbour_urls(photo, user, nav_query, editing=False):
 
     key = vetoes.image_key(user)
     strip_pks = [*around.before, photo.pk, *around.after]
-    versions = dict(Photo.objects.filter(pk__in=strip_pks).values_list("pk", "image_version"))
+    rows = {
+        pk: (version, color, width, height)
+        for pk, version, color, width, height in Photo.objects.filter(pk__in=strip_pks).values_list(
+            "pk", "image_version", "ph_color", "width", "height"
+        )
+    }
+    versions = {pk: row[0] for pk, row in rows.items()}
     prefetch = [
         f"{reverse('photo_image', args=[pk, '1600'])}?v={versions[pk]}{key}"
         for pk in (previous, following)
@@ -213,6 +219,10 @@ def _neighbour_urls(photo, user, nav_query, editing=False):
             "url": url(pk),
             "thumb": f"{reverse('photo_image', args=[pk, '400'])}?v={versions[pk]}{key}",
             "current": pk == photo.pk,
+            # Placeholder colour and size: the strip keeps its place while it loads.
+            "color": rows[pk][1],
+            "width": rows[pk][2],
+            "height": rows[pk][3],
         }
         for pk in strip_pks
         if pk in versions

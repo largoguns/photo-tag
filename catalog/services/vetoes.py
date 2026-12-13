@@ -82,6 +82,9 @@ def veto(user, person):
         raise ValidationError(_("No puedes vetarte a ti mismo."))
     created = PersonVeto.objects.get_or_create(user=user, person=person)[1]
     if created:
+        from catalog.services import placeholders
+
+        placeholders.forget_hints(person)
         _changed(user)
         audit.log(user, "person.veto", person, name=person.shown_name)
     return created

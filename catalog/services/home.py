@@ -536,16 +536,16 @@ def decades(today=None):
             Photo.objects.visible()
             .filter(status=Photo.Status.CATALOGED, date_value__isnull=False)
             .annotate(year=ExtractYear("date_value"))
-            .values_list("pk", "year", "image_version", "width", "height")
+            .values_list("pk", "year", "image_version", "width", "height", "ph_color")
         )
         by_decade = {}
-        for pk, year, version, width, height in rows:
-            by_decade.setdefault(year // 10 * 10, []).append((pk, version, width, height))
+        for pk, year, version, width, height, color in rows:
+            by_decade.setdefault(year // 10 * 10, []).append((pk, version, width, height, color))
         rng = random.Random(today.isoformat())
         cards = []
         for decade in sorted(by_decade):
             photos = by_decade[decade]
-            pk, version, width, height = rng.choice(photos)
+            pk, version, width, height, color = rng.choice(photos)
             cards.append(
                 {
                     "decade": decade,
@@ -554,6 +554,7 @@ def decades(today=None):
                     "version": version,
                     "width": width,
                     "height": height,
+                    "color": color,
                 }
             )
         return cards

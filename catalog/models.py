@@ -176,6 +176,12 @@ class Photo(models.Model):
     corners = models.JSONField(default=dict, blank=True)
     # Bumped whenever the image file changes (rotation, crop): busts browser caches.
     image_version = models.PositiveIntegerField(default=0)
+    # Placeholder while the image loads (docs/spec/ui.md, «Imágenes»): its average colour
+    # (#rrggbb, toned down) and a 16 px WebP preview as a data URI (empty with vetoed
+    # faces). The worker makes them from the 400 px thumbnail for `ph_version`.
+    ph_color = models.CharField(max_length=7, blank=True, editable=False)
+    ph_hint = models.TextField(blank=True, editable=False)
+    ph_version = models.PositiveIntegerField(null=True, blank=True, editable=False)
     # Perceptual hash (dHash, 64 bits as hex) to spot re-scans and recompressed copies.
     phash = models.CharField(max_length=16, blank=True, db_index=True)
     duplicate_of = models.ForeignKey(

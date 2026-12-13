@@ -68,14 +68,20 @@ def _photos():
             "photo__date_value",
             "photo__sharpness",
             "photo__image_version",
+            "photo__ph_color",
         )
         .order_by("photo_id", "pk")
     )
 
 
-def _better_cover(current, sharpness, pk, version):
+def _better_cover(current, sharpness, pk, version, color=""):
     """The sharpest photo is the cover (the first one when sharpness is unknown)."""
-    candidate = {"pk": pk, "image_version": version, "sharpness": sharpness or -1.0}
+    candidate = {
+        "pk": pk,
+        "image_version": version,
+        "ph_color": color,
+        "sharpness": sharpness or -1.0,
+    }
     if current is None or candidate["sharpness"] > current["sharpness"]:
         return candidate
     return current
@@ -114,13 +120,13 @@ def collect():
     """(events, types) with photos, newest first."""
     types = EventType.objects.in_bulk()
     events, by_type, counted = {}, {}, set()
-    for pk, type_id, description, date, sharpness, version in _photos():
+    for pk, type_id, description, date, sharpness, version, color in _photos():
         type_row = by_type.setdefault(type_id, TypeRow(types[type_id]))
         if (type_id, pk) not in counted:  # two birthdays in one photo: one photo of the type
             counted.add((type_id, pk))
             type_row.photo_count += 1
             _years(type_row, date)
-            type_row.cover = _better_cover(type_row.cover, sharpness, pk, version)
+            type_row.cover = _better_cover(type_row.cover, sharpness, pk, version, color)
         key = _key(description)
         if not key:
             continue
@@ -131,7 +137,7 @@ def collect():
         row.photo_count += 1
         row._titles[description.strip()] += 1
         _years(row, date)
-        row.cover = _better_cover(row.cover, sharpness, pk, version)
+        row.cover = _better_cover(row.cover, sharpness, pk, version, color)
 
     with_video, types_with_video = _videos()
     for (type_id, key), row in events.items():

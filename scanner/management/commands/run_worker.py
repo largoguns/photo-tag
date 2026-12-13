@@ -25,6 +25,7 @@ from catalog.services import (
     image_cache,
     narration,
     person_deletion,
+    placeholders,
     restore_ai_jobs,
     stories,
     text_ai,
@@ -199,6 +200,23 @@ def build_scheduler():
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,
         id="missing_thumbnails",
+        **common,
+    )
+    # What each photo shows while it loads (docs/spec/ui.md, «Imágenes»): new photos and
+    # changed images now, from the local thumbnails; the ones still missing at night.
+    scheduler.add_job(
+        job(placeholders.refresh_stale),
+        "interval",
+        seconds=settings.ROTATION_POLL_SECONDS,
+        id="photo_placeholders",
+        **common,
+    )
+    scheduler.add_job(
+        job(placeholders.nightly),
+        "cron",
+        hour=4,
+        minute=15,
+        id="photo_placeholders_nightly",
         **common,
     )
     scheduler.add_job(

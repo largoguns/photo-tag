@@ -113,6 +113,8 @@ Servicios del stack (Docker Compose, desplegado con Portainer en el NAS):
 
 Se ejecutan en el servicio `worker`. Basta con un planificador sencillo (por ejemplo, `django-q2` con PostgreSQL como broker, o APScheduler) para no añadir Redis al stack.
 
+Entre ellas, el color y la vista previa que cada foto muestra mientras carga ([ui.md](ui.md), «Imágenes»): se calculan al cambiar la imagen y, para las que falten, con `python manage.py photo_placeholders [--missing] [--limit N]` (cada noche, `--missing --limit 500`).
+
 ## Estructura del repositorio
 
 ```
