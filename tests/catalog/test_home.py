@@ -281,8 +281,9 @@ def test_empty_sections_are_hidden(alice, client):
 def test_a_bounded_number_of_queries(album, alice, client, django_assert_max_num_queries):
     client.force_login(alice)
     client.get(reverse("home"))  # fills the caches and today's memory
-    # Session, menu and avatars included, and the feature usage's single upsert.
-    with django_assert_max_num_queries(21):
+    # Session, menu and avatars included, and the feature usage's single upsert; the faces
+    # of the decade covers and of the next step's photo, for their focal points.
+    with django_assert_max_num_queries(23):
         client.get(reverse("home"))
 
 
@@ -291,3 +292,35 @@ def test_reproducible_for_everyone_else(album, alice, bob):
     assert home.memory_for(alice, TODAY) and home.memory_for(bob, TODAY)
     assert HomeMemory.objects.count() == 2
     assert make_user("carol9") is not None
+
+
+# ---------------------------------------------------------------------------
+# The memory frames the faces (docs/spec/home.md)
+# ---------------------------------------------------------------------------
+
+
+def test_the_memory_is_framed_on_the_faces(album, alice, client):
+    client.force_login(alice)
+    memory = home.memory_for(alice)
+    photo = memory["photo"]
+    assert memory["focal"] == "5% 5%"  # the face at the top left (clamped)
+    html = client.get(reverse("home")).content.decode()
+    assert f"object-position: {memory['focal']}" in html
+    assert "memory-backdrop" not in html  # a landscape photo: no blurred background
+    Photo.objects.filter(pk=photo.pk).update(width=600, height=800)
+    HomeMemory.objects.filter(user=alice).update(photo=photo)
+    from django.core.cache import cache
+
+    cache.clear()
+    html = client.get(reverse("home")).content.decode()
+    assert 'class="memory-card portrait"' in html
+    assert 'class="memory-backdrop"' in html
+
+
+def test_a_new_image_version_recomputes_the_focal_point(album, alice):
+    memory = home.memory_for(alice, TODAY)
+    photo = memory["photo"]
+    Face.objects.filter(photo=photo).update(x=700, y=500)  # a re-crop moved the face
+    assert home.memory_for(alice, TODAY)["focal"] == memory["focal"]  # cached
+    Photo.objects.filter(pk=photo.pk).update(image_version=photo.image_version + 1)
+    assert home.memory_for(alice, TODAY)["focal"] != memory["focal"]
