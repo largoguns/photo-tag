@@ -26,8 +26,11 @@ SLOT = 128  # horizontal room for one person (node and name)
 ROW = 168  # vertical distance between generations
 NODE_R = 28  # avatar radius
 LABEL = 30  # room for the name under the avatar
-LANE_STEP = 12  # vertical gap between the lines of families that would overlap
+LANE_STEP = 14  # vertical gap between the lines of families that would overlap
+LINE_GAP = 24  # least room between the ends of two families' lines at the same height
 BRIDGE = 5  # half the gap a horizontal line leaves where another family's line crosses it
+DOT_GAP = 2  # half the gap a dotted line leaves where it crosses a family's line
+RADIUS = 6  # rounded corners of the orthogonal lines
 LAND = 12  # «Lo crio» lands this far from the middle of the node, off the family's line
 LINE_CLEARANCE = 10  # least vertical distance between lines of different families
 MARGIN = 72
@@ -195,6 +198,14 @@ def _select_family(graph, focus, up, down, partners, in_laws, direct, steps=Fals
         for child in sorted(graph.children[current]):
             if gen[current] + 1 <= down and add(child, gen[current] + 1):
                 queue.append(child)
+    # Co-parents always go together, whatever the «Parejas sin hijos» filter: the other
+    # progenitor of a child shown with one of their parents (family-tree.md).
+    for child in sorted(gen, key=lambda p: (gen[p], p)):
+        level = gen[child] - 1
+        if level < -up or not any(gen.get(p) == level for p in graph.parents[child]):
+            continue
+        for parent in sorted(graph.parents[child]):
+            add(parent, level)
     notes = _add_steps(graph, gen, add, up, down, partners) if steps else {}
     return gen, truncated, notes
 
@@ -213,12 +224,15 @@ def _add_steps(graph, gen, add, up, down, partners):
         return False
 
     queue = []
-    if partners:
-        for pid in sorted(gen, key=lambda p: (gen[p], p)):
-            for partner in sorted(graph.partners[pid] & set(gen)):
-                for child in sorted(graph.children[partner]):
-                    if gen[partner] + 1 <= down and add(child, gen[partner] + 1):
-                        queue.append(child)
+    # A partner's own children; without «Parejas sin hijos», only those of the partners
+    # drawn because they share a child (they never move anyone).
+    co_parents = _co_parents(graph, gen)
+    for pid in sorted(gen, key=lambda p: (gen[p], p)):
+        drawn = set(gen) if partners else co_parents[pid]
+        for partner in sorted(graph.partners[pid] & drawn):
+            for child in sorted(graph.children[partner]):
+                if gen[partner] + 1 <= down and add(child, gen[partner] + 1):
+                    queue.append(child)
     while queue:  # their descendants, as for anyone else
         current = queue.pop(0)
         for child in sorted(graph.children[current]):
@@ -237,8 +251,20 @@ def _add_steps(graph, gen, add, up, down, partners):
     return notes
 
 
+def _co_parents(graph, gen):
+    """{person: the other progenitors of their children shown}, in the row above them."""
+    links = defaultdict(set)
+    for child in gen:
+        parents = [p for p in graph.parents[child] if gen.get(p) == gen[child] - 1]
+        for parent in parents:
+            links[parent].update(p for p in parents if p != parent)
+    return links
+
+
 def _units(graph, gen, partners):
-    """Units per generation: a person with their partners/ex-partners in the same row."""
+    """Units per generation: co-parents always side by side and, with `partners`, a person
+    with their partners/ex-partners in the same row too."""
+    co_parents = _co_parents(graph, gen)
     unit_of = {}
     units = []
     for pid in sorted(gen, key=lambda p: (gen[p], p)):
@@ -251,10 +277,12 @@ def _units(graph, gen, partners):
                 continue
             unit_of[current] = len(units)
             members.append(current)
+            others = set(co_parents[current])
             if partners:
-                for other in sorted(graph.partners[current] | graph.ex_partners[current]):
-                    if other in gen and gen[other] == gen[current] and other not in unit_of:
-                        stack.append(other)
+                others |= graph.partners[current] | graph.ex_partners[current]
+            for other in sorted(others):
+                if other in gen and gen[other] == gen[current] and other not in unit_of:
+                    stack.append(other)
         # Members with parents in the tree go first, so their line comes from the left.
         members.sort(key=lambda p: (not any(par in gen for par in graph.parents[p]), p))
         units.append(members)
@@ -404,11 +432,13 @@ def family_tree(graph, focus, up=3, down=3, partners=True, in_laws=True, direct=
                 else (),
             )
         )
-    family_edges, verticals, tops = _family_edges(graph, gen, units, unit_of, x_of, y_of)
-    # Step and «lo crio» lines go first: drawn behind the kinship lines.
-    layout.edges = _step_edges(graph, gen, x_of, y_of, verticals, tops) if steps else []
+    family_edges, *lines = _family_edges(graph, gen, units, unit_of, x_of, y_of)
+    # Family lines first, then the couple lines, then the dotted ones; nodes on top.
+    layout.edges = family_edges
     layout.edges += _anchor_edges(graph, anchors, x_of, y_of)
-    layout.edges += family_edges
+    if steps:
+        beside = {units[u][0] for u in anchored if u in center}
+        layout.edges += _step_edges(graph, gen, x_of, y_of, lines, beside)
     layout.width = max(x_of.values()) + MARGIN
     layout.height = max(y_of.values()) + NODE_R + LABEL + MARGIN
     return layout
@@ -601,50 +631,103 @@ def _anchor_edges(graph, links, x_of, y_of):
 
 
 def _parent_lanes(families):
-    """Height offset of each family's horizontal line: lines of one row that would overlap
-    go at different heights, so two families never look like one."""
-    lanes = {}  # widest first; a line goes below every wider line it overlaps (nearer
-    # the children), so the one that covers less is always the lower one
+    """Height offset of each family's horizontal line: lines of one row that overlap or
+    whose ends are less than LINE_GAP apart go LANE_STEP apart in height, so two families
+    never look like one (family-tree.md)."""
+    lanes = {}  # widest first; a line goes below every wider line near it (nearer the
+    # children), so the one that covers less is always the lower one
     by_width = sorted(families.items(), key=lambda item: (item[1][0] - item[1][1], item[1]))
     for key, (left, right) in by_width:
         above = [
             lanes[other]
             for other in lanes
-            if not (left > families[other][1] + 1 or families[other][0] > right + 1)
+            if left - families[other][1] < LINE_GAP and families[other][0] - right < LINE_GAP
         ]
         lanes[key] = max(above) + 1 if above else 0
     count = max(lanes.values(), default=0) + 1
-    step = min(LANE_STEP, (ROW - 2 * NODE_R - LABEL - 2 * LANE_STEP) / max(count - 1, 1))
-    return {key: (lane - (count - 1) / 2) * step for key, lane in lanes.items()}
+    return {key: (lane - (count - 1) / 2) * LANE_STEP for key, lane in lanes.items()}
 
 
-def _path(points, crossings=()):
-    """SVG path through `points` (an orthogonal polyline). Horizontal stretches leave a small
-    gap (a bridge) where one of `crossings` (x, top, bottom), a vertical line of another
-    family, crosses them, so two lines never look joined."""
-    (x, y), parts = points[0], [f"M{points[0][0]},{points[0][1]}"]
-    for nx, ny in points[1:]:
-        if ny != y:
-            parts.append(f"V{ny}")
+def _num(value):
+    text = f"{value:.2f}".rstrip("0").rstrip(".")
+    return "0" if text == "-0" else text
+
+
+def _clean(points):
+    """`points` without repeated points or points in the middle of a straight stretch."""
+    result = []
+    for x, y in points:
+        if result and abs(x - result[-1][0]) < 0.01 and abs(y - result[-1][1]) < 0.01:
+            continue
+        if len(result) >= 2:
+            (ax, ay), (bx, by) = result[-2], result[-1]
+            if (abs(ax - bx) < 0.01 and abs(bx - x) < 0.01) or (
+                abs(ay - by) < 0.01 and abs(by - y) < 0.01
+            ):
+                result[-1] = (x, y)
+                continue
+        result.append((x, y))
+    return result
+
+
+def _path(points, crossings=(), across=(), bridge=BRIDGE):
+    """SVG path through `points` (an orthogonal polyline) with rounded corners. Horizontal
+    stretches leave a small gap (a bridge, `bridge` on each side) where one of `crossings`
+    (x, top, bottom), a vertical line of another family, crosses them, and vertical ones
+    where one of `across` (y, left, right), a horizontal line, does, so two lines never
+    look joined."""
+    points = _clean(points)
+    if len(points) < 2:
+        return f"M{_num(points[0][0])},{_num(points[0][1])}" if points else ""
+
+    def length(i):
+        (ax, ay), (bx, by) = points[i], points[i + 1]
+        return abs(bx - ax) + abs(by - ay)
+
+    last = len(points) - 1
+    radius = [0] + [min(RADIUS, length(i - 1) / 2, length(i) / 2) for i in range(1, last)] + [0]
+    parts = [f"M{_num(points[0][0])},{_num(points[0][1])}"]
+    for i in range(1, len(points)):
+        (ax, ay), (bx, by) = points[i - 1], points[i]
+        horizontal = abs(ay - by) < 0.01
+        a, b = (ax, bx) if horizontal else (ay, by)
+        step = 1 if b > a else -1
+        begin, finish = a + step * radius[i - 1], b - step * radius[i]
+        low, high = sorted((begin, finish))
+        if horizontal:
+            cuts = {cx for cx, top, bottom in crossings if top < ay < bottom}
         else:
-            low, high = sorted((x, nx))
-            cuts = sorted(
-                {cx for cx, top, bottom in crossings if low < cx < high and top < y < bottom},
-                reverse=nx < x,
-            )
-            step = BRIDGE if nx > x else -BRIDGE
-            for cx in cuts:
-                parts.append(f"H{cx - step} M{cx + step},{y}")
-            parts.append(f"H{nx}")
-        x, y = nx, ny
+            cuts = {cy for cy, left, right in across if left < ax < right}
+        cuts = sorted((c for c in cuts if low + bridge <= c <= high - bridge), reverse=step < 0)
+        for cut in cuts:
+            if horizontal:
+                parts.append(
+                    f"H{_num(cut - step * bridge)} M{_num(cut + step * bridge)},{_num(ay)}"
+                )
+            else:
+                parts.append(
+                    f"V{_num(cut - step * bridge)} M{_num(ax)},{_num(cut + step * bridge)}"
+                )
+        parts.append(f"H{_num(finish)}" if horizontal else f"V{_num(finish)}")
+        if i < last:  # the corner, a quarter curve into the next stretch
+            nx, ny = points[i + 1]
+            r = radius[i]
+            if horizontal:
+                ex, ey = bx, by + (r if ny > by else -r)
+            else:
+                ex, ey = bx + (r if nx > bx else -r), by
+            parts.append(f"Q{_num(bx)},{_num(by)} {_num(ex)},{_num(ey)}")
     return " ".join(parts)
 
 
 def _family_edges(graph, gen, units, unit_of, x_of, y_of):
-    """Partner and parent lines; also every vertical stretch of the parent lines (x, top,
-    bottom), and the highest parent line under each row ({row y: line y})."""
-    edges = []
-    # Partners side by side (a line behind any member in between).
+    """Parent lines and then the couple lines, drawn over them (family-tree.md). Also
+    every vertical stretch of the parent lines (x, top, bottom), every horizontal one
+    (y, left, right), and the highest and lowest parent line under each row
+    ({row y: line y})."""
+    co_parents = _co_parents(graph, gen)
+    couples = []
+    # Partners and co-parents side by side (a line behind any member in between).
     for members in units:
         for i, a in enumerate(members):
             for b in members[i + 1 :]:
@@ -652,14 +735,16 @@ def _family_edges(graph, gen, units, unit_of, x_of, y_of):
                     style = "partner"
                 elif b in graph.ex_partners[a]:
                     style = "ex_partner"
+                elif b in co_parents[a]:
+                    style = "partner"
                 else:
                     continue
                 left, right = sorted((a, b), key=lambda p: x_of[p])
-                edges.append(
-                    Edge(f"M{x_of[left] + NODE_R},{y_of[a]} H{x_of[right] - NODE_R}", style)
-                )
-    # Children from their parents (from the middle of a couple when both are in it). The
-    # children of the same parents share one horizontal line, which covers only them.
+                d = f"M{_num(x_of[left] + NODE_R)},{_num(y_of[a])} H{_num(x_of[right] - NODE_R)}"
+                couples.append(Edge(d, style))
+    # Children from their parents: a couple's drop leaves from the middle of the couple
+    # line, a single parent's from under that parent. The children of the same parents
+    # share one horizontal line, which covers only them.
     families = defaultdict(list)  # (parents, row) → children
     for child in gen:
         parents = [p for p in graph.parents[child] if p in gen and gen[p] == gen[child] - 1]
@@ -681,15 +766,20 @@ def _family_edges(graph, gen, units, unit_of, x_of, y_of):
     offsets = {}
     for families_of_row in rows.values():
         offsets.update(_parent_lanes(families_of_row))
-    mids, verticals, tops = {}, defaultdict(list), {}
+    mids, verticals, horizontals, tops, bottoms = {}, defaultdict(list), [], {}, {}
     for key, children in families.items():
         sx, sy = starts[key]
         cy = y_of[children[0]] - NODE_R
         mids[key] = mid = cy - (ROW - NODE_R * 2 - LABEL) / 2 + offsets[key]
         verticals[key] = [(sx, sy, mid)] + [(x_of[c], mid, cy) for c in children]
+        left, right = rows[key[1]][key]
+        if right > left:
+            horizontals.append((mid, left, right))
         row_y = y_of[key[0][0]]
         tops[row_y] = min(tops.get(row_y, mid), mid)
+        bottoms[row_y] = max(bottoms.get(row_y, mid), mid)
     every = [v for stretch in verticals.values() for v in stretch]
+    edges = []
     for key, children in families.items():
         sx, sy = starts[key]
         others = [v for other, stretch in verticals.items() if other != key for v in stretch]
@@ -697,20 +787,25 @@ def _family_edges(graph, gen, units, unit_of, x_of, y_of):
             cx, cy = x_of[child], y_of[child] - NODE_R
             points = [(sx, sy), (sx, mids[key]), (cx, mids[key]), (cx, cy)]
             edges.append(Edge(_path(points, others), "parent"))
-    return edges, every, tops
+    return edges + couples, every, horizontals, tops, bottoms
 
 
 GAP_Y = NODE_R + LABEL + 18  # below a row's names and years, above the parents' lines
 CLEAR_X = SLOT / 2 - 8  # a vertical line this far from a node never touches it
 
 
-def _step_edges(graph, gen, x_of, y_of, verticals=(), tops=None):
+def _step_edges(graph, gen, x_of, y_of, lines=None, beside=()):
     """Dotted lines of «lo crio» (with a small heart in the middle) and of explicit
     stepparents who are not the partner of the child's progenitor. Lines that would run
     along the same gap go at different heights, as the families' lines do, and always
-    above the families' lines of that gap; they leave a bridge where a family's line
-    crosses them and land beside the node, off its family's line."""
-    tops = tops or {}
+    above the families' lines of that gap; they leave a small gap where they cross a
+    family's line and land beside the node, off its family's line. Whoever sits `beside`
+    the parent of the one they raised goes down along their outer side instead, under the
+    families' lines, and enters that person from the side (family-tree.md).
+
+    `lines`: the families' lines from `_family_edges` (verticals, horizontals, tops,
+    bottoms)."""
+    verticals, horizontals, tops, bottoms = lines or ((), (), {}, {})
     wanted = []
     for person_from, person_to, kind, _activity in graph.edges:
         if person_from not in gen or person_to not in gen:
@@ -721,10 +816,16 @@ def _step_edges(graph, gen, x_of, y_of, verticals=(), tops=None):
             wanted.append((person_from, person_to, "step"))
         elif kind == K.GUARDIAN:
             wanted.append((person_from, person_to, "guardian"))
+    outer = {
+        index
+        for index, (a, b, style) in enumerate(wanted)
+        if style == "guardian" and a in beside and abs(y_of[b] - y_of[a] - ROW) < 0.01
+    }
     spans = defaultdict(dict)  # gap → {index: (left, right)}
     for index, (a, b, _style) in enumerate(wanted):
-        _points, _icon, (gap, left, right) = _detour(a, b, x_of, y_of)
-        spans[gap][index] = (left, right)
+        if index not in outer:
+            _points, _icon, (gap, left, right) = _detour(a, b, x_of, y_of)
+            spans[gap][index] = (left, right)
     shift = {}
     for gap, row in spans.items():
         lanes = {
@@ -738,13 +839,44 @@ def _step_edges(graph, gen, x_of, y_of, verticals=(), tops=None):
             shift[index] = value - max(excess, 0)
     edges = []
     for index, (a, b, style) in enumerate(wanted):
-        points, (ix, iy), _span = _detour(a, b, x_of, y_of, shift.get(index, 0))
-        d = _path(points, verticals)
+        if index in outer:
+            points, (ix, iy) = _outer(a, b, x_of, y_of, verticals, bottoms)
+        else:
+            points, (ix, iy), _span = _detour(a, b, x_of, y_of, shift.get(index, 0))
+        d = _path(points, verticals, horizontals, bridge=DOT_GAP)
         if style == "guardian":
             edges.append(Edge(d, style, icon_x=ix, icon_y=iy))
         else:
             edges.append(Edge(d, style))
     return edges
+
+
+def _outer(a, b, x_of, y_of, verticals, bottoms):
+    """Points of the «lo crio» line from `a`, sitting next to the parent of `b` one row
+    above, to `b`: down along `a`'s outer side (away from `b`) in a column no family's
+    line runs down, across under the families' lines and into `b` from the side. Also
+    where its heart goes."""
+    (ax, ay), (bx, by) = (x_of[a], y_of[a]), (x_of[b], y_of[b])
+    out = -1 if ax <= bx else 1
+    start = ay + NODE_R + LABEL + 14  # below the note under the name («la crio»)
+    top = by - NODE_R
+    low = min(top - 8, bottoms.get(ay, top - 30) + LANE_STEP)
+    column = ax
+    busy = [x for x, y0, y1 in verticals if y0 < low and y1 > start]
+    for _ in range(20):
+        if all(abs(x - column) >= LANE_STEP for x in busy):
+            break
+        column += out * LANE_STEP / 2
+    lx, ly = _landing(column, bx, by)
+    points = [(ax, start)]
+    if column != ax:
+        points += [(ax, start + 8), (column, start + 8)]
+    points += [(column, low), (lx, low), (lx, ly)]
+    if abs(lx - column) >= 40:
+        icon = ((column + lx) / 2, low)
+    else:
+        icon = (column, (start + low) / 2)
+    return points, icon
 
 
 def _free_x(x_of, y_of, wanted, rows):

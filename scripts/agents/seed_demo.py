@@ -264,6 +264,7 @@ def main():
     seed_colorized(maria)
     seed_locations(maria, demo)
     seed_family(maria)
+    seed_tree_shape(maria)
     seed_players(maria)
     seed_usage()
     seed_questions(maria, demo)
@@ -1329,6 +1330,53 @@ def seed_family(maria):
         relationships.add(maria, luis, "pet", other=curro)
     except Exception:  # already there from a previous run
         pass
+
+
+def seed_tree_shape(maria):
+    """A family with the shape of the real tree that broke (family-tree.md), anonymised as
+    «Árbol P1»…«Árbol P40», the same as tests/catalog/test_tree_golden.py. Its focus is
+    «Árbol P14»: /tree/?person=<pk>, with and without «Parejas sin hijos»."""
+    from catalog.models import Person
+    from catalog.services import kinship, relationships
+
+    people = {}
+
+    def person(n):
+        if n not in people:
+            people[n], _ = Person.objects.get_or_create(
+                display_name=f"Árbol P{n}", defaults={"is_provisional": False}
+            )
+        return people[n]
+
+    rows = [(1, 2, "partner"), (1, 20, "friend"), (20, 4, "guardian")]
+    rows += [(1, c, "parent") for c in (3, 4, 5)] + [(2, 5, "parent")]
+    rows += [(6, c, "parent") for c in (7, 8, 9, 10)]
+    couples = {
+        (5, 7): (14, 15),
+        (8, 11): (16, 17),
+        (9, 12): (18,),
+        (10, 13): (19,),
+        (3, 21): (22,),
+        (4, 23): (24, 25),
+        (14, 26): (27,),
+        (16, 29): (30, 31),
+        (17, 35): (36,),
+        (24, 38): (39,),
+    }
+    for (a, b), children in couples.items():
+        rows.append((a, b, "ex_partner" if (a, b) in {(10, 13), (17, 35)} else "partner"))
+        rows += [(parent, c, "parent") for parent in (a, b) for c in children]
+    rows += [(15, 28, "partner"), (18, 32, "partner"), (22, 37, "partner"), (25, 40, "partner")]
+    rows += [(26, 34, "parent")]  # P34: P26's son from before, P14's stepson (deduced)
+    for a, b, role in rows:
+        upper = role in kinship.ROLES and kinship.ROLES[role][1]
+        # «a is <role> of b»: b is the subject of an upper role, a of a symmetric one.
+        subject, other = (person(b), person(a)) if upper else (person(a), person(b))
+        try:
+            relationships.add(maria, subject, role, other=other)
+        except Exception:  # already there from a previous run
+            continue
+    print(f"Tree shape: /tree/?person={person(14).pk}")
 
 
 def seed_quiz(maria, family):

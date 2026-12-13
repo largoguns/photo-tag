@@ -100,10 +100,15 @@ def tree(request):
             down=down,
             generation_choices=[(n, str(n)) for n in range(1, tree_layout.MAX_GENERATIONS + 1)],
             family_toggles=[
-                ("partners", _("Parejas"), _flag(params, "partners")),
-                ("in_laws", _("Familia política"), _flag(params, "in_laws")),
-                ("direct", _("Enlaces directos"), _flag(params, "direct")),
-                ("steps", _("Hijastros y quien los crio"), _flag(params, "steps")),
+                (
+                    "partners",
+                    _("Parejas sin hijos"),
+                    _flag(params, "partners"),
+                    _("Muestra también las parejas que no tienen hijos en el árbol"),
+                ),
+                ("in_laws", _("Familia política"), _flag(params, "in_laws"), ""),
+                ("direct", _("Enlaces directos"), _flag(params, "direct"), ""),
+                ("steps", _("Hijastros y quien los crio"), _flag(params, "steps"), ""),
             ],
             # Only the lines that are not plain kinship (family-tree.md).
             legend=[

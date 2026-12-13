@@ -46,11 +46,11 @@
     {% if mode == "family" %}
     <button type="button" class="chip" data-open-sheet="sheet-up" aria-haspopup="dialog">{% blocktranslate count counter=up %}{{ counter }} generación arriba{% plural %}{{ counter }} generaciones arriba{% endblocktranslate %}{% icon "keyboard_arrow_down" %}</button>
     <button type="button" class="chip" data-open-sheet="sheet-down" aria-haspopup="dialog">{% blocktranslate count counter=down %}{{ counter }} generación abajo{% plural %}{{ counter }} generaciones abajo{% endblocktranslate %}{% icon "keyboard_arrow_down" %}</button>
-    {% for key, label, on in family_toggles %}
+    {% for key, label, on, hint in family_toggles %}
     {% if on %}
-    <a class="chip" href="{% qs params key '0' %}" aria-pressed="true">{% icon "check" %}{{ label }}</a>
+    <a class="chip" href="{% qs params key '0' %}" aria-pressed="true"{% if hint %} title="{{ hint }}"{% endif %}>{% icon "check" %}{{ label }}</a>
     {% else %}
-    <a class="chip" href="{% qs params key %}" aria-pressed="false">{{ label }}</a>
+    <a class="chip" href="{% qs params key %}" aria-pressed="false"{% if hint %} title="{{ hint }}"{% endif %}>{{ label }}</a>
     {% endif %}
     {% endfor %}
     {% else %}

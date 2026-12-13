@@ -406,5 +406,26 @@
       "en": "On a person's page, their actions are now buttons in plain sight: «Create video», «See tree» and «Edit details», under their name. In «Edit details» you change their name, sex, dates, nicknames and whether they are a pet, all in one place, and the sheet stays open when you save. Their sex is shown next to their dates. On a phone, the family has a tab of its own, and «Veto» is in «More options», at the end of the page."
     },
     "link": {"url": "/persons/", "label": {"es": "Ir a Personas", "en": "Go to People"}}
+  },
+  {
+    "seq": 32,
+    "id": "tree-couples-together",
+    "date": "2026-12-13",
+    "icon": "family_history",
+    "title": {
+      "es": "Un árbol familiar más claro",
+      "en": "A clearer family tree"
+    },
+    "body": {
+      "es": "En el árbol, los padres de cada hijo salen siempre juntos, aunque quites las parejas. El filtro ahora se llama «Parejas sin hijos» y solo oculta las parejas que no tienen hijos en el árbol. Las líneas de cada familia van más separadas y con las esquinas redondeadas, y la línea de quien crio a alguien baja por un lado, sin cruzar las demás.",
+      "en": "In the tree, each child's parents always appear together, even if you hide partners. The filter is now called «Partners without children» and only hides partners with no children in the tree. Each family's lines are further apart, with rounded corners, and the line of whoever raised someone goes down the side, without crossing the others."
+    },
+    "link": {
+      "url": "/tree/",
+      "label": {
+        "es": "Ir al árbol",
+        "en": "Go to the tree"
+      }
+    }
   }
 ]

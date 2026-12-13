@@ -16397,3 +16397,11 @@ msgstr "Automatic video settings saved."
 #: videos/views.py:455
 msgid "Vídeo borrado."
 msgstr "Video deleted."
+
+#: catalog/tree_views.py:104
+msgid "Parejas sin hijos"
+msgstr "Partners without children"
+
+#: catalog/tree_views.py:106
+msgid "Muestra también las parejas que no tienen hijos en el árbol"
+msgstr "Also shows partners who have no children in the tree"
