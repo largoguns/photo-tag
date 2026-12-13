@@ -2434,7 +2434,7 @@ body.immersive-page .banner { display: none !important; }
 .story-card { display: flex; gap: .75rem; padding: .75rem; border-radius: 16px; background: var(--md-surface-container); min-width: 0; }
 .immersive-info .story-card, .panel .story-card { background: var(--md-surface-container-high); }
 .story-card .story-main { flex: 1; min-width: 0; gap: .5rem; }
-.story-card.with-photo .story-photo { flex: none; }
+.story-card.with-photo .story-photo { flex: none; align-self: flex-start; width: 72px; height: 72px; border-radius: 12px; overflow: hidden; }
 .story-card.with-photo .story-photo img { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; }
 .story-head { display: flex; align-items: center; gap: .6rem; min-width: 0; }
 .story-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
@@ -4172,6 +4172,7 @@ dialog.celebration::backdrop { background: #111318; }
   .tree-panel-person p { margin: 0; }
   .tree-panel-photos { list-style: none; margin: 1rem 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .tree-panel-photos img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; }
+  .tree-panel-photos a { display: block; border-radius: 10px; overflow: hidden; }
   .tree-panel-actions { display: flex; flex-direction: column; gap: .5rem; }
   .tree-panel-actions .button { justify-content: center; }
   .tree-panel-help { margin: 2rem .5rem; text-align: center; }
