@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% load i18n catalog_tags %}
 {% block title %}{% translate "Personas" %}{% endblock %}
 {% block content %}
-<h1>{% translate "Personas" %}</h1>
+<h1 class="visually-hidden">{% translate "Personas" %}</h1>
 {% include "catalog/_persons_tabs.html" with current=show_pets|yesno:"pets,persons" %}
 <form method="get" class="search" role="search">
   {% if show_pets %}<input type="hidden" name="type" value="pets">{% endif %}
@@ -14,7 +14,7 @@
   <li>
     <a class="person-card" href="{% url 'person_detail' person.pk %}">
       {% if person.avatar_id %}
-      <img src="{% face_url person.avatar_id %}" alt="" loading="lazy" width="96" height="96">
+      {% face_img person.avatar_id size=96 %}
       {% else %}
       <span class="avatar-placeholder" aria-hidden="true">{{ person.display_name|first|upper }}</span>
       {% endif %}

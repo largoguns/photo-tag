@@ -10,7 +10,7 @@
 {% endblock %}
 {% block content %}
 <div class="page-header map-header">
-  <h1>{% translate "Mapa" %}</h1>
+  <h1 class="visually-hidden">{% translate "Mapa" %}</h1>
   {% if places %}<p class="muted">{% blocktranslate count counter=places|length %}{{ counter }} lugar{% plural %}{{ counter }} lugares{% endblocktranslate %}</p>{% endif %}
   {% if then_now_places %}<label class="chip map-now-toggle"><input type="checkbox" data-map-now-layer>{% icon "compare" %}<span>{% translate "Antes y ahora" %}</span></label>{% endif %}
 </div>
