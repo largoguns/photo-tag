@@ -87,25 +87,12 @@ def test_decade_only_after_the_years_of_its_decade_and_undated_last():
     assert groups[-1].photos == [undated]
 
 
-def test_an_undated_photo_inherits_the_single_year_of_its_scan():
-    scan = _scan()
-    a, b = _photo(scan, 0, 1992), _photo(scan, 1, 1992, P.EXACT, (5, 4))
-    undated = _photo(scan, 2)
-    groups = event_order.for_display(_rows(undated))
-    assert _labels(groups) == [("1992", [undated.pk])]
-    assert groups[0].photos[0].inferred_year is True
-    groups = event_order.for_display(_rows(a, b, undated))
-    assert [p.inferred_year for p in groups[0].photos] == [False, False, True]
-
-
-def test_no_inherited_year_when_the_scan_mixes_years():
+def test_an_undated_photo_never_takes_the_year_of_its_scan():
     scan = _scan()
     _photo(scan, 0, 1992)
-    _photo(scan, 1, 1993)
+    _photo(scan, 1, 1992, P.EXACT, (5, 4))
     undated = _photo(scan, 2)
-    groups = event_order.for_display(_rows(undated))
-    assert _labels(groups) == [("Sin fecha", [undated.pk])]
-    assert undated.pk == groups[0].photos[0].pk and not groups[0].photos[0].inferred_year
+    assert _labels(event_order.for_display(_rows(undated))) == [("Sin fecha", [undated.pk])]
 
 
 # ---------------------------------------------------------------------------
@@ -163,12 +150,3 @@ def test_no_headings_for_a_single_year(client, alice, photo):
     for index in range(2):
         add_event(_photo(_scan(), index, 1992, source=photo), cumple, TITLE)
     assert "event-year-title" not in _page(client, alice, cumple)
-
-
-def test_inferred_year_mark_on_the_card(client, alice, photo):
-    cumple = EventType.objects.get(name="Cumpleaños")
-    scan = _scan()
-    _photo(scan, 0, 1992, source=photo)
-    add_event(_photo(scan, 1, source=photo), cumple, TITLE)
-    html = _page(client, alice, cumple)
-    assert 'title="Año deducido de las otras fotos del mismo escaneo">≈' in html

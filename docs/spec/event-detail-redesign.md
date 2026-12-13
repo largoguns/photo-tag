@@ -144,8 +144,7 @@ Lo usan también la ficha de persona y el detalle de tipo de evento, así que el
 
 - Título `<h2>` «Fotos · 17», sin botones a la derecha.
 - Rejilla `.photo-grid`: 2 columnas en móvil, 3 a partir de 600 px y **5** a partir de 1200 px (de ancho del contenedor). Separación de 8 px en móvil y 10 px en escritorio. La regla nueva va en `.detail-photos .photo-grid`, para no tocar las otras pantallas.
-- Fotos ordenadas de más reciente a más antigua y agrupadas por año (`catalog/services/event_order.py`); el año puede deducirse del escaneo (≈):
-  - una foto sin fecha hereda el año de su escaneo si las demás fotos fechadas de ese escaneo son todas del mismo año; lleva «≈» junto a la etiqueta de estado, con `title` «Año deducido de las otras fotos del mismo escaneo»;
+- Fotos ordenadas de más reciente a más antigua y agrupadas por año (`catalog/services/event_order.py`), siempre por la fecha de cada foto (nunca se deduce de otras fotos del escaneo):
   - grupos de año de más reciente a más antiguo; las fotos solo con década van en «Años 80» tras los años de esa década; las fotos sin fecha, al final en «Sin fecha»;
   - dentro de cada grupo, primero las fechas exactas (más reciente primero) y luego el resto en orden de álbum (`scan.processed_at`, `scan_id`, `index`);
   - con más de un grupo, un subtítulo por grupo («1996 · 2 fotos»); con uno solo, sin subtítulos;

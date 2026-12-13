@@ -2,19 +2,14 @@
 first, grouped by year. Videos keep their own chronological order
 (videos.services.sources.event.in_order).
 
-A photo without a date inherits the year of its scan when every other dated photo of that
-scan is from the same year (an album page is usually one birthday); it is marked
-`inferred_year`.
+A photo is placed only by its own date: one without a date goes to «Sin fecha».
 """
 
-from collections import defaultdict
 from dataclasses import dataclass, field
 
 from django.utils.translation import gettext as _
 
 from catalog.models import Photo
-
-PRECISE = (Photo.DatePrecision.EXACT, Photo.DatePrecision.YEAR)
 
 
 @dataclass
@@ -32,39 +27,22 @@ def _album_key(photo):
     return (photo.scan.processed_at, photo.scan_id, photo.index, photo.pk)
 
 
-def _scan_years(rows):
-    """Scan id -> the single year of its dated photos (exact or year), when there is one."""
-    scan_ids = {p.scan_id for p in rows if not p.date_value}
-    if not scan_ids:
-        return {}
-    years = defaultdict(set)
-    dated = Photo.objects.visible().filter(
-        scan_id__in=scan_ids, date_value__isnull=False, date_precision__in=PRECISE
-    )
-    for scan_id, date_value in dated.values_list("scan_id", "date_value"):
-        years[scan_id].add(date_value.year)
-    return {scan_id: next(iter(found)) for scan_id, found in years.items() if len(found) == 1}
-
-
 def for_display(rows):
     """The photos (with `scan` loaded) in groups: years newest first, each decade-only group
     after the years of its decade, undated last. Within a group, exact dates newest first,
     then the rest in album order."""
-    inherited = _scan_years(rows)
     groups = {}
     for photo in rows:
-        photo.inferred_year = False
         if photo.date_value and photo.date_precision == Photo.DatePrecision.DECADE:
             decade = photo.date_value.year // 10 * 10
             key = f"d{decade}"
             label = _("Años %(decade)s") % {"decade": f"{decade % 100:02d}"}
             sort = (0, decade, 0, 0)
         else:
-            year = photo.date_value.year if photo.date_value else inherited.get(photo.scan_id)
+            year = photo.date_value.year if photo.date_value else None
             if year is None:
                 key, label, sort = "none", _("Sin fecha"), (1, 0, 0, 0)
             else:
-                photo.inferred_year = not photo.date_value
                 key, label, sort = f"y{year}", str(year), (0, year // 10 * 10, 1, year)
         groups.setdefault(key, (sort, YearGroup(key, label)))[1].photos.append(photo)
 

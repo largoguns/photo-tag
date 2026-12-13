@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 21:18+0100\n"
+"POT-Creation-Date: 2026-12-13 21:52+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -3760,12 +3760,12 @@ msgstr "filled with an earlier method (%(method)s)"
 msgid "Radio %(radius)s px · %(how)s"
 msgstr "Radius %(radius)s px · %(how)s"
 
-#: catalog/services/event_order.py:60 catalog/services/family_site_build.py:496
+#: catalog/services/event_order.py:38 catalog/services/family_site_build.py:496
 #, python-format
 msgid "Años %(decade)s"
 msgstr "The %(decade)ss"
 
-#: catalog/services/event_order.py:65 catalog/services/family_site_build.py:495
+#: catalog/services/event_order.py:43 catalog/services/family_site_build.py:495
 #: catalog/services/gallery.py:381 catalog/templatetags/catalog_tags.py:233
 #: templates/catalog/admin/family_site.html:74
 #: videos/services/sources/theme.py:50
@@ -9121,10 +9121,6 @@ msgstr "Pets"
 #: templates/catalog/persons_birthdays.html:2
 msgid "Próximos cumpleaños"
 msgstr "Upcoming birthdays"
-
-#: templates/catalog/_photo_card.html:9
-msgid "Año deducido de las otras fotos del mismo escaneo"
-msgstr "Year worked out from the other photos of the same scan"
 
 #: templates/catalog/_photo_card.html:10
 msgid "B/N"
