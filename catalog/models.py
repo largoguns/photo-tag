@@ -41,6 +41,12 @@ class Scan(models.Model):
     def review_reason_labels(self):
         return [review_reason_label(reason) for reason in self.review_reasons]
 
+    def review_reason_chips(self):
+        """The warnings as chips for the review queue: the label up to its colon, with the
+        whole sentence for the tooltip."""
+        labels = self.review_reason_labels()
+        return [{"short": label.split(":")[0].strip(), "full": label} for label in labels]
+
 
 def review_reason_label(reason):
     if not isinstance(reason, dict):

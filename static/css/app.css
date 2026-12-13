@@ -298,7 +298,10 @@ body.nav-hidden .fab span { display: none; }
 .button.danger-fill { background: var(--md-error); border-color: var(--md-error); color: var(--md-on-error); }
 .button.small { padding: 0 1rem; font-size: .875rem; }
 .button.big { min-height: 3.5rem; font-size: 1rem; border-radius: 28px; }
-.button.icon-only { padding: 0; width: var(--tap); border-radius: 50%; }
+.button.icon-only { padding: 0; width: var(--tap); border-radius: 50%; line-height: 1; flex: none; }
+/* An icon-only <a> is centred like a <button>: the icon is a block, without the text's baseline. */
+.button.icon-only .icon { display: block; margin: 0; }
+a.button { text-decoration: none; }
 .button.disabled, .button:disabled { opacity: .38; pointer-events: none; }
 .button[aria-pressed="true"] { background: var(--md-secondary-container); color: var(--md-on-secondary-container); border-color: transparent; }
 .link-button { background: none; border: 0; padding: 0; color: var(--md-primary); font: inherit; cursor: pointer; min-height: var(--tap); }
@@ -428,7 +431,7 @@ body.selecting .fab { display: none; }
 /* Simple grid (review queue, person page). */
 .photo-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .photo-card { position: relative; background: var(--md-surface-container-low); border-radius: 12px; overflow: hidden; }
-.photo-card a { display: block; }
+.photo-card a:not(.button) { display: block; }
 .photo-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 .photo-card .badge { position: absolute; left: .4rem; bottom: .4rem; }
 .photo-card form { padding: .5rem; }
@@ -1072,6 +1075,27 @@ body.editor-page.has-nav { padding-bottom: 0; }
 }
 .crop-modes { max-width: 360px; }
 .review-scan .photo-card form { display: inline-block; padding-right: 0; }
+/* Review queue: the scan header (name, date and hash on one line), the warnings and the
+   crop card's tools on one row (rotate and crop on the left, Descartar and Borrar on the right). */
+.review-scan-head { margin: 0; }
+.review-scan-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; min-width: 0; }
+.review-scan-meta { margin: 0; font-size: .875rem; }
+.review-reasons { list-style: none; padding: 0; display: flex; flex-direction: column; gap: .25rem; }
+.review-reasons li { display: flex; align-items: center; gap: .375rem; }
+.review-reasons .icon { width: 1.1rem; height: 1.1rem; }
+.review-reasons .reason-short { display: none; }
+.review-help-pop {
+  max-width: min(28rem, calc(100vw - 2rem)); padding: 1rem 1.25rem; border: 1px solid var(--md-outline-variant);
+  border-radius: var(--radius); background: var(--md-surface-container-high); color: var(--md-on-surface);
+  box-shadow: 0 4px 16px var(--md-shadow);
+}
+.review-help-pop p { margin: 0 0 .5rem; }
+.review-help-pop p:last-child { margin: 0; }
+.review-card-notes { display: flex; flex-direction: column; gap: .25rem; padding: .5rem .5rem 0; }
+.review-card-notes:empty { display: none; }
+.review-card-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; padding: .5rem; }
+.review-scan .photo-card .review-card-tools form { display: contents; }
+.review-card-end > .button { margin-left: auto; }
 .button.text.danger { border-color: transparent; }
 
 /* Audit screen. */
@@ -4181,9 +4205,13 @@ dialog.celebration::backdrop { background: #111318; }
 .review-layout:focus { outline: none; }
 @media (min-width: 1200px) {
   .container:has(> .review-layout) { max-width: 1800px; }
-  .review-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+  /* The whole queue fits the window: the list and the crops scroll inside their own panels. */
+  .review-layout {
+    display: grid; grid-template-columns: 280px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 1.25rem;
+    height: calc(100dvh - var(--top-bar-h) - 2 * var(--space));
+  }
   .review-help { display: none; }
-  .review-list { position: sticky; top: calc(var(--top-bar-h) + .5rem); max-height: calc(100dvh - var(--top-bar-h) - 1rem); overflow-y: auto; }
+  .review-list { min-height: 0; overflow-y: auto; }
   .review-summary { margin: 0 0 .75rem; font-weight: 600; }
   .review-list ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .375rem; }
   .review-list a {
@@ -4197,15 +4225,31 @@ dialog.celebration::backdrop { background: #111318; }
   .review-list-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .review-warn { color: var(--md-warning, #8a5a00); font-weight: 600; }
 
+  .review-main { min-height: 0; display: flex; flex-direction: column; }
   .review-scan:not(.current) { display: none; }
   .review-scan.current {
-    display: grid; grid-template-columns: minmax(0, 1fr) 360px; column-gap: 1.5rem;
-    grid-template-rows: repeat(8, auto) 1fr; align-items: start;
+    flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: minmax(0, 1fr);
+    column-gap: 1.5rem; padding-bottom: 0;
   }
-  .review-scan.current > * { grid-column: 1; min-width: 0; margin-block: 0 .75rem; }
-  .review-scan.current > .review-crops { grid-column: 2; grid-row: 1 / -1; align-self: stretch; display: flex; flex-direction: column; gap: .75rem; }
-  .review-stage { display: flex; justify-content: center; }
-  .review-scan-image { position: relative; width: min(100%, calc((100dvh - var(--top-bar-h) - 14rem) * 0.72)); }
+  .review-scan-main { min-height: 0; gap: .5rem; padding-bottom: var(--space); }
+  .review-scan-main > * { margin: 0; flex: none; }
+  .review-scan-head .actions { gap: .375rem; }
+  .review-scan-head .button { min-height: 40px; padding: 0 .875rem; font-size: .875rem; gap: .375rem; }
+  .review-scan-head .button.icon-only { height: 40px; width: 40px; padding: 0; }
+  /* The warnings: amber chips on one line, the whole sentence in their tooltip. */
+  .review-reasons { flex-direction: row; flex-wrap: nowrap; gap: .375rem; overflow: hidden; }
+  .review-reasons li {
+    flex: 0 1 auto; min-width: 0; min-height: 28px; padding: 0 .6rem; gap: .25rem; border-radius: 8px;
+    background: var(--admin-review-bg); color: var(--admin-review); font-size: .8125rem; font-weight: 500; white-space: nowrap;
+  }
+  .review-reasons .icon { width: 1rem; height: 1rem; }
+  .review-reasons .reason-short { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .review-reasons .reason-full { display: none; }
+  /* The scan takes the height left, with its own ratio (--ratio, inline). */
+  .review-stage.desk-only {
+    flex: 1 1 0; min-height: 0; display: flex; justify-content: center; align-items: flex-start; container-type: size;
+  }
+  .review-scan-image { position: relative; width: min(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); max-height: 100cqh; }
   .review-scan-image img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 12px; background: var(--md-surface-container); }
   .review-mark {
     position: absolute; border: 3px solid var(--md-primary); border-radius: 6px; transform-origin: 50% 50%;
@@ -4221,24 +4265,31 @@ dialog.celebration::backdrop { background: #111318; }
   .review-mark span { position: absolute; top: -14px; left: -14px; }
   .review-mark.warn span, .photo-card.warn .review-number { background: #e0a100; color: #1f1300; }
 
+  .review-scan.current > .review-crops { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: .75rem; }
   .review-crops .photo-grid { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+  /* Compact card: [n] [96 px thumbnail] | the notes, then one row of tools. */
   .review-crops .photo-card {
-    display: grid; grid-template-columns: 28px 96px auto minmax(0, 1fr); align-items: center; gap: .25rem .5rem; padding: .5rem;
+    display: grid; grid-template-columns: 28px 96px minmax(0, 1fr); grid-template-rows: auto auto; align-content: center;
+    align-items: center; gap: .25rem .5rem; padding: .5rem; overflow: visible;
     border: 1px solid var(--md-outline-variant); background: var(--md-surface);
   }
   .review-crops .photo-card.selected { border-color: var(--md-primary); box-shadow: 0 0 0 2px var(--md-primary); }
-  .review-crops .photo-card > a { grid-row: 1 / span 3; grid-column: 2; }
-  .review-crops .photo-card img { aspect-ratio: 1; border-radius: 8px; }
-  .review-crops .photo-card .review-number { grid-row: 1 / span 3; grid-column: 1; }
-  .review-crops .photo-card > :not(a):not(.review-number):not(form) { grid-column: 3 / 5; padding: 0; }
-  .review-crops .photo-card > form { grid-column: auto; justify-self: start; }
-  .review-crops .photo-card form { padding: 0; }
-  .review-crops .duplicate-pair img { max-width: 72px; }
-  .review-card-tools { display: flex; gap: .125rem; }
+  .review-crops .photo-card .review-number { grid-row: 1 / span 2; grid-column: 1; }
+  .review-crops .photo-card > a { grid-row: 1 / span 2; grid-column: 2; }
+  .review-crops .photo-card > a img { width: 96px; height: 96px; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
+  .review-crops .review-card-notes { grid-column: 3; grid-row: 1; padding: 0; }
+  .review-crops .review-card-tools { grid-column: 3; grid-row: 2; padding: 0; flex-wrap: nowrap; }
+  .review-crops .review-card-notes:empty + .review-card-tools { grid-row: 1 / span 2; }
+  .review-crops .review-corners { font-size: .75rem; }
+  .review-crops .duplicate-pair img { max-width: 72px; aspect-ratio: 1; border-radius: 8px; }
+  /* 40 px icons with a 44 px hit area. */
+  .review-card-tools .button.icon-only { width: 40px; min-width: 40px; height: 40px; min-height: 40px; position: relative; overflow: visible; }
+  .review-card-tools .button.icon-only::before { content: ""; position: absolute; inset: -2px; }
+  .review-card-tools .button.small { padding: 0 .625rem; font-size: .8125rem; }
   .review-desk-actions {
-    position: sticky; bottom: 0; display: flex; gap: .5rem; padding: .75rem 0; margin-top: auto;
+    position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem 0 var(--space); margin-top: auto;
     background: var(--md-surface-container-low, var(--md-surface)); border-top: 1px solid var(--md-outline-variant);
   }
   .review-desk-actions form, .review-desk-actions form .button, .review-desk-actions > .button { flex: 1; justify-content: center; }
-  .review-keys-hint { margin: 0; font-size: .8rem; text-align: center; }
+  .review-keys-hint { flex-basis: 100%; margin: 0; font-size: .8rem; text-align: center; }
 }

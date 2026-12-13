@@ -28,9 +28,14 @@
 <p class="muted review-help">{% translate "Para rehacer los recortes de un escaneo, pulsa «Reprocesar»: se vuelve a recortar el original y se conservan los votos y los recortes manuales. Un recorte concreto se ajusta desde la foto con «Recortar»." %}</p>
 {% for scan in scans %}
 <section class="card stack review-scan{% if scan == current %} current{% endif %}" id="review-scan-{{ scan.pk }}">
-  <div class="page-header">
-    <h2>{{ scan.file_name }}</h2>
+  <div class="review-scan-main stack">
+  <div class="page-header review-scan-head">
+    <div class="review-scan-title">
+      <h2>{{ scan.file_name }}</h2>
+      <p class="muted review-scan-meta">{% blocktranslate with date=scan.processed_at|date:"SHORT_DATETIME_FORMAT" hash=scan.sha256|slice:":12" %}Procesado el {{ date }} · hash {{ hash }}{% endblocktranslate %}</p>
+    </div>
     <div class="actions">
+      <button type="button" class="button text icon-only desk-only" popovertarget="review-help-pop" aria-label="{% translate 'Información' %}" title="{% translate 'Información' %}">{% icon "info" %}</button>
       <a class="button" href="{% url 'add_scan_photo' scan.pk %}?next={% url 'admin_review_queue' %}%23review-scan-{{ scan.pk }}">{% icon "add_photo_alternate" %}{% translate "Añadir foto" %}</a>
       <form method="post" action="{% url 'admin_scan_reprocess' scan.pk %}">
         {% csrf_token %}<button type="submit" class="button" {% if scan.reprocess_requested %}disabled{% endif %}>{% icon "restart_alt" %}{% translate "Reprocesar" %}</button>
@@ -48,16 +53,15 @@
   <p class="message" role="status">{% icon "restart_alt" %} {% translate "Reprocesando…" %}</p>
   <div hidden hx-get="{% url 'admin_review_queue' %}?scan={{ current.pk }}" hx-trigger="every 3s" hx-select="#review-scan-{{ scan.pk }}" hx-target="#review-scan-{{ scan.pk }}" hx-swap="outerHTML"></div>
   {% endif %}
-  <p class="muted">{% blocktranslate with date=scan.processed_at|date:"SHORT_DATETIME_FORMAT" hash=scan.sha256|slice:":12" %}Procesado el {{ date }} · hash {{ hash }}{% endblocktranslate %}</p>
   {% if scan.needs_review %}
-  <ul class="reasons">{% for reason in scan.review_reason_labels %}<li>{{ reason }}</li>{% endfor %}</ul>
+  <ul class="reasons review-reasons">{% for reason in scan.review_reason_chips %}<li title="{{ reason.full }}">{% icon "warning" %}<span class="reason-short">{{ reason.short }}</span><span class="reason-full">{{ reason.full }}</span></li>{% endfor %}</ul>
   {% else %}
   <p class="muted">{% icon "check_circle" %} {% translate "Sin dudas en la detección: comprueba que los recortes están bien." %}</p>
   {% endif %}
   <div hx-get="{% url 'scan_additions' scan.pk %}" hx-trigger="load" hx-target="this" hx-swap="outerHTML"></div>
   {% if scan.has_preview %}
   <div class="review-stage desk-only">
-    <div class="review-scan-image" style="aspect-ratio: {{ scan.width }} / {{ scan.height }}">
+    <div class="review-scan-image" style="--ratio: calc({{ scan.width }} / {{ scan.height }})">
       <img src="{% url 'scan_preview' scan.pk %}" alt="{% blocktranslate with name=scan.file_name %}Escaneo {{ name }}{% endblocktranslate %}" loading="lazy">
       {% for mark in scan.marks %}
       <a class="review-mark{% if mark.photo.warn %} warn{% endif %}{% if mark.photo.discarded %} discarded{% endif %}" href="#review-photo-{{ mark.photo.pk }}" data-review-crop="{{ mark.number }}"
@@ -67,12 +71,14 @@
     </div>
   </div>
   {% endif %}
+  </div>
   <div class="review-crops">
   <ul class="photo-grid">
     {% for photo in scan.photos.all %}
     <li class="photo-card{% if photo.discarded %} discarded{% endif %}{% if photo.warn %} warn{% endif %}" id="review-photo-{{ photo.pk }}" data-review-card="{{ photo.number }}">
       <span class="review-number desk-only" aria-hidden="true">{{ photo.number }}</span>
       <a href="{% url 'photo_detail' photo.pk %}"><img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}" alt="{% blocktranslate with index=photo.index %}Recorte {{ index }}{% endblocktranslate %}" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}"></a>
+      <div class="review-card-notes">
       {% if photo.corners.pending %}<span class="review-corners muted">{% icon "rounded_corner" %}{% translate "Esquinas pendientes de rellenar" %}</span>
       {% elif photo.corners.filled_with %}<span class="review-corners muted">{% icon "rounded_corner" %}{% if photo.corners.rounded %}{% blocktranslate count count=photo.corners.rounded %}{{ count }} esquina rellenada{% plural %}{{ count }} esquinas rellenadas{% endblocktranslate %}{% else %}{% translate "Bordes rellenados" %}{% endif %}</span>{% endif %}
       {% if photo.duplicate_of %}
@@ -84,14 +90,14 @@
         </form>
       </div>
       {% endif %}
-      <div class="review-card-tools desk-only">
-        <form method="post" action="{% url 'rotate_photo' photo.pk %}">
+      </div>
+      <div class="review-card-tools">
+        <form method="post" action="{% url 'rotate_photo' photo.pk %}" class="desk-only">
           {% csrf_token %}<input type="hidden" name="direction" value="right"><input type="hidden" name="next" value="{{ request.get_full_path }}">
           <button type="submit" class="button text icon-only" aria-label="{% translate 'Girar a la derecha' %}" title="{% translate 'Girar a la derecha' %}">{% icon "rotate_right" %}</button>
         </form>
-        <a class="button text icon-only" href="{% url 'crop_photo' photo.pk %}?next={{ request.get_full_path|urlencode }}" aria-label="{% translate 'Ajustar el recorte' %}" title="{% translate 'Ajustar el recorte' %}">{% icon "crop" %}</a>
-      </div>
-      <form method="post" action="{% url 'admin_photo_toggle_discard' photo.pk %}"
+        <a class="button text icon-only desk-only" href="{% url 'crop_photo' photo.pk %}?next={{ request.get_full_path|urlencode }}" aria-label="{% translate 'Ajustar el recorte' %}" title="{% translate 'Ajustar el recorte' %}">{% icon "crop" %}</a>
+      <form method="post" action="{% url 'admin_photo_toggle_discard' photo.pk %}" class="review-card-end"
             {% if not photo.discarded %}data-confirm="{% translate '¿Descartar este recorte? Dejará de aparecer en la galería. Se puede restaurar después.' %}" data-confirm-ok="{% translate 'Descartar' %}" data-confirm-variant="danger"{% endif %}>
         {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="button small {% if not photo.discarded %}danger{% endif %}">{% if photo.discarded %}{% translate "Restaurar" %}{% else %}{% translate "Descartar" %}{% endif %}</button>
       </form>
@@ -101,6 +107,7 @@
         {% csrf_token %}<input type="hidden" name="next" value="{% url 'admin_review_queue' %}">
         <button type="submit" class="button small danger">{% translate "Borrar" %}</button>
       </form>
+      </div>
     </li>
     {% empty %}<li class="empty">{% translate "No se detectó ninguna foto." %}</li>{% endfor %}
   </ul>
@@ -109,13 +116,17 @@
       <button type="submit" class="button primary">{% icon "check" %}<span>{% blocktranslate count counter=scan.crop_count %}Aceptar el recorte{% plural %}Aceptar los {{ counter }}{% endblocktranslate %}</span></button>
     </form>
     {% if scan.next_scan %}<a class="button tonal" href="?scan={{ scan.next_scan.pk }}" data-review-next>{% translate "Siguiente" %}{% icon "arrow_forward" %}</a>{% endif %}
+    <p class="muted review-keys-hint">{% translate "Teclas: A acepta, → pasa al siguiente y 1–9 eligen un recorte." %}</p>
   </div>
-  <p class="muted review-keys-hint desk-only">{% translate "Teclas: A acepta, → pasa al siguiente y 1–9 eligen un recorte." %}</p>
   </div>
 </section>
 {% empty %}
 <p class="empty">{% translate "No hay escaneos pendientes de revisión." %}</p>
 {% endfor %}
+{% if scans %}<div id="review-help-pop" class="review-help-pop" popover>
+  <p>{% translate "Las fotos de un escaneo no aparecen en la galería ni se pueden catalogar hasta que lo marcas como correcto. Abre un recorte para ajustarlo con «Recortar» o girarlo." %}</p>
+  <p>{% translate "Para rehacer los recortes de un escaneo, pulsa «Reprocesar»: se vuelve a recortar el original y se conservan los votos y los recortes manuales. Un recorte concreto se ajusta desde la foto con «Recortar»." %}</p>
+</div>{% endif %}
 </div>
 </div>
 {% endblock %}
