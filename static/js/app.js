@@ -41,6 +41,41 @@
   ready(fitPhotoStage);
   document.addEventListener("htmx:afterSettle", fitPhotoStage);
 
+  // --- Images that appear smoothly (docs/spec/ui.md, «Imágenes») -------------------------
+  // An img[data-ph] sits in a box (.ph, [data-ph-box] or [data-ph-stage]) that shows its colour or a
+  // tiny preview: one listener in the capture phase marks the box when the image arrives
+  // (it fades in) or fails (a broken-image icon). Images already in the cache are marked
+  // straight away, so they do not blink.
+  const PH_BOX = ".ph, [data-ph-box], [data-ph-stage]";
+  function phMark(img, failed) {
+    const box = img.closest(PH_BOX);
+    if (!box) return;
+    if (!failed) { box.classList.remove("failed"); box.classList.add("loaded"); return; }
+    if (box.classList.contains("failed")) return;
+    box.classList.add("failed");
+    const sprite = (document.querySelector("svg.icon use")?.getAttribute("href") || "").split("#")[0];
+    if (sprite) box.insertAdjacentHTML("beforeend", `<svg class="icon ph-broken" aria-hidden="true"><use href="${sprite}#i-broken_image"></use></svg>`);
+  }
+  function phEvent(event) {
+    const img = event.target;
+    if (img instanceof HTMLImageElement && img.hasAttribute("data-ph")) phMark(img, event.type === "error");
+  }
+  document.addEventListener("load", phEvent, true);
+  document.addEventListener("error", phEvent, true);
+  function phReady(root) {
+    (root || document).querySelectorAll("img[data-ph]").forEach((img) => {
+      if (!img.complete) return;
+      if (img.naturalWidth > 0) phMark(img, false);
+      else if (img.currentSrc) phMark(img, true);
+    });
+  }
+  window.PhotoTag = window.PhotoTag || {};
+  window.PhotoTag.phReady = phReady;
+  ready(() => phReady());
+  // After a swap too: a kept image (hx-preserve) must not fade out with its new box.
+  document.addEventListener("htmx:afterSwap", () => phReady());
+  document.addEventListener("htmx:afterSettle", () => phReady());
+
   function storageGet(key) {
     try { return window.localStorage.getItem(key); } catch (error) { return null; }
   }
@@ -775,6 +810,7 @@
       if (!next) { window.location.replace(url); return; }
       document.title = doc.title;
       root.replaceWith(next);
+      phReady(next); // a prefetched photo is already here: no fade from its preview
       history.replaceState(history.state, "", url);
       setupImmersive(next);
       if (window.htmx) window.htmx.process(next);

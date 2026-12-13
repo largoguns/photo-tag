@@ -1231,6 +1231,8 @@ input[type="text"].emoji-input { flex: none; width: 5.5rem; min-height: 44px; te
 .person-tabs button[aria-selected="true"] { color: var(--md-primary); border-bottom-color: var(--md-primary); }
 .person-tabs button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: -2px; }
 .person-body[data-tab] > [data-person-tab]:not(.active) { display: none; }
+/* Before app.js picks the tab, «Fotos» is the one shown: the page does not jump when it does. */
+.person-body:not([data-tab]) > [data-person-tab]:not([data-person-tab="photos"]) { display: none; }
 
 /* «Más opciones», at the end of the page (person-page-redesign.md, 4). */
 .person-more { margin-top: 1.5rem; padding: 1rem 1.25rem; border: 1px solid var(--md-outline-variant); border-radius: 20px; }
@@ -4295,4 +4297,56 @@ dialog.celebration::backdrop { background: #111318; }
   }
   .review-desk-actions form, .review-desk-actions form .button, .review-desk-actions > .button { flex: 1; justify-content: center; }
   .review-keys-hint { flex-basis: 100%; margin: 0; font-size: .8rem; text-align: center; }
+}
+
+/* ------------------------------ Images that appear smoothly (docs/spec/ui.md, «Imágenes») -- */
+/* The box keeps the image's shape and shows its colour (or a tiny blurred preview) with a
+   soft shimmer until the image arrives; then the image fades in (app.js marks .loaded).
+   .ph: the box of {% photo_img %} / {% face_img %}; [data-ph-box]: an existing box (tile, card)
+   that does the same for the img[data-ph] inside it; [data-ph-stage]: the photo viewers. */
+.ph { position: relative; display: block; overflow: hidden; border-radius: inherit; background: var(--ph-color, var(--md-surface-container-high)); }
+.ph-hint { background-image: var(--ph-img); background-size: cover; background-position: center; }
+.ph-hint::before { content: ""; position: absolute; inset: 0; backdrop-filter: blur(12px); } /* smooths the 16 px pixels */
+.ph::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .08) 50%, transparent 70%);
+  background-size: 200% 100%; animation: ph-shimmer 1.4s linear infinite;
+}
+/* object-fit and object-position stay on the img as before (focal point of the faces). */
+:where(.ph > img) { object-fit: cover; }
+.ph > img { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .18s ease-out; position: relative; z-index: 1; }
+.ph.loaded > img { opacity: 1; }
+.ph.loaded::after, .ph.loaded::before { content: none; }
+.ph.failed::after { content: none; }
+.ph-face { flex: none; width: var(--ph-size, 96px); max-width: 100%; border-radius: 50%; }
+.avatar-choice .ph-face { width: 100%; height: 100%; }
+.avatar-choice[aria-current="true"] .ph-face { outline: 3px solid var(--md-primary); outline-offset: 2px; }
+.ph-face > img { object-fit: cover; border-radius: inherit; }
+[data-ph-box], [data-ph-stage] {
+  background-color: var(--ph-color, var(--md-surface-container-high));
+  background-image: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .08) 50%, transparent 70%);
+  background-size: 200% 100%; animation: ph-shimmer 1.4s linear infinite;
+}
+[data-ph-box="hint"], [data-ph-stage="hint"] { background-image: var(--ph-img); background-size: cover; background-position: center; animation: none; }
+[data-ph-box="hint"]::before, [data-ph-stage="hint"]::before { content: ""; position: absolute; inset: 0; backdrop-filter: blur(12px); pointer-events: none; }
+[data-ph-box].loaded::before, [data-ph-stage].loaded::before { content: none; }
+[data-ph-box].loaded, [data-ph-stage].loaded { animation: none; background-image: none; }
+[data-ph-box] img[data-ph], [data-ph-stage] > img[data-ph] { opacity: 0; transition: opacity .18s ease-out; }
+.jitem img[data-ph] { transition: opacity .18s ease-out, transform .15s; }
+[data-ph-box].loaded img[data-ph], [data-ph-stage].loaded > img[data-ph] { opacity: 1; }
+[data-ph-box].failed, [data-ph-stage].failed { animation: none; background-image: none; }
+.ph-broken {
+  position: absolute; z-index: 2; top: 50%; left: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px;
+  color: var(--md-on-surface-variant); opacity: .7; pointer-events: none;
+}
+@keyframes ph-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+/* Gallery blocks still on their way: the neutral colour with the same shimmer. */
+.gallery-block:not([data-loaded]) {
+  background-image: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .08) 50%, transparent 70%),
+    repeating-linear-gradient(90deg, var(--md-surface-container) 0 30%, transparent 30% 31%);
+  background-size: 200% 100%, auto; animation: ph-shimmer 1.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ph::after, [data-ph-box], [data-ph-stage], .gallery-block:not([data-loaded]) { animation: none; }
+  .ph > img, [data-ph-box] img[data-ph], [data-ph-stage] > img[data-ph] { transition: none; }
 }

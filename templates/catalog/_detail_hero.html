@@ -4,13 +4,13 @@
 {# photos, cover_icon. One <h1>: over the cover on phones, below it on desktop (CSS only). #}
 <div class="detail-back-row"><a class="detail-back-link" href="{{ back_url }}">{% icon "arrow_back" %}<span>{{ back_text }}</span></a></div>
 {% with lone=cover_photos|length %}
-<div class="detail-cover{% if lone == 1 and cover_photos.0.portrait %} portrait{% endif %}" data-count="{{ cover_photos|length }}">
+<div class="detail-cover{% if lone == 1 and cover_photos.0.portrait %} portrait{% endif %}" data-count="{{ cover_photos|length }}"{% if lone %} data-ph-box{% if lone == 1 and cover_photos.0.photo.ph_hint %}="hint"{% endif %} style="--ph-color:{{ cover_photos.0.photo.ph_color|default:'var(--md-surface-container-high)' }};{% if lone == 1 and cover_photos.0.photo.ph_hint %} --ph-img:url({{ cover_photos.0.photo.ph_hint }});{% endif %}"{% endif %}>
   <a class="detail-back" href="{{ back_url }}" aria-label="{{ back_label }}" title="{{ back_label }}">{% icon "arrow_back" %}</a>
-  {% if lone == 1 and cover_photos.0.portrait %}<img class="detail-cover-backdrop" src="{{ cover_photos.0.small }}" alt="" aria-hidden="true" loading="lazy">{% endif %}
+  {% if lone == 1 and cover_photos.0.portrait %}<img class="detail-cover-backdrop" src="{{ cover_photos.0.small }}" alt="" aria-hidden="true" loading="lazy" width="{{ cover_photos.0.photo.width }}" height="{{ cover_photos.0.photo.height }}">{% endif %}
   {% for cover in cover_photos %}
   <img src="{{ cover.small }}" class="detail-cover-photo" style="object-position: {{ cover.focal }}" srcset="{{ cover.srcset }}"
        sizes="{% if forloop.first %}66vw{% else %}33vw{% endif %}"
-       alt="" width="{{ cover.photo.width }}" height="{{ cover.photo.height }}"{% if not forloop.first %} loading="lazy"{% endif %}>
+       alt="" width="{{ cover.photo.width }}" height="{{ cover.photo.height }}" decoding="async" data-ph{% if forloop.first %} loading="eager" fetchpriority="high"{% else %} loading="lazy"{% endif %}>
   {% empty %}
   <span class="detail-cover-empty" aria-hidden="true">{% icon cover_icon|default:"photo_library" %}</span>
   {% endfor %}

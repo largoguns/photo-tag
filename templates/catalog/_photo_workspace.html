@@ -31,8 +31,8 @@
     {# The original and, on top, its restored and colour versions: app.js fades between them #}
     {# (colorize.md 4.1, restore.md). #}
     {# Both keep their element across HTMX swaps (hx-preserve, ids that change with the image). #}
-    <div class="photo-frame{% if busy %} locked{% endif %}{% if photo.pending_rotation %} rotating{% endif %}{% if color_view %} show-color{% elif restored_view %} show-restored{% endif %}" id="photo-frame" data-color-frame
-         style="aspect-ratio: {{ photo.width }} / {{ photo.height }};{% if photo.pending_rotation %} --pending: {% if photo.pending_rotation == 270 %}-90{% else %}{{ photo.pending_rotation }}{% endif %}deg; --fit: {{ photo|rotation_fit }};{% endif %}"
+    <div class="photo-frame{% if busy %} locked{% endif %}{% if photo.pending_rotation %} rotating{% endif %}{% if color_view %} show-color{% elif restored_view %} show-restored{% endif %}" id="photo-frame" data-color-frame data-ph-stage{% if photo.ph_hint %}="hint"{% endif %}
+         style="--ph-color:{{ photo.ph_color|default:'var(--md-surface-container-high)' }};{% if photo.ph_hint %} --ph-img:url({{ photo.ph_hint }});{% endif %} aspect-ratio: {{ photo.width }} / {{ photo.height }};{% if photo.pending_rotation %} --pending: {% if photo.pending_rotation == 270 %}-90{% else %}{{ photo.pending_rotation }}{% endif %}deg; --fit: {{ photo|rotation_fit }};{% endif %}"
          data-width="{{ photo.width }}" data-height="{{ photo.height }}"
          data-src="{{ stage.1600 }}" data-full-url="{{ stage.full }}"
          {% if color_stage %}data-color-src="{{ color_stage.1600 }}" data-color-full-url="{{ color_stage.full }}"{% endif %}
@@ -43,7 +43,7 @@
      {% if prefetch_urls %}data-prefetch="{{ prefetch_urls }}"{% endif %}>
       <img id="photo-image-{{ photo.pk }}-{{ photo.image_version }}" hx-preserve class="photo-original" src="{{ stage.1600 }}"
            srcset="{{ stage.400 }} {{ photo|thumb_width:400 }}w, {{ stage.1600 }} {{ photo|thumb_width:1600 }}w"
-           sizes="(min-width: 1024px) 62vw, 100vw"
+           sizes="(min-width: 1024px) 62vw, 100vw" loading="eager" fetchpriority="high" decoding="async" data-ph
            alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if variant_view %} aria-hidden="true"{% endif %}>
       {% if restored_stage %}
       <img id="photo-restored-{{ restore.variant.pk }}" hx-preserve class="photo-restored" src="{{ restored_stage.1600 }}"
@@ -85,7 +85,7 @@
       <p class="photo-strip-note">{% translate "Sigues editando al cambiar de foto" %}</p>
       <ol>
         {% for item in photo_strip %}
-        <li><a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}><img src="{{ item.thumb }}" alt="{% blocktranslate with id=item.pk %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" draggable="false"></a></li>
+        <li><a data-ph-box style="--ph-color:{{ item.color|default:'var(--md-surface-container-high)' }}" href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}><img src="{{ item.thumb }}" alt="{% blocktranslate with id=item.pk %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" decoding="async" data-ph width="{{ item.width }}" height="{{ item.height }}" draggable="false"></a></li>
         {% endfor %}
       </ol>
     </nav>

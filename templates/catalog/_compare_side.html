@@ -5,7 +5,7 @@
 <button type="button" class="compare-figure" data-compare-zoom data-src="{{ full_src }}?v={{ side.photo.image_version }}{{ image_key }}" data-width="{{ side.photo.width }}" data-height="{{ side.photo.height }}"
         aria-label="{% translate 'Ver a pantalla completa' %}" title="{% translate 'Ver a pantalla completa' %}">
   {% if side.face %}
-  <img src="{% face_url side.face.pk %}" alt="" loading="lazy">
+  <img src="{% face_url side.face.pk %}" alt="" loading="lazy" width="240" height="240">
   {% else %}
   <img src="{{ full_src }}?v={{ side.photo.image_version }}{{ image_key }}" alt="" loading="lazy">
   {% endif %}

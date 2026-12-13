@@ -52,7 +52,7 @@
     {% for item in my_uploads %}
     {% with batch=item.mobile_batch_or_none photo=item.first_photo %}
     <li class="list-item">
-      {% if batch and photo %}<img class="upload-thumb" src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}" alt="" loading="lazy">{% endif %}
+      {% if batch and photo %}<img class="upload-thumb" src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}" alt="" loading="lazy" width="56" height="56">{% endif %}
       <div class="list-main">
         <strong>{% if batch %}{{ item.get_kind_display }}{% else %}{{ item.original_name }}{% endif %}</strong>
         <div class="meta">

@@ -1231,6 +1231,99 @@ async function homeFlows(page, variant, problems) {
   }
 }
 
+// Link segments (fix-segmented-tabs-height): every segment of Personas is as tall as the
+// bar and the selected one is coloured to the bottom, also with a label forced to wrap.
+async function segmentedTabsFlows(page, variant, problems) {
+  for (const width of [360, 390, 1440]) {
+    const fail = (issue) => problems.push({ variant: variant.name, width, url: "persons-tabs", issues: [issue] });
+    await page.setViewportSize({ width, height: width < 600 ? 800 : 900 });
+    await page.goto(`${base}/persons/`, { waitUntil: "networkidle" });
+    const measure = () => page.evaluate(() => {
+      const nav = document.querySelector(".persons-tabs");
+      if (!nav) return null;
+      const box = nav.getBoundingClientRect();
+      const inner = box.height - 2; // the 1 px border
+      return [...nav.querySelectorAll("a > span")].map((span) => {
+        const r = span.getBoundingClientRect();
+        return { text: span.textContent.trim(), height: r.height, top: r.top - box.top, inner };
+      });
+    });
+    let spans = await measure();
+    if (!spans) { fail("no persons tabs"); continue; }
+    for (const span of spans) if (Math.abs(span.height - span.inner) > 1) fail(`«${span.text}» is ${span.height}px in a ${span.inner}px bar`);
+    // A very long label: the other segments still match its height.
+    await page.evaluate(() => { const label = document.querySelector(".persons-tabs a:last-child > span > span"); if (label) label.textContent = "🎂 Una etiqueta muy larga que tiene que partirse en varias líneas"; });
+    spans = await measure();
+    for (const span of spans) if (Math.abs(span.height - span.inner) > 1) fail(`long label: «${span.text.slice(0, 20)}» is ${span.height}px in a ${span.inner}px bar`);
+    await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-persons-tabs-long.png`) });
+  }
+}
+
+// Main sections without a visible title (remove-redundant-page-titles): the <h1> is
+// there but hidden, and the first block starts right under the top bar.
+async function pageTitlesFlows(page, variant, problems) {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 800 : 900 });
+    for (const url of ["/persons/", "/map/", "/tree/"]) {
+      const fail = (issue) => problems.push({ variant: variant.name, width, url, issues: [issue] });
+      await page.goto(base + url, { waitUntil: "networkidle" });
+      const state = await page.evaluate(() => {
+        const h1 = document.querySelector("main h1");
+        const main = document.querySelector("main");
+        const first = [...main.children].find((el) => el.tagName !== "H1" && !el.matches(".visually-hidden, script, template") && el.getBoundingClientRect().height > 0);
+        const bar = document.querySelector(".top-app-bar");
+        return {
+          hidden: !!h1 && h1.classList.contains("visually-hidden"),
+          visibleH1: !!h1 && h1.getBoundingClientRect().height > 2,
+          gap: first && bar ? first.getBoundingClientRect().top - bar.getBoundingClientRect().bottom : null,
+          scroll: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+        };
+      });
+      if (!state.hidden || state.visibleH1) fail("the page title is visible");
+      if (state.gap !== null && (state.gap < 4 || state.gap > 48)) fail(`first block ${Math.round(state.gap)}px under the top bar`);
+      if (state.scroll) fail("horizontal scroll");
+    }
+  }
+}
+
+// Images that appear smoothly (image-loading-skeletons): with images 400 ms late, the
+// layout must not move (CLS < 0.02) and halfway through there are coloured boxes.
+async function placeholdersFlows(page, variant, problems) {
+  const slow = async (route) => { await new Promise((done) => setTimeout(done, 400)); await route.continue(); };
+  const pattern = /\/(photos\/\d+\/image|faces\/\d+\/image|scans\/\d+\/preview|videos\/\d+\/thumbnail)\//;
+  await page.route(pattern, slow);
+  const photoLink = await page.evaluate(async () => (await (await fetch("/gallery/")).text()).match(/href="(\/photos\/\d+\/)[?"]/)?.[1]);
+  const personLink = await page.evaluate(async () => (await (await fetch("/persons/")).text()).match(/href="(\/persons\/\d+\/)"/)?.[1]);
+  const urls = ["/", "/gallery/", photoLink, personLink].filter(Boolean);
+  // Once per page: the layout shifts add up from the first paint.
+  await page.addInitScript(() => {
+    window.__cls = 0;
+    new PerformanceObserver((list) => { for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.__cls += entry.value; })
+      .observe({ type: "layout-shift", buffered: true });
+  });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 800 : 900 });
+    for (const url of urls) {
+      const fail = (issue) => problems.push({ variant: variant.name, width, url: `${url} (slow images)`, issues: [issue] });
+      await page.goto(base + url, { waitUntil: "domcontentloaded" });
+      await page.waitForTimeout(200);
+      const holes = await page.evaluate(() => [...document.querySelectorAll("img[data-ph]")].filter((img) => {
+        const r = img.getBoundingClientRect();
+        if (!r.width || r.top > innerHeight || r.bottom < 0) return false;
+        const box = img.closest(".ph, [data-ph-box], [data-ph-stage]");
+        return !box || getComputedStyle(box).backgroundColor === "rgba(0, 0, 0, 0)";
+      }).length);
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-loading-${url.replace(/\W+/g, "_") || "home"}.png`) });
+      if (holes) fail(`${holes} images without a coloured box while loading`);
+      await page.waitForLoadState("networkidle");
+      await page.waitForTimeout(300);
+      const cls = await page.evaluate(() => window.__cls);
+      if (cls >= 0.02) fail(`layout shift ${cls.toFixed(3)} (≥ 0.02)`);
+    }
+  }
+  await page.unroute(pattern, slow);
+}
+
 // Rich notifications (docs/spec/rich-notifications.md): a push delivered to the real
 // service worker (DevTools protocol) must show its kind's icon, the image and the buttons.
 async function pushFlows(_page, variant, problems) {
@@ -2186,6 +2279,7 @@ for (const variant of variants) {
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
     thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
     photoView: photoViewFlows, eyes: eyeFlows, eventDetail: eventDetailFlows, reviewQueue: reviewQueueFlows,
+    segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows,
   };
   if (onlyPages.length) {
     // Only these pages (and the flows in UI_FLOWS, if any): a change that touches a few screens.

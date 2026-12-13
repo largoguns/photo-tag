@@ -8,7 +8,7 @@
 {% if panel_photos %}
 <ul class="tree-panel-photos" aria-label="{% translate 'Algunas de sus fotos' %}">
   {% for photo in panel_photos %}
-  <li><a href="{% url 'photo_detail' photo.pk %}" hx-boost="false"><img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" loading="lazy"></a></li>
+  <li><a data-ph-box style="--ph-color:{{ photo.ph_color|default:'var(--md-surface-container-high)' }}" href="{% url 'photo_detail' photo.pk %}" hx-boost="false"><img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" decoding="async" data-ph width="{{ photo.width }}" height="{{ photo.height }}"></a></li>
   {% endfor %}
 </ul>
 {% else %}<p class="muted">{% translate "Aún no sale en ninguna foto." %}</p>{% endif %}

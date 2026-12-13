@@ -1,7 +1,7 @@
 {% load catalog_tags i18n %}
 <li class="jitem" style="--r: {{ photo|aspect_ratio }}" data-photo-id="{{ photo.pk }}">
   {# ?g=: anterior/siguiente in the gallery's order and filters (docs/spec/screens.md). #}
-  <a href="{% url 'photo_detail' photo.pk %}?g={{ query|urlencode:'' }}">
+  <a data-ph-box style="--ph-color:{{ photo.ph_color|default:'var(--md-surface-container-high)' }}" href="{% url 'photo_detail' photo.pk %}?g={{ query|urlencode:'' }}">
     {# The original, or its colour or restored version if the user chose so #}
     {# (docs/spec/colorize.md, docs/spec/restore.md). #}
     {% if photo.colorized_version %}
@@ -16,7 +16,7 @@
     {% endif %}
          sizes="(min-width: 840px) 25vw, 50vw"
          alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}{% for event in photo.events.all %}{% if forloop.first %} — {% else %}, {% endif %}{{ event.event_type }}{% endfor %}"
-         loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}">
+         loading="lazy" decoding="async" width="{{ photo.width }}" height="{{ photo.height }}" data-ph>
     <span class="select-mark" aria-hidden="true">{% icon "radio_button_unchecked" %}{% icon "check_circle-fill" %}</span>
     {# What is left to do, most urgent first; a cataloged photo shows nothing (shared gallery). #}
     {% if photo.pending_my_vote %}

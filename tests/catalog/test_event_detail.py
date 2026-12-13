@@ -70,7 +70,7 @@ def _page(client, user, event_type):
 
 
 def _cover(html):
-    return re.search(r'<div class="detail-cover" data-count="(\d)">(.*?)</div>', html, re.S)
+    return re.search(r'<div class="detail-cover" data-count="(\d)"[^>]*>(.*?)</div>', html, re.S)
 
 
 # ---------------------------------------------------------------------------

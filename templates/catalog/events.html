@@ -17,7 +17,7 @@
     {% for row in types %}
     <li>
       <a class="event-type-card" href="{{ row.url }}">
-        {% if row.cover %}<img src="{% url 'photo_image' row.cover.pk 400 %}?v={{ row.cover.image_version }}{{ image_key }}" alt="" loading="lazy" width="160" height="120" style="object-position: {{ row.cover.focal|default:'50% 40%' }}">{% endif %}
+        {% if row.cover %}<span class="ph" style="--ph-color:{{ row.cover.ph_color|default:'var(--md-surface-container-high)' }};aspect-ratio:4 / 3"><img src="{% url 'photo_image' row.cover.pk 400 %}?v={{ row.cover.image_version }}{{ image_key }}" alt="" loading="lazy" decoding="async" data-ph width="160" height="120" style="object-position: {{ row.cover.focal|default:'50% 40%' }}"></span>{% endif %}
         <span class="event-card-text">
           <strong>{{ row.event_type }}</strong>
           <span class="muted">{% blocktranslate count counter=row.photo_count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</span>
@@ -43,8 +43,8 @@
     {% for row in page %}
     <li>
       <a class="event-card" href="{{ row.url }}">
-        <span class="event-cover">
-          {% if row.cover %}<img src="{% url 'photo_image' row.cover.pk 400 %}?v={{ row.cover.image_version }}{{ image_key }}" alt="" loading="lazy" width="400" height="300" style="object-position: {{ row.cover.focal|default:'50% 40%' }}">{% endif %}
+        <span class="event-cover"{% if row.cover %} data-ph-box style="--ph-color:{{ row.cover.ph_color|default:'var(--md-surface-container-high)' }}"{% endif %}>
+          {% if row.cover %}<img src="{% url 'photo_image' row.cover.pk 400 %}?v={{ row.cover.image_version }}{{ image_key }}" alt="" loading="lazy" decoding="async" data-ph width="400" height="300" style="object-position: {{ row.cover.focal|default:'50% 40%' }}">{% endif %}
           {% if row.has_video %}<span class="badge ok event-video-badge">{% icon "movie" %}{% translate "Con vídeo" %}</span>{% endif %}
         </span>
         <span class="event-card-text">

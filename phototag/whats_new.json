@@ -427,5 +427,26 @@
         "en": "Go to the tree"
       }
     }
+  },
+  {
+    "seq": 33,
+    "id": "images-appear-smoothly",
+    "date": "2026-12-13",
+    "icon": "photo_library",
+    "title": {
+      "es": "Las fotos aparecen sin saltos",
+      "en": "Photos appear without jumps"
+    },
+    "body": {
+      "es": "Mientras una foto carga, su hueco ya tiene su tamaño y se tiñe con su color (o una vista borrosa de la foto en las grandes), y la foto aparece con un fundido suave. Lo notarás en Inicio, la Galería, los eventos y al pasar de una foto a otra. Además, en Personas la pestaña «Cumpleaños» ya no descuadra la barra.",
+      "en": "While a photo loads, its space already has the right size and its colour (or a blurred preview for large photos), and the photo fades in gently. You will notice it on Home, in the Gallery, in events and when moving from one photo to the next. Also, in People the «Birthdays» tab no longer throws the bar out of line."
+    },
+    "link": {
+      "url": "/gallery/",
+      "label": {
+        "es": "Ir a la galería",
+        "en": "Go to the gallery"
+      }
+    }
   }
 ]

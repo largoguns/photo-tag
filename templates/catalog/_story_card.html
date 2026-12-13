@@ -3,7 +3,7 @@
 {# with_photo: the photo's thumbnail too (person page, Inicio). #}
 <article class="story-card{% if with_photo %} with-photo{% endif %}" id="story-{{ story.pk }}">
   {% if with_photo %}
-  <a class="story-photo" href="{% url 'photo_detail' story.photo_id %}#stories"><img src="{% url 'photo_image' story.photo_id 400 %}?v={{ story.photo.image_version }}{{ image_key }}" alt="{% blocktranslate with id=story.photo_id %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" width="{{ story.photo.width }}" height="{{ story.photo.height }}"></a>
+  <a class="story-photo" data-ph-box style="--ph-color:{{ story.photo.ph_color|default:'var(--md-surface-container-high)' }}" href="{% url 'photo_detail' story.photo_id %}#stories"><img decoding="async" data-ph src="{% url 'photo_image' story.photo_id 400 %}?v={{ story.photo.image_version }}{{ image_key }}" alt="{% blocktranslate with id=story.photo_id %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" width="{{ story.photo.width }}" height="{{ story.photo.height }}"></a>
   {% endif %}
   <div class="story-main stack">
     <header class="story-head">

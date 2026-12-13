@@ -207,7 +207,7 @@
         <li>
           <button type="submit" name="face" value="{{ face.pk }}" class="avatar-choice" {% if face.pk == avatar_id %}aria-current="true"{% endif %}
                   aria-label="{% blocktranslate with id=face.photo_id %}Cara de la foto {{ id }}{% endblocktranslate %}">
-            <img src="{% face_url face.pk %}" alt="" loading="lazy" width="96" height="96">
+            {% face_img face size=96 %}
             {% if face.pk == avatar_id %}<span class="avatar-choice-check">{% icon "check" %}</span>{% endif %}
           </button>
         </li>

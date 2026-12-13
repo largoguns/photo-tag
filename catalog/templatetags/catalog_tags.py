@@ -10,6 +10,13 @@ def thumb_width(photo, size):
 
 
 @register.filter
+def thumb_height(photo, size):
+    """Height of the width-bounded thumbnail: with `thumb_width`, an img's natural size."""
+    width = min(int(size), photo.width or 1)
+    return round((photo.height or 1) * width / (photo.width or 1))
+
+
+@register.filter
 def css_num(value):
     """Locale-independent number for inline CSS (Spanish locale would use a comma)."""
     return f"{float(value):.3f}"
@@ -224,3 +231,97 @@ def decade_label(decade):
     from catalog.models import short_decade
 
     return capfirst(short_decade(decade)) if decade else gettext("Sin fecha")
+
+
+# --- Images that appear smoothly (docs/spec/ui.md, «Imágenes») ----------------------------
+
+NEUTRAL_PH = "var(--md-surface-container-high)"
+
+
+def _ph_style(color, hint, ratio):
+    parts = [f"--ph-color:{color or NEUTRAL_PH}"]
+    if hint:
+        parts.append(f"--ph-img:url({hint})")
+    parts.append(f"aspect-ratio:{ratio}")
+    return ";".join(parts)
+
+
+@register.simple_tag(takes_context=True)
+def photo_img(
+    context,
+    photo,
+    size=400,
+    sizes="",
+    priority=False,
+    hint=False,
+    alt="",
+    img_style="",
+    img_class="",
+    **attrs,
+):
+    """A photo in a box of its own shape that shows its colour (and, with `hint`, a tiny
+    blurred preview) until the image arrives and fades in. `class` goes on the box."""
+    from django.urls import reverse
+    from django.utils.html import format_html
+    from django.utils.safestring import mark_safe
+
+    version = f"{photo.image_version}{context.get('image_key', '')}"
+
+    def url(s):
+        return f"{reverse('photo_image', args=[photo.pk, s])}?v={version}"
+
+    width, height = photo.width or 1, photo.height or 1
+    srcset = ", ".join(f"{url(s)} {min(s, width)}w" for s in (400, 1600))
+    preview = getattr(photo, "ph_hint", "") if hint else ""
+    box_class = "ph ph-hint" if hint else "ph"
+    if attrs.get("class"):
+        box_class += f" {attrs['class']}"
+    extra = []
+    if sizes:
+        extra.append(format_html(' sizes="{}"', sizes))
+    if img_style:
+        extra.append(format_html(' style="{}"', img_style))
+    if img_class:
+        extra.append(format_html(' class="{}"', img_class))
+    extra.append(
+        mark_safe(' loading="eager" fetchpriority="high"' if priority else ' loading="lazy"')
+    )
+    return format_html(
+        '<span class="{}" style="{}"><img src="{}" srcset="{}" width="{}" height="{}"{}'
+        ' decoding="async" alt="{}" data-ph></span>',
+        box_class,
+        _ph_style(getattr(photo, "ph_color", ""), preview, f"{width} / {height}"),
+        url(size),
+        srcset,
+        width,
+        height,
+        mark_safe("".join(extra)),
+        alt,
+    )
+
+
+@register.simple_tag
+def face_img(face, size=96, alt="", **attrs):
+    """A face (or avatar, by face id) in a round box with its photo's colour until it loads."""
+    from django.utils.html import format_html
+
+    from catalog.services.avatars import face_url as build
+
+    color = ""
+    cached = getattr(getattr(face, "_state", None), "fields_cache", {})
+    if "photo" in cached:  # only when already loaded: never one query per face
+        color = getattr(cached["photo"], "ph_color", "")
+    box_class = "ph ph-face"
+    if attrs.get("class"):
+        box_class += f" {attrs['class']}"
+    return format_html(
+        '<span class="{}" style="{};--ph-size:{}px"><img src="{}" width="{}" height="{}"'
+        ' loading="lazy" decoding="async" alt="{}" data-ph></span>',
+        box_class,
+        _ph_style(color, "", "1 / 1"),
+        size,
+        build(getattr(face, "pk", face)),
+        size,
+        size,
+        alt,
+    )

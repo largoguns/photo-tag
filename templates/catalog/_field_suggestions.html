@@ -11,7 +11,7 @@
       <button type="button" class="scene-suggestion-compare" data-open-sheet="compare-sheet" data-compare-open
               hx-get="{% url 'photo_compare' photo.pk %}?field={{ field }}&amp;ref={{ suggestion.reference.pk }}&amp;{{ suggestion.compare_query }}" hx-target="#compare-body" hx-swap="innerHTML"
               aria-label="{% translate 'Comparar con tu foto' %}" title="{% translate 'Comparar con tu foto' %}">
-        <img src="{% url 'photo_image' suggestion.reference.pk 400 %}?v={{ suggestion.reference.image_version }}{{ image_key }}" alt="" loading="lazy">
+        <img src="{% url 'photo_image' suggestion.reference.pk 400 %}?v={{ suggestion.reference.image_version }}{{ image_key }}" alt="" loading="lazy" width="{{ suggestion.reference|thumb_width:400 }}" height="{{ suggestion.reference|thumb_height:400 }}">
         <span class="scene-suggestion-compare-icon">{% icon "swap_horiz" %}</span>
       </button>
       {% endif %}

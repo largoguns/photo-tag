@@ -10,9 +10,10 @@
      {% if prefetch_urls %}data-prefetch="{{ prefetch_urls }}"{% endif %}
      data-hidden-text="{% translate 'Controles ocultos' %}" data-shown-text="{% translate 'Controles visibles' %}">
   <div class="immersive-stage" data-viewer-stage tabindex="-1" aria-label="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}">
-    <div class="viewer-content{% if color_view %} show-color{% elif restored_view %} show-restored{% endif %}" data-viewer-content data-color-frame>
+    <div class="viewer-content{% if color_view %} show-color{% elif restored_view %} show-restored{% endif %}" data-ph-stage{% if photo.ph_hint %}="hint"{% endif %} style="--ph-color:{{ photo.ph_color|default:'var(--md-surface-container-high)' }};{% if photo.ph_hint %} --ph-img:url({{ photo.ph_hint }});{% endif %}" data-viewer-content data-color-frame>
       <img class="photo-original" src="{{ stage.1600 }}" data-full-src="{{ stage.full }}"
            srcset="{{ stage.400 }} {{ photo|thumb_width:400 }}w, {{ stage.1600 }} {{ photo|thumb_width:1600 }}w" sizes="100vw"
+           loading="eager" fetchpriority="high" decoding="async" data-ph
            alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if variant_view %} aria-hidden="true"{% endif %}>
       {% if restored_stage %}
       <img class="photo-restored" src="{{ restored_stage.1600 }}" data-full-src="{{ restored_stage.full }}"
