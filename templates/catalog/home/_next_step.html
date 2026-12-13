@@ -4,7 +4,7 @@
   <article class="step-card">
     {% if step.kind == "question" %}
     {% with photo=step.question.photo %}
-    <a class="step-photo" href="{% url 'photo_detail' photo.pk %}#questions"><img src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }}" alt="" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}"></a>
+    <a class="step-photo" href="{% url 'photo_detail' photo.pk %}#questions"><img src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }}" alt="" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}" style="object-position: {{ photo|focal:user }}"></a>
     <div class="step-body">
       <p class="step-title">{% translate "Te han hecho una pregunta" %}</p>
       <p class="step-text">«{{ step.question.text|truncatechars:160 }}»</p>
@@ -34,7 +34,7 @@
     {% endwith %}
     {% elif step.kind == "photo" %}
     {% with photo=step.photo %}
-    <a class="step-photo" href="{% url 'photo_detail' photo.pk %}"><img src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }}" alt="" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}"></a>
+    <a class="step-photo" href="{% url 'photo_detail' photo.pk %}"><img src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }}" alt="" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}" style="object-position: {{ photo|focal:user }}"></a>
     <div class="step-body">
       <p class="step-title">{% translate "Esta foto está a medias" %}</p>
       <p class="step-text">{{ step.missing }}.</p>

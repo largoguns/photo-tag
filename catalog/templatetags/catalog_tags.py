@@ -109,6 +109,18 @@ def aspect_ratio(photo):
 
 
 @register.filter
+def focal(photo, user):
+    """`object-position` that keeps the faces of `photo` in view for `user` («42% 18%»);
+    uses `photo.focal` when the view set it for a whole list (catalog/services/focal.py)."""
+    from catalog.services import focal as focal_service
+
+    known = getattr(photo, "focal", None)
+    if known:
+        return known
+    return focal_service.css(focal_service.focal_point(photo, user))
+
+
+@register.filter
 def rotation_fit(photo):
     """Scale that keeps a photo inside its frame while previewing a 90/270° rotation."""
     if photo.pending_rotation % 180 == 0 or not photo.width or not photo.height:

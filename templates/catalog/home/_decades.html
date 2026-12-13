@@ -4,7 +4,7 @@
   <ul class="decades-grid">
     {% for card in decades %}
     <li><a class="decade-card" href="{% url 'gallery' %}?decade={{ card.decade }}">
-      <img src="{% url 'photo_image' card.cover 400 %}?v={{ card.version }}{{ image_key }}" alt="" loading="lazy" width="{{ card.width }}" height="{{ card.height }}">
+      <img src="{% url 'photo_image' card.cover 400 %}?v={{ card.version }}{{ image_key }}" alt="" loading="lazy" width="{{ card.width }}" height="{{ card.height }}" style="object-position: {{ card.focal }}">
       <span class="decade-text"><strong>{{ card.label }}</strong><span>{% blocktranslate count counter=card.count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</span></span>
     </a></li>
     {% endfor %}

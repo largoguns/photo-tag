@@ -31,7 +31,7 @@ from catalog.models import (
     Proposal,
     UnnamedFaceGroup,
 )
-from catalog.services import vetoes
+from catalog.services import focal, vetoes
 
 logger = logging.getLogger("catalog")
 
@@ -164,7 +164,10 @@ def memory_for(user, today=None):
             if chosen is None:
                 return _first_memory(user)
             found = _remember(user, today, chosen)
-    key = f"home:memory:{user.pk}:{today.isoformat()}:{found.photo_id}:{user.veto_version}"
+    key = (
+        f"home:memory:{user.pk}:{today.isoformat()}:{found.photo_id}"
+        f":{found.photo.image_version}:{user.veto_version}"
+    )
     return cache.get_or_set(
         key, lambda: describe(found.photo, user, today, now_photo=found.now_photo), CACHE_SECONDS
     )
@@ -242,6 +245,8 @@ def describe(photo, user, today, now_photo=None, first=False):
         "now_photo": now_photo,
         "first": first,
         "url": memory_url(photo, event),
+        "focal": focal.css(focal.focal_point(photo, user)),
+        "portrait": photo.height > photo.width,
     }
 
 
@@ -554,6 +559,24 @@ def decades(today=None):
         return cards
 
     return cache.get_or_set(f"home:decades:{today.isoformat()}", build, CACHE_SECONDS)
+
+
+def decade_cards(user, today=None):
+    """The decade cards for `user`: label and the faces' focal point of each cover."""
+    cards = decades(today)
+    points = focal.focal_points(
+        [card["cover"] for card in cards],
+        user,
+        sizes={card["cover"]: (card["width"], card["height"]) for card in cards},
+    )
+    return [
+        {
+            **card,
+            "label": decade_label(card["decade"]),
+            "focal": focal.css(points[card["cover"]]),
+        }
+        for card in cards
+    ]
 
 
 def decade_label(decade):

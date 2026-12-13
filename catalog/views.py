@@ -47,6 +47,7 @@ from catalog.services import (
     batch_tagging,
     compare,
     event_people,
+    focal,
     image_cache,
     life_dates,
     person_details,
@@ -97,10 +98,7 @@ def home(request):
             "games": home_service.games(user),
             "new_videos": listing.new_videos(user),
             "recent_stories": stories.recent(user),
-            "decades": [
-                {**card, "label": home_service.decade_label(card["decade"])}
-                for card in home_service.decades()
-            ],
+            "decades": home_service.decade_cards(user),
             "greeting": _greeting(),
         },
     )
@@ -391,7 +389,9 @@ def person_detail(request, pk):
             "photo_years": [d.year for d in (years["first"], years["last"]) if d],
             "side_family": presenters.side_family(sheet["family_relations"]),
             "often_with": presenters.often_with(person, request.user),
-            "photos": list(photos.prefetch_related("events__event_type")[:PERSON_PREVIEW_PHOTOS]),
+            "photos": focal.annotate(
+                photos.prefetch_related("events__event_type")[:PERSON_PREVIEW_PHOTOS], request.user
+            ),
             "photo_count": photos.count(),
             "candidates": similarity.candidate_faces_for_person(person),
             "avatar_id": avatars.avatar_face_id(person),

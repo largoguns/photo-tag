@@ -19,12 +19,15 @@ from catalog.models import EventType
 EVENTS_PER_PAGE = 60
 
 
-def _with_events(photos):
-    """Photos with their events loaded (the cards name them)."""
+def _with_events(photos, user):
+    """Photos with their events loaded (the cards name them) and the faces' focal point
+    (catalog/services/focal.py), which keeps faces in the 4:3 card."""
     from django.db.models import prefetch_related_objects
 
+    from catalog.services import focal
+
     prefetch_related_objects(photos, "events__event_type")
-    return photos
+    return focal.annotate(photos, user)
 
 
 def events(request):
@@ -37,11 +40,13 @@ def events(request):
     all_events, all_types = events_service.collect()
     rows = events_service.filter_events(all_events, query, chosen_type)
     types = events_service.filter_types(all_types, query)
+    page = Paginator(rows, EVENTS_PER_PAGE).get_page(request.GET.get("page"))
+    events_service.frame_covers([*page, *types], request.user)
     return render(
         request,
         "catalog/events.html",
         {
-            "page": Paginator(rows, EVENTS_PER_PAGE).get_page(request.GET.get("page")),
+            "page": page,
             "types": types,
             "type_chips": [row.event_type for row in all_types if row.event_count],
             "chosen_type": chosen_type,
@@ -110,7 +115,7 @@ def event_detail(request, type_pk):
             "people_json": presenters.people_json(user=request.user) if is_admin else None,
             "event_type": event_type,
             "description": found.title,
-            "photos": _with_events(event_source.in_order(everything)),
+            "photos": _with_events(event_source.in_order(everything), request.user),
             "year_from": years[0] if years else None,
             "year_to": years[-1] if years else None,
             "meta": _facts_line(years, len(everything)),
@@ -284,7 +289,7 @@ def event_type_detail(request, pk):
         "catalog/event_type_detail.html",
         {
             "event_type": event_type,
-            "photos": _with_events(list(preview[:TYPE_PREVIEW_PHOTOS])),
+            "photos": _with_events(list(preview[:TYPE_PREVIEW_PHOTOS]), request.user),
             "photo_count": photos.count(),
             "year_from": years["first"].year if years["first"] else None,
             "year_to": years["last"].year if years["last"] else None,

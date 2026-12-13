@@ -370,5 +370,17 @@
       "en": "The family now reads the way you say it: «Mother», «Aunt», «Daughter-in-law», «Godmother» or «Raised her», on people's pages and in the Tree. For many people it is worked out from their name or their title («Auntie», «Grandpa»…). If someone is wrong or missing, change it on their page, «Timeline» tab, under «Sex»."
     },
     "link": {"url": "/persons/", "label": {"es": "Ir a Personas", "en": "Go to People"}}
+  },
+  {
+    "seq": 29,
+    "id": "faces-in-covers",
+    "date": "2026-12-13",
+    "icon": "photo_camera",
+    "title": {"es": "Las fotos ya no cortan las caras", "en": "Photos no longer cut off faces"},
+    "body": {
+      "es": "Cuando una foto no cabe entera en su hueco, ahora se encuadra donde están las caras: en el Recuerdo del día de Inicio, en las portadas y tarjetas de Eventos y en las décadas. En el ordenador, si el recuerdo es una foto vertical, se ve entera junto al texto, sobre un fondo difuminado.",
+      "en": "When a photo does not fit whole in its space, it is now framed where the faces are: in the Memory of the day on Home, in the covers and cards of Events and in the decades. On a computer, if the memory is a portrait photo, it is shown whole next to the text, over a blurred background."
+    },
+    "link": {"url": "/", "label": {"es": "Ir a Inicio", "en": "Go to Home"}}
   }
 ]

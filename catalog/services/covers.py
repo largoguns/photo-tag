@@ -12,6 +12,11 @@ class CoverImage:
     photo: object
     src: str  # the large thumbnail (1600): the first tile spans two rows
     small: str  # the gallery thumbnail (400), for srcset
+    focal: str = "50% 40%"  # object-position that keeps the faces (catalog/services/focal.py)
+
+    @property
+    def portrait(self):
+        return self.photo.height > self.photo.width
 
     @property
     def srcset(self):
@@ -49,8 +54,10 @@ def cover_images(photos, user):
     else the restored one, else the original), always through the session-protected views."""
     from catalog import presenters
     from catalog.models import PhotoVariant
+    from catalog.services import focal
 
     photos = list(photos)
+    points = focal.focal_points(photos, user)
     ids = [photo.pk for photo in photos]
     colorized, restored = {}, {}
     variants = PhotoVariant.objects.filter(
@@ -74,5 +81,12 @@ def cover_images(photos, user):
         urls = {
             size: f"{reverse(name, args=[photo.pk, size])}?v={version}" for size in ("400", "1600")
         }
-        images.append(CoverImage(photo=photo, src=urls["1600"], small=urls["400"]))
+        images.append(
+            CoverImage(
+                photo=photo,
+                src=urls["1600"],
+                small=urls["400"],
+                focal=focal.css(points[photo.pk]),
+            )
+        )
     return images

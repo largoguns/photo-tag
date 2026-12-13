@@ -163,6 +163,17 @@ def filter_types(rows, query=""):
     return rows
 
 
+def frame_covers(rows, user):
+    """Add the faces' focal point («42% 18%») to the cover of each row shown, in one query
+    (catalog/services/focal.py)."""
+    from catalog.services import focal
+
+    covered = [row for row in rows if row.cover]
+    points = focal.focal_points({row.cover["pk"] for row in covered}, user)
+    for row in covered:
+        row.cover["focal"] = focal.css(points[row.cover["pk"]])
+
+
 def screen(query="", event_type=None):
     """(events, types) for the «Eventos» screen, in one pass over the photos."""
     events, types = collect()
