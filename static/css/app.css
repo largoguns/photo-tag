@@ -4,6 +4,8 @@
 
 /* ---------------------------------------------------------------- Tokens -- */
 :root {
+  /* Fixed layers, in one place: the selection bar replaces the top bar, so it goes above it. */
+  --z-top-bar: 50; --z-nav: 55; --z-top-bar-desk: 56; --z-top-bar-items: 57; --z-selection: 58; --z-sheet: 60;
   /* MD3 tonal palette from the seed blue #1f5fbf (light scheme). */
   --md-primary: #1f5fbf;
   --md-on-primary: #ffffff;
@@ -201,7 +203,7 @@ main > .card + section, main > section + section, main > section + .card { margi
 
 /* --------------------------------------------------------- Top app bar -- */
 .top-app-bar {
-  position: fixed; inset: 0 0 auto 0; z-index: 50; height: var(--top-bar-h);
+  position: fixed; inset: 0 0 auto 0; z-index: var(--z-top-bar); height: var(--top-bar-h);
   padding: 0 .5rem 0 1rem; padding-top: env(safe-area-inset-top);
   display: flex; align-items: center; gap: .75rem;
   background: var(--md-surface); transition: background-color .2s, box-shadow .2s;
@@ -226,7 +228,7 @@ body.scrolled .top-app-bar { background: var(--md-surface-container); box-shadow
   position: absolute; right: 0; top: calc(100% + 4px); min-width: 15rem; max-width: calc(100vw - 1rem);
   padding: .5rem 0; border-radius: 16px;
   background: var(--md-surface-container); color: var(--md-on-surface);
-  box-shadow: 0 4px 16px var(--md-shadow); z-index: 60;
+  box-shadow: 0 4px 16px var(--md-shadow); z-index: var(--z-sheet);
 }
 .menu-header { display: flex; flex-direction: column; padding: .5rem 1rem .75rem; }
 .menu-header span { color: var(--muted); font-size: .875rem; }
@@ -243,7 +245,7 @@ body.scrolled .top-app-bar { background: var(--md-surface-container); box-shadow
 
 /* --------------------------------------- Navigation bar (floating) / rail -- */
 .nav-bar {
-  position: fixed; z-index: 50;
+  position: fixed; z-index: var(--z-top-bar);
   left: var(--nav-gap); right: var(--nav-gap); bottom: calc(var(--nav-gap) + env(safe-area-inset-bottom));
   height: var(--nav-h); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
   border-radius: 28px; background: var(--md-surface-container); box-shadow: 0 4px 16px var(--md-shadow);
@@ -419,13 +421,15 @@ body.selecting .select-mark { display: block; }
 .jitem.selected img { transform: scale(.88); border-radius: 8px; }
 .jitem.selected { background: var(--md-secondary-container); }
 .selection-bar {
-  position: fixed; inset: 0 0 auto 0; z-index: 55; height: var(--top-bar-h);
+  position: fixed; inset: 0 0 auto 0; z-index: var(--z-selection); height: var(--top-bar-h);
   padding: env(safe-area-inset-top) .5rem 0; display: flex; align-items: center; gap: .25rem;
   background: var(--md-secondary-container); color: var(--md-on-secondary-container); box-shadow: 0 1px 3px var(--md-shadow);
 }
 .selection-bar .button { color: inherit; }
+.selection-label { display: none; } /* phone: icons with their aria-label */
 .selection-count { flex: 1; min-width: 0; font-size: 1.1rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 body.selecting .fab { display: none; }
+body.selecting .top-app-bar { visibility: hidden; } /* the selection bar replaces it; out of Tab's reach */
 .load-more { flex-basis: 100%; display: flex; justify-content: center; padding: var(--space); list-style: none; }
 
 /* Simple grid (review queue, person page). */
@@ -641,7 +645,7 @@ a.admin-row:focus-visible { background: var(--md-surface-container); outline: 2p
 /* Confirming a drawn face: a bottom sheet above the nav on the phone, a small floating panel
    beside the box on desktop (placed by app.js). Not modal, so the box stays adjustable. */
 .draw-dialog {
-  position: fixed; z-index: 60; inset: auto 0 calc(var(--nav-h) + 2 * var(--nav-gap) + env(safe-area-inset-bottom)) 0;
+  position: fixed; z-index: var(--z-sheet); inset: auto 0 calc(var(--nav-h) + 2 * var(--nav-gap) + env(safe-area-inset-bottom)) 0;
   width: auto; max-width: 36rem; margin: 0 auto; padding: 1rem 1rem 1.25rem;
   border: 0; border-radius: 20px 20px 0 0; background: var(--md-surface-container-high); color: inherit;
   box-shadow: 0 -4px 24px rgb(0 0 0 / .25);
@@ -882,7 +886,7 @@ button.suggestion-face:hover img, button.suggestion-face:focus-visible img { out
 
 /* ----------------------------------------------------- Banners & dialogs -- */
 .banner {
-  position: fixed; z-index: 60; left: .75rem; right: .75rem;
+  position: fixed; z-index: var(--z-sheet); left: .75rem; right: .75rem;
   bottom: calc(.75rem + env(safe-area-inset-bottom));
   display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem 1rem; align-items: center;
   padding: 1rem; border-radius: var(--radius); background: var(--md-surface-container-high);
@@ -1635,7 +1639,7 @@ button.quiz-option:hover { background: var(--md-surface-container-low); }
 /* Mobile: the details are a bottom sheet over the map. */
 @media (max-width: 839px) {
   .map-detail {
-    position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; max-height: 70dvh; overflow-y: auto;
+    position: fixed; z-index: var(--z-sheet); left: 0; right: 0; bottom: 0; max-height: 70dvh; overflow-y: auto;
     padding: 0 1rem calc(1rem + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0;
     box-shadow: 0 -4px 16px var(--md-shadow);
   }
@@ -3852,7 +3856,7 @@ dialog.celebration::backdrop { background: #111318; }
   /* Drawer (1.1). Screens of images ask for the folded rail with {% block nav_compact %}. */
   body.has-nav:not(.nav-compact) { padding-left: var(--drawer-w); }
   body.has-nav:not(.nav-compact) .nav-bar {
-    top: 0; width: var(--drawer-w); z-index: 55; gap: 2px; padding: .5rem .75rem 6rem;
+    top: 0; width: var(--drawer-w); z-index: var(--z-nav); gap: 2px; padding: .5rem .75rem 6rem;
     overflow-y: auto; background: var(--md-surface-container-low); border-right: 1px solid var(--md-outline-variant);
   }
   body:not(.nav-compact) .nav-brand {
@@ -3883,7 +3887,7 @@ dialog.celebration::backdrop { background: #111318; }
 
   /* User card at the bottom of the drawer: the same avatar menu, opening upwards. */
   body.has-nav:not(.nav-compact) .top-app-bar > .user-menu {
-    position: fixed; left: 0; bottom: 0; z-index: 56; width: var(--drawer-w); padding: .75rem;
+    position: fixed; left: 0; bottom: 0; z-index: var(--z-top-bar-desk); width: var(--drawer-w); padding: .75rem;
     background: var(--md-surface-container-low); border-right: 1px solid var(--md-outline-variant);
   }
   body.has-nav:not(.nav-compact) .top-app-bar > .user-menu > .avatar-button {
@@ -3897,22 +3901,22 @@ dialog.celebration::backdrop { background: #111318; }
   body.has-nav:not(.nav-compact) .top-app-bar > .user-menu .menu { top: auto; bottom: calc(100% - .25rem); left: .75rem; right: auto; max-height: calc(100dvh - 6rem); overflow-y: auto; }
   /* Folded rail: the avatar stays at the foot of the rail too, never top right. */
   body.has-nav.nav-compact .nav-bar { padding-bottom: 5rem; }
-  body.has-nav.nav-compact .top-app-bar { z-index: 56; } /* its avatar, fixed, over the rail */
+  body.has-nav.nav-compact .top-app-bar { z-index: var(--z-top-bar-desk); } /* its avatar, fixed, over the rail */
   body.has-nav.nav-compact .top-app-bar > .user-menu {
-    position: fixed; left: 0; bottom: 0; z-index: 56; width: var(--rail-w); padding: .75rem 0;
+    position: fixed; left: 0; bottom: 0; z-index: var(--z-top-bar-desk); width: var(--rail-w); padding: .75rem 0;
     display: flex; justify-content: center;
   }
   body.has-nav.nav-compact .top-app-bar > .user-menu .menu { top: auto; bottom: calc(100% - .25rem); left: .75rem; right: auto; max-height: calc(100dvh - 6rem); overflow-y: auto; }
 
   /* Top bar (1.2): the logo goes to the drawer; the page title moves in; search and upload on the right. */
   /* Beside the drawer, above it: the user card (fixed, inside the bar) must cover the drawer. */
-  body.has-nav:not(.nav-compact) .top-app-bar { left: var(--drawer-w); z-index: 56; }
+  body.has-nav:not(.nav-compact) .top-app-bar { left: var(--drawer-w); z-index: var(--z-top-bar-desk); }
   body.has-nav .top-app-bar { padding: 0 1.5rem; gap: 1rem; }
   body.has-nav.nav-compact .top-app-bar { padding-left: 1.25rem; }
   body.has-nav:not(.nav-compact) .top-app-bar .brand { display: none; }
   body.has-nav.nav-compact .top-app-bar .brand { margin-right: 0; }
   body.has-nav main .page-title {
-    position: fixed; z-index: 57; top: 0; left: calc(var(--drawer-w) + .75rem); right: calc(420px + 13rem);
+    position: fixed; z-index: var(--z-top-bar-items); top: 0; left: calc(var(--drawer-w) + .75rem); right: calc(420px + 13rem);
     height: var(--top-bar-h); margin: 0; flex-wrap: nowrap;
   }
   body.has-nav.nav-compact main .page-title { left: calc(var(--rail-w) + 9rem); }
@@ -3935,7 +3939,7 @@ dialog.celebration::backdrop { background: #111318; }
     font: .75rem/1.4 inherit; color: var(--md-on-surface-variant);
   }
   .search-popover {
-    position: absolute; top: calc(100% + .5rem); left: 0; right: 0; z-index: 60; max-height: min(70dvh, 36rem); overflow-y: auto;
+    position: absolute; top: calc(100% + .5rem); left: 0; right: 0; z-index: var(--z-sheet); max-height: min(70dvh, 36rem); overflow-y: auto;
     padding: .5rem 0; border-radius: 16px; background: var(--md-surface-container); box-shadow: 0 8px 28px var(--md-shadow);
   }
   .search-group + .search-group { border-top: 1px solid var(--md-outline-variant); margin-top: .25rem; padding-top: .25rem; }
@@ -3954,6 +3958,17 @@ dialog.celebration::backdrop { background: #111318; }
   .search-hit.search-more { min-height: 44px; color: var(--md-primary); font-size: .875rem; font-weight: 500; }
   .search-empty { margin: 0; padding: .75rem 1rem; color: var(--md-on-surface-variant); }
 
+  /* Selection mode: the selection bar takes the top bar's place, beside the drawer or the rail,
+     and the top bar (search, upload, title, tabs) is hidden so Tab cannot reach it. The user
+     card at the foot of the drawer stays. */
+  body.has-nav:not(.nav-compact) .selection-bar { left: var(--drawer-w); }
+  body.has-nav.nav-compact .selection-bar { left: var(--rail-w); }
+  body.selecting.has-nav main .page-title, body.selecting.has-nav main .gallery-tabs { visibility: hidden; }
+  body.selecting.has-nav .top-app-bar > .user-menu { visibility: visible; }
+  .selection-bar { padding: 0 1.5rem 0 .75rem; gap: .5rem; }
+  .selection-bar .button.icon-only:not([data-selection="cancel"]) { width: auto; padding: 0 1rem; gap: .5rem; border-radius: 20px; }
+  .selection-label { display: inline; }
+
   /* Content: at most 1600 px (the gallery and the tree take all the width, phase 2 and 3). */
   .container.wide:not(.tree-main):not(.map-page) { max-width: 1600px; }
 }
@@ -3966,7 +3981,7 @@ dialog.celebration::backdrop { background: #111318; }
   #gallery-body .filter-bar, #gallery-body .gallery-count { display: none; }
   /* Tabs Fotos | Eventos | Anécdotas in the top bar (events and anecdotes too). */
   body.has-nav main .gallery-tabs {
-    position: fixed; z-index: 57; top: .75rem; left: calc(var(--drawer-w) + 1.5rem); width: 22rem; margin: 0;
+    position: fixed; z-index: var(--z-top-bar-items); top: .75rem; left: calc(var(--drawer-w) + 1.5rem); width: 22rem; margin: 0;
   }
   body.has-nav main:has(.gallery-tabs) { padding-top: 1.5rem; }
   main.container:has(.gallery-tabs):not(:has(.gallery-layout)) { max-width: 1600px; }

@@ -1365,6 +1365,55 @@ async function pageTitlesFlows(page, variant, problems) {
 
 // Images that appear smoothly (image-loading-skeletons): with images 400 ms late, the
 // layout must not move (CLS < 0.02) and halfway through there are coloured boxes.
+// Selection bar (fix-selection-bar-desktop): its actions are on top of the desktop top bar, with
+// their text on desktop; the top bar is hidden while selecting and comes back with «✕».
+async function selectionBarFlows(page, variant, problems) {
+  const context = await page.context().browser().newContext({ colorScheme: variant.scheme, locale: variant.locale });
+  const pablo = await context.newPage();
+  await pablo.goto(`${base}/accounts/login/`);
+  await pablo.fill("#id_username", "pablo");
+  await pablo.fill("#id_password", password);
+  await Promise.all([pablo.waitForNavigation(), pablo.click('button[type="submit"]')]);
+  for (const [who, tab] of [["admin", page], ["user", pablo]]) {
+    for (const width of [1440, 1000, 390]) {
+      const fail = (issue) => problems.push({ variant: variant.name, width, url: `selection-bar-${who}`, issues: [issue] });
+      await tab.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+      await tab.goto(`${base}/gallery/`, { waitUntil: "networkidle" });
+      await tab.waitForTimeout(500); // celebrations and what's new open on load: not what is checked here
+      await tab.evaluate(() => document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close()));
+      await tab.locator('[data-selection="start"]:visible').first().click();
+      const items = tab.locator(".jitem a");
+      if ((await items.count()) < 2) { fail("fewer than 2 photos"); continue; }
+      await items.nth(0).click();
+      await items.nth(1).click();
+      await tab.screenshot({ path: path.join(outDir, `${variant.name}-${width}-selection-bar-${who}.png`) });
+      const hits = await tab.evaluate(() => [...document.querySelectorAll("#selection-bar button")].map((button) => {
+        const box = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return { name: button.dataset.selection, ok: Boolean(hit && button.contains(hit)), label: getComputedStyle(button.querySelector(".selection-label") || button).display, disabled: button.disabled };
+      }));
+      for (const hit of hits) if (!hit.ok) fail(`«${hit.name}» is covered`);
+      for (const name of ["share", "download"]) if (hits.find((hit) => hit.name === name)?.disabled) fail(`«${name}» is disabled`);
+      const labels = hits.filter((hit) => hit.name !== "cancel").map((hit) => hit.label);
+      if (width >= 1200 && labels.some((display) => display === "none")) fail("actions without their text on desktop");
+      if (width < 600 && labels.some((display) => display !== "none")) fail("actions with text on the phone");
+      const admin = hits.some((hit) => hit.name === "tag");
+      if (admin !== (who === "admin")) fail(`admin actions ${admin ? "shown" : "missing"}`);
+      if (await tab.locator(".top-app-bar").evaluate((el) => getComputedStyle(el).visibility) !== "hidden") fail("top bar visible while selecting");
+      if (admin) {
+        await tab.click('[data-selection="tag"]');
+        await tab.waitForSelector("#batch-sheet[open]", { timeout: 5000 }).catch(() => fail("«Etiquetar» does not open the batch sheet"));
+        await tab.keyboard.press("Escape");
+        await tab.waitForTimeout(300);
+      }
+      await tab.click('[data-selection="cancel"]');
+      if (await tab.evaluate(() => document.body.classList.contains("selecting"))) fail("«✕» does not leave selection mode");
+      if (await tab.locator(".top-app-bar").evaluate((el) => getComputedStyle(el).visibility) !== "visible") fail("top bar not back after «✕»");
+    }
+  }
+  await context.close();
+}
+
 async function placeholdersFlows(page, variant, problems) {
   const slow = async (route) => { await new Promise((done) => setTimeout(done, 400)); await route.continue(); };
   const pattern = /\/(photos\/\d+\/image|faces\/\d+\/image|scans\/\d+\/preview|videos\/\d+\/thumbnail)\//;
@@ -2356,7 +2405,7 @@ for (const variant of variants) {
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
     thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
     photoView: photoViewFlows, eyes: eyeFlows, eventDetail: eventDetailFlows, reviewQueue: reviewQueueFlows,
-    segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows,
+    segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows, selectionBar: selectionBarFlows,
   };
   if (onlyPages.length) {
     // Only these pages (and the flows in UI_FLOWS, if any): a change that touches a few screens.

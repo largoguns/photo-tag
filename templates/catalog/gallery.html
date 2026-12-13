@@ -97,13 +97,13 @@
      data-ready-text="{% translate 'Compartir ahora' %}">
   <button type="button" class="button text icon-only" data-selection="cancel" aria-label="{% translate 'Cancelar selección' %}">{% icon "close" %}</button>
   <span class="selection-count" aria-live="polite" data-selection-count></span>
-  <button type="button" class="button text icon-only" data-selection="share" disabled aria-label="{% translate 'Compartir' %}" title="{% translate 'Compartir' %}">{% icon "share" %}</button>
-  <button type="button" class="button text icon-only" data-selection="download" disabled aria-label="{% translate 'Descargar' %}" title="{% translate 'Descargar' %}">{% icon "download" %}</button>
+  <button type="button" class="button text icon-only" data-selection="share" disabled aria-label="{% translate 'Compartir' %}" title="{% translate 'Compartir' %}">{% icon "share" %}<span class="selection-label" aria-hidden="true">{% translate "Compartir" %}</span></button>
+  <button type="button" class="button text icon-only" data-selection="download" disabled aria-label="{% translate 'Descargar' %}" title="{% translate 'Descargar' %}">{% icon "download" %}<span class="selection-label" aria-hidden="true">{% translate "Descargar" %}</span></button>
   {% if user.is_catalog_admin %}
-  <button type="button" class="button text icon-only" data-selection="tag" disabled data-batch-url="{% url 'batch_tag' %}" aria-label="{% translate 'Etiquetar' %}" title="{% translate 'Etiquetar' %}">{% icon "sell" %}</button>
-  <button type="button" class="button text icon-only" data-selection="colorize" disabled data-batch-url="{% url 'admin_colorize_batch_sheet' %}" aria-label="{% translate 'Colorear en lote' %}" title="{% translate 'Colorear en lote' %}">{% icon "palette" %}</button>
-  <button type="button" class="button text icon-only" data-selection="restore" disabled data-batch-url="{% url 'admin_restore_batch_sheet' %}" aria-label="{% translate 'Restaurar en lote' %}" title="{% translate 'Restaurar en lote' %}">{% icon "wand_stars" %}</button>
-  <button type="button" class="button text icon-only" data-selection="eyes" disabled data-eyes-url="{% url 'admin_eye_color' %}" aria-label="{% translate 'Corregir ojos' %}" title="{% translate 'Corregir ojos' %}">{% icon "visibility" %}</button>
+  <button type="button" class="button text icon-only" data-selection="tag" disabled data-batch-url="{% url 'batch_tag' %}" aria-label="{% translate 'Etiquetar' %}" title="{% translate 'Etiquetar' %}">{% icon "sell" %}<span class="selection-label" aria-hidden="true">{% translate "Etiquetar" %}</span></button>
+  <button type="button" class="button text icon-only" data-selection="colorize" disabled data-batch-url="{% url 'admin_colorize_batch_sheet' %}" aria-label="{% translate 'Colorear en lote' %}" title="{% translate 'Colorear en lote' %}">{% icon "palette" %}<span class="selection-label" aria-hidden="true">{% translate "Colorear" %}</span></button>
+  <button type="button" class="button text icon-only" data-selection="restore" disabled data-batch-url="{% url 'admin_restore_batch_sheet' %}" aria-label="{% translate 'Restaurar en lote' %}" title="{% translate 'Restaurar en lote' %}">{% icon "wand_stars" %}<span class="selection-label" aria-hidden="true">{% translate "Restaurar" %}</span></button>
+  <button type="button" class="button text icon-only" data-selection="eyes" disabled data-eyes-url="{% url 'admin_eye_color' %}" aria-label="{% translate 'Corregir ojos' %}" title="{% translate 'Corregir ojos' %}">{% icon "visibility" %}<span class="selection-label" aria-hidden="true">{% translate "Ojos" %}</span></button>
   {% endif %}
 </div>
 {% if user.is_catalog_admin %}

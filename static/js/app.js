@@ -1968,7 +1968,7 @@
     const shareMax = Number(bar.dataset.shareMax || bar.dataset.max);
     let text = count === 1 ? bar.dataset.one : bar.dataset.many.replace("%s", count);
     if (count > shareMax && bar.dataset.shareLimit) text += ` · ${bar.dataset.shareLimit}`;
-    bar.querySelector("[data-selection-count]").textContent = message || text;
+    bar.querySelector("[data-selection-count]").textContent = message ? `${text} · ${message}` : text;
     bar.querySelectorAll('[data-selection="share"], [data-selection="download"]').forEach((b) => { b.disabled = count === 0 || count > shareMax; });
     bar.querySelectorAll('[data-selection="tag"], [data-selection="colorize"], [data-selection="restore"], [data-selection="eyes"]').forEach((b) => { b.disabled = count === 0; });
   }

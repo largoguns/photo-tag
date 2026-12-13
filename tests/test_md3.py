@@ -231,3 +231,25 @@ def test_profile_has_a_side_index_for_wide_windows(client, alice):
     assert "data-settings" in content and 'class="settings-nav"' in content
     for target in ("#setting-name", "#setting-theme", "#setting-language", "#setting-password"):
         assert f'href="{target}"' in content
+
+
+def test_selection_bar_sits_above_the_desktop_top_bar():
+    css = (BASE_DIR / "static" / "css" / "app.css").read_text()
+    layers = {name: int(value) for name, value in re.findall(r"--z-([a-z-]+):\s*(\d+)", css)}
+    bar = re.search(r"\.selection-bar \{[^}]*\}", css).group(0)
+    assert "z-index: var(--z-selection)" in bar
+    assert layers["selection"] > layers["top-bar-desk"] > layers["top-bar"]
+    assert layers["selection"] > layers["top-bar-items"] > layers["nav"]
+    assert layers["sheet"] > layers["selection"]
+    # The layers are named, never loose numbers.
+    assert not re.search(r"z-index:\s*(55|56|57|58|60)\b", css)
+
+
+def test_selection_bar_actions_have_a_text_label(client, alice):
+    client.force_login(alice)
+    response = client.get(reverse("gallery"))
+    html = response.content.decode()
+    bar = html[html.index('id="selection-bar"') :]
+    bar = bar[: bar.index("</div>")]
+    for label in ("Compartir", "Descargar"):
+        assert f'<span class="selection-label" aria-hidden="true">{label}</span>' in bar

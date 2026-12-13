@@ -448,5 +448,26 @@
         "en": "Go to the gallery"
       }
     }
+  },
+  {
+    "seq": 34,
+    "id": "selection-bar-desktop",
+    "date": "2026-12-13",
+    "icon": "check_circle",
+    "title": {
+      "es": "Seleccionar varias fotos en el ordenador",
+      "en": "Selecting several photos on a computer"
+    },
+    "body": {
+      "es": "En la Galería, al pulsar «Seleccionar» en el ordenador, la barra de arriba muestra ahora los botones con su nombre («Compartir», «Descargar»…) y ya se pueden pulsar todos.",
+      "en": "In the Gallery, when you press «Select» on a computer, the bar at the top now shows the buttons with their names («Share», «Download»…) and all of them can be pressed."
+    },
+    "link": {
+      "url": "/gallery/",
+      "label": {
+        "es": "Ir a la galería",
+        "en": "Go to the gallery"
+      }
+    }
   }
 ]
