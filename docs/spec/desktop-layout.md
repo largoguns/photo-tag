@@ -8,6 +8,7 @@
 1. **El móvil no cambia.** Todo lo de este documento va detrás de reglas por ancho. Por debajo de **840 px**, la app se ve y funciona exactamente como hoy.
 2. **Una plantilla, dos disposiciones.** No se duplican plantillas ni vistas: el mismo HTML se coloca distinto según el ancho, con CSS (grid y `@media`, o `@container` donde ya se use). Solo se añaden elementos nuevos cuando el escritorio necesita algo que el móvil no tiene, como el buscador o las pestañas del panel de la foto, y quedan ocultos en móvil.
 3. **Aprovechar el ancho para tener a la vista a la vez** lo que en móvil va en hojas que se abren: filtros, paneles e información.
+4. **Las fotos recortadas para llenar una caja usan el punto focal de sus caras.** Donde una foto entera se muestra con `object-fit: cover` en una caja de otra forma (recuerdo, portada de eventos, tarjetas de eventos y temas, décadas, «Tu siguiente paso», tarjetas de foto), `object-position` es el punto focal (`catalog/services/focal.py`, filtro `{{ photo|focal:user }}` o `focal.annotate` para listas): el centro de la caja de las caras visibles (sin falsos positivos, ignoradas ni vetadas; las identificadas primero), subido un cuarto de su alto; si esa caja ocupa más del 60 % del ancho o el alto, la cara más grande; sin caras, `50% 40%`; limitado a 5–95 %. Las tiras de fotos (`justified`) no recortan y no lo usan. Una portada de una sola foto vertical en una caja ancha (≥ 840 px) se muestra entera sobre una copia desenfocada.
 
 ## Anchos
 
