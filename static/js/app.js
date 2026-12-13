@@ -2933,30 +2933,19 @@
     const angle = () => data.angle + Number(slider.value);
     const rad = (deg) => (deg * Math.PI) / 180;
 
-    function unturn(x, y) {
-      if (r === 90) return [y, W - x];
-      if (r === 180) return [W - x, H - y];
-      if (r === 270) return [H - y, x];
-      return [x, y];
-    }
-
-    function toScan(x, y, deg) {
-      const [ux, uy] = unturn(x, y);
-      const u = ux + data.inset - data.w / 2, v = uy + data.inset - data.h / 2;
-      const a = rad(deg);
-      return [data.cx + u * Math.cos(a) - v * Math.sin(a), data.cy + u * Math.sin(a) + v * Math.cos(a)];
-    }
-
+    // Geometry in static/js/crop_geometry.js. A pivot ({view, scan}) makes the scan point
+    // under it stay still on screen while straightening; null: turn around the crop centre.
+    const geo = window.PhotoTagCropGeometry.create({
+      W, H, rotation: r, inset: data.inset, w: data.w, h: data.h, cx: data.cx, cy: data.cy,
+    });
+    let pivot = null;
+    let tool = null; // "pivot": the next tap places it; "line": dragging draws a line
+    let line = null; // {from, to} in canvas pixels while drawing
+    const PIVOT_RADIUS = 12, MIN_LINE = 24; // px on screen
+    const mapping = () => geo.mapping(pivot);
+    const toScan = (x, y, deg) => geo.toScan(x, y, deg, pivot);
     // Inverse of toScan: view point of a scan point.
-    function fromScan(X, Y, deg) {
-      const a = rad(deg), dx = X - data.cx, dy = Y - data.cy;
-      const ux = dx * Math.cos(a) + dy * Math.sin(a) - data.inset + data.w / 2;
-      const uy = -dx * Math.sin(a) + dy * Math.cos(a) - data.inset + data.h / 2;
-      if (r === 90) return [W - uy, ux];
-      if (r === 180) return [W - ux, H - uy];
-      if (r === 270) return [uy, H - ux];
-      return [ux, uy];
-    }
+    const fromScan = (X, Y, deg) => geo.fromScan(X, Y, deg, pivot);
 
     // Bounding box, in view coordinates, of the whole scan turned like the photo.
     function scanBounds(deg) {
@@ -3207,9 +3196,10 @@
       if (r === 90) { ctx.translate(Hu, 0); ctx.rotate(Math.PI / 2); }
       else if (r === 180) { ctx.translate(Wu, Hu); ctx.rotate(Math.PI); }
       else if (r === 270) { ctx.translate(0, Wu); ctx.rotate(-Math.PI / 2); }
-      ctx.translate(data.w / 2 - data.inset, data.h / 2 - data.inset);
+      const { origin, offset } = mapping();
+      ctx.translate(data.w / 2 - data.inset + offset[0], data.h / 2 - data.inset + offset[1]);
       ctx.rotate(-rad(angle()));
-      ctx.translate(-data.cx, -data.cy);
+      ctx.translate(-origin[0], -origin[1]);
       const s = image.naturalWidth / (data.scanWidth || image.naturalWidth);
       ctx.scale(1 / s, 1 / s);
       ctx.drawImage(image, 0, 0);
@@ -3246,6 +3236,47 @@
         if (horizontal) ctx.fillRect(hx - 14, hy - 3, 28, 6);
         else ctx.fillRect(hx - 3, hy - 14, 6, 28);
       }
+      if (pivot) drawPivot(pivotScreen());
+      if (line) drawLine(line);
+    }
+
+    const pivotScreen = () => {
+      const e = eff(view);
+      return [e.ox + pivot.view[0] * e.k, e.oy + pivot.view[1] * e.k];
+    };
+
+    // A 24 px target: a dark outline under a white one shows on light and dark photos.
+    function drawPivot([px, py]) {
+      ctx.save();
+      for (const [style, width] of [["rgba(0, 0, 0, 0.75)", 4], ["#fff", 2]]) {
+        ctx.strokeStyle = style;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.arc(px, py, PIVOT_RADIUS - 3, 0, 2 * Math.PI);
+        ctx.moveTo(px - PIVOT_RADIUS, py); ctx.lineTo(px - 4, py);
+        ctx.moveTo(px + 4, py); ctx.lineTo(px + PIVOT_RADIUS, py);
+        ctx.moveTo(px, py - PIVOT_RADIUS); ctx.lineTo(px, py - 4);
+        ctx.moveTo(px, py + 4); ctx.lineTo(px, py + PIVOT_RADIUS);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawLine({ from, to }) {
+      ctx.save();
+      ctx.lineWidth = 2;
+      for (const [style, dash] of [["rgba(0, 0, 0, 0.75)", []], ["#fff", [8, 6]]]) {
+        ctx.strokeStyle = style;
+        ctx.setLineDash(dash);
+        ctx.beginPath(); ctx.moveTo(...from); ctx.lineTo(...to); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      for (const [hx, hy] of [from, to]) {
+        ctx.fillStyle = "#fff";
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.75)";
+        ctx.beginPath(); ctx.arc(hx, hy, 7, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
     }
 
     // Largest copy of the hand-picked box, scaled about its centre, that fits the scan.
@@ -3275,13 +3306,81 @@
         return;
       }
       badQuad.hidden = true;
+      syncTools();
       keepInRange();
       const ok = valid(box, angle());
       outside.hidden = ok;
       save.disabled = !ok;
-      const delta = Number(slider.value);
-      angleOut.textContent = `${delta.toLocaleString(document.documentElement.lang || undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}°`;
+      angleOut.textContent = `${formatDegrees(Number(slider.value))}°`;
       draw();
+    }
+
+    // «Fijar punto de giro» and «Trazar línea» (box mode only).
+    const pivotButton = root.querySelector('[data-crop-tool="pivot"]');
+    const lineButton = root.querySelector('[data-crop-tool="line"]');
+    const pivotHint = root.querySelector("[data-crop-pivot-hint]");
+    const lineHint = root.querySelector("[data-crop-line-hint]");
+    const lineMax = root.querySelector("[data-crop-line-max]");
+    function syncTools() {
+      pivotButton.setAttribute("aria-pressed", String(Boolean(pivot) || tool === "pivot"));
+      lineButton.setAttribute("aria-pressed", String(tool === "line"));
+      pivotHint.hidden = !pivot;
+      lineHint.hidden = tool !== "line";
+      canvas.classList.toggle("crop-canvas-tool", Boolean(tool));
+    }
+
+    function placePivot(x, y) {
+      pivot = geo.anchor(x, y, angle(), pivot);
+      if (tool === "pivot") tool = null;
+    }
+
+    // Back to turning around the crop centre without anything moving on screen: the box
+    // takes its coordinates under the standard mapping and the view follows it.
+    function removePivot() {
+      if (tool === "pivot") tool = null;
+      if (!pivot) return;
+      const shifted = geo.standardBox(box, angle(), pivot);
+      const dx = shifted.x0 - box.x0, dy = shifted.y0 - box.y0, k = eff(view).k;
+      box = shifted;
+      base = { x0: base.x0 + dx, y0: base.y0 + dy, x1: base.x1 + dx, y1: base.y1 + dy };
+      pan = [pan[0] - dx * k, pan[1] - dy * k];
+      pivot = null;
+    }
+
+    function hitPivot(cx, cy) {
+      if (!pivot) return false;
+      const [px, py] = pivotScreen();
+      return Math.hypot(px - cx, py - cy) <= HANDLE;
+    }
+
+    const formatDegrees = (value) => value.toLocaleString(document.documentElement.lang || undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+    // Turn so that the drawn line ends up horizontal or vertical, around its midpoint.
+    function finishLine() {
+      const { from, to } = line;
+      line = null;
+      const dx = to[0] - from[0], dy = to[1] - from[1];
+      if (Math.hypot(dx, dy) < MIN_LINE) { draw(); return; }
+      const e = eff(view);
+      const mx = ((from[0] + to[0]) / 2 - e.ox) / e.k, my = ((from[1] + to[1]) / 2 - e.oy) / e.k;
+      placePivot(mx, my);
+      track("crop.line");
+      const wanted = Number(slider.value) + window.PhotoTagCropGeometry.lineTilt(dx, dy);
+      const max = Number(slider.max);
+      slider.value = Math.max(-max, Math.min(max, wanted)).toFixed(1);
+      lineMax.hidden = Math.abs(wanted) <= max + 1e-9;
+      tool = null;
+      fitToAngle();
+      sync();
+    }
+
+    function setTool(name) {
+      line = null;
+      if (name === "pivot") {
+        if (pivot || tool === "pivot") removePivot(); else tool = "pivot";
+      }
+      else tool = tool === name ? null : name;
+      sync();
     }
 
     function pointerView(event) {
@@ -3335,6 +3434,7 @@
         pinch = { distance: Math.hypot(a[0] - b[0], a[1] - b[1]), zoom };
         drag = null;
         panning = null;
+        if (line) { line = null; draw(); }
         return;
       }
       if (mode === "quad") {
@@ -3346,7 +3446,21 @@
         draw();
         return;
       }
+      const point = canvasPoint(event);
+      if (tool === "line") {
+        line = { from: point, to: point };
+        canvas.setPointerCapture(event.pointerId);
+        event.preventDefault();
+        return;
+      }
       const [x, y] = pointerView(event);
+      if (tool === "pivot" || hitPivot(...point)) {
+        if (tool === "pivot") { placePivot(x, y); track("crop.pivot"); sync(); }
+        drag = { pivot: true };
+        canvas.setPointerCapture(event.pointerId);
+        event.preventDefault();
+        return;
+      }
       const edges = hit(x, y);
       if (!edges) { startPan(event); return; }
       drag = { edges, x, y, start: { ...box } };
@@ -3378,7 +3492,11 @@
         sync();
         return;
       }
+      if (line) { line.to = canvasPoint(event); draw(); return; }
+      if (drag && drag.pivot) { placePivot(...pointerView(event)); draw(); return; }
       if (!drag) {
+        if (tool) { canvas.style.cursor = "crosshair"; return; }
+        if (hitPivot(...canvasPoint(event))) { canvas.style.cursor = "grab"; return; }
         const edges = hit(...pointerView(event));
         const cursor = !edges ? "grab" : edges.move ? "move"
           : (edges.x0 && edges.y0) || (edges.x1 && edges.y1) ? "nwse-resize"
@@ -3444,7 +3562,8 @@
       pointers.delete(event.pointerId);
       if (pointers.size < 2) pinch = null;
       panning = null;
-      if (drag && mode === "box") base = { ...box };
+      if (line) { finishLine(); return; }
+      if (drag && mode === "box" && !drag.pivot) base = { ...box };
       drag = null;
       if (autoScroll) cancelAnimationFrame(autoScroll);
       autoScroll = lastPointer = null;
@@ -3458,10 +3577,38 @@
     canvas.addEventListener("pointerup", endDrag);
     canvas.addEventListener("pointercancel", endDrag);
 
-    slider.addEventListener("input", () => { fitToAngle(); sync(); });
+    slider.addEventListener("input", () => { lineMax.hidden = true; fitToAngle(); sync(); });
+    root.addEventListener("keydown", (event) => {
+      if (mode !== "box") return;
+      if (event.key === "Escape" && (line || tool || pivot)) {
+        if (line) { line = null; draw(); }
+        else if (tool === "line") tool = null;
+        else removePivot();
+        event.preventDefault();
+        sync();
+        return;
+      }
+      if (event.target !== canvas || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === "p" || event.key === "P") {
+        const e = eff(view);
+        placePivot((view.width / 2 - e.ox) / e.k, (view.height / 2 - e.oy) / e.k);
+        track("crop.pivot");
+        event.preventDefault();
+        sync();
+        return;
+      }
+      const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+      if (pivot && arrows[event.key]) {
+        const step = (event.shiftKey ? 20 : 4) / eff(view).k, [sx, sy] = arrows[event.key];
+        placePivot(pivot.view[0] + sx * step, pivot.view[1] + sy * step);
+        event.preventDefault();
+        draw();
+      }
+    });
     root.addEventListener("click", (event) => {
       const step = event.target.closest("[data-crop-step]");
       if (step) {
+        lineMax.hidden = true;
         const value = Number(slider.value) + Number(step.dataset.cropStep);
         slider.value = Math.max(Number(slider.min), Math.min(Number(slider.max), value)).toFixed(1);
         fitToAngle();
@@ -3471,6 +3618,10 @@
         box = { x0: 0, y0: 0, x1: W, y1: H };
         base = { ...box };
         slider.value = "0";
+        pivot = null;
+        tool = null;
+        line = null;
+        lineMax.hidden = true;
         quad = initialQuad.map((p) => [...p]);
         sync();
       }
@@ -3484,6 +3635,8 @@
         }
         else zoomAt(action === "in" ? 1.5 : 1 / 1.5, view.width / 2, view.height / 2);
       }
+      const toolButton = event.target.closest("[data-crop-tool]");
+      if (toolButton) setTool(toolButton.dataset.cropTool);
       const detect = event.target.closest("[data-crop-detect]");
       if (detect) {
         detect.disabled = true;
@@ -3501,6 +3654,10 @@
     });
     root.addEventListener("change", (event) => {
       if (!event.target.matches("[data-crop-mode]")) return;
+      removePivot();
+      tool = null;
+      line = null;
+      lineMax.hidden = true;
       mode = event.target.value;
       zoom = 1;
       pan = [0, 0];
@@ -3513,11 +3670,20 @@
         form.querySelector(`[data-crop-field="q${i}x"]`).value = x.toFixed(1);
         form.querySelector(`[data-crop-field="q${i}y"]`).value = y.toFixed(1);
       });
+      // The server expects the box under the standard mapping (turning around the crop centre).
+      const saved = geo.standardBox(box, angle(), pivot);
       for (const key of ["x0", "y0", "x1", "y1"]) {
-        form.querySelector(`[data-crop-field="${key}"]`).value = box[key].toFixed(1);
+        form.querySelector(`[data-crop-field="${key}"]`).value = saved[key].toFixed(1);
       }
       form.querySelector('[data-crop-field="angle"]').value = angle().toFixed(2);
     });
+    // For scripts/agents/ui_check.mjs: the scan point under a point of the page, and under
+    // the centre of the box (what the saved crop is centred on).
+    root.cropEditor = {
+      scanAt: (clientX, clientY) => toScan(...pointerView({ clientX, clientY }), angle()),
+      boxCentre: () => toScan((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, angle()),
+      angle,
+    };
     window.addEventListener("resize", resize);
     resize();
     // A photo added by hand: start from the whole scan, to find the one that is missing.

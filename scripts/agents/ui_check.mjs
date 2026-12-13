@@ -405,6 +405,83 @@ async function cropFlows(page, variant, problems) {
   }
 }
 
+// Crop editor, «Fijar punto de giro» and «Trazar línea» (docs/spec/scanner.md): the scan
+// point under the pivot does not move when turning 2°, a drawn line changes the angle, and
+// the saved crop (applied by the worker) is centred where the editor showed it.
+async function cropPivotFlows(page, variant, problems) {
+  const photo = await page.evaluate(async () => {
+    for (let pk = 1; pk <= 60; pk++) {
+      const href = `/photos/${pk}/`;
+      const response = await fetch(`${href}crop/`);
+      if (response.ok && (await response.text()).includes('data-mode="box"')) return href;
+    }
+    return null;
+  });
+  if (!photo) {
+    problems.push({ variant: variant.name, url: "crop-pivot", issues: ["no photo cut from a scan in the demo data"] });
+    return;
+  }
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (issue) => problems.push({ variant: variant.name, width, url: "crop-pivot", issues: [issue] });
+    const shot = (name) => page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-crop-pivot-${name}.png`) });
+    await page.goto(`${base}${photo}crop/`, { waitUntil: "networkidle" });
+    await page.waitForTimeout(300);
+    const canvas = await page.locator("[data-crop-canvas]").boundingBox();
+    const scanAt = (x, y) => page.evaluate(([cx, cy]) => document.querySelector("[data-crop-editor]").cropEditor.scanAt(cx, cy), [x, y]);
+    const angle = () => page.evaluate(() => document.querySelector("[data-crop-editor]").cropEditor.angle());
+
+    const pivotButton = page.locator('[data-crop-tool="pivot"]');
+    await pivotButton.click();
+    const px = canvas.x + canvas.width * 0.4, py = canvas.y + canvas.height * 0.45;
+    await page.mouse.click(px, py);
+    if ((await pivotButton.getAttribute("aria-pressed")) !== "true") fail("pivot button not pressed with a pivot");
+    if (await page.locator("[data-crop-pivot-hint]").isHidden()) fail("pivot hint hidden");
+    const before = await scanAt(px, py);
+    for (let i = 0; i < 20; i++) await page.click('[data-crop-step="0.1"]');
+    const after = await scanAt(px, py);
+    const moved = Math.hypot(after[0] - before[0], after[1] - before[1]);
+    if (moved > 0.5) fail(`the point under the pivot moved ${moved.toFixed(2)} scan px after turning 2°`);
+    await shot("turned");
+    const issues = await findIssues(page);
+    if (issues.length) problems.push({ variant: variant.name, width, url: "crop-pivot", issues });
+
+    // A line about 3.4° below the horizontal: the angle goes up by about that much.
+    const startAngle = await angle();
+    await page.click('[data-crop-tool="line"]');
+    const lx = canvas.x + canvas.width * 0.2, ly = canvas.y + canvas.height * 0.6, length = canvas.width * 0.5;
+    await page.mouse.move(lx, ly);
+    await page.mouse.down();
+    await page.mouse.move(lx + length, ly + length * Math.tan((3.4 * Math.PI) / 180), { steps: 6 });
+    await shot("line");
+    await page.mouse.up();
+    const turned = (await angle()) - startAngle;
+    if (Math.abs(turned - 3.4) > 0.15) fail(`the line turned ${turned.toFixed(2)}° instead of 3.4°`);
+    if ((await page.locator('[data-crop-tool="line"]').getAttribute("aria-pressed")) !== "false") fail("line tool still on");
+
+    if (await page.locator("[data-crop-save]").isDisabled()) { fail("save disabled after the line"); continue; }
+    const expected = await page.evaluate(() => {
+      const editor = document.querySelector("[data-crop-editor]").cropEditor;
+      return { centre: editor.boxCentre(), angle: editor.angle() };
+    });
+    await Promise.all([page.waitForNavigation(), page.click("[data-crop-save]")]);
+    if (page.url().includes("/crop/")) { fail("save refused by the server"); continue; }
+    // The worker clears the pending crop before it writes the new one: wait for the angle.
+    let crop = null, off = Infinity;
+    for (let i = 0; i < 30; i++) {
+      const html = await page.evaluate(async (url) => (await fetch(url)).text(), `${base}${photo}crop/`);
+      const json = html.match(/<script id="crop-data" type="application\/json">(.*?)<\/script>/s)?.[1];
+      crop = json ? JSON.parse(json) : null;
+      if (crop && Math.abs(crop.angle - expected.angle) <= 0.02) break;
+      await page.waitForTimeout(3000);
+    }
+    if (crop) off = Math.hypot(crop.cx - expected.centre[0], crop.cy - expected.centre[1]);
+    if (!crop || off > 1 || Math.abs(crop.angle - expected.angle) > 0.02) {
+      fail(`saved crop (is the worker running?) centred at ${crop?.cx},${crop?.cy} @${crop?.angle}° instead of ${expected.centre.map((v) => v.toFixed(1))} @${expected.angle.toFixed(2)}°`);
+    }
+  }
+}
+
 // «This crop covers photo N» notice (seed_demo: a crop widened over the next photo of its
 // scan): its link and a thumb-sized close button, without overflow.
 async function cropCoversFlows(page, variant, problems) {
@@ -1834,7 +1911,7 @@ async function externalFlows(page, variant, problems) {
       await check("preview");
       await page.locator("#external-sheet button", { hasText: /Descartar|Discard/ }).click();
     } catch (error) {
-      fail("preview", "no preview within 30 s (is a worker taking the light queue?)");
+      fail("preview", "no preview within 90 s (is a worker taking the light queue?)");
     }
   }
 }
@@ -2273,7 +2350,7 @@ for (const variant of variants) {
   await Promise.all([page.waitForNavigation(), page.click('button[type="submit"]')]);
   const flows = {
     quiz: quizFlows, tab: tabFlows, videoCreator: videoCreatorFlows, veto: vetoFlows, person: personFlows, eventPeople: eventPeopleFlows,
-    colorMode: colorModeFlows, rotate: rotateFlows, crop: cropFlows, cropCovers: cropCoversFlows,
+    colorMode: colorModeFlows, rotate: rotateFlows, crop: cropFlows, cropPivot: cropPivotFlows, cropCovers: cropCoversFlows,
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,

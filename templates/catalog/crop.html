@@ -1,4 +1,6 @@
-{% extends "base.html" %}{% load i18n l10n catalog_tags %}
+{% extends "base.html" %}{% load i18n l10n static catalog_tags %}
+{# Not deferred: app.js (deferred) needs it when it starts the editor. #}
+{% block head %}<script src="{% static 'js/crop_geometry.js' %}"></script>{% endblock %}
 {% block title %}{{ page_title }}{% endblock %}
 {# An editor: on a phone the navigation bar gives its room to the scan and the controls. #}
 {% block body_class %} editor-page{% endblock %}
@@ -30,7 +32,7 @@
   {% endif %}
   <p class="muted crop-hint" data-crop-for="quad" hidden>{% translate "Lleva cada esquina a la de la foto en papel; al guardar se endereza y se aplana." %}</p>
   <div class="crop-stage">
-    <canvas class="crop-canvas" data-crop-canvas role="img" aria-label="{% translate 'Recorte sobre el escaneo original' %}"></canvas>
+    <canvas class="crop-canvas" data-crop-canvas tabindex="0" role="img" aria-label="{% translate 'Recorte sobre el escaneo original' %}"></canvas>
     <img data-crop-preview src="{% url 'scan_preview' scan.pk %}" alt="" width="{{ scan.width|default:1 }}" height="{{ scan.height|default:1 }}" hidden>
     <div class="crop-zoom" role="group" aria-label="{% translate 'Zoom' %}">
       <button type="button" class="button icon-only" data-crop-zoom="in" aria-label="{% translate 'Acercar' %}" title="{% translate 'Acercar' %}">{% icon "zoom_in" %}</button>
@@ -70,6 +72,14 @@
       <button type="button" class="button text icon-only" data-crop-step="0.1" aria-label="{% translate 'Girar 0,1° a la derecha' %}">+</button>
       <output for="crop-angle" data-crop-angle-value>0,0°</output>
     </div>
+    {# Straighten around a marked point, or from a line drawn along something straight (app.js). #}
+    <div class="crop-tools" data-crop-for="box">
+      <button type="button" class="button" data-crop-tool="pivot" aria-pressed="false" title="{% translate 'Fijar punto de giro' %}">{% icon "my_location" %}<span>{% translate "Fijar punto de giro" %}</span></button>
+      <button type="button" class="button" data-crop-tool="line" aria-pressed="false" title="{% translate 'Traza una línea sobre algo que deba quedar recto' %}">{% icon "straighten" %}<span>{% translate "Trazar línea" %}</span></button>
+    </div>
+    <p class="muted crop-hint" data-crop-pivot-hint hidden>{% translate "Gira alrededor del punto marcado" %}</p>
+    <p class="muted crop-hint" data-crop-line-hint hidden>{% translate "Traza una línea sobre algo que deba quedar recto" %}</p>
+    <p class="message message-warning" data-crop-line-max role="status" hidden>{% blocktranslate with max=crop.maxAngle|floatformat:"-1" %}La línea pide más de {{ max }}°: se ha girado el máximo{% endblocktranslate %}</p>
     <p class="message message-warning" data-crop-outside hidden>{% translate "El recuadro se sale del escaneo: ajústalo antes de guardar." %}</p>
     <p class="message message-warning" data-crop-bad-quad hidden>{% translate "Las esquinas no forman un cuadrilátero válido: colócalas en orden, sin cruzarse." %}</p>
     <div class="actions crop-actions">

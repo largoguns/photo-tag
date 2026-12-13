@@ -1030,6 +1030,11 @@ body.has-banner { padding-bottom: calc(var(--nav-h) + 12rem); }
 .crop-angle input[type="range"] { flex: 1; min-width: 0; accent-color: var(--md-primary); }
 .crop-angle output { min-width: 3.5rem; text-align: right; font-variant-numeric: tabular-nums; }
 .crop-actions { justify-content: flex-end; }
+.crop-tools { display: flex; gap: .5rem; }
+.crop-tools .button { flex: 1; min-width: 0; justify-content: center; }
+.crop-tools .button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crop-canvas.crop-canvas-tool { cursor: crosshair; }
+.crop-canvas:focus-visible { outline: 2px solid var(--md-primary); outline-offset: -2px; }
 /* Phone and tablet (no rail): the editor fits the screen, since the canvas takes every
    touch (no page scroll over it), and the controls stay at the bottom within thumb reach:
    straighten on one line, then reset · cancel · save. */
@@ -1040,7 +1045,7 @@ body.editor-page.has-nav { padding-bottom: 0; }
 @media (max-width: 1023px) {
   .crop-editor, .crop-main { gap: .5rem; }
   .crop-hint { font-size: .85rem; }
-  .crop-canvas { height: clamp(240px, calc(100dvh - var(--top-bar-h) - 22rem - env(safe-area-inset-bottom)), 900px); }
+  .crop-canvas { height: clamp(240px, calc(100dvh - var(--top-bar-h) - 25rem - env(safe-area-inset-bottom)), 900px); }
   .crop-controls {
     position: sticky; bottom: 0; z-index: 5; gap: .25rem;
     margin: 0 calc(-1 * var(--space)) calc(-1 * var(--space));
@@ -1070,6 +1075,7 @@ body.editor-page.has-nav { padding-bottom: 0; }
   }
   .crop-angle { flex-wrap: wrap; }
   .crop-angle-label { flex-basis: 100%; }
+  .crop-tools { flex-direction: column; }
   .crop-actions { flex-direction: column-reverse; align-items: stretch; }
   .crop-actions .button { justify-content: center; }
 }
