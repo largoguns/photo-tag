@@ -6,7 +6,7 @@
          sizes="(min-width: 1024px) 20vw, (min-width: 768px) 33vw, 50vw"
          alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}{% for event in photo.events.all %}{% if forloop.first %} — {% else %}, {% endif %}{{ event.event_type }}{% endfor %}" loading="lazy"
          decoding="async" data-ph width="{{ photo.width }}" height="{{ photo.height }}"{% if photo.focal %} style="object-position: {{ photo.focal }}"{% endif %}>
-    <span class="badge status-{{ photo.status }}">{{ photo.get_status_display }}</span>
+    <span class="badge status-{{ photo.status }}">{{ photo.get_status_display }}{% if photo.inferred_year %} <span class="photo-inferred" title="{% translate 'Año deducido de las otras fotos del mismo escaneo' %}">≈</span>{% endif %}</span>
     {% if mono_ids and photo.pk in mono_ids %}<span class="photo-mark">{% translate "B/N" %}</span>{% endif %}
   </a>
 </li>

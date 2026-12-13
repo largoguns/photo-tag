@@ -367,11 +367,13 @@ def strip(photo, query, user, around=STRIP_AROUND):
 
 
 def _event_order(event, visible):
-    """Pks of the event's photos in the order of its page (videos' event order)."""
+    """Pks of the event's photos in the order of its page (catalog/services/event_order.py)."""
+    from catalog.services import event_order
     from videos.services.sources import event as event_source
 
-    rows = event_source.event_photos(*event).select_related("scan")
-    return [photo.pk for photo in event_source.in_order(list(rows)) if photo.pk in visible]
+    rows = list(event_source.event_photos(*event).select_related("scan"))
+    ordered = event_order.flatten(event_order.for_display(rows))
+    return [photo.pk for photo in ordered if photo.pk in visible]
 
 
 def _section(date_value, precision):

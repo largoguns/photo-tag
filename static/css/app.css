@@ -1928,6 +1928,9 @@ body.selecting .jitem-question { display: none; } /* the selection mark goes the
 
 /* Photos: 2, 3 and 5 columns by the width of the section; «B/N» for administrators. */
 .detail-photos { container-type: inline-size; }
+.event-year-title { margin: 1.25rem 0 .5rem; font-size: 1rem; font-weight: 500; }
+.detail-photos h2 + .event-year-title { margin-top: .5rem; }
+.photo-inferred { font-weight: 700; cursor: help; }
 .detail-photos .photo-grid { gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @container (min-width: 600px) { .detail-photos .photo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (min-width: 1200px) { .detail-photos .photo-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }

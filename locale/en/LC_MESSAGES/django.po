@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 19:29+0100\n"
+"POT-Creation-Date: 2026-12-13 21:18+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -759,7 +759,7 @@ msgstr "Scan"
 #: accounts/services/audit_catalog.py:186
 #: templates/catalog/_batch_sheet.html:27 templates/catalog/_event_form.html:9
 #: templates/catalog/_moment_sheet.html:27
-#: templates/catalog/event_detail.html:44
+#: templates/catalog/event_detail.html:47
 msgid "Tipo de evento"
 msgstr "Event type"
 
@@ -1265,13 +1265,14 @@ msgstr[0] "%(count)s photo is being cropped again; it will take a few seconds."
 msgstr[1] ""
 "%(count)s photos are being cropped again; it will take a few seconds."
 
-#: catalog/event_views.py:144 templates/catalog/admin/_review_section.html:13
+#: catalog/event_views.py:148 templates/catalog/admin/_review_section.html:13
 #: templates/catalog/admin/ai.html:52
 #: templates/catalog/admin/location_form.html:11
 #: templates/catalog/admin/locations.html:19
 #: templates/catalog/admin/people_cleanup.html:66
 #: templates/catalog/admin/unlinked_events.html:26
 #: templates/catalog/admin/unlinked_events.html:57
+#: templates/catalog/event_detail.html:28
 #: templates/catalog/event_type_detail.html:6 templates/catalog/events.html:23
 #: templates/catalog/events.html:53 templates/catalog/gallery.html:50
 #: templates/catalog/home/_decades.html:8
@@ -1286,26 +1287,26 @@ msgid_plural "%(counter)s fotos"
 msgstr[0] "%(counter)s photo"
 msgstr[1] "%(counter)s photos"
 
-#: catalog/event_views.py:156 templates/catalog/_person_sheets.html:30
+#: catalog/event_views.py:160 templates/catalog/_person_sheets.html:30
 msgid "Cambiar nombre"
 msgstr "Rename"
 
-#: catalog/event_views.py:157
+#: catalog/event_views.py:161
 msgid "Tipo, nombre y de quién es"
 msgstr "Type, name and whose it is"
 
-#: catalog/event_views.py:169
+#: catalog/event_views.py:173
 #, python-format
 msgid "Colorear %(counter)s monocroma"
 msgid_plural "Colorear %(counter)s monocromas"
 msgstr[0] "Colorize %(counter)s monochrome"
 msgstr[1] "Colorize %(counter)s monochrome"
 
-#: catalog/event_views.py:172
+#: catalog/event_views.py:176
 msgid "Las fotos en blanco y negro o sepia"
 msgstr "The black and white or sepia photos"
 
-#: catalog/event_views.py:185 templates/catalog/_restore_batch_form.html:24
+#: catalog/event_views.py:189 templates/catalog/_restore_batch_form.html:24
 #: templates/catalog/admin/colorize.html:65
 #, python-format
 msgid "Restaurar %(counter)s foto"
@@ -1313,11 +1314,11 @@ msgid_plural "Restaurar %(counter)s fotos"
 msgstr[0] "Restore %(counter)s photo"
 msgstr[1] "Restore %(counter)s photos"
 
-#: catalog/event_views.py:188
+#: catalog/event_views.py:192
 msgid "Arañazos, motas y colores apagados"
 msgstr "Scratches, specks and faded colours"
 
-#: catalog/event_views.py:248
+#: catalog/event_views.py:252
 #, python-format
 msgid ""
 "Evento renombrado. Ya había otro con ese nombre y ahora son uno solo, con "
@@ -1332,11 +1333,11 @@ msgstr[1] ""
 "Event renamed. Another event already had that name and they are now one, "
 "with %(count)d photos."
 
-#: catalog/event_views.py:257
+#: catalog/event_views.py:261
 msgid "Evento renombrado."
 msgstr "Event renamed."
 
-#: catalog/event_views.py:262
+#: catalog/event_views.py:266
 #, python-format
 msgid "%(count)d foto no se ha cambiado: ya tenía otro evento de ese tipo."
 msgid_plural ""
@@ -1711,7 +1712,7 @@ msgstr "colour mode corrected by hand"
 msgid "para restaurar"
 msgstr "to restore"
 
-#: catalog/models.py:259 catalog/models.py:970 catalog/services/gallery.py:382
+#: catalog/models.py:259 catalog/models.py:970 catalog/services/gallery.py:384
 #: catalog/services/photo_suggestions.py:103 gamification/services/quiz.py:563
 #: gamification/views.py:361
 #, python-format
@@ -3759,6 +3760,18 @@ msgstr "filled with an earlier method (%(method)s)"
 msgid "Radio %(radius)s px · %(how)s"
 msgstr "Radius %(radius)s px · %(how)s"
 
+#: catalog/services/event_order.py:60 catalog/services/family_site_build.py:496
+#, python-format
+msgid "Años %(decade)s"
+msgstr "The %(decade)ss"
+
+#: catalog/services/event_order.py:65 catalog/services/family_site_build.py:495
+#: catalog/services/gallery.py:381 catalog/templatetags/catalog_tags.py:233
+#: templates/catalog/admin/family_site.html:74
+#: videos/services/sources/theme.py:50
+msgid "Sin fecha"
+msgstr "Undated"
+
 #: catalog/services/event_people.py:47
 msgid "Elige de quién es el evento."
 msgstr "Choose whose event it is."
@@ -3934,18 +3947,6 @@ msgstr "Restored with AI: some details are rebuilt."
 #: catalog/services/family_site_build.py:129
 msgid "Coloreada automáticamente: los colores son una aproximación."
 msgstr "Colorized automatically: the colours are an approximation."
-
-#: catalog/services/family_site_build.py:495 catalog/services/gallery.py:379
-#: catalog/templatetags/catalog_tags.py:233
-#: templates/catalog/admin/family_site.html:74
-#: videos/services/sources/theme.py:50
-msgid "Sin fecha"
-msgstr "Undated"
-
-#: catalog/services/family_site_build.py:496
-#, python-format
-msgid "Años %(decade)s"
-msgstr "The %(decade)ss"
 
 #: catalog/services/family_site_build.py:510
 msgid "Padres"
@@ -7223,9 +7224,9 @@ msgstr "What's new in PhotoTag"
 #: templates/catalog/anecdotes/_sheet.html:8
 #: templates/catalog/anecdotes/_video_cards.html:31
 #: templates/catalog/anecdotes/list.html:34
-#: templates/catalog/event_detail.html:38
-#: templates/catalog/event_detail.html:65
-#: templates/catalog/event_detail.html:77 templates/catalog/eyes/_sheet.html:7
+#: templates/catalog/event_detail.html:41
+#: templates/catalog/event_detail.html:68
+#: templates/catalog/event_detail.html:80 templates/catalog/eyes/_sheet.html:7
 #: templates/catalog/eyes/_tool.html:100 templates/catalog/map.html:26
 #: templates/catalog/person_detail.html:187
 #: templates/catalog/person_detail.html:199 templates/catalog/tree.html:106
@@ -7511,7 +7512,7 @@ msgstr "Gallery"
 #: templates/catalog/admin/family_site_form.html:30
 #: templates/catalog/admin/thresholds.html:12
 #: templates/catalog/anecdotes/_preview.html:43
-#: templates/catalog/event_detail.html:55
+#: templates/catalog/event_detail.html:58
 #: templates/catalog/eyes/_person_section.html:45
 #: templates/catalog/now_new.html:35 templates/catalog/now_new.html:42
 #: templates/videos/admin.html:32 templates/videos/music_admin.html:83
@@ -8332,7 +8333,7 @@ msgid "Ninguna de estas fotos es monocroma sin versión en color."
 msgstr "None of these photos is monochrome without a colour version."
 
 #: templates/catalog/_colorize_batch_sheet.html:4
-#: templates/catalog/event_detail.html:64 templates/catalog/gallery.html:104
+#: templates/catalog/event_detail.html:67 templates/catalog/gallery.html:104
 msgid "Colorear en lote"
 msgstr "Colorize in a batch"
 
@@ -9120,6 +9121,10 @@ msgstr "Pets"
 #: templates/catalog/persons_birthdays.html:2
 msgid "Próximos cumpleaños"
 msgstr "Upcoming birthdays"
+
+#: templates/catalog/_photo_card.html:9
+msgid "Año deducido de las otras fotos del mismo escaneo"
+msgstr "Year worked out from the other photos of the same scan"
 
 #: templates/catalog/_photo_card.html:10
 msgid "B/N"
@@ -10130,7 +10135,7 @@ msgid "Todas estas fotos ya están restauradas con IA o en la cola."
 msgstr "All these photos are already restored with AI or queued."
 
 #: templates/catalog/_restore_batch_sheet.html:4
-#: templates/catalog/event_detail.html:76 templates/catalog/gallery.html:105
+#: templates/catalog/event_detail.html:79 templates/catalog/gallery.html:105
 msgid "Restaurar en lote"
 msgstr "Restore in batch"
 
@@ -13188,15 +13193,15 @@ msgstr "Back to Events"
 msgid "Administrar el evento"
 msgstr "Manage the event"
 
-#: templates/catalog/event_detail.html:37
+#: templates/catalog/event_detail.html:40
 msgid "Cambiar nombre del evento"
 msgstr "Rename the event"
 
-#: templates/catalog/event_detail.html:50
+#: templates/catalog/event_detail.html:53
 msgid "Nombre del evento"
 msgstr "Event name"
 
-#: templates/catalog/event_detail.html:54
+#: templates/catalog/event_detail.html:57
 #, python-format
 msgid ""
 "Se cambia en su foto y sus vídeos pasan al nombre nuevo. Si ya hay un evento "

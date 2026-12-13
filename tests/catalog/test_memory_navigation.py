@@ -36,11 +36,11 @@ def _dated(photo, day, precision=EXACT):
 
 @pytest.fixture
 def party(photo):
-    """Three photos of «Cumpleaños de Yolanda» on three days (page order: a, b, c), one of
-    another birthday dated between them, and one without an event."""
+    """Three photos of «Cumpleaños de Yolanda» on three days (page order, newest first:
+    a, b, c), one of another birthday dated next to them, and one without an event."""
     birthday = EventType.objects.get(name="Cumpleaños")
     a, b, c, other, loose = [photo, *(another_photo(photo, i) for i in range(1, 5))]
-    for item, day in [(a, 1), (b, 2), (c, 3), (other, 4), (loose, 5)]:
+    for item, day in [(a, 3), (b, 2), (c, 1), (other, 4), (loose, 5)]:
         _dated(item, datetime.date(1990, 5, day))
     for item in (b, a, c):
         add_event(item, birthday, TITLE)

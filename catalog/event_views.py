@@ -58,6 +58,7 @@ def events(request):
 
 
 def event_detail(request, type_pk):
+    from catalog.services import event_order
     from videos.services import listing
     from videos.services.sources import event as event_source
 
@@ -98,6 +99,8 @@ def event_detail(request, type_pk):
     rename_types = _rename_types(event_type) if is_admin else None
     # Opened from the memory of the day (docs/spec/home.md): its photo leads the cover and
     # the back arrow goes to Inicio.
+    # Newest year first, grouped by year (docs/spec/event-detail-redesign.md).
+    photo_groups = event_order.for_display(everything)
     lead = request.GET.get("photo", "")
     lead = next((p for p in everything if str(p.pk) == lead), None) if lead.isdigit() else None
     return render(
@@ -115,7 +118,8 @@ def event_detail(request, type_pk):
             "people_json": presenters.people_json(user=request.user) if is_admin else None,
             "event_type": event_type,
             "description": found.title,
-            "photos": _with_events(event_source.in_order(everything), request.user),
+            "photos": _with_events(event_order.flatten(photo_groups), request.user),
+            "photo_groups": photo_groups,
             "year_from": years[0] if years else None,
             "year_to": years[-1] if years else None,
             "meta": _facts_line(years, len(everything)),

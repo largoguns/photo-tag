@@ -483,5 +483,19 @@
       "es": "Al editar una foto, en «Evento», si hay otras fotos que parecen del mismo momento (el mismo baño, la misma tarde…) verás «Crear evento para este momento»: eliges las fotos, escribes qué fue y se propone el evento para todas a la vez, y también la fecha y el lugar si alguna ya los tiene.",
       "en": "When editing a photo, under «Event», if other photos look like the same moment (the same bath, the same afternoon…) you will see «Create an event for this moment»: pick the photos, write what it was and the event is proposed for all of them at once, plus the date and place if one of them already has them."
     }
+  },
+  {
+    "seq": 36,
+    "id": "event-photos-by-year",
+    "date": "2026-12-13",
+    "icon": "event",
+    "title": {
+      "es": "Las fotos de cada evento, ordenadas por año",
+      "en": "Each event's photos, sorted by year"
+    },
+    "body": {
+      "es": "En la página de un evento, como «Cumpleaños de María», las fotos salen ahora de la más reciente a la más antigua y separadas por año, así las del mismo cumpleaños están juntas. Si una foto no tiene fecha pero las demás de su escaneo son del mismo año, se coloca en ese año con la marca «≈».",
+      "en": "On an event's page, such as «María's birthday», the photos now go from newest to oldest and are split by year, so the ones from the same birthday are together. If a photo has no date but the others from its scan are all from the same year, it goes in that year with the mark «≈»."
+    }
   }
 ]

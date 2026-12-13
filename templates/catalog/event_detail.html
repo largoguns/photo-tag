@@ -24,9 +24,12 @@
 {% endif %}
 <section class="detail-section detail-photos" aria-labelledby="photos-title">
   <h2 id="photos-title">{% translate "Fotos" %} <span class="muted">· {{ photos|length }}</span></h2>
+  {% for group in photo_groups %}
+  {% if photo_groups|length > 1 %}<h3 class="event-year-title">{{ group.label }} <span class="muted">· {% blocktranslate count counter=group.count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</span></h3>{% endif %}
   <ul class="photo-grid">
-    {% for photo in photos %}{% include "catalog/_photo_card.html" with card_query=photo_query %}{% endfor %}
+    {% for photo in group.photos %}{% include "catalog/_photo_card.html" with card_query=photo_query %}{% endfor %}
   </ul>
+  {% endfor %}
 </section>
 {% if rename_types %}
 {{ people_json|json_script:"people-data" }}
