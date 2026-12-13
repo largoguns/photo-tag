@@ -109,3 +109,27 @@ def test_desktop_queue_shows_one_scan_with_its_numbered_crops(
     back = f"{url}?scan={second.pk}"
     response = client.post(reverse("admin_photo_toggle_discard", args=[photo.pk]), {"next": back})
     assert response.url == back
+
+
+def test_the_queue_fits_the_scan_by_its_own_ratio_and_lines_up_the_card_tools(
+    client, admin_user, uploaded
+):
+    """The scan box gets its real ratio (no fixed 0.72) and each crop card has one row of
+    tools: rotate, crop, Descartar and Borrar; the warnings are chips with the full text."""
+    Scan.objects.filter(pk=uploaded.pk).update(
+        width=600, height=1000, needs_review=True, review_reasons=[{"code": "orientation"}]
+    )
+    client.force_login(admin_user)
+
+    content = client.get(reverse("admin_review_queue")).content.decode()
+
+    assert 'class="review-scan-image" style="--ratio: calc(600 / 1000)"' in content
+    assert "0.72" not in content
+    tools = content.split('class="review-card-tools"', 1)[1].split("</li>", 1)[0]
+    rotate = reverse("rotate_photo", args=[uploaded.photos.get().pk])
+    for part in (rotate, "Ajustar el recorte", "Descartar", "Borrar"):
+        assert part in tools
+    assert content.count('class="review-card-tools"') == uploaded.photos.count()
+    assert 'title="Orientación dudosa: comprueba si alguna foto está girada"' in content
+    assert '<span class="reason-short">Orientación dudosa</span>' in content
+    assert 'popovertarget="review-help-pop"' in content

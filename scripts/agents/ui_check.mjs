@@ -931,6 +931,57 @@ async function addPhotoFlows(page, variant, problems) {
   }
 }
 
+// The review queue on a desktop (docs/spec/desktop-layout.md, 4.2): no page scroll at 1440×900
+// and 1280×720 with a tall scan (ratio 0.6) and a landscape one, the whole scan in view, 5
+// crops without scrolling their column (at 900 px high) and 9 scrolling inside it with the
+// buttons still at the bottom; the icon-only <a> (crop) and <button> (rotate) with the same box.
+async function reviewQueueFlows(page, variant, problems) {
+  for (const [width, height] of [[1440, 900], [1280, 720]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`${base}/admin/review/`, { waitUntil: "networkidle" });
+    const fail = (name, issue) => problems.push({ variant: variant.name, width, url: `review-queue-${name}`, issues: [issue] });
+    if (!(await page.locator(".review-scan.current .review-scan-image").count())) { fail("scan", "no scan with a preview in the demo data"); return; }
+    for (const [label, ratio] of [["tall", 0.6], ["landscape", 1.5]]) {
+      for (const crops of [5, 9]) {
+        const result = await page.evaluate(({ ratio, crops }) => {
+          const scan = document.querySelector(".review-scan.current");
+          scan.querySelector(".review-scan-image").style.setProperty("--ratio", String(ratio));
+          const grid = scan.querySelector(".review-crops .photo-grid");
+          const cards = [...grid.querySelectorAll(".photo-card")];
+          while (grid.querySelectorAll(".photo-card").length < crops) grid.append(cards[0].cloneNode(true));
+          while (grid.querySelectorAll(".photo-card").length > crops) grid.lastElementChild.remove();
+          const column = scan.querySelector(".review-crops");
+          const image = scan.querySelector(".review-scan-image").getBoundingClientRect();
+          const actions = scan.querySelector(".review-desk-actions").getBoundingClientRect();
+          const card = grid.querySelector(".photo-card").getBoundingClientRect();
+          const rotate = grid.querySelector(".review-card-tools button.icon-only").getBoundingClientRect();
+          const crop = grid.querySelector(".review-card-tools a.icon-only");
+          const cropBox = crop.getBoundingClientRect();
+          const icon = crop.querySelector(".icon").getBoundingClientRect();
+          return {
+            pageScroll: document.scrollingElement.scrollHeight - innerHeight,
+            imageInView: image.top >= 0 && image.bottom <= innerHeight + 1 && image.height > 100,
+            columnScrolls: column.scrollHeight > column.clientHeight + 1,
+            actionsInView: actions.bottom <= innerHeight + 1 && actions.top >= 0,
+            cardHeight: Math.round(card.height),
+            sameBox: Math.abs(rotate.width - cropBox.width) < 1 && Math.abs(rotate.height - cropBox.height) < 1 && Math.abs(rotate.top - cropBox.top) < 1,
+            iconCentred: Math.abs(icon.left + icon.width / 2 - (cropBox.left + cropBox.width / 2)) < 1.5 && Math.abs(icon.top + icon.height / 2 - (cropBox.top + cropBox.height / 2)) < 1.5,
+          };
+        }, { ratio, crops });
+        const name = `${label}-${crops}`;
+        if (result.pageScroll > 1) fail(name, `the page scrolls ${result.pageScroll} px`);
+        if (!result.imageInView) fail(name, "the scan is not entirely in view");
+        if (!result.actionsInView) fail(name, "«Aceptar» / «Siguiente» are not visible at the bottom");
+        if (crops === 9 && !result.columnScrolls) fail(name, "9 crops do not scroll inside their column");
+        if (crops === 5 && height >= 900 && result.columnScrolls) fail(name, `5 crops scroll their column (cards ${result.cardHeight} px high)`);
+        if (!result.sameBox) fail(name, "the crop link and the rotate button have different boxes");
+        if (!result.iconCentred) fail(name, "the crop icon is not centred in its button");
+        await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}x${height}-review-queue-${name}.png`) });
+      }
+    }
+  }
+}
+
 // Anterior/siguiente from the filtered gallery (docs/spec/screens.md): the photo keeps the
 // filters (?g=…) and the next photo is the next one of the gallery, not of the ids.
 async function galleryNavFlows(page, variant, problems) {
@@ -2134,7 +2185,7 @@ for (const variant of variants) {
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
     thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
-    photoView: photoViewFlows, eyes: eyeFlows, eventDetail: eventDetailFlows,
+    photoView: photoViewFlows, eyes: eyeFlows, eventDetail: eventDetailFlows, reviewQueue: reviewQueueFlows,
   };
   if (onlyPages.length) {
     // Only these pages (and the flows in UI_FLOWS, if any): a change that touches a few screens.
