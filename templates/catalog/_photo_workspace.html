@@ -443,6 +443,15 @@
       <div class="panel-body stack">
         <p class="muted">{% blocktranslate with name=photo.scan.file_name count counter=photo.scan.photos.count %}{{ name }} · {{ counter }} foto{% plural %}{{ name }} · {{ counter }} fotos{% endblocktranslate %}</p>
         {% if photo.scan.source == "mobile" %}<p class="muted">{% icon "photo_camera" %} {% blocktranslate count counter=photo.scan.shots|default:1 %}Escaneada con el móvil · {{ counter }} toma{% plural %}Escaneada con el móvil · {{ counter }} tomas{% endblocktranslate %}</p>{% endif %}
+        {# Its origin, fixed by hand if the detection got it wrong (fix-photo-origin-detection.md, 3). #}
+        <form method="post" action="{% url 'admin_scan_origin' photo.scan_id %}" class="scan-origin">
+          {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <label for="scan-origin-select">{% translate "Origen:" %}</label>
+          <select id="scan-origin-select" name="origin">
+            {% for value, label in photo.scan.Origin.choices %}<option value="{{ value }}"{% if value == photo.scan.origin %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          <button type="submit" class="button text">{% translate "Cambiar" %}</button>
+        </form>
         <p class="muted">{% translate "Reprocesar vuelve a recortar el original con el algoritmo actual y conserva los votos y los recortes manuales." %}</p>
         {# The detection is a help: a photo it missed is added by hand (docs/spec/scanner.md). #}
         <p class="muted">{% translate "Si la detección se dejó alguna foto del escaneo, añádela a mano." %}</p>

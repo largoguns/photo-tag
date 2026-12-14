@@ -348,6 +348,7 @@ urlpatterns = [
     path(
         "admin/scans/<int:pk>/reprocess/", admin_views.scan_reprocess, name="admin_scan_reprocess"
     ),
+    path("admin/scans/<int:pk>/origin/", admin_views.scan_origin, name="admin_scan_origin"),
     path("admin/merge/", admin_views.merge, name="admin_merge"),
     # Deleting people (docs/spec/delete-persons.md).
     path("admin/people/cleanup/", person_admin_views.people_cleanup, name="admin_people_cleanup"),

@@ -124,7 +124,7 @@ def decorate(data):
         elif key == photo_origin.MOBILE:
             subtitle = str(_("sueltas y páginas de álbum"))
         else:
-            subtitle = str(_("ficheros de foto suelta"))
+            subtitle = str(_("archivos digitales y fotos sueltas"))
         cards.append({**card, "label": str(photo_origin.LABELS[key]), "subtitle": subtitle})
     data["origin"]["cards"] = cards
     data["origin"]["bar_label"] = str(_("Reparto: %(parts)s")) % {

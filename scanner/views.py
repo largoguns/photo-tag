@@ -27,7 +27,7 @@ def _my_uploads(user):
 def upload(request):
     """Any signed-in user can upload scans or single photos for processing."""
     if request.method == "POST":
-        kind = request.POST.get("kind", Upload.Kind.SCAN)
+        kind = request.POST.get("kind", "")  # no default (fix-photo-origin-detection.md, 4)
         results = save_uploads(request.user, request.FILES.getlist("files"), kind)
         if request.headers.get("Accept") == "application/json":
             return JsonResponse(

@@ -3,19 +3,29 @@
 **Amplía:** [escaneo y subidas](scanner.md), [escanear con el móvil](mobile-scan.md), [galería](screens.md) y [Administración](admin-home-redesign.md).
 **Código:** `catalog/services/photo_origin.py` (el origen y los filtros), `catalog/services/gallery.py` (`origin_filter`), `catalog/services/admin_stats.py` y `catalog/stats_views.py` (la página).
 
-## 1. Origen de una foto (sin datos nuevos)
+## 1. Origen de una foto
 
-La aplicación ya guarda cómo entró cada foto. `photo_origin.origin(photo)` y la anotación `photo_origin.with_origin(queryset)` devuelven uno de estos:
+Cada escaneo guarda cómo entró en **`Scan.origin`** (`scan | mobile | single`, con índice) y el porqué en `Scan.origin_reason`. Se fija **al procesarlo** (`pipeline._process`, con `photo_origin.detect`) a partir de su fichero original, antes de volver a codificarlo, con estas reglas en orden (fix-photo-origin-detection.md):
 
-| Origen | Texto (es / en) | Regla |
-|---|---|---|
-| `scan` | «Escaneadas» / «Scanned» | el escaneo no tiene `Upload` (carpeta del escáner) o su subida es `kind = scan` |
-| `mobile` | «Con el móvil» / «With the phone» | la subida es `mobile_single` o `mobile_page`, o `Scan.source = "mobile"` |
-| `single` | «Subidas a mano» / «Uploaded by hand» | la subida es `kind = single` |
+1. `Scan.source = "mobile"` o la subida es `mobile_single` / `mobile_page` → **`mobile`** (`"mobile"`);
+2. un escaneo de la **carpeta del escáner** (sin `Upload`) → **`scan`** (`"scanner"`);
+3. una subida web cuyo original tiene **EXIF de cámara** (`Make` o `Model`: cámara, móvil, dron; o `DateTimeOriginal`) → **`single`**, la subiera con el tipo que fuera (`"exif:DJI FC3582"`, o `"exif:date"` si solo tiene la fecha);
+4. una subida web con `kind = single` → **`single`** (`"kind:single"`);
+5. lo demás (subida `kind = scan` sin EXIF de cámara: un escaneo hecho fuera) → **`scan`** (`"kind:scan"`).
 
+| Origen | Texto (es / en) |
+|---|---|
+| `scan` | «Escaneadas» / «Scanned» |
+| `mobile` | «Con el móvil» / «With the phone» |
+| `single` | «Subidas a mano» / «Uploaded by hand» |
+
+- El EXIF se lee con Pillow (`getexif()`, IFD `0x8769` para `DateTimeOriginal`). **Solo se guardan `origin` y `origin_reason`**: ni GPS ni ningún otro campo del EXIF.
+- **Corrección a mano:** en el panel «Escaneo de origen» de la foto (administradores, en «Editar»), «Origen: [Escaneada · Con el móvil · Subida a mano] Cambiar» (`admin_scan_origin`, POST). Guarda el origen con `origin_reason = "manual"` y queda en la auditoría (`scan.origin`). **Ni el backfill ni reprocesar** sobrescriben un origen manual; reprocesar recalcula los demás.
+- **Escaneos anteriores:** la migración `0074` aplica las reglas a todos, leyendo el EXIF del original guardado (`SCANS_DIR/processed`); si ya no está, solo las reglas 1, 2, 4 y 5. `python manage.py photo_origin_backfill [--dry-run]` hace lo mismo cuando haga falta (en el `worker`, que tiene los originales; primero con `--dry-run`) e informa de cuántos cambian, cuántos pasan de `scan` a `single` y los 10 modelos de cámara más frecuentes.
 - **Quién la subió:** `Scan.uploaded_by`; vacío es «Carpeta del escáner».
 - Las **fotos añadidas a mano** a un escaneo (`PhotoAddition`) son fotos de ese escaneo: toman su origen.
-- **Rendimiento:** `Case/When` sobre `Scan.source` y el `kind` de la **primera** subida del escaneo (`Subquery` ordenada por `created_at`, `[:1]`), sin ninguna consulta por foto.
+- **Rendimiento:** `photo_origin.with_origin(queryset)` es un `annotate(origin=F("scan__origin"))`, sin ninguna consulta por foto; `photo_origin.origin(photo)` lee `photo.scan.origin`.
+- Ayuda del filtro «Origen» de la galería: «Escaneadas: fotos en papel escaneadas. Con el móvil: fotos en papel fotografiadas con el móvil desde la app. Subidas a mano: archivos digitales (cámara, móvil, dron…) o fotos sueltas.»
 - Iconos y colores: `document_scanner` `--origin-scan` (#adc6ff), `mobile` `--origin-mobile` (#ffb77c), `upload` `--origin-single` (#d0bcff); en el tema claro, tonos más oscuros de los mismos para que se lean sobre fondo claro.
 
 ### Filtros de la galería
@@ -32,7 +42,7 @@ Ver [galería](screens.md) («Origen y «Subidas por»»): `?origin=` (repetible
 
 ### 3.1 Origen de las fotos
 
-- Tarjetas: «Fotos en total» con «+N esta semana» y una por origen (fotos del periodo, porcentaje y subtítulo: «de N escaneos», «sueltas y páginas de álbum», «ficheros de foto suelta»); el número lleva a la galería con ese origen.
+- Tarjetas: «Fotos en total» con «+N esta semana» y una por origen (fotos del periodo, porcentaje y subtítulo: «de N escaneos», «sueltas y páginas de álbum», «archivos digitales y fotos sueltas»); el número lleva a la galería con ese origen.
 - Barra repartida con `role="img"` y un `aria-label` con los porcentajes («Reparto: 81 % escaneadas, …»).
 - Las fotos descartadas no cuentan, como en la galería (`Photo.objects.visible()`).
 

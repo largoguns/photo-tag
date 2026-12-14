@@ -519,6 +519,26 @@ def scan_reprocess(request, pk):
 
 @admin_required
 @require_POST
+def scan_origin(request, pk):
+    """«Origen: … · Cambiar» in the scan's panel (fix-photo-origin-detection.md, 3): fixed
+    by hand, never overwritten by the backfill nor by reprocessing."""
+    from django.http import HttpResponseBadRequest
+
+    from catalog.services import photo_origin
+
+    scan = get_object_or_404(Scan, pk=pk)
+    try:
+        photo_origin.set_manual(request.user, scan, request.POST.get("origin", ""))
+    except ValueError:
+        return HttpResponseBadRequest()
+    messages.success(
+        request, _("Origen guardado: %(origin)s.") % {"origin": scan.get_origin_display()}
+    )
+    return redirect(_safe_next(request) or reverse("admin_review_queue"))
+
+
+@admin_required
+@require_POST
 def photo_not_duplicate(request, pk):
     photo = get_object_or_404(Photo, pk=pk)
     original = photo.duplicate_of_id

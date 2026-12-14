@@ -525,5 +525,19 @@
       "es": "En la página de un evento, debajo de sus fotos, verás «Puede que también sean de este evento»: fotos parecidas que aún no lo tienen, con el motivo («mismo fondo», «mismo revelado»…). Toca una para compararla, marca las que sí son y pulsa «Añadir al evento»; si alguna no es, «No son de este evento» y no volverá a salir.",
       "en": "On an event's page, below its photos, you will see «These may be from this event too»: similar photos that do not have it yet, with the reason («same background», «same printing»…). Tap one to compare it, tick the ones that are and press «Add to the event»; if one is not, «Not from this event» and it will not show again."
     }
+  },
+  {
+    "seq": 39,
+    "id": "upload-choose-kind",
+    "date": "2026-12-14",
+    "icon": "upload",
+    "title": {
+      "es": "Al subir fotos, eliges qué subes",
+      "en": "When uploading photos, you choose what you upload"
+    },
+    "body": {
+      "es": "En «Subir fotos» ya no hay nada marcado de antemano: elige «Escaneo con varias fotos» o «Foto suelta» y se activa «Subir». Si subes como escaneo una foto hecha con una cámara, un móvil o un dron, se guarda entera como foto suelta. En la galería, el filtro «Origen» cuenta esas fotos en «Subidas a mano».",
+      "en": "In «Upload photos» nothing is ticked in advance: choose «Scan with several photos» or «Single photo» and «Upload» turns on. If you upload a picture taken with a camera, a phone or a drone as a scan, it is kept whole as a single photo. In the gallery, the «Origin» filter counts those photos under «Uploaded by hand»."
+    }
   }
 ]

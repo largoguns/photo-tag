@@ -21,13 +21,14 @@
     <div class="segmented" role="radiogroup">
       {% for value, label in kinds %}
       <label>
-        <input type="radio" name="kind" value="{{ value }}" {% if forloop.first %}checked{% endif %}>
+        <input type="radio" name="kind" value="{{ value }}" required>
         <span>{% if value == "scan" %}{% icon "photo_library" %}{% else %}{% icon "add_photo_alternate" %}{% endif %}<span>{{ label }}</span></span>
       </label>
       {% endfor %}
     </div>
+    {# No kind is chosen by default (fix-photo-origin-detection.md, 4): both hints until one is. #}
     <p class="hint muted" data-kind-hint="scan">{% translate "Un escaneo A4 con varias fotos sobre fondo blanco: se recortarán automáticamente." %}</p>
-    <p class="hint muted" data-kind-hint="single" hidden>{% translate "Una foto ya recortada o hecha con el móvil: se usará entera." %}</p>
+    <p class="hint muted" data-kind-hint="single">{% translate "Una foto ya recortada o hecha con el móvil: se usará entera." %}</p>
   </fieldset>
 
   <label class="dropzone" for="upload-files">
@@ -42,7 +43,8 @@
   <progress data-upload-progress max="100" value="0" hidden></progress>
   <p class="push-message" data-upload-message role="status" hidden></p>
 
-  <button type="submit" class="button primary">{% icon "upload" %}<span>{% translate "Subir" %}</span></button>
+  <p class="hint muted" data-kind-missing>{% translate "Elige primero qué vas a subir." %}</p>
+  <button type="submit" class="button primary" data-upload-submit disabled>{% icon "upload" %}<span>{% translate "Subir" %}</span></button>
 </form>
 </div>
 
@@ -65,6 +67,7 @@
           {% if photo and not item.scan.reviewed %}<span class="muted">{% translate "Pendiente de revisión" %}</span>{% endif %}
           {% if photo %}{% if item.scan.reviewed or user.is_catalog_admin %}<a href="{% url 'photo_detail' photo.pk %}">{% translate "Ver fotos" %}</a>{% endif %}{% endif %}
         </div>
+        {% if item.notice %}<p class="hint muted">{{ item.notice_text }}</p>{% endif %}
         {% for text in item.mobile_messages %}<p class="hint {% if batch.status == 'failed' %}upload-error{% else %}muted{% endif %}">{{ text }}</p>{% endfor %}
       </div>
     </li>

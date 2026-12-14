@@ -32,6 +32,19 @@ class Scan(models.Model):
     source = models.CharField(max_length=10, blank=True)
     shots = models.PositiveSmallIntegerField(null=True, blank=True)
 
+    # How its photos came in (docs/spec/admin-stats.md, 1), set when it is processed from
+    # its file (catalog.services.photo_origin.detect) or fixed by hand by an administrator.
+    class Origin(models.TextChoices):
+        SCAN = "scan", _("Escaneada")
+        MOBILE = "mobile", _("Con el móvil")
+        SINGLE = "single", _("Subida a mano")
+
+    origin = models.CharField(
+        _("origen"), max_length=10, choices=Origin.choices, default=Origin.SCAN, db_index=True
+    )
+    # Why: "scanner", "kind:single", "exif:DJI FC3582", "mobile", "manual"… Never more EXIF.
+    origin_reason = models.CharField(max_length=80, blank=True)
+
     class Meta:
         ordering = ["-processed_at", "-id"]
 
@@ -1088,12 +1101,20 @@ class Upload(models.Model):
         Scan, null=True, blank=True, on_delete=models.SET_NULL, related_name="uploads"
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    # What the worker did differently from what was asked: "camera_single", a file from a
+    # camera uploaded as a scan and treated as a single photo (its kind is changed too).
+    notice = models.CharField(max_length=20, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-id"]
 
     def __str__(self):
         return self.original_name
+
+    def notice_text(self):
+        if self.notice == "camera_single":
+            return _("Se ha tratado como foto suelta: el archivo viene de una cámara")
+        return ""
 
 
 class FileCleanup(models.Model):

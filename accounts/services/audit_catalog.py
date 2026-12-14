@@ -110,6 +110,7 @@ EVENTS = {
     "scan.request": ("scans", _("Escaneo pedido")),
     "scan.reviewed": ("scans", _("Escaneo revisado")),
     "scan.reprocess": ("scans", _("Escaneo reprocesado")),
+    "scan.origin": ("scans", _("Origen del escaneo cambiado")),
     "scan.add_photo": ("scans", _("Foto añadida a mano a un escaneo")),
     "scan.delete": ("scans", _("Escaneo borrado")),
     "person.merge": ("persons", _("Personas fusionadas")),

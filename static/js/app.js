@@ -2289,13 +2289,20 @@
     const progress = form.querySelector("[data-upload-progress]");
     const message = form.querySelector("[data-upload-message]");
 
+    // No kind by default (fix-photo-origin-detection.md, 4): «Subir» waits for one.
+    const showKind = () => {
+      const chosen = form.querySelector('input[name="kind"]:checked');
+      form.querySelectorAll("[data-kind-hint]").forEach((hint) => {
+        hint.hidden = Boolean(chosen) && hint.dataset.kindHint !== chosen.value;
+      });
+      const missing = form.querySelector("[data-kind-missing]");
+      if (missing) missing.hidden = Boolean(chosen);
+      form.querySelector("[data-upload-submit]").disabled = !chosen;
+    };
+    showKind();
     form.addEventListener("change", (event) => {
       if (event.target === input) listFiles(form, input.files);
-      if (event.target.name === "kind") {
-        form.querySelectorAll("[data-kind-hint]").forEach((hint) => {
-          hint.hidden = hint.dataset.kindHint !== event.target.value;
-        });
-      }
+      if (event.target.name === "kind") showKind();
     });
     ["dragenter", "dragover"].forEach((type) => zone.addEventListener(type, (event) => {
       event.preventDefault();

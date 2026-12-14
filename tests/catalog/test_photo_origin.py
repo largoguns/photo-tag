@@ -42,6 +42,7 @@ def make_scan(kinds=(), source="", user=None, photos=1):
         Photo.objects.create(
             scan=scan, file_name=f"p{n}_{index}.jpg", index=index, width=400, height=300
         )
+    photo_origin.assign(scan, *photo_origin.detect_scan(scan))  # as the pipeline does
     return scan
 
 

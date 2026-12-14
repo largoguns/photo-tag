@@ -1,76 +1,161 @@
 """How each photo came in (docs/spec/admin-stats.md, 1): scanned, with the phone or
-uploaded by hand. Nothing new is stored: it comes from the scan's uploads and source."""
+uploaded by hand. Stored in `Scan.origin` when the scan is processed, from its source, its
+upload's kind and its file's camera EXIF (`detect`, rules 1–5); an administrator can fix
+it by hand («manual»), which nothing else overwrites."""
 
-from django.db.models import Case, CharField, OuterRef, Q, Subquery, Value, When
+import io
+import logging
+from collections import Counter
+from pathlib import Path
+
+from django.conf import settings
+from django.db.models import F
 from django.utils.translation import gettext_lazy as _
+from PIL import Image, UnidentifiedImageError
+
+logger = logging.getLogger("catalog")
 
 SCAN, MOBILE, SINGLE = "scan", "mobile", "single"
 ORIGINS = (SCAN, MOBILE, SINGLE)
 SCANNER = "scanner"  # «Subidas por»: the scanner folder (no uploader)
 MOBILE_SOURCE = "mobile"  # Scan.source of a scan made from the phone's shots
+MANUAL = "manual"  # Scan.origin_reason of an origin fixed by an administrator
+MOBILE_KINDS = ("mobile_single", "mobile_page")  # Upload.Kind of the phone's batches
 
 LABELS = {SCAN: _("Escaneadas"), MOBILE: _("Con el móvil"), SINGLE: _("Subidas a mano")}
 ICONS = {SCAN: "document_scanner", MOBILE: "mobile", SINGLE: "upload"}
 
-
-def _kinds():
-    from catalog.models import Upload
-
-    return (Upload.Kind.MOBILE_SINGLE, Upload.Kind.MOBILE_PAGE), Upload.Kind.SINGLE
+EXIF_IFD = 0x8769
+MAKE, MODEL, DATE_TIME_ORIGINAL = 0x010F, 0x0110, 0x9003
 
 
-def first_upload_kind(scan_ref):
-    """The kind of the first upload of the scan at `scan_ref` (an OuterRef), as a
-    Subquery: a scan with several uploads counts by its first one."""
-    from catalog.models import Upload
+def camera(source):
+    """The camera EXIF of an image file (a path or bytes), read with Pillow without decoding
+    the image: "Make Model" (a camera, a phone, a drone), "date" when it only has
+    DateTimeOriginal, or "" without any. Nothing else is read or kept (no GPS)."""
+    try:
+        handle = io.BytesIO(source) if isinstance(source, bytes | bytearray) else open(source, "rb")
+    except OSError:
+        return ""
+    try:
+        with handle, Image.open(handle) as image:
+            exif = image.getexif()
+            make = str(exif.get(MAKE) or "").strip("\x00 ").strip()
+            model = str(exif.get(MODEL) or "").strip("\x00 ").strip()
+            if make or model:
+                if make and model.lower().startswith(make.lower()):
+                    make = ""  # «Canon Canon EOS 5D» → «Canon EOS 5D»
+                return " ".join(part for part in (make, model) if part)[:70]
+            if exif.get_ifd(EXIF_IFD).get(DATE_TIME_ORIGINAL):
+                return "date"
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError, TypeError):
+        return ""
+    return ""
 
-    return Subquery(
-        Upload.objects.filter(scan=scan_ref).order_by("created_at", "id").values("kind")[:1]
-    )
+
+def detect(source, kind, camera_name):
+    """(origin, reason) of a scan, rules 1–5 of fix-photo-origin-detection.md, in order:
+    `source` is Scan.source, `kind` its first upload's kind (None: the scanner folder) and
+    `camera_name` what `camera` said of its original file ("" without it)."""
+    if source == MOBILE_SOURCE or kind in MOBILE_KINDS:
+        return MOBILE, "mobile"
+    if kind is None:
+        return SCAN, "scanner"
+    if camera_name:
+        return SINGLE, f"exif:{camera_name}"
+    if kind == SINGLE:
+        return SINGLE, "kind:single"
+    return SCAN, "kind:scan"
 
 
-def origin_case(source_field, kind_field):
-    """Case/When on a scan's source and its first upload's kind (annotated as
-    `kind_field`): MOBILE, SINGLE or SCAN (a scanner-folder scan, or kind «scan»)."""
-    mobile_kinds, single = _kinds()
-    return Case(
-        When(
-            Q(**{source_field: MOBILE_SOURCE}) | Q(**{f"{kind_field}__in": mobile_kinds}),
-            then=Value(MOBILE),
-        ),
-        When(**{kind_field: single}, then=Value(SINGLE)),
-        default=Value(SCAN),
-        output_field=CharField(),
-    )
+def first_kind(scan):
+    """The kind of the scan's first upload, or None for the scanner folder."""
+    return scan.uploads.order_by("created_at", "id").values_list("kind", flat=True).first()
+
+
+def original_path(scan):
+    """The stored original of the scan, or None if it is not there any more."""
+    for directory in (settings.SCANS_PROCESSED_DIR, settings.SCANS_INBOX_DIR):
+        candidate = Path(directory) / scan.file_name
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def detect_scan(scan):
+    """(origin, reason) of a stored scan, reading its original's EXIF if it is there."""
+    kind = first_kind(scan)
+    name = ""
+    if kind is not None and kind not in MOBILE_KINDS and scan.source != MOBILE_SOURCE:
+        path = original_path(scan)
+        name = camera(path) if path else ""
+    return detect(scan.source, kind, name)
+
+
+def assign(scan, origin, reason):
+    """Store the detected origin, unless an administrator fixed it by hand."""
+    if scan.origin_reason == MANUAL:
+        return False
+    if (scan.origin, scan.origin_reason) == (origin, reason):
+        return False
+    scan.origin, scan.origin_reason = origin, reason
+    if scan.pk:
+        type(scan).objects.filter(pk=scan.pk).update(origin=origin, origin_reason=reason)
+    return True
+
+
+def set_manual(user, scan, origin):
+    """«Origen: … · Cambiar» in the scan's panel (administrators)."""
+    from accounts.services import audit
+
+    if origin not in ORIGINS:
+        raise ValueError("Unknown origin")
+    before = scan.origin
+    scan.origin, scan.origin_reason = origin, MANUAL
+    type(scan).objects.filter(pk=scan.pk).update(origin=origin, origin_reason=MANUAL)
+    audit.log(user, "scan.origin", scan, before=before, origin=origin)
+
+
+def backfill(dry_run=False):
+    """`photo_origin_backfill`: rules 1–5 on every scan not fixed by hand. Returns
+    {"looked", "changed", "to_single", "cameras": [(name, n)] (top 10), "missing"}."""
+    from catalog.models import Scan
+
+    looked = changed = to_single = missing = 0
+    cameras = Counter()
+    for scan in Scan.objects.exclude(origin_reason=MANUAL).order_by("pk").iterator():
+        looked += 1
+        kind = first_kind(scan)
+        if kind is not None and kind not in MOBILE_KINDS and original_path(scan) is None:
+            missing += 1
+        origin, reason = detect_scan(scan)
+        if (origin, reason) == (scan.origin, scan.origin_reason):
+            continue
+        changed += 1
+        if scan.origin == SCAN and origin == SINGLE:
+            to_single += 1
+            if reason.startswith("exif:"):
+                cameras[reason[5:]] += 1
+        if not dry_run:
+            assign(scan, origin, reason)
+    return {
+        "looked": looked,
+        "changed": changed,
+        "to_single": to_single,
+        "cameras": cameras.most_common(10),
+        "missing": missing,
+    }
 
 
 def with_origin(photos):
-    """Photos annotated with `origin`, with no query per photo. Photos added by hand to a
-    scan (PhotoAddition) are photos of that scan: they take its origin."""
-    return photos.annotate(_upload_kind=first_upload_kind(OuterRef("scan_id"))).annotate(
-        origin=origin_case("scan__source", "_upload_kind")
-    )
-
-
-def scans_with_origin(scans):
-    """Scans annotated with `origin`, as their photos."""
-    return scans.annotate(_upload_kind=first_upload_kind(OuterRef("pk"))).annotate(
-        origin=origin_case("source", "_upload_kind")
-    )
+    """Photos annotated with `origin`, their scan's. Photos added by hand to a scan
+    (PhotoAddition) are photos of that scan: they take its origin."""
+    return photos.annotate(origin=F("scan__origin"))
 
 
 def origin(photo):
     """The origin of one photo."""
-    scan = photo.scan
-    if scan.source == MOBILE_SOURCE:
-        return MOBILE
-    kind = scan.uploads.order_by("created_at", "id").values_list("kind", flat=True).first()
-    mobile_kinds, single = _kinds()
-    if kind in mobile_kinds:
-        return MOBILE
-    if kind == single:
-        return SINGLE
-    return SCAN
+    return photo.scan.origin
 
 
 def selected_origins(params):

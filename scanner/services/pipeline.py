@@ -15,7 +15,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from catalog.models import Face, Photo, Scan, Upload
-from catalog.services import archive
+from catalog.services import archive, photo_origin
 from catalog.services.voting import refresh_photo_status
 from scanner.services import (
     color,
@@ -102,6 +102,15 @@ def _move_to_processed(path, sha):
 
 SINGLE_KINDS = (Upload.Kind.SINGLE, Upload.Kind.MOBILE_SINGLE)
 MOBILE_SOURCE = "mobile"
+A4_RATIO, A4_TOLERANCE = 1.41, 0.1  # an A4 page, long side over short side
+CAMERA_SINGLE = "camera_single"  # Upload.notice: uploaded as a scan, treated as single
+
+
+def a4_page(image):
+    """Does the image have the shape of an A4 page (either way round)?"""
+    height, width = image.shape[:2]
+    ratio = max(width, height) / max(1, min(width, height))
+    return abs(ratio - A4_RATIO) <= A4_TOLERANCE
 
 
 def _mobile_reasons(batch):
@@ -340,6 +349,17 @@ def _process(path, data, sha, upload):
     kind = upload.kind if upload is not None else Upload.Kind.SCAN
     batch = getattr(upload, "mobile_batch", None) if upload is not None else None
     image = decode_image(data)
+    # How it came in (fix-photo-origin-detection.md), from the original before re-encoding.
+    camera = ""
+    if upload is not None and batch is None and kind not in photo_origin.MOBILE_KINDS:
+        camera = photo_origin.camera(data)
+    notice = ""
+    if kind == Upload.Kind.SCAN and camera and not a4_page(image):
+        # A file from a camera uploaded as a scan: a single photo, not cropped.
+        kind, notice = Upload.Kind.SINGLE, CAMERA_SINGLE
+    origin, origin_reason = photo_origin.detect(
+        MOBILE_SOURCE if batch else "", kind if upload is not None else None, camera
+    )
     processed, reasons = analyse(
         image, single=kind in SINGLE_KINDS, mobile_page=kind == Upload.Kind.MOBILE_PAGE
     )
@@ -360,10 +380,13 @@ def _process(path, data, sha, upload):
                 height=image.shape[0],
                 source=MOBILE_SOURCE if batch else "",
                 shots=batch.shots_used if batch else None,
+                origin=origin,
+                origin_reason=origin_reason,
             )
             if upload is not None:
+                changed = {"kind": kind, "notice": notice} if notice else {}
                 Upload.objects.filter(pk=upload.pk).update(
-                    status=Upload.Status.PROCESSED, scan=scan
+                    status=Upload.Status.PROCESSED, scan=scan, **changed
                 )
             for index, (item, name) in enumerate(zip(processed, names, strict=True)):
                 created.append((item.crop.image, create_photo(scan, item, index, name)))
@@ -570,6 +593,7 @@ def reprocess(scan):
     reasons += _mobile_reasons(batch)
     images.save_preview(image, scan.sha256)
     scan.width, scan.height = image.shape[1], image.shape[0]
+    photo_origin.assign(scan, *photo_origin.detect_scan(scan))  # never a manual one
     old_photos = list(scan.photos.all())
     # Crops fixed by hand (or cropped inwards to leave the corners out) are kept as they
     # are; automatic crops over them are dropped.

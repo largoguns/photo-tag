@@ -4526,3 +4526,8 @@ a.stats-card-value:hover { text-decoration: underline; }
   .event-candidate-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .event-candidates-actions { position: static; }
 }
+
+/* «Origen: … · Cambiar» in the scan's panel (fix-photo-origin-detection.md, 3). */
+.scan-origin { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.scan-origin select { min-height: var(--tap); flex: 1 1 10rem; min-width: 0; }
+.scan-origin .button { min-height: var(--tap); }

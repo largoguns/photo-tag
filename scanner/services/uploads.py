@@ -64,6 +64,8 @@ def _write_atomically(uploaded, target):
 def save_upload(user, uploaded, kind):
     """Validate one uploaded file and queue it for processing."""
     name = Path(uploaded.name or "imagen").name[:255]
+    if not kind:
+        return UploadResult(name, False, _("Elige qué vas a subir: escaneo o foto suelta."))
     if kind not in WEB_KINDS:
         return UploadResult(name, False, _("Tipo de subida no válido."))
     if uploaded.size > settings.UPLOAD_MAX_MB * 1024 * 1024:

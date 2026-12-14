@@ -84,6 +84,7 @@ EXCLUDED_VIEWS = frozenset(
         "admin_photo_delete",
         "admin_scan_delete",
         "admin_scan_reprocess",
+        "admin_scan_origin",
         "admin_merge",
         "admin_people_cleanup",
         "admin_people_bulk_delete",
