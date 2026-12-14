@@ -138,26 +138,38 @@ def analyse(image, single=False, mobile_page=False):
             result = whole_image(image)
             result.review_reasons = [*reasons, {"code": "mobile_unsplit"}]
     reasons = list(result.review_reasons)
-    # The lid left in the corners and edges of each crop, filled (rounded-corners.md);
-    # not for single photos nor phone pages, whose background is not the lid.
+    # Rounded corners are only looked for, as information: never filled nor cropped on
+    # their own (fix-corners-on-demand-checkbox.md, 3). Not for single photos nor phone
+    # pages, whose background is not the lid.
     lid = None if single or mobile_page else result.lid
     processed = []
-    with corners.Filler() as filler:
-        for crop in result.crops:
-            corners_info = {}
-            if lid is not None and crop.raw is not None:
-                treated = corners.treat(
-                    crop.raw,
-                    settings.CROP_INSET_PX,
-                    lid,
-                    filler=filler,
-                    detect=_face_boxes,
-                    image=crop.image,
-                )
-                crop.image, corners_info = treated.image, treated.corners
-                reasons += [r for r in treated.reasons if r not in reasons]
-            processed.append(_oriented(crop, reasons, corners_info))
+    for crop in result.crops:
+        corners_info = {}
+        if lid is not None and crop.raw is not None:
+            treated = corners.treat(
+                crop.raw, settings.CROP_INSET_PX, lid, mode=corners.KEEP, image=crop.image
+            )
+            corners_info = treated.corners
+            reasons += [r for r in treated.reasons if r not in reasons]
+        processed.append(_oriented(crop, reasons, corners_info))
     return processed, reasons
+
+
+def _fill_item(item, lid, filler):
+    """Fill the rounded corners of an automatic crop whose photo was filled on demand
+    (its crop was turned by `item.rotation` after cutting)."""
+    raw = item.crop.raw
+    if raw is None or not item.corners.get("rounded"):
+        return
+    treated = corners.treat(raw, settings.CROP_INSET_PX, lid, filler=filler, detect=_face_boxes)
+    if not treated.corners.get("filled_with"):
+        return
+    image = treated.image
+    if item.rotation:
+        image = orientation.rotate(image, item.rotation)
+    item.crop.image = image
+    item.corners = treated.corners
+    item.faces = _detect(image)
 
 
 def _face_boxes(image):
@@ -574,9 +586,18 @@ def reprocess(scan):
     matches, unmatched = _match_photos([p for p in old_photos if p not in manual], processed)
     pairs = list(zip(processed, matches, strict=True))
     lid_scan = not (kinds & set(SINGLE_KINDS)) and scan.source != MOBILE_SOURCE
-    lid = cropping.lid_reference(image) if manual and lid_scan else None
+    # Photos filled on demand keep their fill (fix-corners-on-demand-checkbox.md, 3).
+    refill = [
+        (item, old)
+        for item, old in pairs
+        if old is not None and old.corners_mode == Photo.CornersMode.FILL
+    ]
+    lid = cropping.lid_reference(image) if (manual or refill) and lid_scan else None
     with corners.Filler() as filler:
         pairs += [(_manual_item(image, p, lid, filler), p) for p in manual]
+        if lid is not None:
+            for item, _old in refill:
+                _fill_item(item, lid, filler)
     rects = [(item.crop.center, item.crop.size, item.crop.angle) for item, _ in pairs]
     by_rect = {id(rect): pair for rect, pair in zip(rects, pairs, strict=True)}
     ordered = [by_rect[id(rect)] for rect in cropping.reading_order(rects)]
@@ -612,6 +633,8 @@ def reprocess(scan):
             old.angle = round(item.crop.angle, 2)
             old.crop_rect = item.crop.rect
             old.corners = item.corners
+            if old.corners_mode != Photo.CornersMode.CROP and not item.corners.get("filled_with"):
+                old.corners_mode = Photo.CornersMode.KEEP  # nothing filled: nothing to keep
             old.catalog_changed_at = now
             color.assign(old, item.color)
             old.save()

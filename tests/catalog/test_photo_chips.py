@@ -60,7 +60,7 @@ def test_filled_corners_are_a_chip_with_its_panel_and_no_banner(client, photo, a
     assert "Esquinas redondeadas rellenadas" in html
     assert "Radio 110 px · rellenadas con la IA del NAS" in html
     assert "Mantén pulsado para ver sin rellenar" in html
-    assert "Recortar las esquinas" in html and "Dejar las esquinas como están" in html
+    assert "Quitar relleno" in html and "Recortar las esquinas" not in html
     assert 'value="fill"' not in html.split('id="corners-panel"')[1].split("</dialog>")[0]
     assert "Volver a rellenar" not in html  # current detection, filled with LaMa
 
@@ -86,7 +86,7 @@ def test_a_face_under_a_corner_is_warned_in_the_panel(client, photo, admin_user,
     assert "Una esquina rellenada toca una cara: revísala" in html
 
 
-def test_cropped_corners_offer_filling_them(client, photo, admin_user, lama):
+def test_old_cropped_corners_only_offer_filling_them(client, photo, admin_user, lama):
     client.force_login(admin_user)
     shrink = {"left": 12, "right": 0, "top": 12, "bottom": 0}
     html = edit_page(
@@ -94,9 +94,8 @@ def test_cropped_corners_offer_filling_them(client, photo, admin_user, lama):
         with_corners(photo, Photo.CornersMode.CROP, shrink=shrink, radius=40, rounded=1),
     )
     classes, text = chip(html)
-    assert "info" in classes and "Esquinas recortadas" in text
-    assert "Se han quitado 12 px arriba e izquierda por las esquinas redondeadas." in html
-    assert "Rellenar las esquinas" in html and "Dejar las esquinas como están" in html
+    assert "info" in classes and "Parece que tiene esquinas redondeadas" in text
+    assert "Rellenar con IA" in html and "Recortar las esquinas" not in html
     assert "Mantén pulsado para ver sin rellenar" not in html  # nothing filled
 
 
@@ -112,21 +111,23 @@ def test_square_corners_no_chip_whatever_the_mode(client, photo, admin_user, lam
     assert 'id="corners-panel-chip"' not in html
 
 
-def test_kept_corners_offer_filling_or_cropping(client, photo, admin_user, lama):
+def test_detected_rounded_corners_only_offer_filling_with_ai(client, photo, admin_user, lama):
+    """fix-corners-on-demand-checkbox.md, 3: information, with a single action."""
     client.force_login(admin_user)
     html = edit_page(client, with_corners(photo, Photo.CornersMode.KEEP, radius=40, rounded=4))
     classes, text = chip(html)
-    assert "info" in classes and "Esquinas sin tocar" in text
-    assert "Rellenar las esquinas" in html and "Recortar las esquinas" in html
+    assert "info" in classes and "Parece que tiene esquinas redondeadas" in text
+    panel = html.split('id="corners-panel"')[1].split("</dialog>")[0]
+    assert panel.count('type="submit"') == 1 and 'value="fill"' in panel
+    assert "Rellenar con IA" in panel and "Quitar relleno" not in panel
 
 
-def test_crop_that_took_too_much_is_kept_with_its_notice(client, photo, admin_user, lama):
+def test_an_old_crop_notice_is_just_rounded_corners(client, photo, admin_user, lama):
     client.force_login(admin_user)
     info = {"radius": 90, "rounded": 4, "notice": corners_service.NOTICE_TOO_MUCH}
     html = edit_page(client, with_corners(photo, Photo.CornersMode.KEEP, **info))
     classes, text = chip(html)
-    assert "warn" in classes and "Esquinas sin recortar" in text
-    assert "Recortar las esquinas quitaba demasiado" in html
+    assert "info" in classes and "Parece que tiene esquinas redondeadas" in text
 
 
 def test_only_admins_see_it_and_only_when_editing(client, photo, alice, admin_user, lama):

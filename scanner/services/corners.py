@@ -8,9 +8,10 @@ sides of the crop, so `fit_corner` finds its radius by the edge along that arc, 
 the colour behind; everything outside the arc, plus a band inwards that takes the edge,
 is a gap. Strips along the sides and broken corners are still found by the lid's colour.
 `fill` paints the gaps with the local AI (LaMa); without it the photo is kept as it is,
-«pending», and filled at night. In «Recortar» mode the crop shrinks instead, side by side,
-just enough to leave the gaps out; «Dejar» leaves them. Only photos with rounded corners
-are treated: square ones are cut exactly as the box (fix-recrop-corner-shrink.md).
+«pending», and filled at night. Filling is only done on demand («Rellenar»); by default
+(«Dejar») the gaps are only measured, as information (fix-corners-on-demand-checkbox.md).
+The old «Recortar» mode shrinks the crop instead. Only photos with rounded corners are
+treated: square ones are cut exactly as the box (fix-recrop-corner-shrink.md).
 """
 
 import logging
@@ -751,16 +752,6 @@ class Treated:
     @property
     def shrunk(self):
         return any(self.shrink.values())
-
-
-def crop_shrink(raw, margin, lid):
-    """«Recortar» without cutting: (gaps, {left, right, top, bottom} past the inset) of a
-    crop before its inset, for the editor's preview."""
-    gaps = find_gaps(raw, lid)
-    if gaps.rounded == 0:
-        return gaps, dict.fromkeys(SIDES, 0)
-    m = int(round(margin))
-    return gaps, {side: max(0, value - m) for side, value in clear_insets(gaps.mask).items()}
 
 
 def treat(raw, margin, lid, mode=FILL, filler=None, detect=None, image=None):

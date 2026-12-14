@@ -147,6 +147,36 @@ def test_a_missed_photo_is_added(client, missed, admin_user):
     assert Photo.objects.active().filter(pk=photo.pk).exists()  # its scan still in review
 
 
+def test_the_corners_checkbox_is_there_unticked_and_fills_on_demand(client, missed, admin_user):
+    """fix-corners-on-demand-checkbox.md, 1: the same checkbox when adding, unticked."""
+    kept, rect = missed
+    scan = kept.scan
+    client.force_login(admin_user)
+    response, base = editor(client, scan)
+    html = response.content.decode()
+    tag = html[html.index('name="corners"') : html.index("Rellenar esquinas redondeadas")]
+    assert "checked" not in tag
+
+    add(client, scan, base, box_for(base, rect), corners="fill")
+
+    assert PhotoAddition.objects.get().corners_fill
+    assert recrop.apply_pending_additions() == 1
+    photo = PhotoAddition.objects.get().photo
+    assert photo.corners_mode == Photo.CornersMode.FILL and photo.pending_crop
+    assert recrop.apply_pending_crops() == 1
+
+
+def test_an_added_photo_is_kept_as_drawn_without_the_checkbox(client, missed, admin_user):
+    kept, rect = missed
+    client.force_login(admin_user)
+    _response, base = editor(client, kept.scan)
+    add(client, kept.scan, base, box_for(base, rect))
+    assert not PhotoAddition.objects.get().corners_fill
+    recrop.apply_pending_additions()
+    photo = PhotoAddition.objects.get().photo
+    assert photo.corners_mode == Photo.CornersMode.KEEP and photo.pending_crop is None
+
+
 def test_a_box_outside_the_scan_is_refused(client, missed, admin_user):
     kept, _rect = missed
     scan = kept.scan

@@ -276,8 +276,8 @@ def _queue(user, photo, crop):
 
 def request_crop(user, photo, box, angle, corners_mode=None):
     """Validate and queue a rectangular crop; the worker applies it in a few seconds.
-    `corners_mode`: the editor's «Esquinas: Dejar · Rellenar · Recortar» (keep, fill or
-    crop), or None to leave the photo's mode."""
+    `corners_mode`: the editor's checkbox, fill or keep (fix-corners-on-demand-checkbox.md),
+    or None to leave the photo's mode."""
     rect = new_rect(photo, box, angle)
     set_corners_mode(photo, corners_mode)
     return _queue(user, photo, rect)
@@ -290,7 +290,7 @@ def set_corners_mode(photo, mode):
 
 
 def request_corners_mode(user, photo, mode):
-    """«Esquinas: Dejar · Rellenar · Recortar» from the photo's chip: the crop is made again
+    """«Rellenar con IA» / «Quitar relleno» from the photo's chip: the crop is made again
     with the new mode, as «Volver a recortar», from the whole print it had."""
     if mode not in Photo.CornersMode.values:
         raise CropError("Unknown corners mode")
@@ -349,12 +349,17 @@ def _touched(face):
 def corners_apply(photo):
     """Is the lid looked for in this photo's corners? Rectangular crops of scans with the
     lid (not single photos nor phone pages, docs/spec/rounded-corners.md)."""
+    return not photo.crop_quad and scan_has_lid(photo.scan)
+
+
+def scan_has_lid(scan):
+    """A scanner page, whose background is the lid (not single photos nor phone pages)."""
     from catalog.models import Upload
 
-    if photo.crop_quad or photo.scan.source == pipeline.MOBILE_SOURCE:
+    if scan.source == pipeline.MOBILE_SOURCE:
         return False
     kinds = (Upload.Kind.SINGLE, Upload.Kind.MOBILE_SINGLE, Upload.Kind.MOBILE_PAGE)
-    return not photo.scan.uploads.filter(kind__in=kinds).exists()
+    return not scan.uploads.filter(kind__in=kinds).exists()
 
 
 def _cut_with_corners(photo, scan_image, crop, margin, lid=None, filler=None):
@@ -673,15 +678,21 @@ def free_box(scan):
     }
 
 
-def request_addition(user, scan, base, box=None, angle=None, points=None):
+def request_addition(user, scan, base, box=None, angle=None, points=None, corners_fill=False):
     """Validate a new photo drawn on `scan` and queue it for the worker. `base`: the
     rectangle the editor started from (its view coordinates are relative to it); `box` and
-    `angle` for a rectangle or `points` (4 scan points, on-screen order) in perspective."""
+    `angle` for a rectangle or `points` (4 scan points, on-screen order) in perspective.
+    `corners_fill`: the editor's checkbox, its rounded corners filled once created."""
     from catalog.models import PhotoAddition
 
     photo = addition_photo(scan, base)
     crop = new_quad(photo, points) if points is not None else new_rect(photo, box, angle)
-    addition = PhotoAddition.objects.create(scan=scan, crop=crop, requested_by=user)
+    addition = PhotoAddition.objects.create(
+        scan=scan,
+        crop=crop,
+        requested_by=user,
+        corners_fill=bool(corners_fill) and points is None and scan_has_lid(scan),
+    )
     audit.log(user, "scan.add_photo", scan, crop=crop)
     return addition
 
@@ -734,6 +745,10 @@ def _add(addition):
                 pipeline._flag_duplicates(scan, [*known, duplicate])
             photo.crop_covers = covered_photo(photo)
             photo.save(update_fields=["crop_covers"])
+            if addition.corners_fill and "quad" not in crop:
+                # Ticked in the editor: cut again by «Volver a recortar», filling.
+                set_corners_mode(photo, Photo.CornersMode.FILL)
+                _queue(addition.requested_by, photo, dict(photo.crop_rect))
             addition.photo, addition.done_at = photo, timezone.now()
             addition.save(update_fields=["photo", "done_at"])
     except Exception:

@@ -160,15 +160,16 @@ class Photo(models.Model):
     # Perspective crop: 4 scan points (TL, TR, BR, BL of the unturned photo), or None.
     crop_quad = models.JSONField(null=True, blank=True)
 
-    # The scanner lid left in the corners and edges of the crop (rounded-corners.md):
-    # filled with the local AI (default) or left out by cropping inwards.
+    # The scanner lid left in the rounded corners of the crop (rounded-corners.md): left as
+    # it is (default) or filled with the local AI, only when asked. «Recortar» is no longer
+    # offered; it stays so older photos can be read.
     class CornersMode(models.TextChoices):
         FILL = "fill", _("Rellenar")
         CROP = "crop", _("Recortar")
         KEEP = "keep", _("Dejar como están")
 
     corners_mode = models.CharField(
-        _("esquinas"), max_length=4, choices=CornersMode.choices, default=CornersMode.FILL
+        _("esquinas"), max_length=4, choices=CornersMode.choices, default=CornersMode.KEEP
     )
     # {"radius", "rounded", "area", "filled_with": "lama"|"pending"|"telea" (older)|None,
     # "pending": True while LaMa is missing, "version"} or {}
@@ -309,6 +310,8 @@ class PhotoAddition(models.Model):
         Photo, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     error = models.CharField(max_length=200, blank=True)
+    # «Rellenar esquinas redondeadas con IA», ticked in the editor.
+    corners_fill = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["created_at", "id"]

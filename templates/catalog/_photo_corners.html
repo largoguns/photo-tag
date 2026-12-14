@@ -1,24 +1,21 @@
 {% load i18n catalog_tags %}{# Panel of the «Esquinas» chip, for administrators (docs/spec/rounded-corners.md, 4). #}
 {% if corners.detail %}<p class="photo-chip-detail">{{ corners.detail }}</p>{% endif %}
 {% if corners.warning %}<p class="photo-chip-warning">{% icon "warning" %}<span>{{ corners.warning }}</span></p>{% endif %}
-{% if corners.unfilled or corners.can_switch or corners.can_refill %}
+{% if corners.unfilled or corners.can_fill or corners.can_unfill or corners.can_refill %}
 <ul class="photo-chip-actions">
   {% if corners.unfilled %}
   <li><button type="button" class="photo-chip-action hold" data-unfilled-hold
               data-unfilled-src="{% url 'photo_unfilled' photo.pk %}?v={{ photo.image_version }}">{% icon "touch_app" %}<span>{% translate "Mantén pulsado para ver sin rellenar" %}</span></button></li>
   {% endif %}
-  {% if corners.can_switch %}
+  {% if corners.can_fill or corners.can_unfill %}
+  {# Filling is only ever on demand (fix-corners-on-demand-checkbox.md). #}
   <li><form method="post" action="{% url 'photo_corners_mode' photo.pk %}"
           data-confirm="{% translate 'Se vuelve a hacer el recorte, como al volver a recortar: las versiones restauradas o coloreadas de la foto se descartan. ¿Seguir?' %}" data-confirm-ok="{% translate 'Seguir' %}">
     {% csrf_token %}
-    {% if corners.mode != "keep" %}
-    <button type="submit" name="mode" value="keep" class="photo-chip-action">{% icon "crop_free" %}<span>{% translate "Dejar las esquinas como están" %}</span></button>
-    {% endif %}
-    {% if corners.mode != "fill" %}
-    <button type="submit" name="mode" value="fill" class="photo-chip-action">{% icon "rounded_corner" %}<span>{% translate "Rellenar las esquinas" %}</span></button>
-    {% endif %}
-    {% if corners.mode != "crop" %}
-    <button type="submit" name="mode" value="crop" class="photo-chip-action">{% icon "crop" %}<span>{% translate "Recortar las esquinas" %}</span></button>
+    {% if corners.can_fill %}
+    <button type="submit" name="mode" value="fill" class="photo-chip-action">{% icon "rounded_corner" %}<span>{% translate "Rellenar con IA" %}</span></button>
+    {% else %}
+    <button type="submit" name="mode" value="keep" class="photo-chip-action">{% icon "crop_free" %}<span>{% translate "Quitar relleno" %}</span></button>
     {% endif %}
   </form></li>
   {% endif %}

@@ -436,30 +436,20 @@ async function eventCandidatesFlows(page, variant, problems) {
   }
 }
 
-// Crop editor, «Esquinas: Dejar · Rellenar · Recortar» (fix-recrop-corner-shrink.md): on a
-// print with rounded corners the selector shows; «Recortar» draws what will remain and
-// says what it takes off; «Dejar» does not.
+// Crop editor, «Rellenar esquinas redondeadas con IA» (fix-corners-on-demand-checkbox.md):
+// the checkbox is visible and clickable before touching the box, and it stays after
+// dragging an edge and letting go.
 async function cropCornersFlows(page, variant, problems) {
   const photo = await page.evaluate(async () => {
-    const token = JSON.parse(document.body.getAttribute("hx-headers") || "{}")["X-CSRFToken"] || "";
     for (let pk = 1; pk <= 60; pk++) {
       const href = `/photos/${pk}/`;
       const response = await fetch(`${href}crop/`);
-      if (!response.ok) continue;
-      const editor = await response.text();
-      const json = editor.match(/<script id="crop-data" type="application\/json">(.*?)<\/script>/s)?.[1];
-      if (!json) continue;
-      const crop = JSON.parse(json);
-      if (!crop.cornersPreviewUrl) continue;
-      const body = new FormData();
-      for (const [key, value] of [["x0", 0], ["y0", 0], ["x1", crop.width], ["y1", crop.height], ["angle", crop.angle]]) body.append(key, value);
-      const preview = await fetch(crop.cornersPreviewUrl, { method: "POST", headers: { "X-CSRFToken": token }, body });
-      if (preview.ok && (await preview.json()).rounded > 0) return href;
+      if (response.ok && (await response.text()).includes('name="corners"')) return href;
     }
     return null;
   });
   if (!photo) {
-    problems.push({ variant: variant.name, url: "crop-corners", issues: ["no photo with rounded corners in the demo data"] });
+    problems.push({ variant: variant.name, url: "crop-corners", issues: ["no photo cut from a lid scan in the demo data"] });
     return;
   }
   for (const width of [390, 1440]) {
@@ -467,20 +457,33 @@ async function cropCornersFlows(page, variant, problems) {
     const fail = (issue) => problems.push({ variant: variant.name, width, url: "crop-corners", issues: [issue] });
     const shot = (name) => page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-crop-corners-${name}.png`) });
     await page.goto(`${base}${photo}crop/`, { waitUntil: "networkidle" });
-    const selector = page.locator("[data-crop-corners]");
-    try { await selector.waitFor({ state: "visible", timeout: 5000 }); } catch { fail("the corners selector did not show"); continue; }
-    await page.locator('[data-crop-corners] label:has(input[value="crop"])').click();
-    await page.waitForTimeout(300);
-    const text = page.locator("[data-crop-corners-text]");
-    if (await text.isHidden()) fail("«Recortar» does not say what it takes off");
-    await selector.scrollIntoViewIfNeeded();
-    await shot("crop");
+    const box = page.locator('input[name="corners"]');
+    if (!(await box.isVisible())) { fail("the corners checkbox is not visible before touching the box"); continue; }
+    const label = page.locator(".crop-corners-check");
+    const size = await label.boundingBox();
+    if (!size || size.height < 44) fail("the corners checkbox is under 44 px high");
+    await label.click();
+    if (!(await box.isChecked())) fail("the corners checkbox does not tick");
+    await label.scrollIntoViewIfNeeded();
+    await shot("ticked");
+    // Drag the canvas' right edge handle a little and let go.
+    const canvas = page.locator("[data-crop-canvas]");
+    await canvas.scrollIntoViewIfNeeded();
+    const area = await canvas.boundingBox();
+    if (area) {
+      const x = area.x + area.width / 2, y = area.y + area.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 20, y + 10, { steps: 5 });
+      await page.mouse.up();
+      await page.waitForTimeout(300);
+    }
+    if (!(await box.isVisible())) fail("the corners checkbox hides after dragging");
+    if (!(await box.isChecked())) fail("the corners checkbox lost its tick after dragging");
+    await label.scrollIntoViewIfNeeded();
+    await shot("after-drag");
     const issues = await findIssues(page);
     if (issues.length) problems.push({ variant: variant.name, width, url: "crop-corners", issues });
-    await page.locator('[data-crop-corners] label:has(input[value="keep"])').click();
-    await page.waitForTimeout(200);
-    if (await text.isVisible()) fail("«Dejar» still says what «Recortar» takes off");
-    await shot("keep");
   }
 }
 

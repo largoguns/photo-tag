@@ -32,13 +32,14 @@ def rounded_scan(angle=0.0):
     return scan_with([(*first, (200, 200)), (*second, (1300, 1000))], angle=angle)
 
 
-def test_a_lid_scan_with_two_rounded_prints_gives_two_filled_photos(settings):
+def test_a_lid_scan_with_rounded_prints_is_only_measured_never_filled(settings):
+    """fix-corners-on-demand-checkbox.md, 3: the corners are information, not action."""
     processed, reasons = pipeline.analyse(rounded_scan())
     assert len(processed) == 2
     for item in processed:
         assert item.corners["rounded"] == 4
-        assert item.corners["filled_with"] == "lama"
-        assert lid_in_corners(item.crop.image, cropping.lid_reference(rounded_scan())) == 0
+        assert not item.corners["filled_with"]
+        assert lid_in_corners(item.crop.image, cropping.lid_reference(rounded_scan())) > 100
     assert {"code": "corners_large"} not in reasons
 
 
@@ -60,11 +61,37 @@ def rounded_photo(db, data_dirs, settings):
     return scan.photos.order_by("index").first()
 
 
-def test_the_photo_keeps_its_corners_info(rounded_photo):
-    assert rounded_photo.corners["rounded"] == 4
-    assert rounded_photo.corners_mode == Photo.CornersMode.FILL
+def fill_on_demand(photo, user):
+    """«Rellenar con IA», applied by the worker."""
+    recrop.request_corners_mode(user, photo, "fill")
+    assert recrop.apply_pending_crops() == 1
+    photo.refresh_from_db()
+    return photo
+
+
+@pytest.fixture
+def filled_photo(rounded_photo, admin_user):
+    return fill_on_demand(rounded_photo, admin_user)
+
+
+def test_a_new_scan_is_kept_with_its_corners_as_information(rounded_photo):
+    assert rounded_photo.corners["rounded"] == 4 and rounded_photo.corners["radius"]
+    assert rounded_photo.corners_mode == Photo.CornersMode.KEEP
+    assert not rounded_photo.corners["filled_with"]
     stored = cv2.imread(str(images.photo_path(rounded_photo.file_name)))
+    assert lid_in_corners(stored, cropping.lid_reference(rounded_scan())) > 100
+
+
+def test_filling_on_demand_fills_and_reprocessing_keeps_it(filled_photo):
+    assert filled_photo.corners_mode == "fill" and filled_photo.corners["filled_with"] == "lama"
+    stored = cv2.imread(str(images.photo_path(filled_photo.file_name)))
     assert lid_in_corners(stored, cropping.lid_reference(rounded_scan())) < 20
+    Photo.objects.filter(pk=filled_photo.pk).update(crop_manual=False)
+    pipeline.reprocess(filled_photo.scan)
+    filled_photo.refresh_from_db()
+    assert filled_photo.corners_mode == "fill" and filled_photo.corners["filled_with"] == "lama"
+    other = filled_photo.scan.photos.exclude(pk=filled_photo.pk).get()
+    assert other.corners_mode == "keep" and not other.corners["filled_with"]
 
 
 # ---------------------------------------------------------------------------
@@ -76,108 +103,92 @@ def whole_box(photo):
     return (0, 0, photo.width, photo.height), photo.crop_rect["angle"]
 
 
-def test_recrop_in_crop_mode_shrinks_and_keeps_the_whole_print(rounded_photo, admin_user):
-    box, angle = whole_box(rounded_photo)
-    width = rounded_photo.width
-    recrop.request_crop(admin_user, rounded_photo, box, angle, corners_mode="crop")
-    assert recrop.apply_pending_crops() == 1
-    rounded_photo.refresh_from_db()
-    assert rounded_photo.corners_mode == "crop"
-    shrink = rounded_photo.corners["shrink"]
-    assert all(shrink[side] > 0 for side in ("left", "right", "top", "bottom"))
-    assert rounded_photo.corners["full_rect"]["w"] > rounded_photo.crop_rect["w"]
-    assert rounded_photo.width == width - shrink["left"] - shrink["right"]
-    stored = cv2.imread(str(images.photo_path(rounded_photo.file_name)))
-    assert lid_in_corners(stored, cropping.lid_reference(rounded_scan())) == 0
-
-
-def test_back_to_filling_recovers_the_whole_print(rounded_photo, admin_user):
-    box, angle = whole_box(rounded_photo)
-    width = rounded_photo.width
-    recrop.request_crop(admin_user, rounded_photo, box, angle, corners_mode="crop")
-    recrop.apply_pending_crops()
-    rounded_photo.refresh_from_db()
-    recrop.request_corners_mode(admin_user, rounded_photo, "fill")
-    recrop.apply_pending_crops()
-    rounded_photo.refresh_from_db()
-    assert rounded_photo.corners_mode == "fill"
-    assert rounded_photo.width == pytest.approx(width, abs=1)
-    assert rounded_photo.corners["filled_with"] == "lama"
-
-
 def post_crop(client, photo, **extra):
     box, angle = whole_box(photo)
     data = dict(zip(("x0", "y0", "x1", "y1"), box, strict=True))
     return client.post(reverse("crop_photo", args=[photo.pk]), {**data, "angle": angle, **extra})
 
 
-def test_the_crop_editor_has_the_corners_selector(client, rounded_photo, admin_user):
+def test_the_crop_editor_always_has_the_checkbox_unticked(client, rounded_photo, admin_user):
+    """fix-corners-on-demand-checkbox.md, 1: rendered visible, without any JS."""
     client.force_login(admin_user)
     html = client.get(reverse("crop_photo", args=[rounded_photo.pk])).content.decode()
-    assert "data-crop-corners" in html and 'name="corners_mode"' in html
-    assert 'data-default="fill"' in html  # its current mode, it had rounded corners
-    assert reverse("crop_corners_preview", args=[rounded_photo.pk]) in html
-    post_crop(client, rounded_photo, corners_mode="keep")
-    rounded_photo.refresh_from_db()
-    assert rounded_photo.corners_mode == "keep"
+    tag = html[html.index('name="corners"') - 30 : html.index("Rellenar esquinas redondeadas")]
+    assert 'type="checkbox"' in tag and "checked" not in tag
+    block = html[html.index('class="crop-corners') : html.index('name="corners"')]
+    assert "hidden" not in block
+    assert "corners-preview" not in html and 'name="corners_mode"' not in html
 
 
-@pytest.mark.parametrize(("extra", "mode"), [({"corners": "on"}, "fill"), ({}, "keep")])
-def test_an_old_form_with_the_checkbox_still_works(client, rounded_photo, admin_user, extra, mode):
+def test_the_checkbox_is_ticked_only_when_filled(client, filled_photo, admin_user):
     client.force_login(admin_user)
-    post_crop(client, rounded_photo, corners_shown="1", **extra)
-    rounded_photo.refresh_from_db()
-    assert rounded_photo.corners_mode == mode  # unticked is «Dejar», never «Recortar»
+    html = client.get(reverse("crop_photo", args=[filled_photo.pk])).content.decode()
+    tag = html[html.index('name="corners"') : html.index("Rellenar esquinas redondeadas")]
+    assert "checked" in tag
 
 
-def test_keep_gives_a_photo_the_size_of_the_box(client, rounded_photo, admin_user):
+def test_without_the_checkbox_the_photo_is_exactly_the_box(client, filled_photo, admin_user):
+    """Unticked → keep: the fill is undone by cutting again from the scan."""
     client.force_login(admin_user)
-    width, height = rounded_photo.width, rounded_photo.height
-    post_crop(client, rounded_photo, corners_mode="keep")
+    width, height = filled_photo.width, filled_photo.height
+    post_crop(client, filled_photo)
+    assert recrop.apply_pending_crops() == 1
+    filled_photo.refresh_from_db()
+    assert filled_photo.corners_mode == "keep"
+    assert abs(filled_photo.width - width) <= 1 and abs(filled_photo.height - height) <= 1
+    assert filled_photo.corners["rounded"] == 4 and not filled_photo.corners["filled_with"]
+    assert "full_rect" not in filled_photo.corners
+
+
+def test_with_the_checkbox_the_rounded_corners_are_filled(client, rounded_photo, admin_user):
+    client.force_login(admin_user)
+    response = post_crop(client, rounded_photo, corners="fill")
+    assert response.status_code == 302
+    rounded_photo.refresh_from_db()
+    assert rounded_photo.corners_mode == "fill"
     assert recrop.apply_pending_crops() == 1
     rounded_photo.refresh_from_db()
-    assert abs(rounded_photo.width - width) <= 1 and abs(rounded_photo.height - height) <= 1
-    assert rounded_photo.corners["rounded"] == 4 and not rounded_photo.corners["filled_with"]
+    assert rounded_photo.corners["filled_with"] == "lama"
 
 
-def test_the_preview_says_what_crop_takes_off_as_the_real_apply(client, rounded_photo, admin_user):
+def test_old_values_are_not_crop_any_more(client, rounded_photo, admin_user):
     client.force_login(admin_user)
-    box, angle = whole_box(rounded_photo)
-    data = dict(zip(("x0", "y0", "x1", "y1"), box, strict=True))
-    url = reverse("crop_corners_preview", args=[rounded_photo.pk])
-    preview = client.post(url, {**data, "angle": angle}).json()
-    assert preview["rounded"] == 4 and not preview["too_much"]
-    assert "por las esquinas redondeadas" in preview["text"]
-    post_crop(client, rounded_photo, corners_mode="crop")
-    recrop.apply_pending_crops()
+    post_crop(client, rounded_photo, corners_mode="crop", corners="crop")
     rounded_photo.refresh_from_db()
-    real = rounded_photo.corners["shrink"]
-    for side in ("left", "right", "top", "bottom"):
-        assert abs(preview["shrink"][side[0]] - real[side]) <= 2, side
-    assert client.post(url, {"x0": "a"}).status_code == 400
+    assert rounded_photo.corners_mode == "keep"
+    recrop.apply_pending_crops()
+    url = reverse("photo_corners_mode", args=[rounded_photo.pk])
+    assert client.post(url, {"mode": "crop"}).status_code == 400
 
 
-def test_the_preview_is_for_admins_only(client, rounded_photo, alice):
-    client.force_login(alice)
-    url = reverse("crop_corners_preview", args=[rounded_photo.pk])
-    response = client.post(url, {"x0": 0, "y0": 0, "x1": 10, "y1": 10, "angle": 0})
-    assert response.status_code in (302, 403)
-
-
-def test_the_mode_switch_and_its_text(client, rounded_photo, admin_user):
+def test_the_chip_offers_filling_and_then_removing_it(client, rounded_photo, admin_user):
     client.force_login(admin_user)
     url = reverse("photo_detail", args=[rounded_photo.pk])
     html = client.get(url, {"edit": "1"}).content.decode()
-    assert "Esquinas redondeadas rellenadas" in html and "Radio " in html
-    assert "Mantén pulsado para ver sin rellenar" in html
-    assert "Recortar las esquinas" in html and "Dejar las esquinas como están" in html
-    client.post(reverse("photo_corners_mode", args=[rounded_photo.pk]), {"mode": "crop"})
+    assert "Parece que tiene esquinas redondeadas" in html and "Rellenar con IA" in html
+    assert "Quitar relleno" not in html and "Recortar las esquinas" not in html
+    client.post(reverse("photo_corners_mode", args=[rounded_photo.pk]), {"mode": "fill"})
     rounded_photo.refresh_from_db()
-    assert rounded_photo.corners_mode == "crop" and rounded_photo.pending_crop
+    assert rounded_photo.corners_mode == "fill" and rounded_photo.pending_crop
+    recrop.apply_pending_crops()
+    html = client.get(url, {"edit": "1"}).content.decode()
+    assert "Esquinas rellenadas" in html and "Quitar relleno" in html and "Radio " in html
+    assert "Mantén pulsado para ver sin rellenar" in html and "Rellenar con IA" not in html
+    client.post(reverse("photo_corners_mode", args=[rounded_photo.pk]), {"mode": "keep"})
+    rounded_photo.refresh_from_db()
+    assert rounded_photo.corners_mode == "keep" and rounded_photo.pending_crop
 
 
-def test_unfilled_is_made_from_the_scan_for_admins_only(client, rounded_photo, admin_user):
-    url = reverse("photo_unfilled", args=[rounded_photo.pk])
+def test_the_chip_is_not_for_collaborators(client, rounded_photo):
+    client.force_login(make_user("colab_chip"))
+    html = client.get(reverse("photo_detail", args=[rounded_photo.pk])).content.decode()
+    assert "Parece que tiene esquinas redondeadas" not in html
+    url = reverse("photo_corners_mode", args=[rounded_photo.pk])
+    assert client.post(url, {"mode": "fill"}).status_code == 403
+
+
+def test_unfilled_is_made_from_the_scan_for_admins_only(client, filled_photo, admin_user):
+    url = reverse("photo_unfilled", args=[filled_photo.pk])
     assert client.get(url).status_code == 302  # login
     client.force_login(make_user("colab"))
     assert client.get(url).status_code == 403
@@ -189,7 +200,7 @@ def test_unfilled_is_made_from_the_scan_for_admins_only(client, rounded_photo, a
     assert corner > 235  # the lid is there again
 
 
-def test_the_review_queue_shows_the_filled_corners(client, rounded_photo, admin_user):
+def test_the_review_queue_shows_the_filled_corners(client, filled_photo, admin_user):
     client.force_login(admin_user)
     html = client.get(reverse("admin_review_queue")).content.decode()
     assert "4 esquinas rellenadas" in html
@@ -297,7 +308,7 @@ def pending_photo(db, data_dirs, settings, monkeypatch):
     old = time.time() - 60
     os.utime(path, (old, old))
     (scan,) = pipeline.process_inbox()
-    photo = scan.photos.order_by("index").first()
+    photo = fill_on_demand(scan.photos.order_by("index").first(), None)
     monkeypatch.setattr(corners, "lama_available", lambda: True)
     return photo
 
@@ -363,8 +374,8 @@ def as_older(photo):
     return photo
 
 
-def test_refill_fills_older_corners_again_without_changing_the_crop(rounded_photo):
-    photo = as_older(rounded_photo)
+def test_refill_fills_older_corners_again_without_changing_the_crop(filled_photo):
+    photo = as_older(filled_photo)
     variant = PhotoVariant.objects.create(photo=photo, engine="test", image_key="v/1.jpg")
     PhotoVariant.objects.create(photo=photo, engine="other", image_key="v/2.jpg")  # listed once
     crop, size, version = dict(photo.crop_rect), (photo.width, photo.height), photo.image_version
@@ -380,8 +391,8 @@ def test_refill_fills_older_corners_again_without_changing_the_crop(rounded_phot
     assert f"keep their old corners (make them again to update them): {photo.pk}" in text
 
 
-def test_refill_dry_run_changes_nothing(rounded_photo):
-    photo = as_older(rounded_photo)
+def test_refill_dry_run_changes_nothing(filled_photo):
+    photo = as_older(filled_photo)
     stored = images.photo_path(photo.file_name).read_bytes()
     out = StringIO()
     call_command("corners_refill", "--dry-run", stdout=out)
@@ -391,24 +402,24 @@ def test_refill_dry_run_changes_nothing(rounded_photo):
     assert images.photo_path(photo.file_name).read_bytes() == stored
 
 
-def test_refill_only_the_photo_asked_and_not_without_lama(rounded_photo, monkeypatch):
-    as_older(rounded_photo)
+def test_refill_only_the_photo_asked_and_not_without_lama(filled_photo, monkeypatch):
+    as_older(filled_photo)
     out = StringIO()
-    call_command("corners_refill", "--dry-run", "--photo", rounded_photo.pk + 999, stdout=out)
+    call_command("corners_refill", "--dry-run", "--photo", filled_photo.pk + 999, stdout=out)
     assert "Photos with older corners: 0" in out.getvalue()
     monkeypatch.setattr(corners, "lama_available", lambda: False)
     with pytest.raises(CommandError):
         call_command("corners_refill")
 
 
-def test_the_debug_sheet_is_written_and_only_admins_see_it(rounded_photo, client, settings):
+def test_the_debug_sheet_is_written_and_only_admins_see_it(filled_photo, client, settings):
     out = StringIO()
-    call_command("corners_debug", rounded_photo.pk, stdout=out)
-    path = corner_debug.sheet_path(rounded_photo.pk)
+    call_command("corners_debug", filled_photo.pk, stdout=out)
+    path = corner_debug.sheet_path(filled_photo.pk)
     sheet = cv2.imread(str(path))
     assert sheet is not None and sheet.shape[1] == 3 * corner_debug.PANEL
     assert "filled_with: lama" in out.getvalue()
-    url = reverse("admin_corners_debug", args=[rounded_photo.pk])
+    url = reverse("admin_corners_debug", args=[filled_photo.pk])
     assert client.get(url).status_code == 302  # login first
     client.force_login(make_user("someone"))
     assert client.get(url).status_code == 403
@@ -434,14 +445,15 @@ def test_lama_fills_the_corners_of_a_real_scan(monkeypatch):
         pytest.skip("LaMa is not in REMOTE_MODELS_DIR")
     monkeypatch.setattr(corners, "lama_available", restore_ai.LAMA.available)
     scan = rounded_scan()
+    result = cropping.split_scan(scan, min_area_ratio=0.01, inset=2)
     started = time.monotonic()
-    processed, _reasons = pipeline.analyse(scan)
+    with corners.Filler() as filler:
+        treated = [corners.treat(c.raw, 2, result.lid, filler=filler) for c in result.crops]
     seconds = time.monotonic() - started
-    lid = cropping.lid_reference(scan)
-    for item in processed:
+    for item in treated:
         assert item.corners["filled_with"] == "lama"
-        assert lid_in_corners(item.crop.image, lid) == 0
-    print(f"LaMa: {seconds:.1f} s for {len(processed)} photos (model loaded once)")
+        assert lid_in_corners(item.image, result.lid) == 0
+    print(f"LaMa: {seconds:.1f} s for {len(treated)} photos (model loaded once)")
 
 
 # ---------------------------------------------------------------------------
@@ -460,6 +472,19 @@ def square_photo(db, data_dirs, settings):
     os.utime(path, (old, old))
     (scan,) = pipeline.process_inbox()
     return scan.photos.order_by("index").first()
+
+
+def test_a_ticked_box_on_square_corners_fills_nothing_and_says_so(client, square_photo, admin_user):
+    client.force_login(admin_user)
+    response = post_crop(client, square_photo, corners="fill")
+    square_photo.refresh_from_db()
+    assert square_photo.corners_mode == "keep"
+    assert "No se han encontrado esquinas redondeadas: no se ha rellenado nada." in [
+        str(m) for m in response.wsgi_request._messages
+    ]
+    recrop.apply_pending_crops()
+    square_photo.refresh_from_db()
+    assert square_photo.corners == {"rounded": 0} and square_photo.corners_mode == "keep"
 
 
 @pytest.mark.parametrize("mode", ["fill", "crop", "keep"])
