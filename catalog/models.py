@@ -117,7 +117,7 @@ class PhotoQuerySet(models.QuerySet):
 class PhotoManager(models.Manager.from_queryset(PhotoQuerySet)):
     def get_queryset(self):
         # The scene fingerprint is only read by the suggestions index, never by the pages.
-        return super().get_queryset().defer("scene_embedding")
+        return super().get_queryset().defer("scene_embedding", "scene_v2", "background_v2")
 
 
 class Photo(models.Model):
@@ -207,6 +207,11 @@ class Photo(models.Model):
     # looks like (colour, tone, shape, border, size). Only used for suggestions (spec 3.7).
     scene_embedding = models.BinaryField(null=True, blank=True, editable=False)
     print_features = models.JSONField(null=True, blank=True, editable=False)
+    # DINOv2-small fingerprints (docs/spec/event-matching.md, 1.1): the whole scene (CLS
+    # token) and the background without people (mean of the patches off the people), 384
+    # float16 each, L2-normalised; `background_v2` stays empty when too little is left.
+    scene_v2 = models.BinaryField(null=True, blank=True, editable=False)
+    background_v2 = models.BinaryField(null=True, blank=True, editable=False)
     # Variance of the Laplacian on a 400 px wide copy (higher = sharper). Memory videos.
     sharpness = models.FloatField(null=True, blank=True, editable=False)
     # Colour mode (docs/spec/colorize.md). Empty metrics mean "not classified yet".
@@ -589,6 +594,10 @@ class Face(models.Model):
     )
     # SFace feature vector (128 float32, L2-normalized); computed by the worker.
     embedding = models.BinaryField(null=True, blank=True, editable=False)
+    # The clothes under a named face (event-matching.md, 1.1): DINOv2 CLS of the box under
+    # the chin (384 float16) and its mean Lab colour; only faces wider than 40 px.
+    clothing_embedding = models.BinaryField(null=True, blank=True, editable=False)
+    clothing_color = models.JSONField(null=True, blank=True, editable=False)
     # YuNet's 5 points (eyes, nose tip, mouth corners) as [[x, y], ...] in photo pixels,
     # computed with the embedding: null = not computed yet, [] = not found. Memory videos.
     landmarks = models.JSONField(null=True, blank=True, editable=False)

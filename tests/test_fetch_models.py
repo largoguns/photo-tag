@@ -134,6 +134,7 @@ def test_every_model_the_app_uses_is_in_the_manifest_and_none_is_committed(setti
         Path(settings.YUNET_MODEL_PATH).name,
         Path(settings.SFACE_MODEL_PATH).name,
         Path(settings.SCENE_MODEL_PATH).name,
+        Path(settings.DINO_MODEL_PATH).name,
         Path(settings.FACE_MESH_MODEL_PATH).name,
     }
     for engine in colorize.ENGINES.values():

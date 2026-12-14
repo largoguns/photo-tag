@@ -32,6 +32,14 @@
     "source_revision": "models-v2 (onnx/models mobilenetv2-7.onnx)"
   },
   {
+    "name": "scene_dinov2_small.onnx",
+    "url": "https://huggingface.co/onnx-community/dinov2-small/resolve/8b1f705a3a7f6f062f6bdd21986c1583d3ef105d/onnx/model.onnx",
+    "size": 88532934,
+    "sha256": "f22797eabf810a75e41de68d378541ebea372122b25c4ce3ef25ff618250c20a",
+    "license": "Apache-2.0",
+    "source_revision": "onnx-community/dinov2-small@8b1f705 (ONNX export of facebook/dinov2-small)"
+  },
+  {
     "name": "colorization_zhang2016.onnx",
     "url": "https://github.com/largoguns/photo-tag/releases/download/models-v2/colorization_zhang2016.onnx",
     "size": 64522009,

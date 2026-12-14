@@ -357,6 +357,9 @@ EMBEDDING_POLL_SECONDS = int(env("EMBEDDING_POLL_SECONDS", "60"))
 # Event, year and location suggestions from similar photos (MobileNetV2 scene fingerprints,
 # print features, same scan and same people). Suggestions only: values are always voted.
 SCENE_MODEL_PATH = Path(env("SCENE_MODEL_PATH", str(REMOTE_MODELS_DIR / "mobilenetv2-7.onnx")))
+# DINOv2-small (ONNX, onnxruntime): scene, background and clothing fingerprints for event
+# matching (docs/spec/event-matching.md).
+DINO_MODEL_PATH = Path(env("DINO_MODEL_PATH", str(REMOTE_MODELS_DIR / "scene_dinov2_small.onnx")))
 # Face points for the face morphing of memory videos (MediaPipe Face Mesh, ONNX).
 FACE_MESH_MODEL_PATH = Path(
     env("FACE_MESH_MODEL_PATH", str(REMOTE_MODELS_DIR / "face_landmarks.onnx"))

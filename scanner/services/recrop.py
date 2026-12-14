@@ -470,6 +470,7 @@ def _apply(photo, scan_image):
     photo.image_version += 1
     photo.phash = dedupe.dhash(image)
     photo.scene_embedding = photo.print_features = photo.sharpness = None  # worker
+    photo.scene_v2 = photo.background_v2 = None  # event-matching.md: made again too
     photo.catalog_changed_at = timezone.now()
     color_fields = color.assign(photo, color.classify(image))
     photo.save(
@@ -490,6 +491,8 @@ def _apply(photo, scan_image):
             "scene_embedding",
             "print_features",
             "sharpness",
+            "scene_v2",
+            "background_v2",
             "catalog_changed_at",
         ]
     )

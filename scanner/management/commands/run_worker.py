@@ -52,6 +52,7 @@ from scanner.services import (
     rotation,
     scanning,
     scene,
+    scene_v2,
 )
 from videos.services import auto as video_auto
 from videos.services import music_import
@@ -287,6 +288,23 @@ def build_scheduler():
         "interval",
         seconds=settings.EMBEDDING_POLL_SECONDS,
         id="scene_fingerprints",
+        **common,
+    )
+    # DINOv2 fingerprints for event matching (docs/spec/event-matching.md, 1.1): a few new
+    # photos every pass, and the rest in a batch at night.
+    scheduler.add_job(
+        job(scene_v2.compute_new, needs_archive=True),
+        "interval",
+        seconds=settings.EMBEDDING_POLL_SECONDS,
+        id="scene_v2_new",
+        **common,
+    )
+    scheduler.add_job(
+        job(scene_v2.nightly, needs_archive=True),
+        "cron",
+        hour=4,
+        minute=40,
+        id="scene_v2_nightly",
         **common,
     )
     scheduler.add_job(

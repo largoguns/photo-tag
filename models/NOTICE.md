@@ -12,6 +12,14 @@ YuNet (`face_detection_yunet_2023mar.onnx`, MIT) and SFace
 (opencv/opencv_zoo); MobileNetV2 (`mobilenetv2-7.onnx`, Apache-2.0) from the ONNX Model
 Zoo (onnx/models).
 
+## `scene_dinov2_small.onnx`
+
+- **What it does**: describes what a photo shows (the room, the furniture, the trees, the clothes) as 384 numbers, to tell photos of the same event apart from the rest (`scanner/services/scene_v2.py`, docs/spec/event-matching.md). It only describes; nothing is generated.
+- **Source**: DINOv2 ViT-S/14 by Meta AI ([facebook/dinov2-small](https://huggingface.co/facebook/dinov2-small)), as exported to ONNX by [onnx-community/dinov2-small](https://huggingface.co/onnx-community/dinov2-small) at revision `8b1f705a3a7f6f062f6bdd21986c1583d3ef105d` (`onnx/model.onnx`, float32), downloaded from there.
+- **Licence**: Apache-2.0 (code and weights), as stated by both repositories.
+- **File**: sha256 `f22797eabf810a75e41de68d378541ebea372122b25c4ce3ef25ff618250c20a`, 88 532 934 bytes.
+- **Interface**: input `pixel_values` `[n,3,224,224]` RGB scaled to [0,1] and normalised with the ImageNet mean and deviation; output `last_hidden_state` `[n,257,384]`: the CLS token and the 16 × 16 patch tokens. Run with `onnxruntime` on the CPU; never downloaded at run time.
+
 ## `face_landmarks.onnx`
 
 - **What it does**: locates 478 points on a real face (MediaPipe Face Mesh V2) for the face morphing of memory videos (`videos/services/mesh.py`). It only finds points; nothing is generated.

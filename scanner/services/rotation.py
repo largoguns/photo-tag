@@ -66,6 +66,7 @@ def _apply(photo):
     photo.image_version += 1
     photo.phash = dedupe.dhash(rotated)
     photo.scene_embedding = photo.print_features = photo.sharpness = None  # worker
+    photo.scene_v2 = photo.background_v2 = None  # event-matching.md: made again too
     photo.catalog_changed_at = timezone.now()
     photo.save(
         update_fields=[
@@ -78,6 +79,8 @@ def _apply(photo):
             "scene_embedding",
             "print_features",
             "sharpness",
+            "scene_v2",
+            "background_v2",
             "catalog_changed_at",
         ]
     )
