@@ -19,6 +19,7 @@ from catalog import (
     question_views,
     restore_views,
     search_views,
+    stats_views,
     story_views,
     tree_views,
     usage_views,
@@ -433,6 +434,9 @@ urlpatterns = [
     path("usage/", usage_views.usage_events, name="usage_events"),
     path("usage/questions/<int:pk>/", usage_views.usage_answer, name="usage_answer"),
     path("admin/usage/", usage_views.usage_panel, name="usage_panel"),
+    # Origin of the photos and collaboration (docs/spec/admin-stats.md)
+    path("admin/stats/", stats_views.admin_stats_page, name="admin_stats"),
+    path("admin/stats/refresh/", stats_views.admin_stats_refresh, name="admin_stats_refresh"),
     path("admin/usage/users/<int:pk>/", usage_views.usage_user, name="usage_user"),
     path("admin/usage/<slug:key>/", usage_views.usage_feature, name="usage_feature"),
 ]

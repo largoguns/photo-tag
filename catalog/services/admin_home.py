@@ -549,6 +549,12 @@ def build(user):
             )
         )
     usage_row = row
+    stats_row = Row(
+        _("Origen y colaboración"),
+        "groups",
+        _("Cuántas fotos entran por cada vía y quién colabora"),
+        reverse("admin_stats"),
+    )
     if user.is_superadmin:
         archive_alerts = archive_alert_texts()
         row = Row(
@@ -569,6 +575,7 @@ def build(user):
         rows = [
             row,
             usage_row,
+            stats_row,
             Row(
                 _("Usuarios"),
                 "manage_accounts",
@@ -598,7 +605,7 @@ def build(user):
                 _("Sistema"),
                 "admin_panel_settings",
                 _("Cómo se usa PhotoTag"),
-                [usage_row],
+                [usage_row, stats_row],
             )
         )
 

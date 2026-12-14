@@ -1,0 +1,162 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "Origen y colaboración" %}{% endblock %}
+{% block content %}
+{# docs/spec/admin-stats.md: how the photos come in and who collaborates. #}
+{% translate "Origen y colaboración" as page_title %}{% translate "Volver a Administración" as back_label %}{% url 'admin_home' as back_url %}
+{% include "_page_title.html" with back_url=back_url back_label=back_label title=page_title %}
+<div class="stats-page">
+  <div class="stats-head">
+    <nav class="stats-periods" aria-label="{% translate 'Periodo' %}">
+      <ul class="chips">
+        {% for key, label in periods %}<li><a class="chip" href="?period={{ key }}"{% if key == period %} aria-current="true"{% endif %}>{{ label }}</a></li>{% endfor %}
+      </ul>
+    </nav>
+    <form method="post" action="{% url 'admin_stats_refresh' %}" class="stats-refresh"
+          data-confirm="{% translate 'Recalcular vuelve a contar todo ahora; puede tardar unos segundos. ¿Seguir?' %}" data-confirm-ok="{% translate 'Recalcular' %}">
+      {% csrf_token %}<input type="hidden" name="period" value="{{ period }}">
+      <span class="muted">{% if minutes < 1 %}{% translate "Actualizado ahora" %}{% else %}{% blocktranslate count counter=minutes %}Actualizado hace {{ counter }} min{% plural %}Actualizado hace {{ counter }} min{% endblocktranslate %}{% endif %}</span>
+      <button type="submit" class="button text small">{% icon "refresh" %}{% translate "Recalcular" %}</button>
+    </form>
+  </div>
+
+  {# 3.1 Origin of the photos #}
+  <section class="stats-section" aria-labelledby="stats-origin">
+    <h2 id="stats-origin">{% translate "Origen de las fotos" %}</h2>
+    <ul class="stats-cards stats-origin-cards">
+      <li class="stats-card stats-card-total">
+        <span class="stats-card-label">{% translate "Fotos en total" %}</span>
+        <strong class="stats-card-value">{{ data.origin.total|floatformat:"g" }}</strong>
+        <span class="stats-card-sub stats-good">{% blocktranslate with count=data.origin.week %}+{{ count }} esta semana{% endblocktranslate %}</span>
+      </li>
+      {% for card in data.origin.cards %}
+      <li class="stats-card origin-{{ card.key }}">
+        <span class="stats-card-label"><span class="stats-swatch" aria-hidden="true"></span>{{ card.label }}</span>
+        <a class="stats-card-value" href="{{ card.url }}">{{ card.count|floatformat:"g" }} <span class="stats-card-percent">{{ card.percent }} %</span></a>
+        <span class="stats-card-sub">{{ card.subtitle }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    <div class="stats-bar" role="img" aria-label="{{ data.origin.bar_label }}">
+      {% for card in data.origin.cards %}{% if card.count %}<span class="origin-{{ card.key }}" style="flex: {{ card.count }}"></span>{% endif %}{% endfor %}
+    </div>
+  </section>
+
+  <div class="stats-columns">
+    {# 3.2 Uploads by user #}
+    <section class="stats-section" aria-labelledby="stats-uploads">
+      <h2 id="stats-uploads">{% translate "Subidas por usuario" %}</h2>
+      {% if data.uploads.rows %}
+      <div class="stats-table-box stats-wide">
+        <table class="stats-table">
+          <thead><tr>
+            <th scope="col" class="stats-name">{% translate "Usuario" %}</th>
+            {% for card in data.origin.cards %}<th scope="col">{% if card.key == "scan" %}{% translate "Escaneadas" %}{% elif card.key == "mobile" %}{% translate "Móvil" %}{% else %}{% translate "A mano" %}{% endif %}</th>{% endfor %}
+            <th scope="col">{% translate "Total" %}</th>
+            <th scope="col">{% translate "Última" %}</th>
+          </tr></thead>
+          <tbody>
+            {% for row in data.uploads.rows %}
+            <tr>
+              <th scope="row" class="stats-name">{% include "catalog/admin/_stats_user.html" %}</th>
+              {% for cell in row.cells %}<td>{% if cell.count %}<a href="{{ cell.url }}">{{ cell.count|floatformat:"g" }}</a>{% else %}—{% endif %}</td>{% endfor %}
+              <td class="stats-strong"><a href="{{ row.total_url }}">{{ row.total|floatformat:"g" }}</a></td>
+              <td class="muted">{{ row.last_text }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot><tr>
+            <th scope="row" class="stats-name">{% translate "Total" %}</th>
+            {% for cell in data.uploads.totals %}<td><a href="{{ cell.url }}">{{ cell.count|floatformat:"g" }}</a></td>{% endfor %}
+            <td class="stats-strong">{{ data.uploads.total|floatformat:"g" }}</td>
+            <td></td>
+          </tr></tfoot>
+        </table>
+      </div>
+      {# Phone: a card per user with a mini split bar #}
+      <ul class="stats-user-cards stats-narrow">
+        {% for row in data.uploads.rows %}
+        <li class="stats-user-card">
+          <div class="stats-user-card-head">{% include "catalog/admin/_stats_user.html" %}<a class="stats-strong" href="{{ row.total_url }}">{{ row.total|floatformat:"g" }}</a></div>
+          <div class="stats-bar stats-bar-mini" aria-hidden="true">{% for cell in row.cells %}{% if cell.count %}<span class="origin-{{ cell.key }}" style="flex: {{ cell.count }}"></span>{% endif %}{% endfor %}</div>
+          <p class="stats-user-card-line muted">
+            {% for cell in row.cells %}<a href="{{ cell.url }}">{% if cell.key == "scan" %}{% blocktranslate with count=cell.count %}{{ count }} escaneadas{% endblocktranslate %}{% elif cell.key == "mobile" %}{% blocktranslate with count=cell.count %}{{ count }} con el móvil{% endblocktranslate %}{% else %}{% blocktranslate with count=cell.count %}{{ count }} a mano{% endblocktranslate %}{% endif %}</a> · {% endfor %}{{ row.last_text }}
+          </p>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">{% translate "No hay subidas en este periodo." %}</p>
+      {% endif %}
+    </section>
+
+    {# 3.3 Collaboration (summary) #}
+    <section class="stats-section" aria-labelledby="stats-collab">
+      <h2 id="stats-collab">{% translate "Colaboración" %}</h2>
+      <ul class="stats-cards stats-summary-cards">
+        <li class="stats-card"><span class="stats-card-label">{% translate "Catalogadas" %}</span><strong class="stats-card-value">{{ data.summary.percent }} %</strong>
+          <span class="stats-card-sub">{% blocktranslate with done=data.summary.catalogued|floatformat:"g" total=data.summary.total|floatformat:"g" %}{{ done }} de {{ total }}{% endblocktranslate %}</span></li>
+        <li class="stats-card"><span class="stats-card-label">{% translate "Propuestas abiertas" %}</span><strong class="stats-card-value">{{ data.summary.open|floatformat:"g" }}</strong>
+          <span class="stats-card-sub">{% translate "esperando votos" %}</span></li>
+        <li class="stats-card"><span class="stats-card-label">{% translate "Activos este mes" %}</span><strong class="stats-card-value">{% blocktranslate with active=data.summary.active_month total=data.summary.active_users %}{{ active }} de {{ total }}{% endblocktranslate %}</strong>
+          <span class="stats-card-sub">{% translate "usuarios" %}</span></li>
+      </ul>
+    </section>
+  </div>
+
+  {# 3.4 Collaboration by user #}
+  <section class="stats-section" aria-labelledby="stats-people">
+    <div class="stats-section-head">
+      <h2 id="stats-people">{% translate "Colaboración por usuario" %}</h2>
+      <span class="muted stats-wide">{% translate "Toca una cabecera para ordenar" %}</span>
+    </div>
+    <div class="stats-table-box stats-wide">
+      <table class="stats-table stats-people">
+        <thead><tr>
+          {% for header in headers %}
+          <th scope="col" aria-sort="{{ header.aria_sort }}"{% if header.key == "name" %} class="stats-name"{% endif %}>
+            <a href="{{ header.url }}">{{ header.label }}{% if header.aria_sort == "ascending" %}{% icon "arrow_upward" %}{% elif header.aria_sort == "descending" %}{% icon "arrow_downward" %}{% endif %}</a>
+          </th>
+          {% endfor %}
+        </tr></thead>
+        <tbody>
+          {% for row in people %}
+          <tr{% if row.idle %} class="stats-idle"{% endif %}>
+            <th scope="row" class="stats-name">{% include "catalog/admin/_stats_user.html" with link=True %}</th>
+            <td>{{ row.faces|floatformat:"g" }}</td>
+            <td>{{ row.proposals|floatformat:"g" }}</td>
+            <td>{{ row.votes|floatformat:"g" }}</td>
+            <td>{% if row.accuracy is None %}—{% else %}<span class="{% if row.accuracy_warn %}stats-warn{% else %}stats-good{% endif %}">{{ row.accuracy }} %</span>{% endif %}</td>
+            <td>{{ row.stories }}</td>
+            <td>{{ row.anecdotes }}</td>
+            <td>{{ row.answers }}</td>
+            <td class="stats-strong">{{ row.points|floatformat:"g" }}</td>
+            <td class="muted">{{ row.last_text }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {# Phone: a card per user, with a small selector for the order #}
+    <nav class="stats-narrow stats-phone-sort" aria-label="{% translate 'Ordenar por' %}">
+      <ul class="chips">
+        {% for key, label in phone_sorts %}<li><a class="chip" href="?period={{ period }}&amp;sort={{ key }}&amp;dir=desc"{% if key == sort %} aria-current="true"{% endif %}>{{ label }}</a></li>{% endfor %}
+      </ul>
+    </nav>
+    <ul class="stats-user-cards stats-narrow">
+      {% for row in people %}
+      <li class="stats-user-card{% if row.idle %} stats-idle{% endif %}">
+        <div class="stats-user-card-head">{% include "catalog/admin/_stats_user.html" with link=True %}<span class="stats-strong">{% blocktranslate with points=row.points|floatformat:"g" %}{{ points }} puntos{% endblocktranslate %}</span></div>
+        <dl class="stats-figures">
+          <div><dt>{% translate "Caras" %}</dt><dd>{{ row.faces|floatformat:"g" }}</dd></div>
+          <div><dt>{% translate "Votos" %}</dt><dd>{{ row.votes|floatformat:"g" }}</dd></div>
+          <div><dt>{% translate "Acierto" %}</dt><dd>{% if row.accuracy is None %}—{% else %}<span class="{% if row.accuracy_warn %}stats-warn{% else %}stats-good{% endif %}">{{ row.accuracy }} %</span>{% endif %}</dd></div>
+          <div><dt>{% translate "Historias" %}</dt><dd>{{ row.stories }}</dd></div>
+        </dl>
+        <p class="stats-user-card-line muted">{{ row.last_text }} · {% blocktranslate count counter=row.proposals %}{{ counter }} propuesta{% plural %}{{ counter }} propuestas{% endblocktranslate %} · {% blocktranslate count counter=row.anecdotes %}{{ counter }} anécdota{% plural %}{{ counter }} anécdotas{% endblocktranslate %}</p>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="muted stats-note">{% translate "Acierto = votos que coincidieron con la decisión final." %} {% blocktranslate with min=accuracy_min %}Solo cuentan los votos en propuestas ya cerradas: a favor de una aceptada o en contra de una rechazada. Con menos de {{ min }}, «—».{% endblocktranslate %}</p>
+  </section>
+</div>
+{% endblock %}
