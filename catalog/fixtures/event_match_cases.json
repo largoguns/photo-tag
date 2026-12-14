@@ -1,0 +1,18 @@
+[
+  {
+    "name": "Cumpleaños de María 1996",
+    "event_type": "Cumpleaños",
+    "description": "María",
+    "year": 1996,
+    "note": "Same room (pink wall, the same framed pictures) and the same clothes (embroidered white blouse, pink pinafore), the children from another angle.",
+    "photo_ids": []
+  },
+  {
+    "name": "Villa Guarra 1989",
+    "event_type": "",
+    "description": "Villa Guarra",
+    "year": 1989,
+    "note": "The same bench with Andalusian tiles and hedge, with different people. Add to photo_ids the uncatalogued ones of the same holiday: the tiled bench, the pool, the lamp post, the ladder.",
+    "photo_ids": []
+  }
+]
