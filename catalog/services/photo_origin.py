@@ -27,16 +27,35 @@ ICONS = {SCAN: "document_scanner", MOBILE: "mobile", SINGLE: "upload"}
 
 EXIF_IFD = 0x8769
 MAKE, MODEL, DATE_TIME_ORIGINAL = 0x010F, 0x0110, 0x9003
+# Rule 4b: a file uploaded as a scan with no camera EXIF, a long side under 2000 px and not
+# the exact shape of an A4 page is a digital file re-encoded (WhatsApp, a browser…). An A4
+# scanned at 150 ppp (1240 × 1754) is small too, but exactly A4: it stays a scan.
+SMALL_LONG_SIDE = 2000
+A4_RATIO, A4_EXACT = 2**0.5, 0.03
+
+
+class Unreadable(Exception):
+    """The original could not be read: not the same as having no EXIF."""
 
 
 def camera(source):
     """The camera EXIF of an image file (a path or bytes), read with Pillow without decoding
     the image: "Make Model" (a camera, a phone, a drone), "date" when it only has
-    DateTimeOriginal, or "" without any. Nothing else is read or kept (no GPS)."""
+    DateTimeOriginal, or "" without any. Nothing else is read or kept (no GPS). A file that
+    cannot be read is logged and taken as "" (see `read_camera` to tell them apart)."""
+    try:
+        return read_camera(source)
+    except Unreadable as error:
+        logger.warning("event=origin_exif_unreadable error=%s", error)
+        return ""
+
+
+def read_camera(source):
+    """`camera`, raising Unreadable when the file cannot be opened or parsed."""
     try:
         handle = io.BytesIO(source) if isinstance(source, bytes | bytearray) else open(source, "rb")
-    except OSError:
-        return ""
+    except OSError as error:
+        raise Unreadable(str(error)) from error
     try:
         with handle, Image.open(handle) as image:
             exif = image.getexif()
@@ -48,15 +67,23 @@ def camera(source):
                 return " ".join(part for part in (make, model) if part)[:70]
             if exif.get_ifd(EXIF_IFD).get(DATE_TIME_ORIGINAL):
                 return "date"
-    except (UnidentifiedImageError, OSError, SyntaxError, ValueError, TypeError):
-        return ""
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError, TypeError) as error:
+        raise Unreadable(str(error)) from error
     return ""
 
 
-def detect(source, kind, camera_name):
-    """(origin, reason) of a scan, rules 1–5 of fix-photo-origin-detection.md, in order:
-    `source` is Scan.source, `kind` its first upload's kind (None: the scanner folder) and
-    `camera_name` what `camera` said of its original file ("" without it)."""
+def small(size):
+    """Rule 4b: is (width, height) too small to be a scanned page, and not an A4 page?"""
+    if not (size and all(size)) or max(size) >= SMALL_LONG_SIDE:
+        return False
+    return abs(max(size) / min(size) - A4_RATIO) > A4_EXACT
+
+
+def detect(source, kind, camera_name, size=None):
+    """(origin, reason) of a scan, rules 1–5 of fix-photo-origin-detection.md, in order,
+    plus 4b: `source` is Scan.source, `kind` its first upload's kind (None: the scanner
+    folder), `camera_name` what `camera` said of its original file ("" without it) and
+    `size` its (width, height), if known."""
     if source == MOBILE_SOURCE or kind in MOBILE_KINDS:
         return MOBILE, "mobile"
     if kind is None:
@@ -65,6 +92,8 @@ def detect(source, kind, camera_name):
         return SINGLE, f"exif:{camera_name}"
     if kind == SINGLE:
         return SINGLE, "kind:single"
+    if small(size):
+        return SINGLE, f"size:{size[0]}x{size[1]}"
     return SCAN, "kind:scan"
 
 
@@ -82,14 +111,15 @@ def original_path(scan):
     return None
 
 
-def detect_scan(scan):
-    """(origin, reason) of a stored scan, reading its original's EXIF if it is there."""
+def detect_scan(scan, read=True):
+    """(origin, reason) of a stored scan, reading its original's EXIF if it is there (not
+    with `read=False`). Raises Unreadable if the original is there but cannot be read."""
     kind = first_kind(scan)
     name = ""
-    if kind is not None and kind not in MOBILE_KINDS and scan.source != MOBILE_SOURCE:
+    if read and kind is not None and kind not in MOBILE_KINDS and scan.source != MOBILE_SOURCE:
         path = original_path(scan)
-        name = camera(path) if path else ""
-    return detect(scan.source, kind, name)
+        name = read_camera(path) if path else ""
+    return detect(scan.source, kind, name, (scan.width, scan.height))
 
 
 def assign(scan, origin, reason):
@@ -117,18 +147,25 @@ def set_manual(user, scan, origin):
 
 
 def backfill(dry_run=False):
-    """`photo_origin_backfill`: rules 1–5 on every scan not fixed by hand. Returns
-    {"looked", "changed", "to_single", "cameras": [(name, n)] (top 10), "missing"}."""
+    """`photo_origin_backfill` (in the worker, which reads the originals): rules 1–5 and 4b
+    on every scan not fixed by hand. Returns {"looked", "changed", "to_single", "cameras":
+    [(name, n)] (top 10), "missing", "unreadable"}; an unreadable original is left as it
+    is."""
     from catalog.models import Scan
 
-    looked = changed = to_single = missing = 0
+    looked = changed = to_single = missing = unreadable = 0
     cameras = Counter()
     for scan in Scan.objects.exclude(origin_reason=MANUAL).order_by("pk").iterator():
         looked += 1
         kind = first_kind(scan)
         if kind is not None and kind not in MOBILE_KINDS and original_path(scan) is None:
             missing += 1
-        origin, reason = detect_scan(scan)
+        try:
+            origin, reason = detect_scan(scan)
+        except Unreadable as error:
+            unreadable += 1
+            logger.warning("event=origin_exif_unreadable scan=%s error=%s", scan.pk, error)
+            continue
         if (origin, reason) == (scan.origin, scan.origin_reason):
             continue
         changed += 1
@@ -144,6 +181,7 @@ def backfill(dry_run=False):
         "to_single": to_single,
         "cameras": cameras.most_common(10),
         "missing": missing,
+        "unreadable": unreadable,
     }
 
 

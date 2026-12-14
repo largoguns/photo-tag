@@ -42,6 +42,7 @@ from exporter.services import (
 )
 from notifications.services import digest, whats_new
 from scanner.management.commands.process_scans import watch_inbox
+from scanner.models import WorkerHeartbeat
 from scanner.services import (
     corner_jobs,
     deletion,
@@ -619,7 +620,11 @@ class Command(BaseCommand):
         mobile_batches.recover()
         job(storage.check)()  # the archive's state before anything else uses it
         ai_edit_jobs.refresh_status(force=True)
+        WorkerHeartbeat.start()  # /healthz: the worker is up (deploy.sh waits for it)
         scheduler = build_scheduler()
+        scheduler.add_job(
+            job(WorkerHeartbeat.beat), "interval", seconds=60, id="heartbeat", max_instances=1
+        )
         scheduler.start()
         logger.info("event=worker_started jobs=%s", [j.id for j in scheduler.get_jobs()])
         try:

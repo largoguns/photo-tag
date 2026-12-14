@@ -21,6 +21,10 @@ class Command(BaseCommand):
         self.stdout.write(f"From scan to single: {result['to_single']}")
         if result["missing"]:
             self.stdout.write(f"Originals not found (other rules only): {result['missing']}")
+        if result["unreadable"]:
+            self.stdout.write(
+                f"Originals that could not be read (left as they were): {result['unreadable']}"
+            )
         for name, count in result["cameras"]:
             self.stdout.write(f"  {name}: {count}")
         self.stdout.write(self.style.SUCCESS("Dry run: nothing saved." if dry else "Done."))

@@ -70,6 +70,32 @@ def test_the_rules_in_order(source, kind, camera, expected):
     assert photo_origin.detect(source, kind, camera) == expected
 
 
+@pytest.mark.parametrize(
+    ("kind", "size", "expected"),
+    [
+        ("scan", (1200, 1600), ("single", "size:1200x1600")),  # 4b: re-encoded, no EXIF
+        ("scan", (2480, 3508), ("scan", "kind:scan")),  # an A4 page at 300 ppp
+        ("scan", (1240, 1754), ("scan", "kind:scan")),  # an A4 page at 150 ppp: exactly A4
+        ("scan", None, ("scan", "kind:scan")),
+        (None, (1200, 1600), ("scan", "scanner")),  # the scanner folder is always a scan
+        ("mobile_page", (1200, 1600), ("mobile", "mobile")),
+    ],
+)
+def test_a_small_upload_as_a_scan_is_uploaded_by_hand(kind, size, expected):
+    assert photo_origin.detect("", kind, "", size) == expected
+
+
+def test_an_unreadable_original_is_not_taken_as_no_exif(settings, data_dirs):
+    with pytest.raises(photo_origin.Unreadable):
+        photo_origin.read_camera(b"not an image")
+    scan = make_scan((Upload.Kind.SCAN,))
+    stored(settings, scan, b"broken")
+    Scan.objects.filter(pk=scan.pk).update(origin_reason="exif:Canon EOS")
+    result = photo_origin.backfill()
+    assert result["unreadable"] == 1
+    assert Scan.objects.get(pk=scan.pk).origin_reason == "exif:Canon EOS"  # left as it was
+
+
 # --- Backfill -----------------------------------------------------------------------------
 
 

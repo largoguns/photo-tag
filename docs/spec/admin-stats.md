@@ -11,6 +11,7 @@ Cada escaneo guarda cómo entró en **`Scan.origin`** (`scan | mobile | single`,
 2. un escaneo de la **carpeta del escáner** (sin `Upload`) → **`scan`** (`"scanner"`);
 3. una subida web cuyo original tiene **EXIF de cámara** (`Make` o `Model`: cámara, móvil, dron; o `DateTimeOriginal`) → **`single`**, la subiera con el tipo que fuera (`"exif:DJI FC3582"`, o `"exif:date"` si solo tiene la fecha);
 4. una subida web con `kind = single` → **`single`** (`"kind:single"`);
+   - **4b.** una subida web `kind = scan` sin EXIF de cámara, con el **lado largo por debajo de 2000 px** y una proporción que **no es la exacta de un A4** (1,414 ± 0,03) → **`single`** (`"size:1200x1600"`): un archivo digital recomprimido (WhatsApp, un navegador…). Un A4 escaneado a 150 ppp (1240 × 1754) es pequeño pero exactamente A4, y sigue siendo `scan`;
 5. lo demás (subida `kind = scan` sin EXIF de cámara: un escaneo hecho fuera) → **`scan`** (`"kind:scan"`).
 
 | Origen | Texto (es / en) |
@@ -19,9 +20,9 @@ Cada escaneo guarda cómo entró en **`Scan.origin`** (`scan | mobile | single`,
 | `mobile` | «Con el móvil» / «With the phone» |
 | `single` | «Subidas a mano» / «Uploaded by hand» |
 
-- El EXIF se lee con Pillow (`getexif()`, IFD `0x8769` para `DateTimeOriginal`). **Solo se guardan `origin` y `origin_reason`**: ni GPS ni ningún otro campo del EXIF.
+- El EXIF se lee con Pillow (`getexif()`, IFD `0x8769` para `DateTimeOriginal`). **Solo se guardan `origin` y `origin_reason`**: ni GPS ni ningún otro campo del EXIF. Un original que no se puede leer **no** cuenta como «sin EXIF»: se anota en el log (`origin_exif_unreadable`) y el escaneo se queda como estaba.
 - **Corrección a mano:** en el panel «Escaneo de origen» de la foto (administradores, en «Editar»), «Origen: [Escaneada · Con el móvil · Subida a mano] Cambiar» (`admin_scan_origin`, POST). Guarda el origen con `origin_reason = "manual"` y queda en la auditoría (`scan.origin`). **Ni el backfill ni reprocesar** sobrescriben un origen manual; reprocesar recalcula los demás.
-- **Escaneos anteriores:** la migración `0074` aplica las reglas a todos, leyendo el EXIF del original guardado (`SCANS_DIR/processed`); si ya no está, solo las reglas 1, 2, 4 y 5. `python manage.py photo_origin_backfill [--dry-run]` hace lo mismo cuando haga falta (en el `worker`, que tiene los originales; primero con `--dry-run`) e informa de cuántos cambian, cuántos pasan de `scan` a `single` y los 10 modelos de cámara más frecuentes.
+- **Escaneos anteriores:** las migraciones `0074` y `0075` aplican a todos las reglas 1, 2, 4, 4b y 5 con el tamaño guardado (`Scan.width`, `Scan.height`), **sin leer ningún original**: en el NAS están en el archivo de Drive y leerlos desde `web` al arrancar retrasaba minutos su healthcheck, y el `worker` se quedaba sin arrancar. La regla 3 (EXIF de cámara) la aplica `python manage.py photo_origin_backfill [--dry-run]` en el `worker` (primero con `--dry-run`), que informa de cuántos cambian, cuántos pasan de `scan` a `single`, los 10 modelos de cámara más frecuentes y los originales que no se pudieron leer.
 - **Quién la subió:** `Scan.uploaded_by`; vacío es «Carpeta del escáner».
 - Las **fotos añadidas a mano** a un escaneo (`PhotoAddition`) son fotos de ese escaneo: toman su origen.
 - **Rendimiento:** `photo_origin.with_origin(queryset)` es un `annotate(origin=F("scan__origin"))`, sin ninguna consulta por foto; `photo_origin.origin(photo)` lee `photo.scan.origin`.

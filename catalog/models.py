@@ -1101,8 +1101,9 @@ class Upload(models.Model):
         Scan, null=True, blank=True, on_delete=models.SET_NULL, related_name="uploads"
     )
     created_at = models.DateTimeField(auto_now_add=True)
-    # What the worker did differently from what was asked: "camera_single", a file from a
-    # camera uploaded as a scan and treated as a single photo (its kind is changed too).
+    # What the worker did differently from what was asked: "camera_single" (a file from a
+    # camera) or "small_single" (too small to be a scanned page), uploaded as a scan and
+    # treated as a single photo (its kind is changed too).
     notice = models.CharField(max_length=20, blank=True)
 
     class Meta:
@@ -1114,6 +1115,8 @@ class Upload(models.Model):
     def notice_text(self):
         if self.notice == "camera_single":
             return _("Se ha tratado como foto suelta: el archivo viene de una cámara")
+        if self.notice == "small_single":
+            return _("Se ha tratado como foto suelta: es demasiado pequeña para ser un escaneo")
         return ""
 
 

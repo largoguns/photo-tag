@@ -35,7 +35,26 @@ def test_anonymous_users_cannot_reach_any_page_or_image(client, photo):
 def test_healthcheck_is_public_and_minimal(client, db):
     response = client.get(reverse("healthz"))
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json() == {"status": "ok", "worker": "down", "worker_since": None}
+
+
+def test_healthcheck_says_whether_the_worker_beats(client, db):
+    """deploy.sh waits for a worker started after the deploy, not only for web."""
+    import datetime
+
+    from django.utils import timezone
+
+    from scanner.models import WorkerHeartbeat
+
+    WorkerHeartbeat.start()
+    data = client.get(reverse("healthz")).json()
+    since = WorkerHeartbeat.objects.get().started_at
+    assert data == {"status": "ok", "worker": "up", "worker_since": int(since.timestamp())}
+    old = timezone.now() - datetime.timedelta(minutes=10)
+    WorkerHeartbeat.objects.update(beat_at=old)
+    assert client.get(reverse("healthz")).json()["worker"] == "down"
+    WorkerHeartbeat.beat()
+    assert client.get(reverse("healthz")).json()["worker"] == "up"
 
 
 def test_login_page_is_public(client, db):

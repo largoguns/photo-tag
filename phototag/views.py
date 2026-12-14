@@ -6,10 +6,14 @@ from django.views.decorators.http import require_POST
 
 @login_not_required
 def healthz(request):
-    """Liveness/readiness probe for the Docker healthcheck. Exposes no data."""
+    """Liveness/readiness probe for the Docker healthcheck, always 200 while web and the
+    database answer. It also says whether the worker beats, and since when, for deploy.sh;
+    nothing else."""
+    from scanner.models import WorkerHeartbeat
+
     with connection.cursor() as cursor:
         cursor.execute("SELECT 1")
-    return JsonResponse({"status": "ok"})
+    return JsonResponse({"status": "ok", **WorkerHeartbeat.status()})
 
 
 # ---------------------------------------------------------------------------

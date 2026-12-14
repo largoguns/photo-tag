@@ -1,14 +1,14 @@
 """Each scan's real origin (fix-photo-origin-detection.md): stored in Scan.origin from its
-source, its first upload's kind and its original file's camera EXIF (rules 1–5)."""
+source, its first upload's kind and its size (rules 1, 2, 4, 4b and 5). The originals are
+not read here: on the NAS they are in the Drive archive and reading them delayed web's
+start (and its healthcheck) by minutes. Rule 3, the camera EXIF, is `photo_origin_backfill`,
+run in the worker."""
 
-from pathlib import Path
-
-from django.conf import settings
 from django.db import migrations, models
 
 
 def backfill(apps, schema_editor):
-    from catalog.services.photo_origin import MOBILE_KINDS, MOBILE_SOURCE, camera, detect
+    from catalog.services.photo_origin import detect
 
     Scan = apps.get_model("catalog", "Scan")
     Upload = apps.get_model("catalog", "Upload")
@@ -19,14 +19,7 @@ def backfill(apps, schema_editor):
             .values_list("kind", flat=True)
             .first()
         )
-        name = ""
-        if kind is not None and kind not in MOBILE_KINDS and scan.source != MOBILE_SOURCE:
-            for directory in (settings.SCANS_PROCESSED_DIR, settings.SCANS_INBOX_DIR):
-                path = Path(directory) / scan.file_name
-                if path.is_file():
-                    name = camera(path)
-                    break
-        origin, reason = detect(scan.source, kind, name)
+        origin, reason = detect(scan.source, kind, "", (scan.width, scan.height))
         Scan.objects.filter(pk=scan.pk).update(origin=origin, origin_reason=reason)
 
 

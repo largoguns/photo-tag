@@ -44,8 +44,18 @@ def test_a_camera_file_uploaded_as_a_scan_is_a_single_photo_with_its_notice(
     assert "viene de una cámara" in str(upload.notice_text())
 
 
+def test_a_small_file_with_no_exif_uploaded_as_a_scan_is_a_single_photo(db, data_dirs, settings):
+    """Rule 4b: 1200 × 1600 with no EXIF, as WhatsApp or a browser leaves it."""
+    upload = queue(settings, jpeg((1200, 1600)), Upload.Kind.SCAN)
+    (scan,) = pipeline.process_inbox()
+    upload.refresh_from_db()
+    assert (scan.origin, scan.origin_reason) == ("single", "size:1200x1600")
+    assert upload.kind == Upload.Kind.SINGLE and upload.notice == "small_single"
+    assert "demasiado pequeña" in str(upload.notice_text())
+
+
 def test_a_camera_file_with_the_shape_of_a_page_is_still_cropped(db, data_dirs, settings):
-    page = jpeg((1000, 1414), make="Canon", model="CanoScan")  # an A4 page from a camera
+    page = jpeg((2480, 3508), make="Canon", model="CanoScan")  # an A4 page from a camera
     upload = queue(settings, page, Upload.Kind.SCAN)
     (scan,) = pipeline.process_inbox()
     upload.refresh_from_db()

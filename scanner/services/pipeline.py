@@ -104,6 +104,7 @@ SINGLE_KINDS = (Upload.Kind.SINGLE, Upload.Kind.MOBILE_SINGLE)
 MOBILE_SOURCE = "mobile"
 A4_RATIO, A4_TOLERANCE = 1.41, 0.1  # an A4 page, long side over short side
 CAMERA_SINGLE = "camera_single"  # Upload.notice: uploaded as a scan, treated as single
+SMALL_SINGLE = "small_single"  # … too small to be a scanned page (rule 4b)
 
 
 def a4_page(image):
@@ -353,12 +354,17 @@ def _process(path, data, sha, upload):
     camera = ""
     if upload is not None and batch is None and kind not in photo_origin.MOBILE_KINDS:
         camera = photo_origin.camera(data)
+    size = (image.shape[1], image.shape[0])
+    asked = kind  # the origin's reason says why, not the kind it ends up with
     notice = ""
-    if kind == Upload.Kind.SCAN and camera and not a4_page(image):
-        # A file from a camera uploaded as a scan: a single photo, not cropped.
-        kind, notice = Upload.Kind.SINGLE, CAMERA_SINGLE
+    if upload is not None and kind == Upload.Kind.SCAN and batch is None:
+        # A digital file uploaded as a scan: a single photo, not cropped.
+        if camera and not a4_page(image):
+            kind, notice = Upload.Kind.SINGLE, CAMERA_SINGLE
+        elif not camera and photo_origin.small(size):
+            kind, notice = Upload.Kind.SINGLE, SMALL_SINGLE
     origin, origin_reason = photo_origin.detect(
-        MOBILE_SOURCE if batch else "", kind if upload is not None else None, camera
+        MOBILE_SOURCE if batch else "", asked if upload is not None else None, camera, size
     )
     processed, reasons = analyse(
         image, single=kind in SINGLE_KINDS, mobile_page=kind == Upload.Kind.MOBILE_PAGE
@@ -593,7 +599,10 @@ def reprocess(scan):
     reasons += _mobile_reasons(batch)
     images.save_preview(image, scan.sha256)
     scan.width, scan.height = image.shape[1], image.shape[0]
-    photo_origin.assign(scan, *photo_origin.detect_scan(scan))  # never a manual one
+    try:
+        photo_origin.assign(scan, *photo_origin.detect_scan(scan))  # never a manual one
+    except photo_origin.Unreadable:
+        logger.warning("event=origin_exif_unreadable scan=%s", scan.pk)
     old_photos = list(scan.photos.all())
     # Crops fixed by hand (or cropped inwards to leave the corners out) are kept as they
     # are; automatic crops over them are dropped.
