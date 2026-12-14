@@ -85,6 +85,26 @@ def test_a_small_upload_as_a_scan_is_uploaded_by_hand(kind, size, expected):
     assert photo_origin.detect("", kind, "", size) == expected
 
 
+def test_a_png_is_never_decoded_to_look_for_its_exif(monkeypatch):
+    """Pillow decodes a whole PNG to find an EXIF chunk after the data: not looked for."""
+    from PIL import PngImagePlugin
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (64, 48)).save(buffer, "PNG")
+    loaded = []
+    monkeypatch.setattr(PngImagePlugin.PngImageFile, "load", lambda self: loaded.append(1))
+    assert photo_origin.read_camera(buffer.getvalue()) == ""
+    assert not loaded
+
+
+def test_the_backfill_says_how_far_it_is():
+    for _ in range(5):
+        make_scan((Upload.Kind.SCAN,))
+    seen = []
+    photo_origin.backfill(dry_run=True, progress=seen.append, every=2)
+    assert seen == [2, 4]
+
+
 def test_an_unreadable_original_is_not_taken_as_no_exif(settings, data_dirs):
     with pytest.raises(photo_origin.Unreadable):
         photo_origin.read_camera(b"not an image")

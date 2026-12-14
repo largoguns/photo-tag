@@ -31,6 +31,9 @@ MAKE, MODEL, DATE_TIME_ORIGINAL = 0x010F, 0x0110, 0x9003
 # the exact shape of an A4 page is a digital file re-encoded (WhatsApp, a browser…). An A4
 # scanned at 150 ppp (1240 × 1754) is small too, but exactly A4: it stays a scan.
 SMALL_LONG_SIDE = 2000
+# Formats whose EXIF is in the header. A PNG's may come after the image data, and Pillow
+# decodes the whole image to look for it: cameras, phones and drones do not save PNG.
+EXIF_FORMATS = ("JPEG", "MPO", "TIFF")
 A4_RATIO, A4_EXACT = 2**0.5, 0.03
 
 
@@ -58,6 +61,8 @@ def read_camera(source):
         raise Unreadable(str(error)) from error
     try:
         with handle, Image.open(handle) as image:
+            if image.format not in EXIF_FORMATS:
+                return ""
             exif = image.getexif()
             make = str(exif.get(MAKE) or "").strip("\x00 ").strip()
             model = str(exif.get(MODEL) or "").strip("\x00 ").strip()
@@ -146,7 +151,7 @@ def set_manual(user, scan, origin):
     audit.log(user, "scan.origin", scan, before=before, origin=origin)
 
 
-def backfill(dry_run=False):
+def backfill(dry_run=False, progress=None, every=50):
     """`photo_origin_backfill` (in the worker, which reads the originals): rules 1–5 and 4b
     on every scan not fixed by hand. Returns {"looked", "changed", "to_single", "cameras":
     [(name, n)] (top 10), "missing", "unreadable"}; an unreadable original is left as it
@@ -157,6 +162,8 @@ def backfill(dry_run=False):
     cameras = Counter()
     for scan in Scan.objects.exclude(origin_reason=MANUAL).order_by("pk").iterator():
         looked += 1
+        if progress and looked % every == 0:
+            progress(looked)
         kind = first_kind(scan)
         if kind is not None and kind not in MOBILE_KINDS and original_path(scan) is None:
             missing += 1
