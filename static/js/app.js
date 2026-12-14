@@ -2936,6 +2936,66 @@
     let mode = root.dataset.mode === "quad" ? "quad" : "box";
     const badQuad = root.querySelector("[data-crop-bad-quad]");
     const detectNone = root.querySelector("[data-crop-detect-none]");
+    // «Esquinas: Dejar · Rellenar · Recortar», only when the box has rounded corners
+    // (fix-recrop-corner-shrink.md): the server's preview says so, and what «Recortar»
+    // would take off each side, drawn inside the box.
+    const cornersBox = root.querySelector("[data-crop-corners]");
+    const bedHint = root.querySelector("[data-crop-bed]");
+    let cornersInfo = null, cornersSeq = 0, cornersTimer = null;
+    const cornersMode = () => {
+      const checked = cornersBox && cornersBox.querySelector('input[name="corners_mode"]:checked');
+      return checked && !checked.disabled ? checked.value : "";
+    };
+    function showCorners() {
+      if (!cornersBox) return;
+      const rounded = Boolean(cornersInfo && cornersInfo.rounded > 0);
+      cornersBox.hidden = !rounded || mode !== "box";
+      for (const input of cornersBox.querySelectorAll('input[name="corners_mode"]')) input.disabled = !rounded;
+      if (rounded && !cornersMode()) {
+        const start = cornersBox.querySelector(`input[value="${cornersBox.dataset.default || "keep"}"]`);
+        if (start) start.checked = true;
+      }
+      const current = cornersMode();
+      for (const hint of cornersBox.querySelectorAll("[data-crop-corners-hint]")) {
+        hint.hidden = hint.dataset.cropCornersHint !== current;
+      }
+      const text = cornersBox.querySelector("[data-crop-corners-text]");
+      const warning = cornersBox.querySelector("[data-crop-corners-warning]");
+      const cropping = rounded && current === "crop";
+      text.textContent = cropping && !cornersInfo.too_much ? cornersInfo.text || "" : "";
+      text.hidden = !text.textContent;
+      warning.textContent = cropping && cornersInfo.too_much ? cornersInfo.warning || "" : "";
+      warning.hidden = !warning.textContent;
+      if (bedHint) bedHint.hidden = !(cornersInfo && cornersInfo.bed_strip && mode === "box");
+    }
+    function askCorners(delay) {
+      if (!cornersBox || !data.cornersPreviewUrl || mode !== "box") return;
+      clearTimeout(cornersTimer);
+      cornersTimer = setTimeout(() => {
+        const seq = ++cornersSeq;
+        const saved = geo.standardBox(box, angle(), pivot);
+        const body = new FormData();
+        for (const key of ["x0", "y0", "x1", "y1"]) body.append(key, saved[key].toFixed(1));
+        body.append("angle", angle().toFixed(2));
+        fetch(data.cornersPreviewUrl, {
+          method: "POST", credentials: "same-origin", headers: { "X-CSRFToken": csrfToken() }, body,
+        })
+          .then((response) => (response.ok ? response.json() : null))
+          .then((result) => {
+            if (seq !== cornersSeq) return;
+            cornersInfo = result;
+            showCorners();
+            draw();
+          })
+          .catch(() => {});
+      }, delay);
+    }
+    // The box moved: what «Recortar» takes off is unknown until the next answer.
+    function staleCorners() {
+      if (!cornersInfo) return;
+      cornersSeq++;
+      cornersInfo = { ...cornersInfo, view: null };
+    }
 
     const angle = () => data.angle + Number(slider.value);
     const rad = (deg) => (deg * Math.PI) / 180;
@@ -3243,8 +3303,32 @@
         if (horizontal) ctx.fillRect(hx - 14, hy - 3, 28, 6);
         else ctx.fillRect(hx - 3, hy - 14, 6, 28);
       }
+      drawCornersShrink(x, y, w, h, k);
       if (pivot) drawPivot(pivotScreen());
       if (line) drawLine(line);
+    }
+
+    // «Recortar»: what will remain, dashed inside the box, and the band lost, darkened.
+    function drawCornersShrink(x, y, w, h, k) {
+      if (!cornersInfo || !cornersInfo.view || cornersMode() !== "crop" || cornersInfo.too_much) return;
+      const { left = 0, right = 0, top = 0, bottom = 0 } = cornersInfo.view;
+      if (!(left || right || top || bottom)) return;
+      const ix = x + left * k, iy = y + top * k;
+      const iw = w - (left + right) * k, ih = h - (top + bottom) * k;
+      if (iw <= 0 || ih <= 0) return;
+      ctx.save();
+      ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.rect(ix, iy, iw, ih);
+      ctx.fill("evenodd");
+      ctx.lineWidth = 2;
+      for (const [style, dash] of [["rgba(0, 0, 0, 0.75)", []], ["#fff", [6, 4]]]) {
+        ctx.strokeStyle = style;
+        ctx.setLineDash(dash);
+        ctx.strokeRect(ix, iy, iw, ih);
+      }
+      ctx.restore();
     }
 
     const pivotScreen = () => {
@@ -3519,6 +3603,7 @@
 
     function dragTo(point) {
       const [x, y] = pointerView(point);
+      staleCorners();
       const dx = x - drag.x, dy = y - drag.y;
       // Go as far as possible towards the pointer without leaving the scan.
       let lo = 0, hi = 1;
@@ -3571,6 +3656,7 @@
       panning = null;
       if (line) { finishLine(); return; }
       if (drag && mode === "box" && !drag.pivot) base = { ...box };
+      if (drag && mode === "box") askCorners(0);
       drag = null;
       if (autoScroll) cancelAnimationFrame(autoScroll);
       autoScroll = lastPointer = null;
@@ -3584,7 +3670,9 @@
     canvas.addEventListener("pointerup", endDrag);
     canvas.addEventListener("pointercancel", endDrag);
 
-    slider.addEventListener("input", () => { lineMax.hidden = true; fitToAngle(); sync(); });
+    slider.addEventListener("input", () => {
+      lineMax.hidden = true; fitToAngle(); staleCorners(); sync(); askCorners(400);
+    });
     root.addEventListener("keydown", (event) => {
       if (mode !== "box") return;
       if (event.key === "Escape" && (line || tool || pivot)) {
@@ -3619,7 +3707,9 @@
         const value = Number(slider.value) + Number(step.dataset.cropStep);
         slider.value = Math.max(Number(slider.min), Math.min(Number(slider.max), value)).toFixed(1);
         fitToAngle();
+        staleCorners();
         sync();
+        askCorners(400);
       }
       if (event.target.closest("[data-crop-reset]")) {
         box = { x0: 0, y0: 0, x1: W, y1: H };
@@ -3630,7 +3720,9 @@
         line = null;
         lineMax.hidden = true;
         quad = initialQuad.map((p) => [...p]);
+        staleCorners();
         sync();
+        askCorners(0);
       }
       const zoomButton = event.target.closest("[data-crop-zoom]");
       if (zoomButton) {
@@ -3660,6 +3752,7 @@
       }
     });
     root.addEventListener("change", (event) => {
+      if (event.target.matches('input[name="corners_mode"]')) { showCorners(); draw(); return; }
       if (!event.target.matches("[data-crop-mode]")) return;
       removePivot();
       tool = null;
@@ -3670,6 +3763,8 @@
       pan = [0, 0];
       drag = null;
       sync();
+      showCorners();
+      if (mode === "box") askCorners(0);
     });
     form.addEventListener("submit", () => {
       form.querySelector('[data-crop-field="mode"]').value = mode;
@@ -3696,6 +3791,7 @@
     // A photo added by hand: start from the whole scan, to find the one that is missing.
     if (data.adding) frameScan();
     sync();
+    askCorners(0);
   }
 
   // --- Profile: on wide windows every section is open, with an index that follows -----

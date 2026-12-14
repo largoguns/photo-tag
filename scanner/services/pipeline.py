@@ -519,8 +519,9 @@ def _manual_item(image, photo, lid=None, filler=None):
                 image=crop_image,
             )
             crop_image, corners_info = treated.image, treated.corners
-        elif photo.corners_mode == Photo.CornersMode.CROP:
-            corners_info = photo.corners  # its rectangle already leaves the gaps out
+        elif photo.corners_mode in (Photo.CornersMode.CROP, Photo.CornersMode.KEEP):
+            # Its rectangle already leaves the gaps out, or they are left as they are.
+            corners_info = photo.corners
     crop = cropping.Crop(
         image=crop_image,
         center=(rect["cx"], rect["cy"]),

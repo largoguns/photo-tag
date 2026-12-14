@@ -13,7 +13,9 @@ Muchas copias en papel (sobre todo de los 70 y 80) tienen las **esquinas redonde
 2. Se **rellenan solo esos huecos** con la IA local (LaMa, la misma que restaura), en el NAS y sin coste.
 3. El resultado es la foto **rectangular y completa**, que pasa a ser su imagen a todos los efectos: galería, versiones, vídeos y exportaciones.
 
-Es lo que se hace **por defecto**. Por foto se puede cambiar a «Recortar»: el recorte se mete lo justo para dejar fuera los huecos.
+Es lo que se hace **por defecto**. Por foto se puede cambiar a «Recortar» (el recorte se mete lo justo, lado a lado, para dejar fuera los huecos) o a «Dejar» (el corte es exactamente el recuadro).
+
+**Solo actúa si la foto tiene esquinas redondeadas** (`Gaps.rounded > 0`: algún arco ajustado con `fit_corner` dentro de `RADIUS_RANGE`). Con esquinas cuadradas `corners.treat` **no hace nada por sí solo**, en cualquier modo: el corte es exactamente el recuadro, sin rellenar, sin reducir y sin `pending`, y `Photo.corners` queda `{"rounded": 0}` (sin icono «Esquinas»; el modo se guarda como `keep`). Las tiras de los bordes (`strip`, `edge`, `other`) que aparecen cuando el recuadro coge algo del blanco de la tapa o del canto **nunca disparan** el tratamiento por sí solas: solo se tratan junto a esquinas redondeadas de la misma foto, como parte de la misma tapa.
 
 ---
 
@@ -70,16 +72,31 @@ Se ejecuta sobre el recorte enderezado **antes** del margen interior (`CROP_INSE
 ## 3. Dónde se hace
 
 - **Al escanear** (`pipeline.analyse`): en los escaneos con la tapa, cada recorte de `split_scan` (que ahora conserva el recorte sin margen interior, `Crop.raw`, y la tapa, `CropResult.lid`) pasa por `corners.treat`. Los escaneos con el móvil y las subidas de una sola foto **quedan fuera**: allí el fondo no es la tapa.
-- **Al volver a recortar** (`recrop._apply`): lo mismo con el recorte nuevo y con el modo de la foto. Si se amplía un recorte que se había metido hacia dentro, las esquinas salen rellenadas. En modo «Recortar», el rectángulo se reduce lo justo (el mismo margen por cada lado, así que sigue centrado) y se guarda el recorte completo en `corners.full_rect`, para poder volver a rellenar.
-- **Al reprocesar** el escaneo: los recortes manuales en modo rellenar se rellenan igual; las fotos en modo «Recortar» se conservan con su recorte, como las manuales.
+- **Al volver a recortar** (`recrop._apply`): lo mismo con el recorte nuevo y con el modo de la foto. Si se amplía un recorte que se había metido hacia dentro, las esquinas salen rellenadas. En modo «Recortar», el rectángulo se reduce **lado a lado** (ver «Recortar» más abajo) y se guarda el recorte completo en `corners.full_rect`, para poder volver a rellenar.
+- **Al reprocesar** el escaneo: los recortes manuales en modo rellenar se rellenan igual; las fotos en modo «Recortar» o «Dejar» se conservan con su recorte, como las manuales.
+- **«Añadir foto del escaneo»** (y la cola de revisión): la foto añadida se crea en modo `keep`; no se reduce salvo que luego se elija «Recortar».
+
+### Tres modos (`Photo.CornersMode`)
+
+| Modo | Qué hace |
+|---|---|
+| `keep` «Dejar como están» | El corte es exactamente el recuadro: las esquinas ni se rellenan ni se recortan. Sin aviso. |
+| `fill` «Rellenar» | Rellena los huecos con LaMa (o quedan `pending` sin ella). |
+| `crop` «Recortar» | Reduce cada lado lo mínimo para dejar fuera sus huecos. |
+
+**«Recortar», por lado** (`corners.clear_insets`): se calcula el margen de **cada lado** (izquierda, derecha, arriba, abajo) sobre la máscara real. Cada cuarto de la foto se resuelve por separado, con la pareja (lado vertical, lado horizontal) que menos quita en total, la más pareja en caso de empate; cada lado se queda con el mayor de sus dos esquinas. Un lado sin huecos no se toca, y una esquina redondeada de radio `r` cuesta ≈ `r·(1 − 1/√2) ≈ 0,29·r` en cada uno de sus dos lados (más la banda del canto), no `r`. `treat` devuelve `shrink = {left, right, top, bottom}` (pasado el margen interior) y `recrop.shrink_rect` recalcula el centro y el tamaño del rectángulo con su ángulo.
+
+**Tope del 4 %** (`CROP_CAP`): si algún lado perdería más del 4 % de su longitud, **no se recorta**: queda como `keep` y se anota `corners["notice"] = "crop_too_much"`, que el icono muestra como «Recortar las esquinas quitaba demasiado: se han dejado como están. Puedes rellenarlas.»
+
+**Modo por defecto en el editor**, cuando el recuadro tiene esquinas redondeadas: el modo actual de la foto si ya las tenía; si no, `fill` con LaMa disponible o `keep` sin ella.
 - No se aplica a los recortes en perspectiva (`crop_quad`).
 
 ### Modelo de datos (`Photo`)
 
 | Campo | Descripción |
 |---|---|
-| `corners_mode` | `fill` (por defecto) o `crop` |
-| `corners` | JSON: `{"radius": 38, "rounded": 4, "area": 0.012, "filled_with": "lama"\|"pending"\|null, "version": 2}`, o vacío sin huecos (`"telea"` en fotos de versiones anteriores). `pending: true` mientras falta LaMa. Además `large` si no se rellenó por exceso, `face` si un relleno al volver a recortar tocó una cara, `shrink` (px por lado en modo `crop`) y `full_rect` (el recorte completo antes de reducirlo) |
+| `corners_mode` | `fill` (por defecto al escanear), `crop` o `keep` |
+| `corners` | JSON: `{"radius": 38, "rounded": 4, "area": 0.012, "filled_with": "lama"\|"pending"\|null, "version": 2}`, `{"rounded": 0}` con esquinas cuadradas, o vacío sin huecos (`"telea"` en fotos de versiones anteriores). `pending: true` mientras falta LaMa. Además `large` si no se rellenó por exceso, `face` si un relleno al volver a recortar tocó una cara, `shrink` (`{left, right, top, bottom}` en px, modo `crop`), `notice: "crop_too_much"` si «Recortar» quitaba demasiado y `full_rect` (el recorte completo antes de reducirlo) |
 
 La imagen de la foto es la rellenada. El escaneo se conserva como siempre, así que el recorte sin rellenar se puede reconstruir en cualquier momento.
 
@@ -89,18 +106,25 @@ La imagen de la foto es la rellenada. El escaneo se conserva como siempre, así 
 - **Vista de la foto, en «Editar»**: un **icono «Esquinas»** (`rounded_corner`) en la barra de herramientas, con los demás avisos (nunca una franja a lo ancho; ver [diseño de escritorio](desktop-layout.md), 2.2). Su nombre y su tooltip dicen el estado en dos palabras; gana el primero que aplique:
   - «Rellenando esquinas…», un spinner sin panel, mientras el `worker` aplica un recorte con relleno o «Volver a rellenar» (la foto está bloqueada);
   - en ámbar, con fondo ámbar (piden algo): «Revisa el recorte» (demasiado fondo), «Esquina sobre una cara», «Esquinas sin rellenar» (pendientes de LaMa);
-  - neutros: «Esquinas recortadas» (modo `crop`) o «Esquinas rellenadas».
+  - en ámbar también «Esquinas sin recortar» (`notice`: «Recortar» quitaba demasiado);
+  - neutros: «Esquinas recortadas» (modo `crop`), «Esquinas rellenadas» o «Esquinas sin tocar» (modo `keep`).
+
+  Con esquinas cuadradas (`rounded: 0`) no hay icono.
 
   Al pulsarlo se abre un **panel** (popover bajo el icono desde 840 px, hoja inferior en el móvil; se cierra con Esc, pulsando fuera o con ✕ en el móvil) con:
   - como título, la frase completa: «Esquinas redondeadas rellenadas» (o «Bordes rellenados», «Las esquinas se recortan en vez de rellenarse.», «Esquinas pendientes de rellenar…» o el aviso de demasiado fondo);
-  - una línea de detalle: «Radio 110 px · rellenadas con la IA del NAS», el método si se rellenaron con uno anterior, o «El recorte se ha metido N px por cada lado.»;
+  - una línea de detalle: «Radio 110 px · rellenadas con la IA del NAS», el método si se rellenaron con uno anterior, o «Se han quitado 32 px arriba e izquierda por las esquinas redondeadas.»;
   - si el relleno tocó una cara, «Una esquina rellenada toca una cara: revísala», con un icono ámbar;
   - **«Mantén pulsado para ver sin rellenar»** (solo si hay relleno): mientras se mantiene pulsado (o Espacio/Intro) la foto muestra el recorte sin rellenar y el panel se vuelve transparente; al soltar vuelve la rellenada. Se reconstruye en `web` a partir de la vista previa del escaneo (`PREVIEWS_DIR`, 2000 px de lado mayor), porque el escaneo original solo lo tiene el `worker`; se sirve con sesión, solo a administradores y sin caché (`photo_unfilled`);
-  - **«Recortar las esquinas en vez de rellenarlas»** (o **«Rellenar las esquinas»** en modo `crop`): pide confirmación y vuelve a hacer el recorte con el modo nuevo por el mismo camino que «Volver a recortar», con sus consecuencias (las versiones restauradas o coloreadas se descartan). Queda en la auditoría (`photo.corners_mode`);
+  - los otros dos modos de **«Dejar las esquinas como están» · «Rellenar las esquinas» · «Recortar las esquinas»**: pide confirmación y vuelve a hacer el recorte con el modo nuevo por el mismo camino que «Volver a recortar», con sus consecuencias (las versiones restauradas o coloreadas se descartan). Queda en la auditoría (`photo.corners_mode`);
   - **«Volver a rellenar»**, solo si la foto está en `corner_jobs.old_corners` (rellenada con una detección anterior) o tiene las esquinas pendientes y LaMa está disponible (`photo_corners_refill`, POST, administradores). No ejecuta LaMa en la petición: marca la foto (`corners["refill"]`) y el `worker` (`apply_pending_refills`, junto a los recortes pendientes) la rellena con el mismo `_refill` que `corners_refill`, sin cambiar el recorte. Mientras tanto cuenta como trabajo pendiente: la foto queda bloqueada y el icono es un spinner («Rellenando esquinas…»). Si la foto tiene versiones, la confirmación avisa de que «Las versiones restauradas o coloreadas mantienen las esquinas antiguas». Queda en la auditoría (`photo.corners_refill`).
 
   En «Ver» no se muestra, ni a la familia ni a los administradores.
-- **«Volver a recortar»**: la casilla **«Rellenar esquinas y bordes»**, desmarcada por defecto, solo en recortes rectangulares de escaneos con la tapa.
+- **«Volver a recortar»**: en modo recuadro, recortes rectangulares de escaneos con la tapa (`corners_apply`) y **solo si el recuadro tiene esquinas redondeadas**, el selector de 3 segmentos **«Esquinas: Dejar · Rellenar · Recortar»** (`corners_mode=keep|fill|crop`). Con esquinas cuadradas no se muestra. Un formulario antiguo con la casilla «Rellenar esquinas y bordes» sigue valiendo: marcada → `fill`, desmarcada → `keep` (nunca `crop`).
+  - **Vista previa** (`POST photos/<pk>/crop/corners-preview/`, `crop_corners_preview`, administradores): los mismos parámetros que guardar (`x0…y1`, `angle`). Corta el recuadro de la vista previa del escaneo reducida a 800 px de lado mayor, pasa `corners.crop_shrink` y devuelve JSON `{rounded, shrink: {l, r, t, b}, view, gaps, too_much, bed_strip, text, warning}` con los px ya en el escaneo. Se pide al abrir el editor, al soltar el recuadro y 400 ms después de cambiar el ángulo.
+  - Con **«Recortar»**: dentro del recuadro, un rectángulo discontinuo con lo que quedará y la banda que se pierde oscurecida, y bajo el selector «Se quitarán 32 px arriba e izquierda por las esquinas redondeadas.» Si `too_much`, en ámbar: «Recortar quitaría demasiado: mejor Rellenar o Dejar.»
+  - Con **«Dejar»** o **«Rellenar»** no hay rectángulo interior: lo que se ve es lo que queda. Con «Rellenar», la nota de LaMa.
+  - Si el recuadro coge una tira del fondo del escaneo (`bed_strip`), una nota discreta: «El recuadro incluye borde del escaneo». No se cambia nada solo.
 
 ## 5. Recuperar lo que ya se perdió
 
@@ -138,6 +162,10 @@ La fila solo aparece si hay propuestas («N fotos se pueden ampliar al recorte c
 - Toma las fotos rectangulares de escaneos con tapa, en modo rellenar, con `corners.version` menor que la actual (2) y sin `large`, y las rellena de nuevo con la detección actual y LaMa: **mismo recorte** (si el tamaño no coincide, no se guarda), sube `image_version`.
 - **No se descartan las versiones** (restauradas, coloreadas): siguen con sus esquinas antiguas. El comando lista las fotos que las tienen, para rehacerlas a mano si se quiere.
 - `--dry-run` solo cuenta (y avisa de las versiones). Sin LaMa, el comando no hace nada y lo dice.
+
+### Fotos ya reducidas: `python manage.py corners_unshrink [--since AAAA-MM-DD] [--dry-run]` (en el `worker`)
+
+Las fotos en modo `crop` con `corners.full_rect` vuelven a la cola con ese rectángulo y modo `keep`. Informe: una línea por foto.
 
 ## 7. Variables
 

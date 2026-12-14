@@ -1166,7 +1166,7 @@ def rotate_photo(request, pk):
 @require_POST
 @busy.refuse_while_busy(busy.by_photo)
 def photo_corners_mode(request, pk):
-    """«Recortar las esquinas en vez de rellenarlas» or «Rellenar las esquinas»
+    """«Dejar · Rellenar · Recortar las esquinas» from the photo's chip
     (docs/spec/rounded-corners.md, 4): the crop is made again with the new mode."""
     from scanner.services import recrop
 
@@ -1219,11 +1219,43 @@ def dismiss_crop_covers(request, pk):
     return _after_action(request, photo)
 
 
+def _corners_mode(post):
+    """The editor's «Esquinas: Dejar · Rellenar · Recortar» (keep|fill|crop), or None when
+    it was not shown. An old form's «Rellenar esquinas y bordes» checkbox still works:
+    ticked → fill, unticked → keep, never crop (fix-recrop-corner-shrink.md, 1)."""
+    mode = post.get("corners_mode", "")
+    if mode in Photo.CornersMode.values:
+        return mode
+    if post.get("corners_shown"):
+        return Photo.CornersMode.FILL if post.get("corners") else Photo.CornersMode.KEEP
+    return None
+
+
+@admin_required
+@require_POST
+def crop_corners_preview(request, pk):
+    """What «Recortar» would take off the box being drawn, as JSON
+    (fix-recrop-corner-shrink.md, 3); the same parameters as saving."""
+    from catalog.services import corner_views
+
+    photo = get_object_or_404(Photo.objects.select_related("scan"), pk=pk)
+    try:
+        box = [float(request.POST[k]) for k in ("x0", "y0", "x1", "y1")]
+        angle = float(request.POST["angle"])
+        data = corner_views.corners_preview(photo, box, angle)
+    except (KeyError, ValueError):  # recrop.CropError is a ValueError
+        return HttpResponseBadRequest()
+    if data is None:
+        raise Http404
+    return JsonResponse(data)
+
+
 @admin_required
 @busy.refuse_while_busy(busy.by_photo)
 def crop_photo(request, pk):
     """Editor to move the edges of a photo over its scan and straighten it."""
-    from scanner.services import recrop
+    from catalog.services import corner_views
+    from scanner.services import corners, recrop
 
     photo = get_object_or_404(Photo.objects.select_related("scan"), pk=pk)
     # Back where it was opened from: the photo being edited (its toolbar passes `next`, with
@@ -1244,10 +1276,9 @@ def crop_photo(request, pk):
             else:
                 box = [float(request.POST[k]) for k in ("x0", "y0", "x1", "y1")]
                 angle = float(request.POST["angle"])
-                mode = None
-                if request.POST.get("corners_shown"):  # «Rellenar esquinas y bordes»
-                    mode = "fill" if request.POST.get("corners") else "crop"
-                recrop.request_crop(request.user, photo, box, angle, corners_mode=mode)
+                recrop.request_crop(
+                    request.user, photo, box, angle, corners_mode=_corners_mode(request.POST)
+                )
         except (KeyError, ValueError):
             error = _("No se puede recortar así: el recuadro se sale del escaneo o es muy pequeño.")
         else:
@@ -1255,6 +1286,7 @@ def crop_photo(request, pk):
             return redirect(back)
     rect = photo.crop_rect
     ready = recrop.editor_ready(photo)
+    corners_choice = ready and not photo.crop_quad and recrop.corners_apply(photo)
     quad = None
     if ready:
         current, _size = recrop.photo_geometry(photo)
@@ -1271,7 +1303,9 @@ def crop_photo(request, pk):
             "ready": ready,
             "perspective": bool(photo.crop_quad),
             "error": error,
-            "corners_choice": ready and not photo.crop_quad and recrop.corners_apply(photo),
+            "corners_choice": corners_choice,
+            "corners_default": corner_views.default_mode(photo) if corners_choice else "",
+            "lama": corners_choice and corners.lama_available(),
             "page_title": _("Recortar foto"),
             "back_url": back,
             "back_label": _("Volver a la foto"),
@@ -1292,6 +1326,9 @@ def crop_photo(request, pk):
                 "minSide": recrop.MIN_SIDE,
                 "quad": [[round(x, 1), round(y, 1)] for x, y in quad] if quad else None,
                 "detectUrl": reverse("crop_detect", args=[photo.pk]),
+                "cornersPreviewUrl": (
+                    reverse("crop_corners_preview", args=[photo.pk]) if corners_choice else ""
+                ),
                 "others": _other_photos(photo.scan, exclude=photo.pk) if ready else [],
             },
         },

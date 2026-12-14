@@ -1055,6 +1055,10 @@ body.has-banner { padding-bottom: calc(var(--nav-h) + 12rem); }
 /* Crop editor: the scan around the photo on a canvas, with the controls below. */
 .crop-editor, .crop-main { display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
 .crop-hint { margin: 0; }
+.crop-corners { gap: .5rem; }
+.crop-corners-label { margin: 0; font-weight: 500; }
+.crop-corners .segmented label > span { padding-inline: .35rem; }
+.crop-corners .segmented label > span > span { overflow-wrap: normal; }
 .crop-stage { background: #111; border-radius: var(--radius); overflow: hidden; }
 .crop-canvas { display: block; width: 100%; height: clamp(320px, calc(100dvh - 22rem), 900px); touch-action: none; }
 .crop-angle { display: flex; align-items: center; gap: .5rem; min-width: 0; }

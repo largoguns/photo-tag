@@ -405,6 +405,54 @@ async function cropFlows(page, variant, problems) {
   }
 }
 
+// Crop editor, «Esquinas: Dejar · Rellenar · Recortar» (fix-recrop-corner-shrink.md): on a
+// print with rounded corners the selector shows; «Recortar» draws what will remain and
+// says what it takes off; «Dejar» does not.
+async function cropCornersFlows(page, variant, problems) {
+  const photo = await page.evaluate(async () => {
+    const token = JSON.parse(document.body.getAttribute("hx-headers") || "{}")["X-CSRFToken"] || "";
+    for (let pk = 1; pk <= 60; pk++) {
+      const href = `/photos/${pk}/`;
+      const response = await fetch(`${href}crop/`);
+      if (!response.ok) continue;
+      const editor = await response.text();
+      const json = editor.match(/<script id="crop-data" type="application\/json">(.*?)<\/script>/s)?.[1];
+      if (!json) continue;
+      const crop = JSON.parse(json);
+      if (!crop.cornersPreviewUrl) continue;
+      const body = new FormData();
+      for (const [key, value] of [["x0", 0], ["y0", 0], ["x1", crop.width], ["y1", crop.height], ["angle", crop.angle]]) body.append(key, value);
+      const preview = await fetch(crop.cornersPreviewUrl, { method: "POST", headers: { "X-CSRFToken": token }, body });
+      if (preview.ok && (await preview.json()).rounded > 0) return href;
+    }
+    return null;
+  });
+  if (!photo) {
+    problems.push({ variant: variant.name, url: "crop-corners", issues: ["no photo with rounded corners in the demo data"] });
+    return;
+  }
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (issue) => problems.push({ variant: variant.name, width, url: "crop-corners", issues: [issue] });
+    const shot = (name) => page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-crop-corners-${name}.png`) });
+    await page.goto(`${base}${photo}crop/`, { waitUntil: "networkidle" });
+    const selector = page.locator("[data-crop-corners]");
+    try { await selector.waitFor({ state: "visible", timeout: 5000 }); } catch { fail("the corners selector did not show"); continue; }
+    await page.locator('[data-crop-corners] label:has(input[value="crop"])').click();
+    await page.waitForTimeout(300);
+    const text = page.locator("[data-crop-corners-text]");
+    if (await text.isHidden()) fail("«Recortar» does not say what it takes off");
+    await selector.scrollIntoViewIfNeeded();
+    await shot("crop");
+    const issues = await findIssues(page);
+    if (issues.length) problems.push({ variant: variant.name, width, url: "crop-corners", issues });
+    await page.locator('[data-crop-corners] label:has(input[value="keep"])').click();
+    await page.waitForTimeout(200);
+    if (await text.isVisible()) fail("«Dejar» still says what «Recortar» takes off");
+    await shot("keep");
+  }
+}
+
 // Crop editor, «Fijar punto de giro» and «Trazar línea» (docs/spec/scanner.md): the scan
 // point under the pivot does not move when turning 2°, a drawn line changes the angle, and
 // the saved crop (applied by the worker) is centred where the editor showed it.
@@ -2451,7 +2499,7 @@ for (const variant of variants) {
   await Promise.all([page.waitForNavigation(), page.click('button[type="submit"]')]);
   const flows = {
     quiz: quizFlows, tab: tabFlows, videoCreator: videoCreatorFlows, veto: vetoFlows, person: personFlows, eventPeople: eventPeopleFlows,
-    colorMode: colorModeFlows, rotate: rotateFlows, crop: cropFlows, cropPivot: cropPivotFlows, cropCovers: cropCoversFlows,
+    colorMode: colorModeFlows, rotate: rotateFlows, crop: cropFlows, cropCorners: cropCornersFlows, cropPivot: cropPivotFlows, cropCovers: cropCoversFlows,
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,

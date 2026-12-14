@@ -60,7 +60,8 @@ def test_filled_corners_are_a_chip_with_its_panel_and_no_banner(client, photo, a
     assert "Esquinas redondeadas rellenadas" in html
     assert "Radio 110 px · rellenadas con la IA del NAS" in html
     assert "Mantén pulsado para ver sin rellenar" in html
-    assert "Recortar las esquinas en vez de rellenarlas" in html
+    assert "Recortar las esquinas" in html and "Dejar las esquinas como están" in html
+    assert 'value="fill"' not in html.split('id="corners-panel"')[1].split("</dialog>")[0]
     assert "Volver a rellenar" not in html  # current detection, filled with LaMa
 
 
@@ -87,17 +88,45 @@ def test_a_face_under_a_corner_is_warned_in_the_panel(client, photo, admin_user,
 
 def test_cropped_corners_offer_filling_them(client, photo, admin_user, lama):
     client.force_login(admin_user)
-    html = edit_page(client, with_corners(photo, Photo.CornersMode.CROP, shrink=24, radius=40))
+    shrink = {"left": 12, "right": 0, "top": 12, "bottom": 0}
+    html = edit_page(
+        client,
+        with_corners(photo, Photo.CornersMode.CROP, shrink=shrink, radius=40, rounded=1),
+    )
     classes, text = chip(html)
     assert "info" in classes and "Esquinas recortadas" in text
-    assert "El recorte se ha metido 24 px por cada lado." in html
-    assert "Rellenar las esquinas" in html
+    assert "Se han quitado 12 px arriba e izquierda por las esquinas redondeadas." in html
+    assert "Rellenar las esquinas" in html and "Dejar las esquinas como están" in html
     assert "Mantén pulsado para ver sin rellenar" not in html  # nothing filled
 
 
 def test_nothing_to_say_no_chip(client, photo, admin_user, lama):
     client.force_login(admin_user)
     assert 'id="corners-panel-chip"' not in edit_page(client, with_corners(photo))
+
+
+@pytest.mark.parametrize("mode", list(Photo.CornersMode))
+def test_square_corners_no_chip_whatever_the_mode(client, photo, admin_user, lama, mode):
+    client.force_login(admin_user)
+    html = edit_page(client, with_corners(photo, mode, rounded=0))
+    assert 'id="corners-panel-chip"' not in html
+
+
+def test_kept_corners_offer_filling_or_cropping(client, photo, admin_user, lama):
+    client.force_login(admin_user)
+    html = edit_page(client, with_corners(photo, Photo.CornersMode.KEEP, radius=40, rounded=4))
+    classes, text = chip(html)
+    assert "info" in classes and "Esquinas sin tocar" in text
+    assert "Rellenar las esquinas" in html and "Recortar las esquinas" in html
+
+
+def test_crop_that_took_too_much_is_kept_with_its_notice(client, photo, admin_user, lama):
+    client.force_login(admin_user)
+    info = {"radius": 90, "rounded": 4, "notice": corners_service.NOTICE_TOO_MUCH}
+    html = edit_page(client, with_corners(photo, Photo.CornersMode.KEEP, **info))
+    classes, text = chip(html)
+    assert "warn" in classes and "Esquinas sin recortar" in text
+    assert "Recortar las esquinas quitaba demasiado" in html
 
 
 def test_only_admins_see_it_and_only_when_editing(client, photo, alice, admin_user, lama):

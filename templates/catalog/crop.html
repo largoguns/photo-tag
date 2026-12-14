@@ -57,8 +57,20 @@
     <input type="hidden" name="angle" data-crop-field="angle">
     <input type="hidden" name="mode" data-crop-field="mode">
     {% if corners_choice and not adding %}
-    <input type="hidden" name="corners_shown" value="1">
-    <label class="checkbox" data-crop-for="box"><input type="checkbox" name="corners"> {% translate "Rellenar esquinas y bordes" %}</label>
+    {# Only when the box being cut has rounded corners (the preview says so; app.js). #}
+    <div class="crop-corners stack" data-crop-for="box" data-crop-corners data-default="{{ corners_default }}" hidden>
+      <p class="crop-corners-label" id="crop-corners-label">{% translate "Esquinas" %}</p>
+      <fieldset class="segmented" aria-labelledby="crop-corners-label">
+        <label><input type="radio" name="corners_mode" value="keep" disabled><span><span>{% translate "Dejar" %}</span></span></label>
+        <label><input type="radio" name="corners_mode" value="fill" disabled><span><span>{% translate "Rellenar" %}</span></span></label>
+        <label><input type="radio" name="corners_mode" value="crop" disabled><span><span>{% translate "Recortar" %}</span></span></label>
+      </fieldset>
+      <p class="muted crop-hint" data-crop-corners-hint="keep" hidden>{% translate "Se deja todo lo que hay dentro del recuadro." %}</p>
+      <p class="muted crop-hint" data-crop-corners-hint="fill" hidden>{% if lama %}{% translate "Las esquinas redondeadas se rellenan con la IA del NAS." %}{% else %}{% translate "Las esquinas se rellenarán esta noche con la IA del NAS." %}{% endif %}</p>
+      <p class="muted crop-hint" data-crop-corners-text role="status" hidden></p>
+      <p class="message message-warning" data-crop-corners-warning role="status" hidden></p>
+    </div>
+    <p class="muted crop-hint" data-crop-for="box" data-crop-bed hidden>{% translate "El recuadro incluye borde del escaneo" %}</p>
     {% endif %}
     {% for i in "0123" %}<input type="hidden" name="q{{ i }}x" data-crop-field="q{{ i }}x"><input type="hidden" name="q{{ i }}y" data-crop-field="q{{ i }}y">{% endfor %}
     <div class="actions" data-crop-for="quad" hidden>

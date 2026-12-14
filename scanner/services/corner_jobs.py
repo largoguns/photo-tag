@@ -46,7 +46,7 @@ def _refill(photo, filler):
     or None when nothing was saved (failed, not filled with LaMa, or the crop changed)."""
     try:
         image = pipeline.decode_image(pipeline._source_file(photo.scan).read_bytes())
-        _crop, flat, info = recrop._cut_with_corners(
+        _crop, flat, info, _mode = recrop._cut_with_corners(
             photo, image, photo.crop_rect, recrop.inset(photo), filler=filler
         )
     except Exception:
@@ -217,7 +217,12 @@ def find_candidates(limit=None):
     open_or_refused = (CornerRecovery.Status.PENDING, CornerRecovery.Status.DISCARDED)
     photos = (
         _rect_photos()
-        .filter(corners_mode=Photo.CornersMode.FILL, crop_rect__has_key="w")
+        # Square crops are stored as «Dejar» (fix-recrop-corner-shrink.md): a crop inside a
+        # rounded print is one of them.
+        .filter(
+            corners_mode__in=(Photo.CornersMode.FILL, Photo.CornersMode.KEEP),
+            crop_rect__has_key="w",
+        )
         .exclude(corner_recoveries__status__in=open_or_refused)
     )
     scan_ids = list(photos.values_list("scan_id", flat=True).distinct().order_by("scan_id"))
@@ -308,3 +313,29 @@ def cleanup_previews():
     for recovery in decided:
         preview_path(recovery.preview_key).unlink(missing_ok=True)
     decided.update(preview_key="")
+
+
+def unshrink(since=None, dry_run=False):
+    """Photos cropped inwards by the old «Recortar» (fix-recrop-corner-shrink.md, 5): those
+    in crop mode with the rectangle they had before shrinking are queued again with it, in
+    «Dejar» mode. `since`: a date, only photos changed from then. Returns
+    [(photo id, full_rect)]."""
+    from scanner.services import recrop
+
+    photos = Photo.objects.filter(
+        corners_mode=Photo.CornersMode.CROP, corners__has_key="full_rect", pending_crop__isnull=True
+    ).order_by("pk")
+    if since:
+        photos = photos.filter(catalog_changed_at__date__gte=since)
+    done = []
+    for photo in photos:
+        rect = (photo.corners or {}).get("full_rect")
+        if not rect or not rect.get("w"):
+            continue
+        done.append((photo.pk, rect))
+        if dry_run:
+            continue
+        recrop.set_corners_mode(photo, Photo.CornersMode.KEEP)
+        Photo.objects.filter(pk=photo.pk).update(pending_crop=dict(rect))
+        logger.info("event=corners_unshrink photo=%s", photo.pk)
+    return done

@@ -11,10 +11,14 @@
   <li><form method="post" action="{% url 'photo_corners_mode' photo.pk %}"
           data-confirm="{% translate 'Se vuelve a hacer el recorte, como al volver a recortar: las versiones restauradas o coloreadas de la foto se descartan. ¿Seguir?' %}" data-confirm-ok="{% translate 'Seguir' %}">
     {% csrf_token %}
-    {% if corners.mode == "fill" %}
-    <button type="submit" name="mode" value="crop" class="photo-chip-action">{% icon "crop" %}<span>{% translate "Recortar las esquinas en vez de rellenarlas" %}</span></button>
-    {% else %}
+    {% if corners.mode != "keep" %}
+    <button type="submit" name="mode" value="keep" class="photo-chip-action">{% icon "crop_free" %}<span>{% translate "Dejar las esquinas como están" %}</span></button>
+    {% endif %}
+    {% if corners.mode != "fill" %}
     <button type="submit" name="mode" value="fill" class="photo-chip-action">{% icon "rounded_corner" %}<span>{% translate "Rellenar las esquinas" %}</span></button>
+    {% endif %}
+    {% if corners.mode != "crop" %}
+    <button type="submit" name="mode" value="crop" class="photo-chip-action">{% icon "crop" %}<span>{% translate "Recortar las esquinas" %}</span></button>
     {% endif %}
   </form></li>
   {% endif %}

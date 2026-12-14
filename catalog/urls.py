@@ -123,6 +123,11 @@ urlpatterns = [
     ),
     path("photos/<int:pk>/unfilled/", views.photo_unfilled, name="photo_unfilled"),
     path("photos/<int:pk>/crop/detect/", views.crop_detect, name="crop_detect"),
+    path(
+        "photos/<int:pk>/crop/corners-preview/",
+        views.crop_corners_preview,
+        name="crop_corners_preview",
+    ),
     path("scans/<int:pk>/preview/", views.scan_preview, name="scan_preview"),
     path("scans/<int:pk>/add-photo/", views.add_scan_photo, name="add_scan_photo"),
     path("scans/<int:pk>/additions/", views.scan_additions, name="scan_additions"),

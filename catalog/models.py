@@ -165,6 +165,7 @@ class Photo(models.Model):
     class CornersMode(models.TextChoices):
         FILL = "fill", _("Rellenar")
         CROP = "crop", _("Recortar")
+        KEEP = "keep", _("Dejar como están")
 
     corners_mode = models.CharField(
         _("esquinas"), max_length=4, choices=CornersMode.choices, default=CornersMode.FILL

@@ -55,11 +55,34 @@ def synthetic_scan(seed):
         ((330, 1250), (380, 520)),
         ((900, 1250), (520, 380)),
     ]
-    for center, size in layout:
+    for index, (center, size) in enumerate(layout):
         angle = float(rng.uniform(-8, 8))
+        colour = [int(c) for c in rng.integers(40, 200, 3)]
+        if index == 0:  # a print with rounded corners (rounded-corners.md)
+            mask = rounded_print_mask(page.shape[:2], center, size, angle, radius=30)
+            page[mask > 0] = colour
+            continue
         box = cv2.boxPoints((center, size, angle)).astype(np.int32)
-        cv2.fillPoly(page, [box], [int(c) for c in rng.integers(40, 200, 3)])
+        cv2.fillPoly(page, [box], colour)
     return page
+
+
+def rounded_print_mask(shape, center, size, angle, radius):
+    """A print of `size` with rounded corners of `radius`, turned `angle` about `center`."""
+    width, height = size
+    flat = np.zeros((height, width), np.uint8)
+    cv2.rectangle(flat, (radius, 0), (width - radius - 1, height - 1), 255, -1)
+    cv2.rectangle(flat, (0, radius), (width - 1, height - radius - 1), 255, -1)
+    for cx, cy in (
+        (radius, radius),
+        (width - radius - 1, radius),
+        (width - radius - 1, height - radius - 1),
+        (radius, height - radius - 1),
+    ):
+        cv2.circle(flat, (cx, cy), radius, 255, -1)
+    matrix = cv2.getRotationMatrix2D((width / 2, height / 2), -angle, 1)
+    matrix[:, 2] += (center[0] - width / 2, center[1] - height / 2)
+    return cv2.warpAffine(flat, matrix, (shape[1], shape[0]), flags=cv2.INTER_NEAREST)
 
 
 def drawn_face_photo(seed, size=(700, 900), scale_range=(0.8, 1.4), scenery=False):

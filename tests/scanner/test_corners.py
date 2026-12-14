@@ -121,10 +121,11 @@ def test_a_slightly_turned_photo_leaves_edge_strips():
 
 
 def test_too_much_background_goes_to_review_and_is_not_filled():
-    image, mask = print_image(1000, 700, 200)  # ≈ 5 % of the photo
+    image, mask = print_image(1000, 700, 45)
     crop = on_lid(image, mask)
+    crop[:, 880:] = 246  # a wide band of the lid along one side: the crop is likely wrong
     gaps = corners.find_gaps(crop, LID)
-    assert gaps.large
+    assert gaps.rounded and gaps.large
     treated = corners.treat(crop, 4, LID)
     assert treated.reasons == [{"code": "corners_large"}]
     assert treated.corners["large"] and not treated.corners["filled_with"]
@@ -269,16 +270,96 @@ def test_a_black_and_white_photo_gets_no_colour():
     assert hsv[..., 1].max() <= 3
 
 
-def test_crop_mode_shrinks_just_enough_and_centred():
+def test_crop_mode_shrinks_just_enough_on_each_side():
     image, mask = print_image(1000, 700, 45)
     crop = on_lid(image, mask)
     treated = corners.treat(crop, 4, LID, mode=corners.CROP)
     band = corners.band_width(mask.shape)
     expected = math.ceil(45 - (45 - band) / math.sqrt(2))  # past the arc and its band
-    assert treated.shrink == pytest.approx(expected - 4, abs=3)
+    assert treated.mode == corners.CROP
+    assert set(treated.shrink) == set(corners.SIDES)
+    for side in corners.SIDES:
+        assert treated.shrink[side] == pytest.approx(expected - 4, abs=1), side
     assert not lid_left(np.ascontiguousarray(treated.image)).any()
     height, width = treated.image.shape[:2]
-    assert (1000 - 8 - width, 700 - 8 - height) == (2 * treated.shrink, 2 * treated.shrink)
+    shrink = treated.shrink
+    assert 1000 - 8 - width == shrink["left"] + shrink["right"]
+    assert 700 - 8 - height == shrink["top"] + shrink["bottom"]
+
+
+def one_rounded_corner(width, height, radius, corner="tl"):
+    """A print with only its `corner` rounded, on the lid."""
+    image, mask = print_image(width, height, radius)
+    full = np.full_like(mask, 255)
+    half_w, half_h = width // 2, height // 2
+    region = {
+        "tl": (slice(0, half_h), slice(0, half_w)),
+        "tr": (slice(0, half_h), slice(half_w, None)),
+        "br": (slice(half_h, None), slice(half_w, None)),
+        "bl": (slice(half_h, None), slice(0, half_w)),
+    }[corner]
+    full[region] = mask[region]
+    return on_lid(image, full)
+
+
+def test_crop_mode_with_one_rounded_corner_only_moves_its_two_sides():
+    radius = 110
+    crop = one_rounded_corner(1400, 1000, radius, "tl")
+    treated = corners.treat(crop, 4, LID, mode=corners.CROP)
+    assert treated.mode == corners.CROP
+    assert treated.shrink["left"] <= 0.3 * radius and treated.shrink["top"] <= 0.3 * radius
+    assert treated.shrink["left"] > 0 and treated.shrink["top"] > 0
+    assert treated.shrink["right"] == 0 and treated.shrink["bottom"] == 0
+    assert not lid_left(np.ascontiguousarray(treated.image)).any()
+
+
+def test_crop_mode_with_corners_all_round_stays_under_the_formula():
+    radius = 110
+    image, mask = print_image(1400, 1000, radius)
+    treated = corners.treat(on_lid(image, mask), 4, LID, mode=corners.CROP)
+    assert treated.mode == corners.CROP
+    assert all(0 < treated.shrink[side] <= 0.3 * radius for side in corners.SIDES)
+
+
+def test_crop_mode_that_would_take_too_much_falls_back_to_keep(monkeypatch):
+    # Within RADIUS_RANGE an arc alone stays under 4 %: lower the cap to reach it.
+    monkeypatch.setattr(corners, "CROP_CAP", 0.02)
+    image, mask = print_image(1000, 700, 80)  # ≈ 0.29·80 + band > 2 % of 700
+    crop = on_lid(image, mask)
+    treated = corners.treat(crop, 4, LID, mode=corners.CROP)
+    assert treated.mode == corners.KEEP
+    assert not treated.shrunk
+    assert treated.corners["notice"] == corners.NOTICE_TOO_MUCH
+    assert treated.corners["rounded"] == 4
+    assert np.array_equal(treated.image, crop[4:-4, 4:-4])
+
+
+def test_keep_mode_cuts_exactly_the_box():
+    image, mask = print_image(1000, 700, 45)
+    crop = on_lid(image, mask)
+    treated = corners.treat(crop, 4, LID, mode=corners.KEEP)
+    assert treated.mode == corners.KEEP and not treated.shrunk
+    assert treated.corners["rounded"] == 4 and not treated.corners["filled_with"]
+    assert "pending" not in treated.corners
+    assert np.array_equal(treated.image, crop[4:-4, 4:-4])
+
+
+@pytest.mark.parametrize("mode", [corners.FILL, corners.CROP, corners.KEEP])
+def test_square_corners_get_no_treatment_in_any_mode(mode):
+    image, mask = print_image(1000, 700, 0)
+    crop = on_lid(image, mask)
+    crop[:, :14] = 246  # the box takes in a strip of the scan bed, no rounded corner
+    treated = corners.treat(crop, 4, LID, mode=mode)
+    assert treated.corners == {"rounded": 0}
+    assert not treated.shrunk and not treated.reasons
+    assert np.array_equal(treated.image, crop[4:-4, 4:-4])
+
+
+def test_a_strip_of_the_bed_is_told_apart():
+    image, mask = print_image(1000, 700, 0)
+    crop = on_lid(image, mask)
+    crop[:, :14] = 246
+    assert corners.bed_strip(corners.find_gaps(crop, LID))
 
 
 # ---------------------------------------------------------------------------
@@ -326,7 +407,7 @@ def test_a_square_corner_is_not_touched():
     image, mask = print_image(1000, 700, 0)
     crop = on_lid(image, mask, 10)  # black behind: no lid colour to find either
     treated = corners.treat(crop, 4, LID)
-    assert treated.corners == {}
+    assert treated.corners == {"rounded": 0}
     assert np.array_equal(treated.image, crop[4:-4, 4:-4])
 
 

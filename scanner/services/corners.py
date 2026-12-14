@@ -8,8 +8,9 @@ sides of the crop, so `fit_corner` finds its radius by the edge along that arc, 
 the colour behind; everything outside the arc, plus a band inwards that takes the edge,
 is a gap. Strips along the sides and broken corners are still found by the lid's colour.
 `fill` paints the gaps with the local AI (LaMa); without it the photo is kept as it is,
-«pending», and filled at night. In «Recortar» mode the crop shrinks instead, just enough
-to leave the gaps out.
+«pending», and filled at night. In «Recortar» mode the crop shrinks instead, side by side,
+just enough to leave the gaps out; «Dejar» leaves them. Only photos with rounded corners
+are treated: square ones are cut exactly as the box (fix-recrop-corner-shrink.md).
 """
 
 import logging
@@ -48,7 +49,8 @@ EDGE_SEGMENT = 48  # sides are compared in pieces of this length
 STRIP_GROW = 3  # px around a straight strip also filled: no light line at its edge
 SHADOW_L, SHADOW_SATURATION = 35, 60  # dark, colourless shadow joined to a broken corner
 
-FILL, CROP = "fill", "crop"
+FILL, CROP, KEEP = "fill", "crop", "keep"
+NOTICE_TOO_MUCH = "crop_too_much"  # in Photo.corners["notice"]: «Recortar» fell back to keep
 ROUNDED, STRIP, OTHER, EDGE = "rounded", "strip", "other", "edge"
 CORNER_NAMES = ("tl", "tr", "br", "bl")
 LAMA, PENDING = "lama", "pending"
@@ -648,10 +650,12 @@ def fill(crop, gaps, faces=(), filler=None, monochrome=False):
 # «Recortar» mode
 # ---------------------------------------------------------------------------
 
+SIDES = ("left", "right", "top", "bottom")
+CROP_CAP = 0.04  # «Recortar» never takes more than this share off a side's length
+
 
 def clear_inset(mask):
-    """The smallest inset (px, the same on every side: the crop stays centred) that leaves
-    every gap out."""
+    """The smallest inset (px, the same on every side) that leaves every gap out."""
     if not mask.any():
         return 0
     height, width = mask.shape[:2]
@@ -665,6 +669,66 @@ def clear_inset(mask):
     return low
 
 
+def _corner_insets(quadrant):
+    """(a, b) for one corner, its quadrant of the mask turned so the corner is at (0, 0):
+    `a` px off the vertical side and `b` off the horizontal one leave every gap of the
+    quadrant out (each gap pixel has x < a or y < b). Of the pairs that do, the one that
+    takes the least (a + b), the most even on a tie: a quarter circle of radius r is left
+    out at its diagonal, ≈ 0.29·r on each side; a strip along one side only moves that
+    side."""
+    gap = quadrant > 0
+    if not gap.any():
+        return 0, 0
+    height, width = gap.shape
+    rows = np.arange(height)[:, None]
+    deepest = np.where(gap, rows, -1).max(axis=0)  # per column x, the deepest gap's y
+    # For a ≥ x, the horizontal side must clear the deepest gap from column a on.
+    suffix = np.maximum.accumulate(deepest[::-1])[::-1]
+    b = np.append(suffix + 1, 0)  # b(a) for a = 0 … width
+    a = np.arange(width + 1)
+    cost = a + b
+    best = np.flatnonzero(cost == cost.min())
+    pick = best[np.argmin(np.abs(a[best] - b[best]))]
+    return int(a[pick]), int(b[pick])
+
+
+def clear_insets(mask):
+    """{left, right, top, bottom}: the smallest band on each side that leaves the gaps out
+    (fix-recrop-corner-shrink.md, 2). Each corner's quarter of the crop is solved on its
+    own (`_corner_insets`) and each side takes the larger of its two corners: a side
+    without gaps is not touched, and a rounded corner costs ≈ 0.29·r on each of its two
+    sides, not r on one."""
+    insets = dict.fromkeys(SIDES, 0)
+    if not mask.any():
+        return insets
+    height, width = mask.shape[:2]
+    mid_y, mid_x = height // 2, width // 2
+    quadrants = {
+        ("left", "top"): mask[:mid_y, :mid_x],
+        ("right", "top"): mask[:mid_y, mid_x:][:, ::-1],
+        ("right", "bottom"): mask[mid_y:, mid_x:][::-1, ::-1],
+        ("left", "bottom"): mask[mid_y:, :mid_x][::-1, :],
+    }
+    for (vertical, horizontal), quadrant in quadrants.items():
+        a, b = _corner_insets(quadrant)
+        insets[vertical] = max(insets[vertical], a)
+        insets[horizontal] = max(insets[horizontal], b)
+    return insets
+
+
+def too_much(shrink, size):
+    """Would «Recortar» take more than CROP_CAP off a side's length? `size`: (w, h)."""
+    width, height = size
+    return any(
+        shrink[side] > CROP_CAP * (width if side in ("left", "right") else height) for side in SIDES
+    )
+
+
+def bed_strip(gaps):
+    """Does the box take in a strip of the scan bed (the lid's colour) along a side?"""
+    return any(region["kind"] in (STRIP, OTHER) for region in gaps.regions)
+
+
 # ---------------------------------------------------------------------------
 # A crop, from its rectangle to the photo
 # ---------------------------------------------------------------------------
@@ -673,21 +737,41 @@ def clear_inset(mask):
 @dataclass
 class Treated:
     """A photo's image with its gaps dealt with: `image` (unturned, inset trimmed),
-    `shrink` (px less on each side, «Recortar» mode), `corners` (for Photo.corners) and
-    the review `reasons` it adds."""
+    `shrink` ({left, right, top, bottom}: px less on each side, «Recortar» mode),
+    `corners` (for Photo.corners), the review `reasons` it adds and the `mode` actually
+    used (KEEP when «Recortar» would take too much)."""
 
     image: np.ndarray
     corners: dict
     reasons: list = field(default_factory=list)
-    shrink: int = 0
+    shrink: dict = field(default_factory=lambda: dict.fromkeys(SIDES, 0))
     gaps: Gaps | None = None
+    mode: str | None = None
+
+    @property
+    def shrunk(self):
+        return any(self.shrink.values())
+
+
+def crop_shrink(raw, margin, lid):
+    """«Recortar» without cutting: (gaps, {left, right, top, bottom} past the inset) of a
+    crop before its inset, for the editor's preview."""
+    gaps = find_gaps(raw, lid)
+    if gaps.rounded == 0:
+        return gaps, dict.fromkeys(SIDES, 0)
+    m = int(round(margin))
+    return gaps, {side: max(0, value - m) for side, value in clear_insets(gaps.mask).items()}
 
 
 def treat(raw, margin, lid, mode=FILL, filler=None, detect=None, image=None):
     """Deal with the lid inside a crop. `raw`: the crop before the inset; `image`: the crop
     after it (`raw` trimmed by `margin` when not given); `detect(image)` → face boxes.
-    Fill mode fills the gaps; crop mode shrinks the crop just enough to leave them out
-    (`shrink`, which the caller takes off the crop's rectangle)."""
+
+    Only photos with rounded corners are treated (fix-recrop-corner-shrink.md, 0): with
+    square corners the cut is exactly the box, whatever the mode, and edge strips on their
+    own never set it off. Fill mode fills the gaps; crop mode shrinks each side just enough
+    to leave them out (`shrink`, which the caller takes off the crop's rectangle), unless
+    it would take more than CROP_CAP of a side; keep mode leaves them as they are."""
     from scanner.services import color
 
     if image is None:
@@ -696,18 +780,33 @@ def treat(raw, margin, lid, mode=FILL, filler=None, detect=None, image=None):
         image = raw[m : height - m, m : width - m] if m else raw
     gaps = find_gaps(raw, lid)
     trimmed = gaps.trimmed(margin, (image.shape[1], image.shape[0]))
-    if not trimmed.any():  # nothing, or only the pixel steps of the edges the inset trims
-        return Treated(image=image, corners={}, gaps=trimmed)
+    if gaps.rounded == 0:  # square corners: nothing by itself
+        return Treated(image=image, corners={"rounded": 0}, mode=KEEP)
+    if not trimmed.any():  # only the pixel steps of the edges the inset trims
+        return Treated(image=image, corners={}, gaps=trimmed, mode=mode)
     if gaps.large:
         return Treated(
-            image, {**gaps.info(), "large": True}, [{"code": "corners_large"}], gaps=trimmed
+            image,
+            {**gaps.info(), "large": True},
+            [{"code": "corners_large"}],
+            gaps=trimmed,
+            mode=mode,
         )
+    if mode == KEEP:
+        return Treated(image, gaps.info(), gaps=trimmed, mode=KEEP)
     if mode == CROP:
-        shrink = max(0, clear_inset(gaps.mask) - int(round(margin)))
-        if shrink:
-            height, width = image.shape[:2]
-            image = image[shrink : height - shrink, shrink : width - shrink]
-        return Treated(image, {**gaps.info(), "shrink": shrink}, shrink=shrink, gaps=trimmed)
+        m = int(round(margin))
+        shrink = {side: max(0, value - m) for side, value in clear_insets(gaps.mask).items()}
+        height, width = image.shape[:2]
+        if too_much(shrink, (width, height)):
+            info = {**gaps.info(), "notice": NOTICE_TOO_MUCH}
+            return Treated(image, info, gaps=trimmed, mode=KEEP)
+        image = image[
+            shrink["top"] : height - shrink["bottom"], shrink["left"] : width - shrink["right"]
+        ]
+        return Treated(
+            image, {**gaps.info(), "shrink": shrink}, shrink=shrink, gaps=trimmed, mode=CROP
+        )
     faces = list(detect(image)) if detect else []
     monochrome = color.classify(image).mode in ("sepia", "tinted", "grayscale")
     filled, info = fill(image, trimmed, faces, filler, monochrome)
@@ -720,7 +819,7 @@ def treat(raw, margin, lid, mode=FILL, filler=None, detect=None, image=None):
         info["filled_with"],
         info["face"],
     )
-    return Treated(filled, gaps.info(info["filled_with"]), reasons, gaps=trimmed)
+    return Treated(filled, gaps.info(info["filled_with"]), reasons, gaps=trimmed, mode=FILL)
 
 
 def face_boxes(detected):

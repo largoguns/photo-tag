@@ -83,9 +83,10 @@ def test_recrop_in_crop_mode_shrinks_and_keeps_the_whole_print(rounded_photo, ad
     assert recrop.apply_pending_crops() == 1
     rounded_photo.refresh_from_db()
     assert rounded_photo.corners_mode == "crop"
-    assert rounded_photo.corners["shrink"] > 0
+    shrink = rounded_photo.corners["shrink"]
+    assert all(shrink[side] > 0 for side in ("left", "right", "top", "bottom"))
     assert rounded_photo.corners["full_rect"]["w"] > rounded_photo.crop_rect["w"]
-    assert rounded_photo.width == width - 2 * rounded_photo.corners["shrink"]
+    assert rounded_photo.width == width - shrink["left"] - shrink["right"]
     stored = cv2.imread(str(images.photo_path(rounded_photo.file_name)))
     assert lid_in_corners(stored, cropping.lid_reference(rounded_scan())) == 0
 
@@ -104,18 +105,63 @@ def test_back_to_filling_recovers_the_whole_print(rounded_photo, admin_user):
     assert rounded_photo.corners["filled_with"] == "lama"
 
 
-def test_the_crop_editor_has_the_checkbox(client, rounded_photo, admin_user):
+def post_crop(client, photo, **extra):
+    box, angle = whole_box(photo)
+    data = dict(zip(("x0", "y0", "x1", "y1"), box, strict=True))
+    return client.post(reverse("crop_photo", args=[photo.pk]), {**data, "angle": angle, **extra})
+
+
+def test_the_crop_editor_has_the_corners_selector(client, rounded_photo, admin_user):
     client.force_login(admin_user)
     html = client.get(reverse("crop_photo", args=[rounded_photo.pk])).content.decode()
-    assert "Rellenar esquinas y bordes" in html
+    assert "data-crop-corners" in html and 'name="corners_mode"' in html
+    assert 'data-default="fill"' in html  # its current mode, it had rounded corners
+    assert reverse("crop_corners_preview", args=[rounded_photo.pk]) in html
+    post_crop(client, rounded_photo, corners_mode="keep")
+    rounded_photo.refresh_from_db()
+    assert rounded_photo.corners_mode == "keep"
+
+
+@pytest.mark.parametrize(("extra", "mode"), [({"corners": "on"}, "fill"), ({}, "keep")])
+def test_an_old_form_with_the_checkbox_still_works(client, rounded_photo, admin_user, extra, mode):
+    client.force_login(admin_user)
+    post_crop(client, rounded_photo, corners_shown="1", **extra)
+    rounded_photo.refresh_from_db()
+    assert rounded_photo.corners_mode == mode  # unticked is «Dejar», never «Recortar»
+
+
+def test_keep_gives_a_photo_the_size_of_the_box(client, rounded_photo, admin_user):
+    client.force_login(admin_user)
+    width, height = rounded_photo.width, rounded_photo.height
+    post_crop(client, rounded_photo, corners_mode="keep")
+    assert recrop.apply_pending_crops() == 1
+    rounded_photo.refresh_from_db()
+    assert abs(rounded_photo.width - width) <= 1 and abs(rounded_photo.height - height) <= 1
+    assert rounded_photo.corners["rounded"] == 4 and not rounded_photo.corners["filled_with"]
+
+
+def test_the_preview_says_what_crop_takes_off_as_the_real_apply(client, rounded_photo, admin_user):
+    client.force_login(admin_user)
     box, angle = whole_box(rounded_photo)
     data = dict(zip(("x0", "y0", "x1", "y1"), box, strict=True))
-    client.post(
-        reverse("crop_photo", args=[rounded_photo.pk]),
-        {**data, "angle": angle, "corners_shown": "1"},  # unticked
-    )
+    url = reverse("crop_corners_preview", args=[rounded_photo.pk])
+    preview = client.post(url, {**data, "angle": angle}).json()
+    assert preview["rounded"] == 4 and not preview["too_much"]
+    assert "por las esquinas redondeadas" in preview["text"]
+    post_crop(client, rounded_photo, corners_mode="crop")
+    recrop.apply_pending_crops()
     rounded_photo.refresh_from_db()
-    assert rounded_photo.corners_mode == "crop"
+    real = rounded_photo.corners["shrink"]
+    for side in ("left", "right", "top", "bottom"):
+        assert abs(preview["shrink"][side[0]] - real[side]) <= 2, side
+    assert client.post(url, {"x0": "a"}).status_code == 400
+
+
+def test_the_preview_is_for_admins_only(client, rounded_photo, alice):
+    client.force_login(alice)
+    url = reverse("crop_corners_preview", args=[rounded_photo.pk])
+    response = client.post(url, {"x0": 0, "y0": 0, "x1": 10, "y1": 10, "angle": 0})
+    assert response.status_code in (302, 403)
 
 
 def test_the_mode_switch_and_its_text(client, rounded_photo, admin_user):
@@ -124,7 +170,7 @@ def test_the_mode_switch_and_its_text(client, rounded_photo, admin_user):
     html = client.get(url, {"edit": "1"}).content.decode()
     assert "Esquinas redondeadas rellenadas" in html and "Radio " in html
     assert "Mantén pulsado para ver sin rellenar" in html
-    assert "Recortar las esquinas en vez de rellenarlas" in html
+    assert "Recortar las esquinas" in html and "Dejar las esquinas como están" in html
     client.post(reverse("photo_corners_mode", args=[rounded_photo.pk]), {"mode": "crop"})
     rounded_photo.refresh_from_db()
     assert rounded_photo.corners_mode == "crop" and rounded_photo.pending_crop
@@ -396,3 +442,59 @@ def test_lama_fills_the_corners_of_a_real_scan(monkeypatch):
         assert item.corners["filled_with"] == "lama"
         assert lid_in_corners(item.crop.image, lid) == 0
     print(f"LaMa: {seconds:.1f} s for {len(processed)} photos (model loaded once)")
+
+
+# ---------------------------------------------------------------------------
+# Square corners and the box on the edge (fix-recrop-corner-shrink.md)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def square_photo(db, data_dirs, settings):
+    """The «pool» case: a print with square corners, cropped by the scanner."""
+    first = print_image(900, 600, 0, seed=3)
+    second = print_image(700, 500, 0, seed=4)
+    path = settings.SCANS_INBOX_DIR / "square.png"
+    cv2.imwrite(str(path), scan_with([(*first, (200, 200)), (*second, (1300, 1000))]))
+    old = time.time() - 60
+    os.utime(path, (old, old))
+    (scan,) = pipeline.process_inbox()
+    return scan.photos.order_by("index").first()
+
+
+@pytest.mark.parametrize("mode", ["fill", "crop", "keep"])
+def test_square_corners_with_the_box_on_the_edge_are_cut_as_the_box(square_photo, admin_user, mode):
+    """The box enlarged to the real edge of the print: nothing shrinks it back."""
+    photo = square_photo
+    assert photo.corners.get("rounded", 0) == 0
+    grow = 6  # a few px past the print's edge, into the lid
+    box = (-grow, -grow, photo.width + grow, photo.height + grow)
+    rect = recrop.new_rect(photo, box, photo.crop_rect["angle"])
+    recrop.request_crop(admin_user, photo, box, photo.crop_rect["angle"], corners_mode=mode)
+    assert recrop.apply_pending_crops() == 1
+    photo.refresh_from_db()
+    assert abs(photo.crop_rect["w"] - rect["w"]) <= 1 and abs(photo.crop_rect["h"] - rect["h"]) <= 1
+    assert photo.corners == {"rounded": 0}
+    assert photo.corners_mode == "keep"  # with square corners the mode is stored as «Dejar»
+    assert "shrink" not in photo.corners and "pending" not in photo.corners
+
+
+def test_unshrink_gives_back_the_whole_box_in_keep_mode(rounded_photo, admin_user):
+    box, angle = whole_box(rounded_photo)
+    recrop.request_crop(admin_user, rounded_photo, box, angle, corners_mode="crop")
+    recrop.apply_pending_crops()
+    rounded_photo.refresh_from_db()
+    full = rounded_photo.corners["full_rect"]
+    out = StringIO()
+    call_command("corners_unshrink", "--dry-run", stdout=out)
+    assert f"photo {rounded_photo.pk}: would be queued" in out.getvalue()
+    rounded_photo.refresh_from_db()
+    assert rounded_photo.pending_crop is None
+    call_command("corners_unshrink", "--since", "2000-01-01", stdout=StringIO())
+    rounded_photo.refresh_from_db()
+    assert rounded_photo.corners_mode == "keep" and rounded_photo.pending_crop == full
+    recrop.apply_pending_crops()
+    rounded_photo.refresh_from_db()
+    assert rounded_photo.crop_rect["w"] == full["w"]
+    with pytest.raises(CommandError):
+        call_command("corners_unshrink", "--since", "ayer")

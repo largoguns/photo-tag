@@ -276,22 +276,23 @@ def _queue(user, photo, crop):
 
 def request_crop(user, photo, box, angle, corners_mode=None):
     """Validate and queue a rectangular crop; the worker applies it in a few seconds.
-    `corners_mode`: «Rellenar esquinas y bordes» ticked (fill) or not (crop)."""
+    `corners_mode`: the editor's «Esquinas: Dejar · Rellenar · Recortar» (keep, fill or
+    crop), or None to leave the photo's mode."""
     rect = new_rect(photo, box, angle)
     set_corners_mode(photo, corners_mode)
     return _queue(user, photo, rect)
 
 
 def set_corners_mode(photo, mode):
-    if mode in (Photo.CornersMode.FILL, Photo.CornersMode.CROP) and mode != photo.corners_mode:
+    if mode in Photo.CornersMode.values and mode != photo.corners_mode:
         Photo.objects.filter(pk=photo.pk).update(corners_mode=mode)
         photo.corners_mode = mode
 
 
 def request_corners_mode(user, photo, mode):
-    """«Recortar las esquinas en vez de rellenarlas» (or back): the crop is made again with
-    the new mode, as «Volver a recortar». Back to filling, from the whole print it had."""
-    if mode not in (Photo.CornersMode.FILL, Photo.CornersMode.CROP):
+    """«Esquinas: Dejar · Rellenar · Recortar» from the photo's chip: the crop is made again
+    with the new mode, as «Volver a recortar», from the whole print it had."""
+    if mode not in Photo.CornersMode.values:
         raise CropError("Unknown corners mode")
     if photo.crop_quad or not photo.crop_rect.get("w"):
         raise CropError("Only rectangular crops")
@@ -357,8 +358,9 @@ def corners_apply(photo):
 
 
 def _cut_with_corners(photo, scan_image, crop, margin, lid=None, filler=None):
-    """(crop, unturned image, Photo.corners) of a rectangular crop with the lid in its
-    corners dealt with by the photo's mode: filled, or the crop shrunk to leave it out."""
+    """(crop, unturned image, Photo.corners, mode used) of a rectangular crop with the lid
+    in its rounded corners dealt with by the photo's mode: filled, the crop shrunk side by
+    side to leave it out, or left (fix-recrop-corner-shrink.md)."""
     from scanner.services import corners
 
     image = cut(scan_image, crop, margin, 0)
@@ -375,14 +377,25 @@ def _cut_with_corners(photo, scan_image, crop, margin, lid=None, filler=None):
     info = dict(treated.corners)
     if treated.reasons:
         info["face"] = {"code": "corners_face"} in treated.reasons
-    if treated.shrink:
+    if treated.shrunk:
         info["full_rect"] = crop
-        crop = {
-            **crop,
-            "w": round(crop["w"] - 2 * treated.shrink, 1),
-            "h": round(crop["h"] - 2 * treated.shrink, 1),
-        }
-    return crop, treated.image, info
+        crop = shrink_rect(crop, treated.shrink)
+    return crop, treated.image, info, treated.mode
+
+
+def shrink_rect(rect, shrink):
+    """`rect` with {left, right, top, bottom} px taken off its sides (of the unturned photo,
+    along the rectangle's own axes), its centre moved to stay over what is left."""
+    left, right = shrink.get("left", 0), shrink.get("right", 0)
+    top, bottom = shrink.get("top", 0), shrink.get("bottom", 0)
+    du, dv = _rotate((left - right) / 2, (top - bottom) / 2, rect["angle"])
+    return {
+        **rect,
+        "cx": round(rect["cx"] + du, 1),
+        "cy": round(rect["cy"] + dv, 1),
+        "w": round(rect["w"] - left - right, 1),
+        "h": round(rect["h"] - top - bottom, 1),
+    }
 
 
 def _apply(photo, scan_image):
@@ -391,9 +404,13 @@ def _apply(photo, scan_image):
     # A rectangle keeps the photo's inset; after a perspective crop there is none.
     margin = 0 if ("quad" in crop or photo.crop_quad) else inset(photo)
     corners_info = {}
+    corners_mode = photo.corners_mode
     if "quad" not in crop and corners_apply(photo):
-        crop, image, corners_info = _cut_with_corners(photo, scan_image, crop, margin)
+        crop, image, corners_info, used = _cut_with_corners(photo, scan_image, crop, margin)
         image = orientation.rotate(image, photo.rotation)
+        # Square corners are stored as «Dejar»; so is «Recortar» when it took too much.
+        if corners_info.get("rounded") == 0 or corners_info.get("notice"):
+            corners_mode = used or Photo.CornersMode.KEEP
     else:
         image = cut(scan_image, crop, margin, photo.rotation)
     new = crop_geometry(crop, margin)
@@ -449,6 +466,7 @@ def _apply(photo, scan_image):
     photo.crop_covers = covered_photo(photo)
     photo.pending_crop, photo.crop_manual = None, True
     photo.corners = corners_info
+    photo.corners_mode = corners_mode
     photo.image_version += 1
     photo.phash = dedupe.dhash(image)
     photo.scene_embedding = photo.print_features = photo.sharpness = None  # worker
@@ -464,6 +482,7 @@ def _apply(photo, scan_image):
             "angle",
             "crop_covers",
             "corners",
+            "corners_mode",
             "pending_crop",
             "crop_manual",
             "image_version",
@@ -694,7 +713,13 @@ def _add(addition):
     try:
         with transaction.atomic():
             photo = pipeline.create_photo(
-                scan, item, index, name, crop_manual=True, crop_quad=crop.get("quad")
+                scan,
+                item,
+                index,
+                name,
+                crop_manual=True,
+                crop_quad=crop.get("quad"),
+                corners_mode=Photo.CornersMode.KEEP,
             )
             duplicate = pipeline._fingerprint(photo, flat)
             if duplicate:
