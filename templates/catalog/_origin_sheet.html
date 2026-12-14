@@ -1,0 +1,17 @@
+{% load i18n catalog_tags %}
+{# «Origen» and «Subidas por» on phones and tablets (docs/spec/admin-stats.md, 1). #}
+<dialog class="sheet sheet-wide" id="sheet-origin" aria-labelledby="sheet-origin-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="sheet-origin-title">{% translate "Origen" %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <form method="get" action="{% url 'gallery' %}" class="person-filter origin-sheet">
+    {% for key, value in params.lists %}{% if key != "origin" and key != "uploader" and key != "anchor" and key != "block" %}{% for item in value %}<input type="hidden" name="{{ key }}" value="{{ item }}">{% endfor %}{% endif %}{% endfor %}
+    <div class="sheet-body">{% include "catalog/_origin_filter.html" %}</div>
+    <div class="sheet-actions">
+      {% if origin_chips %}<a class="button text" href="{{ origin_clear_url }}">{% translate "Quitar todos" %}</a>{% endif %}
+      <button type="submit" class="button primary">{% translate "Aplicar" %}</button>
+    </div>
+  </form>
+</dialog>

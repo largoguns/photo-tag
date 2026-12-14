@@ -1,0 +1,21 @@
+{% load i18n catalog_tags %}{# «Origen» and «Subidas por» (docs/spec/admin-stats.md, 1): the desktop panel's fields and the phone's sheet. #}
+<fieldset class="gallery-filter origin-filter">
+  <legend>{% translate "Origen" %}</legend>
+  <ul class="filter-origins">
+    {% for origin in origins %}
+    <li><label class="filter-check origin-check origin-{{ origin.key }}">
+      <input type="checkbox" name="origin" value="{{ origin.key }}" {% if origin.chosen %}checked{% endif %}>
+      {% icon origin.icon %}<span>{{ origin.label }}</span><span class="option-count">{{ origin.count }}</span>
+    </label></li>
+    {% endfor %}
+  </ul>
+  <p class="muted origin-help">{% translate "Escaneadas: escáner o «Subir escaneo». Móvil: fotografiadas con el móvil. A mano: ficheros de foto suelta." %}</p>
+</fieldset>
+{% if uploaders %}
+<label class="filter-select"><span>{% translate "Subidas por" %}</span>
+  <select name="uploader">
+    <option value="">{% translate "Cualquiera" %}</option>
+    {% for value, label in uploaders %}<option value="{{ value }}"{% if uploader == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+</label>
+{% endif %}

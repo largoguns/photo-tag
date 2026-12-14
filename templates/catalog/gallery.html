@@ -28,6 +28,9 @@
     <button type="button" class="chip{% if selected_location %} selected{% endif %}" data-open-sheet="sheet-location" aria-haspopup="dialog">
       {% if selected_location %}{% icon "check" %}{{ selected_location }}{% else %}{% translate "Ubicación" %}{% endif %}{% icon "keyboard_arrow_down" %}
     </button>
+    <button type="button" class="chip{% if origin_chips %} selected{% endif %}" data-open-sheet="sheet-origin" aria-haspopup="dialog">
+      {% if origin_chips %}{% icon "check" %}{{ origin_chips.0.label }}{% if origin_chips|length > 1 %} +{{ origin_chips|length|add:"-1" }}{% endif %}{% else %}{% translate "Origen" %}{% endif %}{% icon "keyboard_arrow_down" %}
+    </button>
     <button type="button" class="chip{% if selected_decade %} selected{% endif %}" data-open-sheet="sheet-decade" aria-haspopup="dialog">
       {% if selected_decade %}{% icon "check" %}{{ selected_decade }}{% else %}{% translate "Década" %}{% endif %}{% icon "keyboard_arrow_down" %}
     </button>
@@ -47,6 +50,11 @@
     <button type="button" class="chip" data-selection="start">{% icon "checklist" %}{% translate "Seleccionar" %}</button>
   </nav>
 
+  {% if origin_chips %}
+  <ul class="chips gallery-active-chips" aria-label="{% translate 'Filtros de origen activos' %}">
+    {% for chip in origin_chips %}<li><a class="chip selected" href="{{ chip.url }}" aria-label="{% blocktranslate with name=chip.label %}Quitar «{{ name }}»{% endblocktranslate %}">{% icon chip.icon %}<span>{{ chip.label }}</span>{% icon "close" %}</a></li>{% endfor %}
+  </ul>
+  {% endif %}
   <p class="muted gallery-count">{% blocktranslate count counter=photo_count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</p>
   {% if maybe_in_decade %}<p class="gallery-hint"><a href="{% url 'gallery' %}?maybe_decade={{ params.decade }}">{% icon "cake" %}{% blocktranslate count counter=maybe_in_decade %}Puede que también sea de esta década: {{ counter }} foto sin fecha{% plural %}Puede que también sean de esta década: {{ counter }} fotos sin fecha{% endblocktranslate %}</a></p>{% endif %}
   <div class="gallery-frame">
@@ -81,6 +89,7 @@
   {% include "catalog/_filter_sheet.html" with wide=True key="status" title=t_status all_label=t_all options=status_options current=params.status searchable=False %}
   {% include "catalog/_person_sheet.html" %}
   {% include "catalog/_event_sheet.html" %}
+  {% include "catalog/_origin_sheet.html" %}
   {% sheet_options locations "location" as location_options %}
   {% include "catalog/_filter_sheet.html" with wide=True key="location" title=t_location all_label=t_all_f options=location_options current=location_param searchable=True no_avatars=True %}
   {% sheet_options decades "decade" as decade_options %}

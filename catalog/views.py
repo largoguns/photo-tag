@@ -150,6 +150,8 @@ FILTER_PARAMS = (
     "stories",
     "maybe_decade",
     "then_now",
+    "origin",
+    "uploader",
 )
 
 
@@ -165,7 +167,9 @@ def gallery(request):
         if not index.isdigit() or int(index) >= len(all_blocks):
             raise Http404
         block = all_blocks[int(index)]
-        block.photos = gallery_service.block_photos(block, request.user)
+        block.photos = gallery_service.block_photos(
+            block, request.user, show_origin=gallery_service.show_origin(params)
+        )
         return render(
             request,
             "catalog/_gallery_block.html",
@@ -175,8 +179,9 @@ def gallery(request):
     # Sent filled with the page: the first blocks, or those around where the user was.
     anchor = params.get("anchor", "")
     anchor = min(int(anchor), len(all_blocks) - 1) if anchor.isdigit() and all_blocks else 0
+    show_origin = gallery_service.show_origin(params)
     for block in all_blocks[max(0, anchor - 1) : anchor + 2]:
-        block.photos = gallery_service.block_photos(block, request.user)
+        block.photos = gallery_service.block_photos(block, request.user, show_origin=show_origin)
 
     people = list(vetoes.hide(Person.objects.active(), request.user).filter(is_provisional=False))
     avatars = presenters.person_avatars([p.pk for p in people])
@@ -222,6 +227,8 @@ def gallery(request):
         summary.append(f"{params['decade']}s")
     if location:
         summary.append(location.name)
+    origin = gallery_service.origin_filter(params, request.user)
+    summary.extend(str(chip["label"]) for chip in origin["origin_chips"])
 
     return render(
         request,
@@ -257,6 +264,7 @@ def gallery(request):
             "share_max": settings.SHARE_MAX_PHOTOS,
             "batch_max": settings.BATCH_MAX_PHOTOS,
             "has_filters": bool(chosen) or any(params.get(k) for k in FILTER_PARAMS),
+            **origin,
             # Undated photos that fit the chosen decade by who is in them (life-dates.md).
             "maybe_in_decade": (
                 len(life_dates.possible_in_decade(int(params["decade"])))

@@ -28,6 +28,12 @@
     </ul>
   </section>
 
+  <form method="get" action="{% url 'gallery' %}" class="gallery-filter-form" data-autosubmit>
+    {% for key, value in params.lists %}{% if key != "origin" and key != "uploader" and key != "anchor" and key != "block" %}{% for item in value %}<input type="hidden" name="{{ key }}" value="{{ item }}">{% endfor %}{% endif %}{% endfor %}
+    {% include "catalog/_origin_filter.html" %}
+    <noscript><button type="submit" class="button">{% translate "Aplicar" %}</button></noscript>
+  </form>
+
   {% if decades %}
   <section class="gallery-filter" aria-labelledby="filter-decade-title">
     <h3 id="filter-decade-title">{% translate "Década" %}</h3>

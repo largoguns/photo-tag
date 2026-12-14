@@ -13,7 +13,7 @@ from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from catalog.models import Face, Location, Person, Photo, PhotoVariant, Question
-from catalog.services import voting
+from catalog.services import photo_origin, voting
 
 BLOCK_SIZE = 120
 QUESTIONS_STATUS = "questions"  # «Estado» option: photos with open questions (5.17)
@@ -216,6 +216,8 @@ def gallery_queryset(params, user):
         photos = photos.filter(pk__in=_then_now_photos())
     if params.get("stories"):  # «Con historias» (docs/spec/voice-stories.md)
         photos = photos.filter(pk__in=_story_photos())
+    # «Origen» and «Subidas por» (docs/spec/admin-stats.md, 1).
+    photos = photo_origin.filter_photos(photos, params)
     return _navigation_filters(photos, params, event_types)
 
 
@@ -431,9 +433,13 @@ def sections(all_blocks):
     return [tuple(section) for section in found]
 
 
-def block_photos(block, user):
-    """The photos of one block, in gallery order, ready for the justified grid."""
-    by_pk = Photo.objects.prefetch_related("events__event_type").in_bulk(block.ids)
+def block_photos(block, user, show_origin=False):
+    """The photos of one block, in gallery order, ready for the justified grid. With
+    `show_origin` each photo carries its `origin` for the tile's mark."""
+    photos_query = Photo.objects.prefetch_related("events__event_type")
+    if show_origin:
+        photos_query = photo_origin.with_origin(photos_query)
+    by_pk = photos_query.in_bulk(block.ids)
     photos = [by_pk[pk] for pk in block.ids if pk in by_pk]
     pending = set(
         voting.photos_pending_for_user(user).filter(pk__in=block.ids).values_list("pk", flat=True)
@@ -479,4 +485,74 @@ def block_photos(block, user):
         photo.has_then_now = photo.pk in now
         photo.colorized_version = coloured.get(photo.pk, "")
         photo.restored_version = "" if photo.colorized_version else restored.get(photo.pk, "")
+        if show_origin:
+            photo.origin_label = photo_origin.LABELS[photo.origin]
+            photo.origin_icon = photo_origin.ICONS[photo.origin]
     return photos
+
+
+def show_origin(params):
+    """The origin mark on the tiles: off by default, only while an origin filter is on
+    (the gallery has no view menu for a «Mostrar origen» preference)."""
+    return bool(photo_origin.selected_origins(params))
+
+
+def origin_filter(params, user):
+    """The «Origen» and «Subidas por» filters: each origin with its label, icon, whether
+    it is chosen and its photos with the rest of the active filters applied; the
+    uploaders; and the active chips with the link that removes each one."""
+    from django.http import QueryDict
+
+    from catalog.templatetags.catalog_tags import qs, qs_without
+
+    chosen = photo_origin.selected_origins(params)
+    others = QueryDict(mutable=True)
+    for key, values in params.lists():
+        if key not in ("origin", "block", "anchor"):
+            others.setlist(key, values)
+    counts = photo_origin.counts(gallery_queryset(others, user))
+    origins = [
+        {
+            "key": key,
+            "label": photo_origin.LABELS[key],
+            "icon": photo_origin.ICONS[key],
+            "count": counts[key],
+            "chosen": key in chosen,
+        }
+        for key in photo_origin.ORIGINS
+    ]
+    uploaders = photo_origin.uploader_options()
+    uploader = params.get("uploader", "")
+    chips = [
+        {
+            "label": photo_origin.LABELS[key],
+            "icon": photo_origin.ICONS[key],
+            "url": qs_without(params, "origin", key),
+        }
+        for key in chosen
+    ]
+    uploader_label = next((label for value, label in uploaders if value == uploader), None)
+    if uploader_label:
+        chips.append(
+            {
+                "label": gettext("Subidas por %(name)s") % {"name": uploader_label},
+                "icon": "person",
+                "url": qs(params, "uploader"),
+            }
+        )
+    return {
+        "origins": origins,
+        "chosen_origins": chosen,
+        "uploaders": uploaders,
+        "uploader": uploader if uploader_label else "",
+        "origin_chips": chips,
+        "origin_clear_url": _without_keys(params, ("origin", "uploader")),
+    }
+
+
+def _without_keys(params, keys):
+    query = params.copy()
+    for name in (*keys, "page", "anchor", "block"):
+        query.pop(name, None)
+    encoded = query.urlencode()
+    return f"?{encoded}" if encoded else "?"

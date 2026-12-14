@@ -33,6 +33,9 @@
     {% if photo.has_then_now %}
     <span class="jitem-color jitem-now" title="{% translate 'Tiene antes y ahora' %}">{% icon "compare" _("Tiene antes y ahora") %}</span>
     {% endif %}
+    {% if photo.origin_label %}
+    <span class="jitem-origin origin-{{ photo.origin }}" title="{{ photo.origin_label }}">{% icon photo.origin_icon photo.origin_label %}</span>
+    {% endif %}
     {% if photo.has_open_questions %}
     <span class="jitem-question" title="{% translate 'Tiene preguntas abiertas' %}">{% icon "help" _("Tiene preguntas abiertas") %}</span>
     {% endif %}

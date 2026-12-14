@@ -497,5 +497,19 @@
       "es": "En la página de un evento, como «Cumpleaños de María», las fotos salen ahora de la más reciente a la más antigua y separadas por año, así las del mismo cumpleaños están juntas. Las fotos que aún no tienen fecha van al final, en «Sin fecha».",
       "en": "On an event's page, such as «María's birthday», the photos now go from newest to oldest and are split by year, so the ones from the same birthday are together. Photos without a date yet go at the end, under «Undated»."
     }
+  },
+  {
+    "seq": 37,
+    "id": "gallery-origin-filter",
+    "date": "2026-12-14",
+    "icon": "document_scanner",
+    "title": {
+      "es": "Ver las fotos según cómo llegaron",
+      "en": "See photos by how they came in"
+    },
+    "body": {
+      "es": "En la Galería, en los filtros, ahora puedes elegir «Origen»: las fotos escaneadas, las hechas con el móvil o las subidas a mano, y también quién las subió. Mientras usas el filtro, cada foto lleva un pequeño icono abajo a la izquierda que dice de dónde viene.",
+      "en": "In the Gallery filters you can now choose «Origin»: scanned photos, photos taken with the phone or photos uploaded by hand, and also who uploaded them. While the filter is on, each photo has a small icon at the bottom left saying where it came from."
+    }
   }
 ]
