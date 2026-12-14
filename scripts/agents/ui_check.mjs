@@ -405,6 +405,37 @@ async function cropFlows(page, variant, problems) {
   }
 }
 
+// An event's page, «Puede que también sean de este evento» (event-matching.md, 3.2): the
+// candidates show with their chips; ticking one turns the button into «Añadir 1 al evento».
+async function eventCandidatesFlows(page, variant, problems) {
+  const url = await page.evaluate(async () => {
+    const list = await (await fetch("/events/")).text();
+    const links = [...new Set([...list.matchAll(/href="(\/events\/\d+\/\?d=[^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&")))];
+    for (const href of links.slice(0, 40)) {
+      if ((await (await fetch(href)).text()).includes("data-event-candidates")) return href;
+    }
+    return null;
+  });
+  if (!url) {
+    problems.push({ variant: variant.name, url: "event-candidates", issues: ["no event with candidates in the demo data"] });
+    return;
+  }
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (issue) => problems.push({ variant: variant.name, width, url: "event-candidates", issues: [issue] });
+    await page.goto(`${base}${url}`, { waitUntil: "networkidle" });
+    const section = page.locator(".event-candidates");
+    await section.scrollIntoViewIfNeeded();
+    await page.locator('.event-candidate-check input[name="photo"]').first().check();
+    const add = page.locator("[data-event-candidates-add]");
+    if (await add.isDisabled()) fail("«Añadir» still disabled after ticking a photo");
+    if (!/1/.test(await add.textContent())) fail("«Añadir» does not count the ticked photos");
+    await section.screenshot({ path: path.join(outDir, `${variant.name}-${width}-event-candidates.png`) });
+    const issues = await findIssues(page);
+    if (issues.length) problems.push({ variant: variant.name, width, url: "event-candidates", issues });
+  }
+}
+
 // Crop editor, «Esquinas: Dejar · Rellenar · Recortar» (fix-recrop-corner-shrink.md): on a
 // print with rounded corners the selector shows; «Recortar» draws what will remain and
 // says what it takes off; «Dejar» does not.
@@ -2499,7 +2530,7 @@ for (const variant of variants) {
   await Promise.all([page.waitForNavigation(), page.click('button[type="submit"]')]);
   const flows = {
     quiz: quizFlows, tab: tabFlows, videoCreator: videoCreatorFlows, veto: vetoFlows, person: personFlows, eventPeople: eventPeopleFlows,
-    colorMode: colorModeFlows, rotate: rotateFlows, crop: cropFlows, cropCorners: cropCornersFlows, cropPivot: cropPivotFlows, cropCovers: cropCoversFlows,
+    colorMode: colorModeFlows, rotate: rotateFlows, crop: cropFlows, cropCorners: cropCornersFlows, eventCandidates: eventCandidatesFlows, cropPivot: cropPivotFlows, cropCovers: cropCoversFlows,
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,

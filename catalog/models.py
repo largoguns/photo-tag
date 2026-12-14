@@ -744,6 +744,29 @@ class PhotoEvent(models.Model):
         super().save(*args, **kwargs)
 
 
+class EventCandidateSkip(models.Model):
+    """«No son de este evento» on an event's page (docs/spec/event-matching.md, 3.2): the
+    photo is not suggested to that event again."""
+
+    event_type = models.ForeignKey(EventType, on_delete=models.CASCADE, related_name="+")
+    description_key = models.CharField(max_length=255, blank=True)
+    photo = models.ForeignKey(Photo, on_delete=models.CASCADE, related_name="+")
+    skipped_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["event_type", "description_key", "photo"], name="unique_event_skip"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.photo_id} ∉ {self.event_type_id}:{self.description_key}"
+
+
 class PhotoEventPerson(models.Model):
     """A protagonist of an accepted event of a photo, in order («Luis» y «Ana»)."""
 

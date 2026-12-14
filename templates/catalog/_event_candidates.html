@@ -1,0 +1,41 @@
+{% load i18n catalog_tags %}
+{# «Puede que también sean de este evento» (docs/spec/event-matching.md, 3.2). #}
+{% if candidates %}
+<section class="detail-section event-candidates" aria-labelledby="candidates-title">
+  <h2 id="candidates-title">{% translate "Puede que también sean de este evento" %} <span class="muted">· {{ candidates|length }}</span></h2>
+  <p class="muted event-candidates-hint">{% translate "Fotos sin este evento que se parecen a las suyas. Toca una para compararla; marca las que sí son." %}</p>
+  <form method="post" action="{% url 'event_candidates_add' event_type.pk %}" data-event-candidates
+        data-label-many="{% translate 'Añadir %s al evento' %}" data-label-none="{% translate 'Añadir al evento' %}">
+    {% csrf_token %}<input type="hidden" name="d" value="{{ description }}">
+    <ul class="event-candidate-grid">
+      {% for item in candidates %}{% with photo=item.photo candidate=item.candidate %}
+      <li class="event-candidate">
+        <button type="button" class="event-candidate-thumb" data-open-sheet="compare-sheet" data-compare-open
+                hx-get="{% url 'photo_compare' photo.pk %}?field=event&amp;ref={{ candidate.reference_id }}&amp;event_type={{ event_type.pk }}&amp;description={{ description|urlencode }}&amp;next={{ request.get_full_path|urlencode }}"
+                hx-target="#compare-body" hx-swap="innerHTML"
+                aria-label="{% blocktranslate with id=photo.pk %}Comparar la foto {{ id }} con el evento{% endblocktranslate %}">
+          <img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}" alt="" loading="lazy" width="{{ photo|thumb_width:400 }}" height="{{ photo|thumb_height:400 }}">
+        </button>
+        <label class="event-candidate-check">
+          <input type="checkbox" name="photo" value="{{ photo.pk }}">
+          <span class="visually-hidden">{% blocktranslate with id=photo.pk %}Foto {{ id }} es de este evento{% endblocktranslate %}</span>
+          <span class="chips event-candidate-chips">{% for chip in item.chips %}<span class="chip small">{{ chip }}</span>{% endfor %}</span>
+        </label>
+      </li>
+      {% endwith %}{% endfor %}
+    </ul>
+    <div class="actions event-candidates-actions">
+      <button type="submit" class="button primary" data-event-candidates-add disabled>{% translate "Añadir al evento" %}</button>
+      <button type="submit" class="button" formaction="{% url 'event_candidates_skip' event_type.pk %}" data-event-candidates-skip disabled>{% translate "No son de este evento" %}</button>
+    </div>
+  </form>
+</section>
+<dialog class="sheet sheet-wide compare-sheet" id="compare-sheet" aria-labelledby="compare-sheet-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="compare-sheet-title">{% translate "Comparar con el evento" %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}" title="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <div class="sheet-body compare-body" id="compare-body" data-loading="{% translate 'Cargando…' %}"></div>
+</dialog>
+{% endif %}

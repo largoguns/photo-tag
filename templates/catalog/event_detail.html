@@ -31,6 +31,7 @@
   </ul>
   {% endfor %}
 </section>
+{% include "catalog/_event_candidates.html" %}
 {% if rename_types %}
 {{ people_json|json_script:"people-data" }}
 {% include "catalog/_combobox_texts.html" %}

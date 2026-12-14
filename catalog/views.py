@@ -704,6 +704,13 @@ def photo_compare(request, pk):
     if field not in compare.FIELDS:
         raise Http404
     context = {"photo": photo, "field": field, "image_key": vetoes.image_key(request.user)}
+    # Opened from elsewhere (an event's candidates, event-matching.md 3.2): «Sí, es este
+    # evento» goes back there instead of updating the photo's panel.
+    back = request.GET.get("next", "")
+    if back and url_has_allowed_host_and_scheme(
+        back, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        context["next"] = back
     if field == compare.FACE:
         face = get_object_or_404(
             photo.faces.exclude(status__in=_GONE), pk=_digits(request.GET.get("face"))

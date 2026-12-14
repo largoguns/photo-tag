@@ -31,6 +31,7 @@ La especificación está dividida por capacidad: este índice recoge lo común a
 | [map.md](map.md) | `catalog` | Situar ubicaciones (Nominatim) y pantalla Mapa (Leaflet) |
 | [questions.md](questions.md) | `catalog` | Preguntas sobre las fotos, respuestas, bandeja y avisos |
 | [photo-suggestions.md](photo-suggestions.md) | `catalog` | Sugerencias de evento, fecha y ubicación por fotos parecidas, también en lote |
+| [event-matching.md](event-matching.md) | `scanner`, `catalog` | Fotos del mismo evento por el entorno: huellas DINOv2 de escena, fondo sin personas y ropa, «mismo sitio» con ORB, evaluación `event_match_eval` con su puerta, y «Puede que también sean de este evento» en la página del evento |
 | [events.md](events.md) | `catalog` | Pantalla «Eventos»: todos los eventos y tipos de evento, con búsqueda, desde Galería; renombrar un evento; eventos de personas (cumpleaños, bodas…) |
 | [event-detail-redesign.md](event-detail-redesign.md) | `catalog`, `videos` | Detalle de evento: portada con las mejores fotos, chips de tipo y personas, una sola barra de acciones con «Crear vídeo» y «Administrar ▾» (desplegable en escritorio, hoja inferior en móvil), vídeos en fila deslizable y marca «B/N» |
 | [multiple-events.md](multiple-events.md) | `catalog` | Varios eventos por foto: `PhotoEvent`, propuestas para añadir, cambiar o quitar un evento, reglas, migración, panel, galería con varios tipos y lote |

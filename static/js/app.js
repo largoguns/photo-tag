@@ -6826,4 +6826,16 @@
   }
   ready(initReviewKeys);
   document.body.addEventListener("htmx:afterSettle", initReviewKeys);
+
+  // «Puede que también sean de este evento» (event-matching.md, 3.2): «Añadir N al
+  // evento» counts the ticked photos; both buttons wait for one.
+  document.addEventListener("change", (event) => {
+    const form = event.target.closest("[data-event-candidates]");
+    if (!form) return;
+    const count = form.querySelectorAll('input[name="photo"]:checked').length;
+    const add = form.querySelector("[data-event-candidates-add]");
+    add.textContent = count ? form.dataset.labelMany.replace("%s", count) : form.dataset.labelNone;
+    add.disabled = !count;
+    form.querySelector("[data-event-candidates-skip]").disabled = !count;
+  });
 })();

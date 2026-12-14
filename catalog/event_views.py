@@ -14,7 +14,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required
 from catalog import colorize_admin_views
-from catalog.models import EventType
+from catalog.models import EventType, Photo
 
 EVENTS_PER_PAGE = 60
 
@@ -103,6 +103,12 @@ def event_detail(request, type_pk):
     photo_groups = event_order.for_display(everything)
     lead = request.GET.get("photo", "")
     lead = next((p for p in everything if str(p.pk) == lead), None) if lead.isdigit() else None
+    # Photos that may also be of this event (docs/spec/event-matching.md, 3.2).
+    from catalog.services import event_candidates
+
+    candidates = event_candidates.decorate(
+        event_candidates.find(event_type, found.title, [p.pk for p in found.photos], request.user)
+    )
     return render(
         request,
         "catalog/event_detail.html",
@@ -135,8 +141,57 @@ def event_detail(request, type_pk):
             ),
             # «B/N» marks: monochrome photos without a colour version, for administrators.
             "mono_ids": _monochrome_ids(everything) if is_admin else set(),
+            "candidates": candidates,
+            "image_key": vetoes.image_key(request.user),
         },
     )
+
+
+def _candidate_ids(request):
+    return [int(v) for v in request.POST.getlist("photo") if v.isdigit()]
+
+
+@require_POST
+def event_candidates_add(request, type_pk):
+    """«Añadir N al evento»: one EVENT proposal per ticked photo, through the votes as always
+    (an administrator's are saved at once); a catch-all event is replaced."""
+    from catalog.services import moments
+
+    event_type = get_object_or_404(EventType, pk=type_pk)
+    description = (request.POST.get("d") or "").strip()
+    back = reverse("event_detail", args=[type_pk]) + f"?d={quote(description)}"
+    ids = _candidate_ids(request)
+    first = Photo.objects.visible().filter(pk__in=ids).order_by("pk").first()
+    if first is None:
+        return redirect(back)
+    try:
+        result = moments.create_for_moment(request.user, first, ids, event_type, description)
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+        return redirect(back)
+    count = len(result.proposed)
+    messages.success(
+        request,
+        ngettext(
+            "Propuesto el evento para %(count)s foto.",
+            "Propuesto el evento para %(count)s fotos.",
+            count,
+        )
+        % {"count": count},
+    )
+    return redirect(back)
+
+
+@require_POST
+def event_candidates_skip(request, type_pk):
+    """«No son de este evento»: the ticked photos are not suggested to it again."""
+    from catalog.services import event_candidates
+
+    event_type = get_object_or_404(EventType, pk=type_pk)
+    description = (request.POST.get("d") or "").strip()
+    event_candidates.skip(request.user, event_type, description, _candidate_ids(request))
+    messages.success(request, _("No se volverán a sugerir para este evento."))
+    return redirect(reverse("event_detail", args=[type_pk]) + f"?d={quote(description)}")
 
 
 def _facts_line(years, count):

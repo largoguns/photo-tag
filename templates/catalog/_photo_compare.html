@@ -34,8 +34,8 @@
     <button type="submit" class="button primary">{% blocktranslate %}Sí, es {{ person }}{% endblocktranslate %}</button>
   </form>
   {% elif not moment_view %}
-  <form method="post" action="{{ action }}" hx-post="{{ action }}">
-    {% include "catalog/_suggestion_fields.html" %}
+  <form method="post" action="{{ action }}"{% if not next %} hx-post="{{ action }}"{% endif %}>
+    {% include "catalog/_suggestion_fields.html" %}{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
     <button type="submit" class="button primary">{% if field == "event" %}{% translate "Sí, es este evento" %}{% elif field == "date" %}{% translate "Sí, es esta fecha" %}{% else %}{% translate "Sí, es este lugar" %}{% endif %}</button>
   </form>
   {# The reference looks like the same moment (photo-suggestions.md): one event for all. #}

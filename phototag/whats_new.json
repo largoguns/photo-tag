@@ -511,5 +511,19 @@
       "es": "En la Galería, en los filtros, ahora puedes elegir «Origen»: las fotos escaneadas, las hechas con el móvil o las subidas a mano, y también quién las subió. Mientras usas el filtro, cada foto lleva un pequeño icono abajo a la izquierda que dice de dónde viene.",
       "en": "In the Gallery filters you can now choose «Origin»: scanned photos, photos taken with the phone or photos uploaded by hand, and also who uploaded them. While the filter is on, each photo has a small icon at the bottom left saying where it came from."
     }
+  },
+  {
+    "seq": 38,
+    "id": "event-page-candidates",
+    "date": "2026-12-14",
+    "icon": "event",
+    "title": {
+      "es": "Más fotos que pueden ser del mismo evento",
+      "en": "More photos that may be from the same event"
+    },
+    "body": {
+      "es": "En la página de un evento, debajo de sus fotos, verás «Puede que también sean de este evento»: fotos parecidas que aún no lo tienen, con el motivo («mismo fondo», «mismo revelado»…). Toca una para compararla, marca las que sí son y pulsa «Añadir al evento»; si alguna no es, «No son de este evento» y no volverá a salir.",
+      "en": "On an event's page, below its photos, you will see «These may be from this event too»: similar photos that do not have it yet, with the reason («same background», «same printing»…). Tap one to compare it, tick the ones that are and press «Add to the event»; if one is not, «Not from this event» and it will not show again."
+    }
   }
 ]
