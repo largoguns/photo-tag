@@ -1,15 +1,19 @@
-{% load i18n catalog_tags %}{# «Origen» and «Subidas por» (docs/spec/admin-stats.md, 1): the desktop panel's fields and the phone's sheet. #}
+{% load i18n catalog_tags %}{# «Origen» and «Subidas por» (docs/spec/admin-stats.md, 1) in the phone's sheet; the desktop panel has its own toggles. #}
 <fieldset class="gallery-filter origin-filter">
-  <legend>{% translate "Origen" %}</legend>
+  <legend class="origin-legend">{% translate "Origen" %}
+    <button type="button" class="filter-info" aria-expanded="false" aria-controls="sheet-origin-help" aria-label="{% translate 'Qué significa cada origen' %}" data-filter-info>{% icon "info" %}</button>
+  </legend>
+  <dl class="filter-help" id="sheet-origin-help" hidden>
+    {% for origin in origins %}<dt>{{ origin.label }}</dt><dd>{{ origin.help }}</dd>{% endfor %}
+  </dl>
   <ul class="filter-origins">
     {% for origin in origins %}
     <li><label class="filter-check origin-check origin-{{ origin.key }}">
       <input type="checkbox" name="origin" value="{{ origin.key }}" {% if origin.chosen %}checked{% endif %}>
-      {% icon origin.icon %}<span>{{ origin.label }}</span><span class="option-count">{{ origin.count }}</span>
+      {% icon origin.icon %}<span>{{ origin.label }}</span><span class="option-count">{{ origin.count|thousands }}</span>
     </label></li>
     {% endfor %}
   </ul>
-  <p class="muted origin-help">{% translate "Escaneadas: fotos en papel escaneadas. Con el móvil: fotos en papel fotografiadas con el móvil desde la app. Subidas a mano: archivos digitales (cámara, móvil, dron…) o fotos sueltas." %}</p>
 </fieldset>
 {% if uploaders %}
 <label class="filter-select"><span>{% translate "Subidas por" %}</span>

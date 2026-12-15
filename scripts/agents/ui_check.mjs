@@ -308,6 +308,82 @@ async function colorModeFlows(page, variant, problems) {
   }
 }
 
+// Desktop filter panel (gallery-filters-desktop-redesign.md, 8): toggles with no visible
+// label, all three origins clearing the filter, «Hecha con» under «Coloreada», the place
+// search and the names on hover; on a phone the filter bar and its sheets as before.
+async function galleryFiltersFlows(page, variant, problems) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const fail = (issue) => problems.push({ variant: variant.name, width: 1440, url: "gallery-filters", issues: [issue] });
+  const shot = (name) => page.locator(".gallery-filters").screenshot({ path: path.join(outDir, `${variant.name}-1440-gallery-filters-${name}.png`) });
+  // A toggle sends the panel's form (boosted): wait for the gallery's answer to be swapped in.
+  const toggle = async (selector) => {
+    await Promise.all([page.waitForResponse((r) => r.url().includes("/gallery/") && !r.url().includes("block=") && r.request().method() === "GET"), page.click(selector)]);
+    await page.waitForTimeout(400);
+  };
+  const summary = () => page.locator(".gallery-summary p").innerText();
+  await page.evaluate(() => sessionStorage.removeItem("phototag:gallery-filters-open"));
+  await page.goto(`${base}/gallery/`, { waitUntil: "networkidle" });
+  await shot("panel");
+  const labels = await page.locator(".filter-tile").evaluateAll((tiles) => tiles.map((tile) => tile.innerText.trim()).filter((text) => !/^[\d.,]+$/.test(text)));
+  if (labels.length) fail(`visible label text on toggles: ${labels.join(" | ")}`);
+  const fit = await page.locator(".gallery-filters").evaluate((panel) => ({ scroll: panel.scrollHeight, client: panel.clientHeight }));
+  if (fit.scroll > fit.client * 1.35) fail(`panel needs a long scroll: ${fit.scroll}px in ${fit.client}px`);
+  const titles = await page.locator(".filter-tile").evaluateAll((tiles) => tiles.filter((tile) => !tile.title).length);
+  if (titles) fail(`${titles} toggles without a name on hover`);
+  await page.locator(".filter-tile").first().hover();
+
+  const origins = ["scan", "mobile", "single"];
+  for (const origin of origins) {
+    await toggle(`.filter-tile:has(input[name="origin"][value="${origin}"])`);
+  }
+  const url = page.url();
+  const note = await page.locator("[data-exhaustive-note]").first().innerText();
+  if (url.includes("origin=")) fail(`three origins kept in the address: ${url}`);
+  if (!note.includes("ninguna") && !note.includes("none")) fail("no notice after ticking the three origins");
+  await shot("origins-cleared");
+
+  await toggle('.filter-tile:has(input[name="has"][value="colorized"])');
+  if (!(await page.locator('input[name="engine"]').count())) fail("«Hecha con» did not appear under «Coloreada»");
+  else {
+    const before = await summary();
+    const google = page.locator('.filter-chip:has(input[name="engine"][value="gemini"])');
+    if (await google.count()) {
+      await toggle('.filter-chip:has(input[name="engine"][value="gemini"])');
+      if ((await summary()) === before) fail("«IA de Google» did not change the result");
+    } else fail("no «IA de Google» engine in the demo data");
+  }
+  await shot("engines");
+
+  await page.goto(`${base}/gallery/`, { waitUntil: "networkidle" });
+  const search = page.locator("[data-place-search]");
+  if (!(await search.count())) fail("no place search");
+  else {
+    await search.fill("gand");
+    const match = page.locator("#filter-place-list li:not([hidden]) a").first();
+    const text = (await match.count()) ? await match.innerText() : "";
+    if (!/gand/i.test(text)) fail(`«gand» did not find a place (${text || "nothing"})`);
+    else {
+      await shot("place-search");
+      await Promise.all([page.waitForResponse((r) => r.url().includes("location=")), match.click()]);
+      await page.waitForTimeout(400);
+      const chips = await page.locator('[aria-labelledby="filter-location-title"] .chip').count();
+      if (!chips) fail("the chosen place shows no chip");
+      await shot("place-chosen");
+    }
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${base}/gallery/?status=pending`, { waitUntil: "networkidle" });
+  if (!(await page.locator("#gallery-body .filter-bar").isVisible())) fail("no filter bar on the phone");
+  if (await page.locator(".gallery-filters").isVisible()) fail("desktop panel visible on the phone");
+  await page.click('[data-open-sheet="sheet-status"]');
+  await page.waitForTimeout(250);
+  if (!(await page.locator('#sheet-status [aria-current="true"]').count())) fail("status sheet marks nothing for status=pending");
+  await page.screenshot({ path: path.join(outDir, `${variant.name}-390-gallery-filters-sheet.png`) });
+  const issues = await findIssues(page);
+  if (issues.length) problems.push({ variant: variant.name, width: 390, url: "gallery-filters-sheet", issues });
+}
+
 // Rotate left/right (docs/spec/screens.md): both buttons in the photo toolbar, in that
 // order and thumb-sized, without overflow at 320 px; left then right cancels out.
 async function rotateFlows(page, variant, problems) {
@@ -2713,7 +2789,7 @@ for (const variant of variants) {
     colorMode: colorModeFlows, rotate: rotateFlows, crop: cropFlows, cropCorners: cropCornersFlows, eventCandidates: eventCandidatesFlows, cropPivot: cropPivotFlows, cropCovers: cropCoversFlows,
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
-    addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
+    addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, galleryFilters: galleryFiltersFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
     thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows, galleryWeight: galleryWeightFlows, galleryReturn: galleryReturnFlows, facesCleanup: facesCleanupFlows,
     photoView: photoViewFlows, eyes: eyeFlows, eventDetail: eventDetailFlows, reviewQueue: reviewQueueFlows,
     segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows, selectionBar: selectionBarFlows, sameMoment: sameMomentFlows,

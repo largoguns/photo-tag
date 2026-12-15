@@ -22,7 +22,13 @@ MOBILE_SOURCE = "mobile"  # Scan.source of a scan made from the phone's shots
 MANUAL = "manual"  # Scan.origin_reason of an origin fixed by an administrator
 MOBILE_KINDS = ("mobile_single", "mobile_page")  # Upload.Kind of the phone's batches
 
-LABELS = {SCAN: _("Escaneadas"), MOBILE: _("Con el móvil"), SINGLE: _("Subidas a mano")}
+LABELS = {SCAN: _("Escaneadas"), MOBILE: _("Con el móvil"), SINGLE: _("A mano")}
+# What each origin means, short (the gallery's ⓘ next to «Origen»).
+HELP = {
+    SCAN: _("papel pasado por el escáner"),
+    MOBILE: _("papel fotografiado desde la app"),
+    SINGLE: _("archivos digitales o fotos sueltas"),
+}
 ICONS = {SCAN: "document_scanner", MOBILE: "mobile", SINGLE: "upload"}
 
 EXIF_IFD = 0x8769
@@ -212,27 +218,37 @@ def selected_origins(params):
     return chosen
 
 
-def selected_uploader(params):
-    """«Subidas por»: a user id (int), SCANNER, or None."""
-    value = params.get("uploader", "")
-    if value == SCANNER:
-        return SCANNER
-    return int(value) if value.isdigit() else None
+def selected_uploaders(params):
+    """«Subidas por»: the chosen values, user ids (str) and SCANNER, in order."""
+    chosen = []
+    for value in params.getlist("uploader"):
+        if (value.isdigit() or value == SCANNER) and value not in chosen:
+            chosen.append(value)
+    return chosen
 
 
 def filter_photos(photos, params):
-    """The gallery's «Origen» and «Subidas por» filters on `photos`."""
-    from catalog.models import Photo
+    """The gallery's «Origen» and «Subidas por» filters on `photos` (several of each: any
+    of them), from the gallery's normalised parameters."""
+    from django.db.models import Q
 
+    from catalog.models import Photo
+    from catalog.services import gallery
+
+    params = gallery.normalize(params)
     origins = selected_origins(params)
     if origins:
         ids = with_origin(Photo.objects.order_by()).filter(origin__in=origins).values("pk")
         photos = photos.filter(pk__in=ids)
-    uploader = selected_uploader(params)
-    if uploader == SCANNER:
-        photos = photos.filter(scan__uploaded_by__isnull=True)
-    elif uploader is not None:
-        photos = photos.filter(scan__uploaded_by_id=uploader)
+    uploaders = selected_uploaders(params)
+    if uploaders:
+        q = Q()
+        if SCANNER in uploaders:
+            q |= Q(scan__uploaded_by__isnull=True)
+        ids = [int(value) for value in uploaders if value.isdigit()]
+        if ids:
+            q |= Q(scan__uploaded_by_id__in=ids)
+        photos = photos.filter(q)
     return photos
 
 

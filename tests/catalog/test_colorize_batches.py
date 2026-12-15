@@ -205,7 +205,7 @@ def test_the_colorize_screen_shows_modes_space_and_batches(client, photo, admin_
 
     content = client.get(reverse("admin_colorize")).content.decode()
 
-    assert "Fotos por modo de color" in content and "?color=sepia" in content
+    assert "Fotos por modo de color" in content and "?tone=sepia" in content
     assert "Boda de Luis y Ana" in content and "1 de 3" in content
     assert reverse("admin_colorize_batch_cancel", args=[batch.pk]) in content
     assert "Sin clasificar" in content

@@ -139,27 +139,12 @@ def home_next_step(request):
     )
 
 
-# Gallery filters besides the people: any of them shows «Borrar filtros».
-FILTER_PARAMS = (
-    "status",
-    "event",
-    "location",
-    "decade",
-    "color",
-    "mine",
-    "stories",
-    "maybe_decade",
-    "then_now",
-    "origin",
-    "uploader",
-)
-
-
 def gallery(request):
     """Skeleton of every block; the browser loads each block near the screen (?block=i)."""
     from catalog.services import gallery as gallery_service
 
-    params = request.GET
+    # Old links and the phone's sheets (status=, color=, mine=1…) in the current form.
+    params = gallery_service.normalize(request.GET, request.user)
     photos = gallery_service.gallery_queryset(params, request.user)
     all_blocks = gallery_service.blocks(photos)
     if request.htmx_partial and "block" in params:
@@ -202,41 +187,43 @@ def gallery(request):
         person.avatar_id = avatars.get(person.pk)
     event_types = list(EventType.objects.filter(is_provisional=False))
     chosen_events = gallery_service.selected_event_types(params)
-    location = gallery_service.selected_location(params)
+    places = gallery_service.selected_locations(params)
     decades = sorted(
         {d.year // 10 * 10 for d in Photo.objects.visible().dates("date_value", "year")},
         reverse=True,
     )
+    statuses = [*Photo.Status.choices, (QUESTIONS_STATUS, _("Con preguntas abiertas"))]
+    color_modes = gallery_service.color_options(request.user)
 
-    def selected(options, key):
-        value = params.get(key, "")
-        return next((label for option, label in options if str(option) == value), None)
+    def label(options, value):
+        if value == gallery_service.MANY:
+            return _("Varios")
+        return next((text for option, text in options if str(option) == value), None)
 
-    # Desktop filter panel (docs/spec/desktop-layout.md, 2.1): photos per event type, in
-    # one query, and the summary line («238 fotos · Yolanda y Mamá · 1980s»).
+    # Desktop filter panel (gallery-filters-desktop-redesign.md): what each option would
+    # give, and the summary line («238 fotos · Yolanda y Mamá · 1980»).
+    facets = gallery_service.facet_counts(params, request.user)
+    panel = gallery_service.filter_panel(params, request.user, facets, event_types)
+    origin = gallery_service.origin_filter(params, request.user, facets)
     from django.utils.text import get_text_list
 
-    event_counts = dict(
-        PhotoEvent.objects.filter(photo__in=Photo.objects.visible())
-        .values("event_type")
-        .annotate(n=Count("photo", distinct=True))
-        .values_list("event_type", "n")
-    )
-    for event_type in event_types:
-        event_type.photo_count = event_counts.get(event_type.pk, 0)
     photo_count = sum(block.count for block in all_blocks)
     summary = [ngettext("%(count)s foto", "%(count)s fotos", photo_count) % {"count": photo_count}]
     if chosen:
         summary.append(get_text_list([person.shown_name for person in chosen], _("y")))
     if chosen_events:
         summary.append(get_text_list([str(event_type) for event_type in chosen_events], _("y")))
-    if params.get("decade", "").isdigit():
-        summary.append(f"{params['decade']}s")
-    if location:
-        summary.append(location.name)
-    origin = gallery_service.origin_filter(params, request.user)
+    if params.get("decade"):
+        summary.append(params["decade"])
+    summary.extend(place.name for place in places)
     summary.extend(str(chip["label"]) for chip in origin["origin_chips"])
+    for block in ("statuses", "has", "engines", "tones", "work"):
+        summary.extend(str(option["label"]) for option in panel[block] if option["chosen"])
 
+    statuses_on = params.getlist(gallery_service.STATUS)
+    has_on = params.getlist(gallery_service.HAS)
+    single_status = gallery_service.single_status(params)
+    single_color = gallery_service.legacy_color(params)
     return render(
         request,
         "catalog/gallery.html",
@@ -246,32 +233,47 @@ def gallery(request):
             "sections": gallery_service.sections(all_blocks),
             "photo_count": photo_count,
             "gallery_summary": " · ".join(summary),
-            "filter_events": [e for e in event_types if e.photo_count or e in chosen_events],
+            "panel": panel,
+            "filter_events": panel["events"],
             "anchor": anchor,
             "focus": focus,
             # Also what its photos carry (?g=…) to move in its order (screens.md).
             "query": gallery_service.filters_query(params),
             # Plus the photos with open questions (spec 5.17), as one more state.
-            "statuses": [*Photo.Status.choices, (QUESTIONS_STATUS, _("Con preguntas abiertas"))],
+            "statuses": statuses,
             "persons": people,
             "chosen_people": chosen,
             "chosen_ids": [person.pk for person in chosen],
             "event_types": event_types,
             "locations": gallery_service.location_options(),
             "decades": decades,
-            "selected_status": selected(
-                [*Photo.Status.choices, (QUESTIONS_STATUS, _("Con preguntas abiertas"))], "status"
-            ),
+            # The phone's filter bar and sheets, single-choice as before (spec 4).
+            "selected_status": label(statuses, single_status),
+            "status_current": single_status,  # MANY: no option ticked, «Todos» neither
+            "status_params": gallery_service.status_sheet_params(params),
+            "mine_on": gallery_service.MINE in statuses_on,
+            "stories_on": gallery_service.STORIES in has_on,
+            "then_now_on": gallery_service.THEN_NOW in has_on,
             "chosen_events": chosen_events,
             "chosen_event_ids": [event_type.pk for event_type in chosen_events],
-            "selected_location": location.name if location else None,
-            "location_param": str(location.pk) if location else "",
-            "selected_decade": selected([(d, f"{d}s") for d in decades], "decade"),
-            "color_modes": gallery_service.color_options(request.user),
-            "selected_color": selected(gallery_service.color_options(request.user), "color"),
+            "selected_location": (
+                f"{places[0].name} +{len(places) - 1}" if len(places) > 1 else places[0].name
+            )
+            if places
+            else None,
+            "location_param": (str(places[0].pk) if len(places) == 1 else gallery_service.MANY)
+            if places
+            else "",
+            "selected_decade": params.get("decade"),
+            "color_modes": color_modes,
+            "selected_color": label(color_modes, single_color)
+            or (_("Varios") if single_color else None),
+            "color_current": single_color,
+            "color_params": gallery_service.color_sheet_params(params),
             "share_max": settings.SHARE_MAX_PHOTOS,
             "batch_max": settings.BATCH_MAX_PHOTOS,
-            "has_filters": bool(chosen) or any(params.get(k) for k in FILTER_PARAMS),
+            "has_filters": bool(chosen)
+            or any(params.get(k) for k in gallery_service.FILTER_PARAMS),
             **origin,
             # Undated photos that fit the chosen decade by who is in them (life-dates.md).
             "maybe_in_decade": (

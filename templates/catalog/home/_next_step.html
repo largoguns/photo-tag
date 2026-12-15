@@ -53,7 +53,7 @@
     {% endif %}
   </article>
   {% if votes_waiting %}
-  <a class="step-votes" href="{% url 'gallery' %}?mine=1">
+  <a class="step-votes" href="{% url 'gallery' %}?status=mine">
     <span class="step-votes-icon" aria-hidden="true">{% icon "how_to_vote" %}</span>
     <span>{% blocktranslate count counter=votes_waiting %}<strong>{{ counter }} propuesta</strong> espera tu voto{% plural %}<strong>{{ counter }} propuestas</strong> esperan tu voto{% endblocktranslate %}</span>
     <span class="step-votes-link">{% translate "Votar" %}</span>

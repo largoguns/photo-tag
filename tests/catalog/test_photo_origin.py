@@ -157,7 +157,7 @@ def test_the_page_shows_the_filter_the_chips_and_the_marks(client, mixed, alice)
     client.force_login(alice)
     html = client.get(reverse("gallery"), {"origin": "mobile"}).content.decode()
     assert 'name="origin" value="mobile" checked' in html
-    assert "Escaneadas" in html and "Subidas a mano" in html and "Carpeta del escáner" in html
+    assert "Escaneadas" in html and "A mano" in html and "Carpeta del escáner" in html
     assert 'class="chips gallery-active-chips"' in html
     chip = html.split('class="chips gallery-active-chips"', 1)[1].split("</ul>", 1)[0]
     assert "Con el móvil" in chip and 'href="?"' in chip  # removing it leaves no filter

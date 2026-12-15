@@ -6680,14 +6680,105 @@
   });
   // ---- Gallery on desktop (docs/spec/desktop-layout.md, 2.1) ---------------------------
   // Filters apply at once: the panel's form is sent on every change (boosted by HTMX).
+  // A block with every option ticked is the same as none (gallery-filters-desktop-redesign.md,
+  // 2): they are all unticked and a note says so for 4 s once the panel is back.
+  const FILTER_CLEARED = "phototag:gallery-filter-cleared";
+  const FILTER_FOLDS = "phototag:gallery-filters-open";
+  let lastFilterToggle = null;
   document.addEventListener("change", (event) => {
     const form = event.target.closest && event.target.closest("form[data-autosubmit]");
-    if (!form) return;
+    if (!form || !event.target.name) return; // the search boxes only filter their lists
+    const row = event.target.closest("[data-exhaustive]");
+    const boxes = row ? [...row.querySelectorAll("input[type=checkbox]")] : [];
+    if (boxes.length > 1 && boxes.every((box) => box.checked)) {
+      boxes.forEach((box) => { box.checked = false; });
+      try { sessionStorage.setItem(FILTER_CLEARED, event.target.name); } catch (error) { /* private mode */ }
+    }
+    if (event.target.type === "checkbox") lastFilterToggle = { name: event.target.name, value: event.target.value };
     // Empty choices («Todos») stay out of the address.
     const empty = [...form.querySelectorAll("select")].filter((select) => !select.value);
     empty.forEach((select) => { select.disabled = true; });
     form.requestSubmit();
     setTimeout(() => empty.forEach((select) => { select.disabled = false; }), 0);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || !event.target.closest || !event.target.closest("form[data-autosubmit]")) return;
+    if (event.target.matches("input[type=checkbox]")) { event.preventDefault(); event.target.click(); }
+    // Enter in a search box picks its first match (people, places), never sends the form.
+    else if (event.target.matches("input[type=search]")) event.preventDefault();
+  });
+  function initFilterPanel() {
+    const panel = document.querySelector(".gallery-filters");
+    if (!panel) return;
+    let cleared = null;
+    try { cleared = sessionStorage.getItem(FILTER_CLEARED); sessionStorage.removeItem(FILTER_CLEARED); } catch (error) { /* private mode */ }
+    const input = cleared && panel.querySelector(`[data-exhaustive] input[name="${CSS.escape(cleared)}"]`);
+    const row = input && input.closest("[data-exhaustive]");
+    const note = row && row.parentElement.querySelector("[data-exhaustive-note]");
+    if (note) {
+      note.textContent = row.dataset.note;
+      setTimeout(() => { note.textContent = ""; }, 4000);
+    }
+    let open = {};
+    try { open = JSON.parse(sessionStorage.getItem(FILTER_FOLDS) || "{}"); } catch (error) { open = {}; }
+    panel.querySelectorAll("details[data-filter-fold]").forEach((details) => {
+      // A block with a chosen value opens on its own; otherwise as it was left.
+      if (!details.hasAttribute("data-has-chosen") && details.dataset.filterFold in open) details.open = !!open[details.dataset.filterFold];
+    });
+    if (lastFilterToggle) {
+      const { name, value } = lastFilterToggle;
+      lastFilterToggle = null;
+      const again = panel.querySelector(`input[name="${CSS.escape(name)}"][value="${CSS.escape(value)}"]`);
+      if (again) again.focus({ preventScroll: true });
+    }
+  }
+  ready(initFilterPanel);
+  // Only when the gallery itself comes back, not when a block of photos is loaded.
+  document.body.addEventListener("htmx:afterSwap", (event) => {
+    const target = event.detail && event.detail.target;
+    if (target && (target.id === "gallery-body" || target === document.body)) initFilterPanel();
+  });
+  document.addEventListener("toggle", (event) => {
+    if (!event.target.matches || !event.target.matches("details[data-filter-fold]")) return;
+    let open = {};
+    try { open = JSON.parse(sessionStorage.getItem(FILTER_FOLDS) || "{}"); } catch (error) { open = {}; }
+    open[event.target.dataset.filterFold] = event.target.open;
+    try { sessionStorage.setItem(FILTER_FOLDS, JSON.stringify(open)); } catch (error) { /* private mode */ }
+  }, true);
+  // ⓘ next to «Origen»: shows and hides what each origin means.
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest && event.target.closest("[data-filter-info]");
+    if (!button) return;
+    const help = document.getElementById(button.getAttribute("aria-controls"));
+    const expanded = button.getAttribute("aria-expanded") !== "true";
+    button.setAttribute("aria-expanded", String(expanded));
+    if (help) help.hidden = !expanded;
+  });
+  // «Ubicación»: the 3 places with most photos, or up to 6 that match what is typed.
+  const PLACES_TOP = 3;
+  const PLACES_FOUND = 6;
+  document.addEventListener("input", (event) => {
+    if (!event.target.matches || !event.target.matches("[data-place-search]")) return;
+    const list = document.getElementById(event.target.getAttribute("aria-controls"));
+    const hint = event.target.parentElement.querySelector("[data-place-hint]");
+    if (!list) return;
+    const query = event.target.value.trim();
+    let found = 0;
+    list.querySelectorAll("li").forEach((item) => {
+      const match = query ? looseMatch(query, item.dataset.optionLabel || "") : item.hasAttribute("data-top");
+      item.hidden = !match || found >= (query ? PLACES_FOUND : PLACES_TOP);
+      if (match) found += 1;
+    });
+    if (!hint) return;
+    if (!query) hint.textContent = hint.dataset.empty;
+    else if (!found) hint.textContent = hint.dataset.none.replace("%s", query);
+    else hint.textContent = found === 1 ? hint.dataset.one : hint.dataset.many.replace("%s", found.toLocaleString(document.documentElement.lang || undefined));
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || !event.target.matches || !event.target.matches("[data-place-search]")) return;
+    const list = document.getElementById(event.target.getAttribute("aria-controls"));
+    const first = list && list.querySelector("li:not([hidden]) a");
+    if (first) { event.preventDefault(); first.click(); }
   });
   // «Añadir persona»: the matching people (up to 8) as links that add them to the filter.
   const PEOPLE_SHOWN = 8;

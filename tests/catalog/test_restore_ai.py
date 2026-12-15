@@ -475,7 +475,7 @@ def test_one_summary_per_night_with_the_photos_and_the_failures(
     assert payload["kind"] == "restore"
     assert payload["title"] == "🪄 Esta noche se restauraron 2 fotos"
     assert payload["body"] == "1 no se pudo restaurar."
-    assert payload["url"].endswith("?color=restored_tonight")
+    assert payload["url"].endswith("?work=restored_tonight")
     assert {sub.user for sub, _p in sent} == {admin_user, superadmin}
 
 

@@ -129,8 +129,7 @@ def test_the_page_shows_the_table_with_its_links(client, admin_user, uploads):
     assert "Subidas por usuario" in html and "Carpeta del escáner" in html
     assert "<tfoot>" in html
     assert (
-        'role="img" aria-label="Reparto: 70 % escaneadas, 20 % con el móvil, 10 % subidas a mano"'
-        in html
+        'role="img" aria-label="Reparto: 70 % escaneadas, 20 % con el móvil, 10 % a mano"' in html
     )
     assert "/gallery/?origin=single&amp;uploader=" in html
 

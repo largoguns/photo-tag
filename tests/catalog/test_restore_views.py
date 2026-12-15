@@ -299,11 +299,14 @@ def gallery_ids(client, **params):
     return [pk for block in response.context["blocks"] for pk in block.ids]
 
 
-def test_gallery_filters(client, dusty, alice):
+def test_gallery_filters(client, dusty, alice, admin_user):
     other = Photo.objects.create(
         scan=dusty.scan, file_name=dusty.file_name, index=1, width=800, height=600
     )
+    # «Para restaurar» is in «Trabajo de edición»: administrators only.
     client.force_login(alice)
+    assert set(gallery_ids(client, color="to_restore")) == {dusty.pk, other.pk}
+    client.force_login(admin_user)
     assert gallery_ids(client, color="to_restore") == [dusty.pk]
     assert gallery_ids(client, color="restored") == []
 

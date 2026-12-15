@@ -1270,8 +1270,9 @@ def seed_locations(maria, demo):
 
 
 def seed_quiz_locations(maria, demo):
-    """Three more accepted places, one in the same town as «Casa de los abuelos», for the
-    remaining photos: enough for the «¿Dónde es?» quiz (spec 5.14)."""
+    """Four more accepted places, one in the same town as «Casa de los abuelos», for the
+    remaining photos: enough for the «¿Dónde es?» quiz (spec 5.14) and for the gallery's
+    place search («gand» → «Playa de Gandía», gallery-filters-desktop-redesign.md 8)."""
     from catalog.models import Location
     from catalog.services import catalog_review
     from catalog.services import locations as location_service
@@ -1281,6 +1282,7 @@ def seed_quiz_locations(maria, demo):
         "Ermita de Gerena": (37.5262, -6.1563, "Gerena"),
         "Puerto de Tarifa": (36.0094, -5.6053, "Tarifa"),
         "Plaza de España": (37.3772, -5.9869, "Sevilla"),
+        "Playa de Gandía": (38.9967, -0.1626, "Gandia"),
     }
     names = list(points)
     for index, photo in enumerate(Photo.objects.order_by("pk")[9:16]):
@@ -1298,6 +1300,14 @@ def seed_quiz_locations(maria, demo):
         if location.is_provisional:
             catalog_review.accept(demo, location, locality=locality)
         location_service.place_location(demo, location, lat, lng, locality)
+    # Those photos are still in review: give some visible ones a place directly, so the
+    # gallery's «Ubicación» has places with photos to count and search.
+    places = [Location.objects.filter(name_key=name_key(name)).first() for name in names]
+    unplaced = Photo.objects.visible().filter(location=None).order_by("pk")
+    for index, photo in enumerate(unplaced[: 3 * len(names)]):
+        place = places[index % len(places)]
+        if place is not None:
+            Photo.objects.filter(pk=photo.pk).update(location=place)
 
 
 def seed_map(demo):

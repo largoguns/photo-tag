@@ -125,8 +125,18 @@ def sheet_options(items, kind="choices"):
     if kind == "location":
         return [(loc.pk, loc.name, None, getattr(loc, "photo_count", None)) for loc in items]
     if kind == "decade":
-        return [(d, f"{d}s", None, None) for d in items]
+        return [(d, str(d), None, None) for d in items]
     return [(value, label, None, None) for value, label in items]
+
+
+@register.filter
+def thousands(value):
+    """A count with thousands grouped, always: «1.102» in Spanish, «1,102» in English (Django's
+    Spanish format groups with a space)."""
+    from django.utils.translation import get_language
+
+    separator = "." if (get_language() or "es").startswith("es") else ","
+    return f"{int(value):,}".replace(",", separator)
 
 
 @register.filter

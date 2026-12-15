@@ -50,11 +50,15 @@ def selected_event_types(params):
     return [found[pk] for pk in ids if pk in found]
 
 
-def selected_location(params):
-    """The location chosen in the filter (a merged one resolved to its target), or None."""
-    value = params.get("location", "")
-    location = Location.objects.filter(pk=value).first() if value.isdigit() else None
-    return location.resolved() if location else None
+def selected_locations(params):
+    """The locations chosen in the filter (merged ones resolved to their target), in order."""
+    ids = [int(v) for v in params.getlist("location") if str(v).isdigit()]
+    found = Location.objects.in_bulk(ids)
+    chosen = []
+    for pk in ids:
+        if pk in found and found[pk].resolved() not in chosen:
+            chosen.append(found[pk].resolved())
+    return chosen
 
 
 def location_options():
@@ -89,7 +93,6 @@ TO_RESTORE = "to_restore"
 RESTORED_AI = "restored_ai"
 RESTORE_QUEUE = "restore_queue"
 RESTORED_TONIGHT = "restored_tonight"
-ADMIN_COLOR_FILTERS = (RESTORE_QUEUE, RESTORED_TONIGHT)
 # Google's AI (docs/spec/ai-editing-gemini.md): only while the engine exists.
 RESTORED_PAID = "restored_gemini"
 COLORIZED_PAID = "colorized_gemini"
@@ -100,35 +103,259 @@ TO_EDIT_OUTSIDE = "to_edit_outside"
 
 
 def color_options(user=None):
+    """The phone's «Modo de color» sheet: one value of the old `color` parameter, which
+    `normalize` turns into `tone`, `has`, `engine` or `work`."""
     options = [(mode.value, mode.label) for mode in COLOR_FILTERS] + [
         (COLORIZED, _("Coloreadas")),
         (RESTORED, _("Restauradas")),
         (RESTORED_AI, _("Restauradas · IA en el NAS")),
-        (TO_RESTORE, _("Para restaurar")),
     ]
     from catalog.services import ai_edit_jobs
 
     if ai_edit_jobs.offered():
-        options[-1:-1] = [
+        options += [
             (RESTORED_PAID, _("Restauradas · IA de Google")),
             (COLORIZED_PAID, _("Coloreadas · IA de Google")),
         ]
     if PhotoVariant.objects.filter(engine="external").exists():
-        options[-1:-1] = [
+        options += [
             (RESTORED_EXTERNAL, _("Restauradas · Hechas fuera")),
             (COLORIZED_EXTERNAL, _("Coloreadas · Hechas fuera")),
         ]
-    if user is not None and getattr(user, "is_catalog_admin", False):
-        options += [(TO_EDIT_OUTSIDE, _("Para editar fuera"))]
+    if _is_admin(user):  # «Trabajo de edición»: administrators only
         options += [
+            (TO_RESTORE, _("Para restaurar")),
+            (TO_EDIT_OUTSIDE, _("Para editar fuera")),
             (RESTORE_QUEUE, _("En cola para esta noche")),
             (RESTORED_TONIGHT, _("Restauradas esta noche")),
         ]
     return options
 
 
+# --- Filter parameters (docs/spec/gallery-filters-desktop-redesign.md, 4) -----------------
+# Every block takes several values: OR inside a block, AND across blocks.
+STATUS, HAS, ENGINE, TONE, WORK = "status", "has", "engine", "tone", "work"
+MINE = "mine"  # «Pendientes de mi voto», one more state
+STATUS_OPTIONS = (Photo.Status.PENDING.value, Photo.Status.CATALOGED.value, QUESTIONS_STATUS, MINE)
+STORIES, THEN_NOW = "stories", "then_now"
+HAS_OPTIONS = (STORIES, THEN_NOW, COLORIZED, RESTORED)
+VARIANT_KINDS = {COLORIZED: PhotoVariant.Kind.COLORIZED, RESTORED: PhotoVariant.Kind.RESTORED}
+# «Hecha con»: on the NAS (any engine of ours), Google's AI, or made outside PhotoTag.
+NAS, GEMINI, EXTERNAL = "ai", "gemini", "external"
+ENGINES = (NAS, GEMINI, EXTERNAL)
+TONES = tuple(mode.value for mode in COLOR_FILTERS)
+WORK_OPTIONS = (TO_RESTORE, TO_EDIT_OUTSIDE, RESTORE_QUEUE, RESTORED_TONIGHT)
+# Old single-value parameters, still sent by the phone's sheets, bookmarks and links.
+LEGACY_FLAGS = {"mine": (STATUS, MINE), "stories": (HAS, STORIES), "then_now": (HAS, THEN_NOW)}
+LEGACY_COLOR = {
+    **{tone: ((TONE, tone),) for tone in TONES},
+    COLORIZED: ((HAS, COLORIZED),),
+    RESTORED: ((HAS, RESTORED),),
+    RESTORED_AI: ((HAS, RESTORED), (ENGINE, NAS)),
+    RESTORED_PAID: ((HAS, RESTORED), (ENGINE, GEMINI)),
+    RESTORED_EXTERNAL: ((HAS, RESTORED), (ENGINE, EXTERNAL)),
+    COLORIZED_PAID: ((HAS, COLORIZED), (ENGINE, GEMINI)),
+    COLORIZED_EXTERNAL: ((HAS, COLORIZED), (ENGINE, EXTERNAL)),
+    **{work: ((WORK, work),) for work in WORK_OPTIONS},
+}
+VALID = {
+    STATUS: STATUS_OPTIONS,
+    HAS: HAS_OPTIONS,
+    ENGINE: ENGINES,
+    TONE: TONES,
+    WORK: WORK_OPTIONS,
+    "origin": photo_origin.ORIGINS,
+}
+# Gallery filters besides the people: any of them shows «Limpiar» / «Borrar filtros».
+FILTER_PARAMS = (
+    STATUS,
+    HAS,
+    ENGINE,
+    TONE,
+    WORK,
+    "event",
+    "location",
+    "decade",
+    "maybe_decade",
+    "origin",
+    "uploader",
+)
+
+
+def _is_admin(user):
+    return bool(getattr(user, "is_catalog_admin", False))
+
+
+def _unique(values):
+    found = []
+    for value in values:
+        if value not in found:
+            found.append(value)
+    return found
+
+
+def _add(query, key, value):
+    values = query.getlist(key)
+    if value not in values:
+        query.setlist(key, [*values, value])
+
+
+def normalize(params, user=None):
+    """The gallery's parameters in their current form: the old single-value ones
+    (`mine=1`, `stories=1`, `then_now=1`, `color=…`, `status=in_progress`) turned into the
+    multi-value blocks, unknown values dropped, a block with every option chosen taken as
+    none, and the administrators' `work` dropped for anyone else (`user` given). The rest
+    (people, position, navigation) is kept as it is. Idempotent."""
+    from django.http import QueryDict
+
+    query = QueryDict(mutable=True)
+    for key, values in params.lists():
+        if key != "color" and key not in LEGACY_FLAGS:
+            query.setlist(key, _unique(values))
+    statuses = [
+        Photo.Status.PENDING.value if v == LEGACY_IN_PROGRESS else v for v in query.getlist(STATUS)
+    ]
+    query.setlist(STATUS, _unique(statuses))
+    for flag, (key, value) in LEGACY_FLAGS.items():
+        if params.get(flag):
+            _add(query, key, value)
+    picked = LEGACY_COLOR.get(params.get("color", ""))
+    if picked:
+        # The phone's «Modo de color» sheet picks one option: it replaces what it shows.
+        for key in (TONE, ENGINE, WORK):
+            query.pop(key, None)
+        query.setlist(HAS, [v for v in query.getlist(HAS) if v not in VARIANT_KINDS])
+        for key, value in picked:
+            _add(query, key, value)
+    for key, valid in VALID.items():
+        query.setlist(key, [v for v in query.getlist(key) if v in valid])
+    query.setlist(
+        "uploader",
+        [v for v in query.getlist("uploader") if v.isdigit() or v == photo_origin.SCANNER],
+    )
+    for key in ("location", "event"):
+        query.setlist(key, [v for v in query.getlist(key) if v.isdigit()])
+    decades = [v for v in query.getlist("decade") if v.isdigit()]
+    query.setlist("decade", decades[-1:])
+    if not any(v in VARIANT_KINDS for v in query.getlist(HAS)):
+        query.pop(ENGINE, None)  # an engine only narrows «Coloreada» and «Restaurada»
+    if user is not None and not _is_admin(user):
+        query.pop(WORK, None)
+    # Every option of an exhaustive block is the same as none (spec 2).
+    if set(query.getlist("origin")) == set(photo_origin.ORIGINS):
+        query.pop("origin")
+    if (
+        set(query.getlist(TONE)) == set(TONES)
+        and not Photo.objects.visible().filter(color_mode=Photo.ColorMode.UNKNOWN).exists()
+    ):
+        query.pop(TONE)
+    for key in [key for key, values in query.lists() if not values]:
+        query.pop(key)
+    return query
+
+
+def _status_q(values, user):
+    q = Q()
+    states = [v for v in values if v in Photo.Status.values]
+    if states:
+        q |= Q(status__in=states)
+    if QUESTIONS_STATUS in values:
+        q |= Q(pk__in=Question.objects.filter(status=Question.Status.OPEN).values("photo_id"))
+    if MINE in values:
+        q |= Q(pk__in=voting.photos_pending_for_user(user).values("pk"))
+    return q
+
+
+def _engine_q(engines):
+    q = Q()
+    if NAS in engines:
+        q |= ~Q(engine__in=(GEMINI, EXTERNAL))
+    for engine in (GEMINI, EXTERNAL):
+        if engine in engines:
+            q |= Q(engine=engine)
+    return q
+
+
+def _has_q(values, engines=()):
+    """«Tiene»: any of `values`; `engines` narrows only the colour and restored versions."""
+    q = Q()
+    if STORIES in values:
+        q |= Q(pk__in=_story_photos())
+    if THEN_NOW in values:
+        q |= Q(pk__in=_then_now_photos())
+    for key, kind in VARIANT_KINDS.items():
+        if key in values:
+            variants = PhotoVariant.objects.filter(kind=kind)
+            if engines:
+                variants = variants.filter(_engine_q(engines))
+            q |= Q(pk__in=variants.values("photo_id"))
+    return q
+
+
+def _work_q(values):
+    """«Trabajo de edición» (administrators)."""
+    q = Q()
+    if TO_RESTORE in values or TO_EDIT_OUTSIDE in values:
+        # TODO: «Para restaurar» and «Para editar fuera» run the same query (duplicated).
+        q |= Q(needs_restore=True) & ~Q(pk__in=_variants(PhotoVariant.Kind.RESTORED))
+    if RESTORE_QUEUE in values or RESTORED_TONIGHT in values:
+        from catalog.services import restore_ai_jobs
+
+        if RESTORE_QUEUE in values:
+            q |= Q(pk__in=restore_ai_jobs.queued_night().values("photo_id"))
+        if RESTORED_TONIGHT in values:
+            q |= Q(pk__in=restore_ai_jobs.restored_tonight().values("photo_id"))
+    return q
+
+
+def _filtered(photos, params, user, skip=()):
+    """`photos` with the filters of normalised `params`, but those of the blocks in `skip`
+    (`facet_counts` counts a block's options without its own filter)."""
+    people = selected_people(params, user) if "person" not in skip else []
+    if people:
+        # Every chosen person appears in the photo («salen todas juntas»).
+        ids = [person.pk for person in people]
+        photos = photos.annotate(
+            chosen=Count(
+                "faces__person",
+                distinct=True,
+                filter=Q(faces__person__in=ids, faces__status=Face.Status.ACTIVE),
+            )
+        ).filter(chosen=len(ids))
+    event_types = selected_event_types(params) if "event" not in skip else []
+    if event_types:
+        # Every chosen type, together or with other events (multiple-events.md).
+        photos = photos.with_event_types(event_types)
+    if STATUS not in skip and params.getlist(STATUS):
+        photos = photos.filter(_status_q(params.getlist(STATUS), user))
+    if HAS not in skip and params.getlist(HAS):
+        engines = params.getlist(ENGINE) if ENGINE not in skip else ()
+        photos = photos.filter(_has_q(params.getlist(HAS), engines))
+    if TONE not in skip and params.getlist(TONE):
+        photos = photos.filter(color_mode__in=params.getlist(TONE))
+    if WORK not in skip and params.getlist(WORK) and _is_admin(user):
+        photos = photos.filter(_work_q(params.getlist(WORK)))
+    if "location" not in skip and params.getlist("location"):
+        locations = selected_locations(params)
+        photos = photos.filter(location__in=locations) if locations else photos.none()
+    if params.get("decade", "").isdigit():
+        decade = int(params["decade"])
+        photos = photos.filter(date_value__year__gte=decade, date_value__year__lt=decade + 10)
+    if params.get("maybe_decade", "").isdigit():  # undated, but fits (life-dates.md)
+        from catalog.services import life_dates
+
+        photos = photos.filter(pk__in=life_dates.possible_in_decade(int(params["maybe_decade"])))
+    # «Origen» and «Subidas por» (docs/spec/admin-stats.md, 1).
+    if {"origin", "uploader"} & set(skip):
+        params = params.copy()
+        for key in {"origin", "uploader"} & set(skip):
+            params.pop(key, None)
+    return photo_origin.filter_photos(photos, params)
+
+
 def gallery_queryset(params, user):
     """Visible photos, newest year first (decade-only after precise dates, undated last)."""
+    params = normalize(params, user)
     photos = (
         Photo.objects.visible()
         .annotate(
@@ -140,85 +367,86 @@ def gallery_queryset(params, user):
         )
         .order_by(F("date_value").desc(nulls_last=True), "decade_only", "-pk")
     )
-    status = params.get("status")
-    if status == LEGACY_IN_PROGRESS:  # old links and bookmarks: «En curso» is now pending
-        status = Photo.Status.PENDING
-    if status in Photo.Status.values:
-        photos = photos.filter(status=status)
-    elif params.get("status") == QUESTIONS_STATUS:
-        photos = photos.filter(questions__status=Question.Status.OPEN).distinct()
-    people = selected_people(params, user)
-    if people:
-        # Every chosen person appears in the photo («salen todas juntas»).
-        ids = [person.pk for person in people]
-        photos = photos.annotate(
-            chosen=Count(
-                "faces__person",
-                distinct=True,
-                filter=Q(faces__person__in=ids, faces__status=Face.Status.ACTIVE),
-            )
-        ).filter(chosen=len(ids))
-    event_types = selected_event_types(params)
-    if event_types:
-        # Every chosen type, together or with other events (multiple-events.md).
-        photos = photos.with_event_types(event_types)
-    if params.get("location", "").isdigit():
-        location = selected_location(params)
-        photos = photos.filter(location=location) if location else photos.none()
-    if params.get("decade", "").isdigit():
-        decade = int(params["decade"])
-        photos = photos.filter(date_value__year__gte=decade, date_value__year__lt=decade + 10)
-    if params.get("color") in COLOR_FILTERS:
-        photos = photos.filter(color_mode=params["color"])
-    elif params.get("color") == COLORIZED:
-        photos = photos.filter(pk__in=_variants(PhotoVariant.Kind.COLORIZED))
-    elif params.get("color") == RESTORED:
-        photos = photos.filter(pk__in=_variants(PhotoVariant.Kind.RESTORED))
-    elif params.get("color") == TO_RESTORE:
-        photos = photos.filter(needs_restore=True).exclude(
-            pk__in=_variants(PhotoVariant.Kind.RESTORED)
-        )
-    elif params.get("color") == RESTORED_AI:
-        photos = photos.filter(pk__in=_variants(PhotoVariant.Kind.RESTORED).filter(engine="ai"))
-    elif params.get("color") == RESTORED_PAID:
-        photos = photos.filter(pk__in=_variants(PhotoVariant.Kind.RESTORED).filter(engine="gemini"))
-    elif params.get("color") == RESTORED_EXTERNAL:
-        photos = photos.filter(
-            pk__in=_variants(PhotoVariant.Kind.RESTORED).filter(engine="external")
-        )
-    elif params.get("color") == COLORIZED_EXTERNAL:
-        photos = photos.filter(
-            pk__in=_variants(PhotoVariant.Kind.COLORIZED).filter(engine="external")
-        )
-    elif params.get("color") == TO_EDIT_OUTSIDE and getattr(user, "is_catalog_admin", False):
-        photos = photos.filter(needs_restore=True).exclude(
-            pk__in=_variants(PhotoVariant.Kind.RESTORED)
-        )
-    elif params.get("color") == COLORIZED_PAID:
-        photos = photos.filter(
-            pk__in=_variants(PhotoVariant.Kind.COLORIZED).filter(engine="gemini")
-        )
-    elif params.get("color") in ADMIN_COLOR_FILTERS and getattr(user, "is_catalog_admin", False):
-        from catalog.services import restore_ai_jobs
+    photos = _filtered(photos, params, user)
+    return _navigation_filters(photos, params, selected_event_types(params))
 
-        if params["color"] == RESTORE_QUEUE:
-            ids = restore_ai_jobs.queued_night().values("photo_id")
-        else:
-            ids = restore_ai_jobs.restored_tonight().values("photo_id")
-        photos = photos.filter(pk__in=ids)
-    if params.get("mine"):
-        photos = photos.filter(pk__in=voting.photos_pending_for_user(user).values("pk"))
-    if params.get("maybe_decade", "").isdigit():  # undated, but fits (life-dates.md)
-        from catalog.services import life_dates
 
-        photos = photos.filter(pk__in=life_dates.possible_in_decade(int(params["maybe_decade"])))
-    if params.get("then_now"):  # «Con antes y ahora» (docs/spec/then-and-now.md)
-        photos = photos.filter(pk__in=_then_now_photos())
-    if params.get("stories"):  # «Con historias» (docs/spec/voice-stories.md)
-        photos = photos.filter(pk__in=_story_photos())
-    # «Origen» and «Subidas por» (docs/spec/admin-stats.md, 1).
-    photos = photo_origin.filter_photos(photos, params)
-    return _navigation_filters(photos, params, event_types)
+def _facet_base(params, user, skip):
+    photos = _filtered(Photo.objects.visible(), params, user, skip=skip)
+    event_types = selected_event_types(params) if "event" not in skip else []
+    photos = _navigation_filters(photos, params, event_types)
+    return Photo.objects.filter(pk__in=photos.order_by().values("pk")).order_by()
+
+
+def _aggregate(photos, options):
+    """{key: photos matching options[key]} in one query."""
+    if not options:
+        return {}
+    names = {key: f"n{i}" for i, key in enumerate(options)}
+    rows = photos.aggregate(**{names[key]: Count("pk", filter=q) for key, q in options.items()})
+    return {key: rows[names[key]] for key in options}
+
+
+def facet_counts(params, user):
+    """Photos each option of the desktop panel would give: with the other blocks' filters,
+    not its own (spec 5). {block: {option: count}}; about one query per block."""
+    params = normalize(params, user)
+    has = params.getlist(HAS)
+    engines = params.getlist(ENGINE)
+    counts = {
+        STATUS: _aggregate(
+            _facet_base(params, user, {STATUS}),
+            {value: _status_q([value], user) for value in STATUS_OPTIONS},
+        ),
+        HAS: _aggregate(
+            _facet_base(params, user, {HAS, ENGINE}),
+            {value: _has_q([value], engines) for value in HAS_OPTIONS},
+        ),
+        ENGINE: _aggregate(
+            _facet_base(params, user, {ENGINE}),
+            {engine: _has_q([v for v in has if v in VARIANT_KINDS], [engine]) for engine in ENGINES}
+            if any(v in VARIANT_KINDS for v in has)
+            else {},
+        ),
+        TONE: _aggregate(
+            _facet_base(params, user, {TONE}), {tone: Q(color_mode=tone) for tone in TONES}
+        ),
+        "origin": _aggregate(
+            _facet_base(params, user, {"origin"}),
+            {origin: Q(scan__origin=origin) for origin in photo_origin.ORIGINS},
+        ),
+        WORK: _aggregate(
+            _facet_base(params, user, {WORK}),
+            {value: _work_q([value]) for value in WORK_OPTIONS},
+        )
+        if _is_admin(user)
+        else {},
+    }
+    uploaders = (
+        _facet_base(params, user, {"uploader"})
+        .values("scan__uploaded_by")
+        .annotate(n=Count("pk"))
+        .values_list("scan__uploaded_by", "n")
+    )
+    counts["uploader"] = {
+        str(pk) if pk is not None else photo_origin.SCANNER: n for pk, n in uploaders
+    }
+    counts["location"] = dict(
+        _facet_base(params, user, {"location"})
+        .exclude(location=None)
+        .values("location")
+        .annotate(n=Count("pk"))
+        .values_list("location", "n")
+    )
+    from catalog.models import PhotoEvent
+
+    counts["event"] = dict(
+        PhotoEvent.objects.filter(photo__in=_facet_base(params, user, {"event"}))
+        .values("event_type")
+        .annotate(n=Count("photo", distinct=True))
+        .values_list("event_type", "n")
+    )
+    return counts
 
 
 # Filters a photo can be opened with to move only through some photos, never offered nor
@@ -266,7 +494,7 @@ def gallery_filters(query):
     """The filters of a photo's `?g=…` the gallery can show: without the navigation-only ones."""
     from django.http import QueryDict
 
-    params = QueryDict(query or "", mutable=True)
+    params = normalize(QueryDict(query or ""))
     for name in NAVIGATION_ONLY:
         params.pop(name, None)
     return params.urlencode()
@@ -296,7 +524,7 @@ NOT_FILTERS = ("block", "anchor", "page", "focus")
 def filters_query(params):
     """The gallery's filters as a query string, without its position: what a photo opened
     from the gallery carries (`?g=…`) to move through the same photos."""
-    query = params.copy()
+    query = normalize(params)
     for name in NOT_FILTERS:
         query.pop(name, None)
     return query.urlencode()
@@ -316,7 +544,7 @@ def _walk(photo, query, user):
     """
     from django.http import QueryDict
 
-    params = QueryDict(query or "")
+    params = normalize(QueryDict(query or ""), user)
     ordered = list(gallery_queryset(QueryDict(""), user).values_list("pk", flat=True))
     event = selected_event(params)
     if event is not None:
@@ -537,32 +765,36 @@ def show_origin(params):
     return bool(photo_origin.selected_origins(params))
 
 
-def origin_filter(params, user):
-    """The «Origen» and «Subidas por» filters: each origin with its label, icon, whether
-    it is chosen and its photos with the rest of the active filters applied; the
-    uploaders; and the active chips with the link that removes each one."""
-    from django.http import QueryDict
+def origin_filter(params, user, facets=None):
+    """The «Origen» and «Subidas por» filters (the phone's sheet and its chips): each origin
+    with its label, icon, whether it is chosen and its photos with the rest of the active
+    filters applied; the uploaders; and the active chips with the link that removes each."""
+    from catalog.templatetags.catalog_tags import qs_without
 
-    from catalog.templatetags.catalog_tags import qs, qs_without
-
+    params = normalize(params, user)
     chosen = photo_origin.selected_origins(params)
-    others = QueryDict(mutable=True)
-    for key, values in params.lists():
-        if key not in ("origin", *NOT_FILTERS):
-            others.setlist(key, values)
-    counts = photo_origin.counts(gallery_queryset(others, user))
+    counts = (facets or {}).get("origin")
+    if counts is None:
+        counts = _aggregate(
+            _facet_base(params, user, {"origin"}),
+            {origin: Q(scan__origin=origin) for origin in photo_origin.ORIGINS},
+        )
     origins = [
         {
             "key": key,
             "label": photo_origin.LABELS[key],
+            "help": photo_origin.HELP[key],
             "icon": photo_origin.ICONS[key],
-            "count": counts[key],
+            "count": counts.get(key, 0),
             "chosen": key in chosen,
         }
         for key in photo_origin.ORIGINS
     ]
     uploaders = photo_origin.uploader_options()
-    uploader = params.get("uploader", "")
+    names = dict(uploaders)
+    chosen_uploaders = [
+        value for value in photo_origin.selected_uploaders(params) if value in names
+    ]
     chips = [
         {
             "label": photo_origin.LABELS[key],
@@ -571,20 +803,20 @@ def origin_filter(params, user):
         }
         for key in chosen
     ]
-    uploader_label = next((label for value, label in uploaders if value == uploader), None)
-    if uploader_label:
-        chips.append(
-            {
-                "label": gettext("Subidas por %(name)s") % {"name": uploader_label},
-                "icon": "person",
-                "url": qs(params, "uploader"),
-            }
-        )
+    chips += [
+        {
+            "label": gettext("Subidas por %(name)s") % {"name": names[value]},
+            "icon": "person",
+            "url": qs_without(params, "uploader", value),
+        }
+        for value in chosen_uploaders
+    ]
     return {
         "origins": origins,
         "chosen_origins": chosen,
         "uploaders": uploaders,
-        "uploader": uploader if uploader_label else "",
+        "uploader": chosen_uploaders[0] if chosen_uploaders else "",
+        "chosen_uploaders": chosen_uploaders,
         "origin_chips": chips,
         "origin_clear_url": _without_keys(params, ("origin", "uploader")),
     }
@@ -596,3 +828,220 @@ def _without_keys(params, keys):
         query.pop(name, None)
     encoded = query.urlencode()
     return f"?{encoded}" if encoded else "?"
+
+
+# --- The desktop panel (docs/spec/gallery-filters-desktop-redesign.md, 1) ----------------
+
+STATUS_ICONS = {
+    Photo.Status.PENDING.value: "edit_note",
+    Photo.Status.CATALOGED.value: "check",
+    QUESTIONS_STATUS: "help",
+    MINE: "how_to_vote",
+}
+HAS_ICONS = {STORIES: "mic", THEN_NOW: "compare", COLORIZED: "palette", RESTORED: "wand_stars"}
+# «Subidas por»: the initial on a colour taken from the user's id (white text on all).
+UPLOADER_COLORS = ("#7a4a3f", "#3f6a5a", "#4a4f7a", "#6a5a2c", "#6b3f6a", "#2f5f7a", "#5a4a7a")
+# The controls of the panel's form; any other parameter goes along as a hidden field.
+PANEL_FIELDS = ("origin", "uploader", STATUS, HAS, ENGINE, TONE, WORK, "event", *NOT_FILTERS)
+PLACES_TOP = 3  # places shown before typing
+
+
+def status_labels():
+    return {
+        Photo.Status.PENDING.value: Photo.Status.PENDING.label,
+        Photo.Status.CATALOGED.value: Photo.Status.CATALOGED.label,
+        QUESTIONS_STATUS: _("Con preguntas abiertas"),
+        MINE: _("Pendientes de mi voto"),
+    }
+
+
+def has_labels():
+    return {
+        STORIES: _("Con historias"),
+        THEN_NOW: _("Antes y ahora"),
+        COLORIZED: _("Coloreada"),
+        RESTORED: _("Restaurada"),
+    }
+
+
+def engine_labels():
+    return {NAS: _("En el NAS"), GEMINI: _("IA de Google"), EXTERNAL: _("Hecha fuera")}
+
+
+def work_labels():
+    return {
+        TO_RESTORE: _("Para restaurar"),
+        TO_EDIT_OUTSIDE: _("Para editar fuera"),
+        RESTORE_QUEUE: _("En cola para esta noche"),
+        RESTORED_TONIGHT: _("Restauradas esta noche"),
+    }
+
+
+def _toggles(values, labels, counts, chosen, icons=None):
+    return [
+        {
+            "value": value,
+            "label": labels[value],
+            "icon": (icons or {}).get(value, ""),
+            "count": counts.get(value, 0),
+            "chosen": value in chosen,
+        }
+        for value in values
+    ]
+
+
+def _engines_with_variants():
+    found = set(PhotoVariant.objects.values_list("engine", flat=True).distinct())
+    return [
+        engine
+        for engine in ENGINES
+        if (engine == NAS and found - {GEMINI, EXTERNAL}) or (engine != NAS and engine in found)
+    ]
+
+
+def filter_panel(params, user, facets, event_types):
+    """Everything the desktop panel shows, block by block, with the counts of
+    `facet_counts`. `event_types`: the offered ones (not provisional)."""
+    from django.utils.text import get_text_list
+
+    params = normalize(params, user)
+    origin = origin_filter(params, user, facets)
+    chosen_origins = origin["chosen_origins"]
+    summary = get_text_list(
+        [str(photo_origin.LABELS[key]).lower() for key in chosen_origins], gettext("o")
+    )
+    uploaders = []
+    for value, name in origin["uploaders"]:
+        scanner = value == photo_origin.SCANNER
+        uploaders.append(
+            {
+                "value": value,
+                "name": name,
+                "initial": name[:1].upper(),
+                "scanner": scanner,
+                "color": "" if scanner else UPLOADER_COLORS[int(value) % len(UPLOADER_COLORS)],
+                "count": facets["uploader"].get(value, 0),
+                "chosen": value in origin["chosen_uploaders"],
+            }
+        )
+    has = params.getlist(HAS)
+    show_engines = any(value in VARIANT_KINDS for value in has)
+    tones = _toggles(
+        TONES,
+        {tone: Photo.ColorMode(tone).label for tone in TONES},
+        facets[TONE],
+        params.getlist(TONE),
+    )
+    chosen_places = selected_locations(params)
+    chosen_ids = {place.pk for place in chosen_places}
+    places = [
+        {"pk": place.pk, "name": place.name, "count": facets["location"].get(place.pk, 0)}
+        for place in location_options()
+        if place.pk not in chosen_ids and facets["location"].get(place.pk)
+    ]
+    for place in sorted(places, key=lambda p: (-p["count"], p["name"]))[:PLACES_TOP]:
+        place["top"] = True
+    for place in chosen_places:
+        place.count = facets["location"].get(place.pk, 0)
+    chosen_events = [event_type.pk for event_type in selected_event_types(params)]
+    events = [
+        {
+            "pk": event_type.pk,
+            "name": str(event_type),
+            "count": facets["event"].get(event_type.pk, 0),
+            "chosen": event_type.pk in chosen_events,
+        }
+        for event_type in event_types
+        if facets["event"].get(event_type.pk) or event_type.pk in chosen_events
+    ]
+    work = (
+        _toggles(WORK_OPTIONS, work_labels(), facets[WORK], params.getlist(WORK))
+        if _is_admin(user)
+        else []
+    )
+    engines = params.getlist(ENGINE) if show_engines else []
+    active = (
+        len(selected_people(params, user))
+        + len(chosen_origins)
+        + len(origin["chosen_uploaders"])
+        + sum(len(params.getlist(key)) for key in (STATUS, HAS, TONE, WORK))
+        + len(engines)
+        + len(chosen_places)
+        + len(chosen_events)
+        + bool(params.get("decade"))
+        + bool(params.get("maybe_decade"))
+    )
+    return {
+        "active": active,
+        "origins": origin["origins"],
+        "origin_summary": summary or gettext("todas"),
+        "uploaders": uploaders,
+        "statuses": _toggles(
+            STATUS_OPTIONS, status_labels(), facets[STATUS], params.getlist(STATUS), STATUS_ICONS
+        ),
+        "has": _toggles(HAS_OPTIONS, has_labels(), facets[HAS], has, HAS_ICONS),
+        "engines": _toggles(_engines_with_variants(), engine_labels(), facets[ENGINE], engines)
+        if show_engines
+        else [],
+        "tones": tones,
+        # All four ticked is the same as none only when no photo has an unknown tone.
+        "tones_exhaustive": not Photo.objects.visible()
+        .filter(color_mode=Photo.ColorMode.UNKNOWN)
+        .exists(),
+        "places": places,
+        "chosen_places": chosen_places,
+        "events": events,
+        "chosen_events": len(chosen_events),
+        "work": work,
+        "chosen_work": len(params.getlist(WORK)),
+        "fields": PANEL_FIELDS,
+    }
+
+
+# --- The phone's filter bar and sheets: unchanged, read from the normalised params --------
+
+MANY = "*"  # a combination a single-choice sheet cannot show: its chip says «Varios»
+
+
+def legacy_color(params):
+    """The value of the old `color` the phone's «Modo de color» sheet shows for normalised
+    `params`: "" for none, or MANY when no single option says it (two tones, say)."""
+    active = (
+        {(TONE, v) for v in params.getlist(TONE)}
+        | {(HAS, v) for v in params.getlist(HAS) if v in VARIANT_KINDS}
+        | {(ENGINE, v) for v in params.getlist(ENGINE)}
+        | {(WORK, v) for v in params.getlist(WORK)}
+    )
+    if not active:
+        return ""
+    return next((color for color, pairs in LEGACY_COLOR.items() if set(pairs) == active), MANY)
+
+
+def color_sheet_params(params):
+    """The params the «Modo de color» sheet builds its links on: without what it shows,
+    so each option (or «Todos») replaces it."""
+    query = params.copy()
+    for key in (TONE, ENGINE, WORK):
+        query.pop(key, None)
+    query.setlist(HAS, [v for v in query.getlist(HAS) if v not in VARIANT_KINDS])
+    if not query.getlist(HAS):
+        query.pop(HAS)
+    return query
+
+
+def single_status(params):
+    """The «Estado» sheet's choice: one state (not «Pendientes de mi voto», a chip of its
+    own), "" or MANY."""
+    states = [v for v in params.getlist(STATUS) if v != MINE]
+    return states[0] if len(states) == 1 else (MANY if states else "")
+
+
+def status_sheet_params(params):
+    """The params the «Estado» sheet builds its links on: the state replaced, «Pendientes de
+    mi voto» kept (as the old `mine=1`, which `normalize` turns back into `status=mine`)."""
+    query = params.copy()
+    mine = MINE in query.getlist(STATUS)
+    query.pop(STATUS, None)
+    if mine:
+        query["mine"] = "1"
+    return query

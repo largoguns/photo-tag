@@ -550,5 +550,20 @@
       "es": "Al pulsar «← Galería» desde una foto (o el botón Atrás del navegador), la galería ya no empieza desde arriba: vuelves al mismo punto y la última foto que viste aparece marcada un momento, aunque hayas pasado a otras con las flechas.",
       "en": "When you press «← Gallery» from a photo (or the browser's Back button), the gallery no longer starts from the top: you go back to the same place and the last photo you saw is marked for a moment, even if you moved to others with the arrows."
     }
+  },
+  {
+    "seq": 41,
+    "id": "gallery-filters-panel",
+    "date": "2026-12-15",
+    "icon": "filter_list",
+    "title": {"es": "Filtros de la galería más rápidos en el ordenador", "en": "Faster gallery filters on the computer"},
+    "body": {
+      "es": "En el ordenador, el panel de filtros de la Galería es ahora una columna de botones con iconos: pasa el ratón por encima para ver qué es cada uno. Cada botón dice cuántas fotos saldrían y puedes marcar varios a la vez (por ejemplo, sepia y blanco y negro). También puedes buscar ubicaciones escribiendo su nombre.",
+      "en": "On the computer, the Gallery's filter panel is now a column of icon buttons: hover over one to see what it is. Each button says how many photos it would show and you can tick several at once (sepia and black and white, for example). You can also search for places by typing their name."
+    },
+    "link": {
+      "url": "/gallery/",
+      "label": {"es": "Abrir la galería", "en": "Open the gallery"}
+    }
   }
 ]

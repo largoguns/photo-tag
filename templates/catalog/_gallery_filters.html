@@ -1,13 +1,18 @@
-{% load i18n catalog_tags %}{# Desktop filter panel of the gallery (docs/spec/desktop-layout.md, 2.1): always in view #}
-{# from 1200 px, applied at once (links and an auto-submitted form, boosted by #gallery-body). #}
+{% load i18n catalog_tags %}{# Desktop filter panel of the gallery (gallery-filters-desktop-redesign.md): always in view #}
+{# from 1200 px, one auto-submitted form (boosted by #gallery-body); people, decades and places are links. #}
 {# Below 1200 px it is hidden and the chips and sheets of the filter bar are used. #}
 <aside class="gallery-filters" aria-labelledby="gallery-filters-title">
+<form method="get" action="{% url 'gallery' %}" class="gallery-filter-form" data-autosubmit hx-sync="this:replace">
+  {% for key, value in params.lists %}{% if key not in panel.fields %}{% for item in value %}<input type="hidden" name="{{ key }}" value="{{ item }}">{% endfor %}{% endif %}{% endfor %}
   <div class="gallery-filters-head">
     <h2 id="gallery-filters-title">{% translate "Filtros" %}</h2>
-    {% if has_filters %}<a class="button text small" href="{% url 'gallery' %}">{% translate "Limpiar" %}</a>{% endif %}
+    {% if has_filters %}
+    <span class="filter-badge">{% blocktranslate count counter=panel.active %}{{ counter }} activo{% plural %}{{ counter }} activos{% endblocktranslate %}</span>
+    <a class="button text small" href="{% url 'gallery' %}">{% translate "Limpiar" %}</a>
+    {% endif %}
   </div>
 
-  <section class="gallery-filter" aria-labelledby="filter-people-title">
+  <section class="filter-block" aria-labelledby="filter-people-title">
     <h3 id="filter-people-title">{% translate "Personas" %}</h3>
     {% if chosen_people %}
     <ul class="chips filter-people-chosen">
@@ -17,7 +22,7 @@
       {% endfor %}
     </ul>
     {% endif %}
-    <input type="search" class="filter-people-search" placeholder="{% translate 'Añadir persona' %}" aria-label="{% translate 'Añadir persona' %}"
+    <input type="search" class="filter-search" placeholder="{% translate 'Añadir persona' %}" aria-label="{% translate 'Añadir persona' %}"
            autocomplete="off" data-filter-people aria-controls="filter-people-list">
     <ul class="filter-people-list" id="filter-people-list" hidden>
       {% for person in persons %}{% if person.pk not in chosen_ids %}
@@ -28,68 +33,167 @@
     </ul>
   </section>
 
-  <form method="get" action="{% url 'gallery' %}" class="gallery-filter-form" data-autosubmit>
-    {% for key, value in params.lists %}{% if key != "origin" and key != "uploader" and key != "anchor" and key != "block" %}{% for item in value %}<input type="hidden" name="{{ key }}" value="{{ item }}">{% endfor %}{% endif %}{% endfor %}
-    {% include "catalog/_origin_filter.html" %}
-    <noscript><button type="submit" class="button">{% translate "Aplicar" %}</button></noscript>
-  </form>
+  <section class="filter-block" aria-labelledby="filter-origin-title">
+    <div class="filter-block-head">
+      <h3 id="filter-origin-title">{% translate "Origen" %} <span class="filter-block-summary">· {{ panel.origin_summary }}</span></h3>
+      <button type="button" class="filter-info" aria-expanded="false" aria-controls="filter-origin-help" aria-label="{% translate 'Qué significa cada origen' %}" title="{% translate 'Qué significa cada origen' %}" data-filter-info>{% icon "info" %}</button>
+    </div>
+    <dl class="filter-help" id="filter-origin-help" hidden>
+      {% for origin in panel.origins %}<dt>{{ origin.label }}</dt><dd>{{ origin.help }}</dd>{% endfor %}
+    </dl>
+    <div class="filter-tiles" style="--tiles: 3" data-exhaustive data-note="{% translate 'Las tres marcadas es lo mismo que ninguna: se ha quitado el filtro.' %}">
+      {% for origin in panel.origins %}
+      <label class="filter-tile origin-{{ origin.key }}{% if not origin.count %} is-empty{% endif %}" title="{{ origin.label }}: {{ origin.help }}">
+        <input type="checkbox" class="visually-hidden" name="origin" value="{{ origin.key }}" {% if origin.chosen %}checked{% endif %} aria-label="{{ origin.label }}, {{ origin.count|thousands }}">
+        {% icon origin.icon %}<span class="filter-count" aria-hidden="true">{{ origin.count|thousands }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    <p class="filter-note" role="status" data-exhaustive-note></p>
+    {% if panel.uploaders %}
+    <div class="filter-uploaders">
+      <span class="filter-row-label">{% translate "Subidas por" %}</span>
+      <div class="filter-avatars">
+        {% for uploader in panel.uploaders %}
+        <label class="filter-avatar{% if not uploader.count %} is-empty{% endif %}"{% if uploader.color %} style="--avatar-bg: {{ uploader.color }}"{% endif %} title="{{ uploader.name }} · {{ uploader.count|thousands }}">
+          <input type="checkbox" class="visually-hidden" name="uploader" value="{{ uploader.value }}" {% if uploader.chosen %}checked{% endif %} aria-label="{{ uploader.name }} · {{ uploader.count|thousands }}">
+          {% if uploader.scanner %}{% icon "document_scanner" %}{% else %}<span aria-hidden="true">{{ uploader.initial }}</span>{% endif %}
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="filter-block" aria-labelledby="filter-status-title">
+    <h3 id="filter-status-title">{% translate "Estado" %}</h3>
+    <div class="filter-tiles" style="--tiles: 4">
+      {% for option in panel.statuses %}
+      <label class="filter-tile{% if not option.count %} is-empty{% endif %}" title="{{ option.label }}">
+        <input type="checkbox" class="visually-hidden" name="status" value="{{ option.value }}" {% if option.chosen %}checked{% endif %} aria-label="{{ option.label }}, {{ option.count|thousands }}">
+        {% icon option.icon %}<span class="filter-count" aria-hidden="true">{{ option.count|thousands }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="filter-block" aria-labelledby="filter-has-title">
+    <h3 id="filter-has-title">{% translate "Tiene" %}</h3>
+    <div class="filter-tiles" style="--tiles: 4">
+      {% for option in panel.has %}
+      <label class="filter-tile{% if not option.count %} is-empty{% endif %}" title="{{ option.label }}">
+        <input type="checkbox" class="visually-hidden" name="has" value="{{ option.value }}" {% if option.chosen %}checked{% endif %} aria-label="{{ option.label }}, {{ option.count|thousands }}">
+        {% icon option.icon %}<span class="filter-count" aria-hidden="true">{{ option.count|thousands }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    {% if panel.engines %}
+    <div class="filter-chip-row" role="group" aria-labelledby="filter-engine-title">
+      <span class="filter-row-label" id="filter-engine-title">{% translate "Hecha con" %}</span>
+      {% for option in panel.engines %}
+      <label class="filter-chip{% if not option.count %} is-empty{% endif %}">
+        <input type="checkbox" class="visually-hidden" name="engine" value="{{ option.value }}" {% if option.chosen %}checked{% endif %}>
+        <span>{{ option.label }}</span><span class="filter-count">{{ option.count|thousands }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="filter-block" aria-labelledby="filter-tone-title">
+    <h3 id="filter-tone-title">{% translate "Tono del original" %}</h3>
+    <div class="filter-tiles" style="--tiles: 4"{% if panel.tones_exhaustive %} data-exhaustive data-note="{% translate 'Las cuatro marcadas es lo mismo que ninguna: se ha quitado el filtro.' %}"{% endif %}>
+      {% for option in panel.tones %}
+      <label class="filter-tile{% if not option.count %} is-empty{% endif %}" title="{{ option.label }}">
+        <input type="checkbox" class="visually-hidden" name="tone" value="{{ option.value }}" {% if option.chosen %}checked{% endif %} aria-label="{{ option.label }}, {{ option.count|thousands }}">
+        <span class="tone-swatch tone-{{ option.value }}" aria-hidden="true"></span><span class="filter-count" aria-hidden="true">{{ option.count|thousands }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    {% if panel.tones_exhaustive %}<p class="filter-note" role="status" data-exhaustive-note></p>{% endif %}
+  </section>
 
   {% if decades %}
-  <section class="gallery-filter" aria-labelledby="filter-decade-title">
+  <section class="filter-block" aria-labelledby="filter-decade-title">
     <h3 id="filter-decade-title">{% translate "Década" %}</h3>
     <ul class="filter-decades">
       {% for decade in decades %}
       <li><a class="filter-decade" href="{% if params.decade == decade|stringformat:'s' %}{% qs params 'decade' %}{% else %}{% qs params 'decade' decade %}{% endif %}"
-             {% if params.decade == decade|stringformat:'s' %}aria-current="true"{% endif %}>{{ decade }}s</a></li>
+             {% if params.decade == decade|stringformat:'s' %}aria-current="true"{% endif %}>{{ decade }}</a></li>
       {% endfor %}
     </ul>
   </section>
   {% endif %}
 
-  <form method="get" action="{% url 'gallery' %}" class="gallery-filter-form" data-autosubmit>
-    {% for key, value in params.lists %}{% if key != "event" and key != "status" and key != "location" and key != "color" and key != "anchor" and key != "block" %}{% for item in value %}<input type="hidden" name="{{ key }}" value="{{ item }}">{% endfor %}{% endif %}{% endfor %}
-    {% if filter_events %}
-    <fieldset class="gallery-filter">
-      <legend>{% translate "Evento" %}</legend>
-      <ul class="filter-events">
-        {% for event_type in filter_events %}
-        <li><label class="filter-check">
-          <input type="checkbox" name="event" value="{{ event_type.pk }}" {% if event_type.pk in chosen_event_ids %}checked{% endif %}>
-          <span>{{ event_type }}</span><span class="option-count">{{ event_type.photo_count }}</span>
-        </label></li>
-        {% endfor %}
-      </ul>
-    </fieldset>
+  {% if panel.places or panel.chosen_places %}
+  <section class="filter-block" aria-labelledby="filter-location-title">
+    <h3 id="filter-location-title">{% translate "Ubicación" %}</h3>
+    {% if panel.chosen_places %}
+    <ul class="chips filter-people-chosen">
+      {% for place in panel.chosen_places %}
+      <li><a class="chip selected" href="{% qs_without params 'location' place.pk %}" aria-label="{% blocktranslate with name=place.name %}Quitar «{{ name }}»{% endblocktranslate %}"><span>{{ place.name }}</span>{% icon "close" %}</a></li>
+      {% endfor %}
+    </ul>
     {% endif %}
+    {% if panel.places %}
+    <input type="search" class="filter-search" autocomplete="off" data-place-search aria-controls="filter-place-list" aria-describedby="filter-place-hint"
+           aria-label="{% translate 'Buscar ubicación' %}"
+           placeholder="{% blocktranslate count counter=panel.places|length %}Buscar entre {{ counter }} lugar{% plural %}Buscar entre {{ counter }} lugares{% endblocktranslate %}">
+    <p class="filter-hint" id="filter-place-hint" data-place-hint
+       data-empty="{% translate 'Las más usadas · escribe para buscar' %}" data-one="{% translate '1 coincidencia' %}"
+       data-many="{% translate '%s coincidencias' %}" data-none="{% translate 'Ningún lugar con «%s»' %}">{% translate "Las más usadas · escribe para buscar" %}</p>
+    <ul class="filter-places" id="filter-place-list">
+      {% for place in panel.places %}
+      <li data-option-label="{{ place.name }}"{% if place.top %} data-top{% else %} hidden{% endif %}><a href="{% qs_with params 'location' place.pk %}">
+        {% icon "location_on" %}<span>{{ place.name }}</span><span class="option-count">{{ place.count|thousands }}</span></a></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% endif %}
 
-    <fieldset class="gallery-filter">
-      <legend>{% translate "Más" %}</legend>
-      <ul class="chips filter-toggles">
-        <li><a class="chip{% if params.stories %} selected{% endif %}" href="{% if params.stories %}{% qs params 'stories' %}{% else %}{% qs params 'stories' '1' %}{% endif %}" aria-pressed="{% if params.stories %}true{% else %}false{% endif %}">{% if params.stories %}{% icon "check" %}{% else %}{% icon "mic" %}{% endif %}{% translate "Con historias" %}</a></li>
-        <li><a class="chip{% if params.then_now %} selected{% endif %}" href="{% if params.then_now %}{% qs params 'then_now' %}{% else %}{% qs params 'then_now' '1' %}{% endif %}" aria-pressed="{% if params.then_now %}true{% else %}false{% endif %}">{% if params.then_now %}{% icon "check" %}{% else %}{% icon "compare" %}{% endif %}{% translate "Antes y ahora" %}</a></li>
-        <li><a class="chip{% if params.mine %} selected{% endif %}" href="{% if params.mine %}{% qs params 'mine' %}{% else %}{% qs params 'mine' '1' %}{% endif %}" aria-pressed="{% if params.mine %}true{% else %}false{% endif %}">{% if params.mine %}{% icon "check" %}{% else %}{% icon "how_to_vote" %}{% endif %}{% translate "Pendientes de mi voto" %}</a></li>
-      </ul>
-      <label class="filter-select"><span>{% translate "Estado" %}</span>
-        <select name="status">
-          <option value="">{% translate "Todos" %}</option>
-          {% for value, label in statuses %}<option value="{{ value }}"{% if params.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
-        </select>
-      </label>
-      <label class="filter-select"><span>{% translate "Modo de color" %}</span>
-        <select name="color">
-          <option value="">{% translate "Todos" %}</option>
-          {% for value, label in color_modes %}<option value="{{ value }}"{% if params.color == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
-        </select>
-      </label>
-      {% if locations %}
-      <label class="filter-select"><span>{% translate "Ubicación" %}</span>
-        <select name="location">
-          <option value="">{% translate "Todas" %}</option>
-          {% for place in locations %}<option value="{{ place.pk }}"{% if location_param == place.pk|stringformat:'s' %} selected{% endif %}>{{ place.name }} ({{ place.photo_count }})</option>{% endfor %}
-        </select>
-      </label>
-      {% endif %}
-    </fieldset>
-    <noscript><button type="submit" class="button">{% translate "Aplicar" %}</button></noscript>
-  </form>
+  {% if panel.events %}
+  <section class="filter-block filter-fold-block">
+    <details class="filter-fold" data-filter-fold="events"{% if panel.chosen_events %} open data-has-chosen{% endif %}>
+      <summary>
+        <span class="filter-fold-title">{% translate "Eventos" %}</span>
+        {% if panel.chosen_events %}<span class="filter-badge filter-fold-badge">{% blocktranslate count counter=panel.chosen_events %}{{ counter }} elegido{% plural %}{{ counter }} elegidos{% endblocktranslate %}</span>{% endif %}
+        {% icon "keyboard_arrow_down" %}
+      </summary>
+      <div class="filter-fold-body" data-search-scope>
+        <input type="search" class="filter-search" placeholder="{% translate 'Buscar evento' %}" aria-label="{% translate 'Buscar evento' %}" autocomplete="off" data-sheet-search>
+        <ul class="filter-events">
+          {% for event_type in panel.events %}
+          <li data-option-label="{{ event_type.name }}"><label class="filter-check">
+            <input type="checkbox" name="event" value="{{ event_type.pk }}" {% if event_type.chosen %}checked{% endif %}>
+            <span>{{ event_type.name }}</span><span class="option-count">{{ event_type.count|thousands }}</span>
+          </label></li>
+          {% endfor %}
+        </ul>
+      </div>
+    </details>
+  </section>
+  {% endif %}
+
+  {% if panel.work %}
+  <section class="filter-block filter-fold-block">
+    <details class="filter-fold" data-filter-fold="work"{% if panel.chosen_work %} open data-has-chosen{% endif %}>
+      <summary>
+        <span class="filter-fold-title">{% translate "Trabajo de edición" %}</span>
+        {% if panel.chosen_work %}<span class="filter-badge filter-fold-badge">{% blocktranslate count counter=panel.chosen_work %}{{ counter }} activo{% plural %}{{ counter }} activos{% endblocktranslate %}</span>{% endif %}
+        {% icon "keyboard_arrow_down" %}
+      </summary>
+      <div class="filter-fold-body filter-chip-row">
+        {% for option in panel.work %}
+        <label class="filter-chip{% if not option.count %} is-empty{% endif %}">
+          <input type="checkbox" class="visually-hidden" name="work" value="{{ option.value }}" {% if option.chosen %}checked{% endif %}>
+          <span>{{ option.label }}</span><span class="filter-count">{{ option.count|thousands }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </details>
+  </section>
+  {% endif %}
+  <noscript><button type="submit" class="button">{% translate "Aplicar" %}</button></noscript>
+</form>
 </aside>

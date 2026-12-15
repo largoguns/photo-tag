@@ -325,7 +325,7 @@ def send_morning_summary(now=None):
     if not done and not failed and not paid_done and not paid_failed:
         return 0
     admins = get_user_model().objects.filter(role__in=(Role.ADMIN, Role.SUPERADMIN))
-    url = reverse("gallery") + "?color=restored_tonight"
+    url = reverse("gallery") + "?work=restored_tonight"
 
     def build():
         if done or failed:

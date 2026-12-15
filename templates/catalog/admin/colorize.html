@@ -9,7 +9,7 @@
     <h2 id="colorize-modes-title">{% translate "Fotos por modo de color" %}</h2>
     <ul class="colorize-modes">
       {% for label, count, filter in modes %}
-      <li>{% if filter %}<a href="{% url 'gallery' %}?color={{ filter }}">{% endif %}<span class="colorize-mode-count">{{ count }}</span><span class="muted">{{ label }}</span>{% if filter %}</a>{% endif %}</li>
+      <li>{% if filter %}<a href="{% url 'gallery' %}?tone={{ filter }}">{% endif %}<span class="colorize-mode-count">{{ count }}</span><span class="muted">{{ label }}</span>{% if filter %}</a>{% endif %}</li>
       {% endfor %}
     </ul>
     <p class="muted">{% blocktranslate %}Las «sin clasificar» son anteriores a la detección: se clasifican con <code>manage.py classify_color</code>.{% endblocktranslate %}</p>
@@ -17,7 +17,7 @@
   <section class="card stack" aria-labelledby="colorize-space-title">
     <h2 id="colorize-space-title">{% translate "Versiones en color" %}</h2>
     <dl class="video-facts">
-      <div><dt>{% translate "Fotos coloreadas" %}</dt><dd><a href="{% url 'gallery' %}?color=colorized">{{ variants }}</a></dd></div>
+      <div><dt>{% translate "Fotos coloreadas" %}</dt><dd><a href="{% url 'gallery' %}?has=colorized">{{ variants }}</a></dd></div>
       <div><dt>{% translate "Espacio" %}</dt><dd>{{ used_bytes|filesizeformat }}</dd></div>
       <div><dt>{% translate "En cola" %}</dt><dd>{{ queued }}</dd></div>
       <div><dt>{% translate "Coloreándose" %}</dt><dd>{{ running }}</dd></div>
@@ -48,12 +48,12 @@
   <section class="card stack" aria-labelledby="restore-admin-title">
     <h2 id="restore-admin-title">{% translate "Versiones restauradas" %}</h2>
     <dl class="video-facts">
-      <div><dt>{% translate "Fotos restauradas" %}</dt><dd><a href="{% url 'gallery' %}?color=restored">{{ restore.restored }}</a></dd></div>
-      <div><dt>{% translate "Para restaurar" %}</dt><dd><a href="{% url 'gallery' %}?color=to_restore">{{ restore.to_restore }}</a></dd></div>
+      <div><dt>{% translate "Fotos restauradas" %}</dt><dd><a href="{% url 'gallery' %}?has=restored">{{ restore.restored }}</a></dd></div>
+      <div><dt>{% translate "Para restaurar" %}</dt><dd><a href="{% url 'gallery' %}?work=to_restore">{{ restore.to_restore }}</a></dd></div>
       <div><dt>{% translate "En cola" %}</dt><dd>{{ restore.queued }}</dd></div>
       <div><dt>{% translate "Restaurándose" %}</dt><dd>{{ restore.running }}</dd></div>
       {# Made outside PhotoTag, by tool (docs/spec/external-versions.md). #}
-      {% for tool, count in external %}<div><dt>{% blocktranslate with tool=tool %}Hechas fuera · {{ tool }}{% endblocktranslate %}</dt><dd><a href="{% url 'gallery' %}?color=restored_external">{{ count }}</a></dd></div>{% endfor %}
+      {% for tool, count in external %}<div><dt>{% blocktranslate with tool=tool %}Hechas fuera · {{ tool }}{% endblocktranslate %}</dt><dd><a href="{% url 'gallery' %}?has=restored&amp;engine=external">{{ count }}</a></dd></div>{% endfor %}
     </dl>
     <p class="muted">{% translate "«Para restaurar» son las fotos desvaídas, con una dominante de color o con muchas motas, según el análisis del escaneo." %}</p>
     {% if restore.to_restore %}
@@ -85,9 +85,9 @@
     </ul>
     <p class="muted">{% blocktranslate %}El <code>worker</code> mide cada paso la primera noche con un modelo nuevo; también con <code>manage.py restore_benchmark</code>. La cara se mide para una cara y el relleno para una zona dañada.{% endblocktranslate %}</p>
     <dl class="video-facts">
-      <div><dt>{% translate "Restauradas con IA" %}</dt><dd><a href="{% url 'gallery' %}?color=restored_ai">{{ ai.restored }}</a></dd></div>
-      <div><dt>{% translate "En cola para esta noche" %}</dt><dd><a href="{% url 'gallery' %}?color=restore_queue">{{ ai.queued }}</a>{% if ai.nights %} <span class="muted">({{ ai.nights }})</span>{% endif %}</dd></div>
-      <div><dt>{% translate "La última noche" %}</dt><dd><a href="{% url 'gallery' %}?color=restored_tonight">{% blocktranslate count counter=ai.last_night.done %}{{ counter }} restaurada{% plural %}{{ counter }} restauradas{% endblocktranslate %}</a>{% if ai.last_night.failed %} · {% blocktranslate count counter=ai.last_night.failed %}{{ counter }} fallo{% plural %}{{ counter }} fallos{% endblocktranslate %}{% endif %}</dd></div>
+      <div><dt>{% translate "Restauradas con IA" %}</dt><dd><a href="{% url 'gallery' %}?has=restored&amp;engine=ai">{{ ai.restored }}</a></dd></div>
+      <div><dt>{% translate "En cola para esta noche" %}</dt><dd><a href="{% url 'gallery' %}?work=restore_queue">{{ ai.queued }}</a>{% if ai.nights %} <span class="muted">({{ ai.nights }})</span>{% endif %}</dd></div>
+      <div><dt>{% translate "La última noche" %}</dt><dd><a href="{% url 'gallery' %}?work=restored_tonight">{% blocktranslate count counter=ai.last_night.done %}{{ counter }} restaurada{% plural %}{{ counter }} restauradas{% endblocktranslate %}</a>{% if ai.last_night.failed %} · {% blocktranslate count counter=ai.last_night.failed %}{{ counter }} fallo{% plural %}{{ counter }} fallos{% endblocktranslate %}{% endif %}</dd></div>
     </dl>
     {% if ai.enabled and ai_to_restore %}
     <form method="post" action="{% url 'admin_restore_batch' %}"
