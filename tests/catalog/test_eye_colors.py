@@ -282,7 +282,7 @@ def test_preview_then_apply(variant, person, admin_user):
     variant.refresh_from_db()
     assert job.status == Status.APPLIED
     assert variant.raw_key and variant.image_key != variant.raw_key
-    for size in (400, 1600):
+    for size in (400, 800, 1600):
         assert variant_storage.thumb_path(variant.image_key, size).exists()
     entry = variant.options["eye_fix"][0]
     assert entry["manual"] and entry["mode"] == "color" and entry["lab"]

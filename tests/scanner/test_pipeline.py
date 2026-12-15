@@ -32,7 +32,7 @@ def test_process_inbox_creates_photos_thumbnails_and_moves_original(data_dirs, s
     assert not scan.needs_review
     for photo in scan.photos.all():
         assert (settings.PHOTOS_DIR / photo.file_name).exists()
-        for size in (400, 1600):
+        for size in (400, 800, 1600):
             assert (settings.THUMBS_DIR / f"{photo.file_name[:-4]}_{size}.jpg").exists()
     assert not list(settings.SCANS_INBOX_DIR.iterdir())
     assert (settings.SCANS_PROCESSED_DIR / "scan01.png").exists()

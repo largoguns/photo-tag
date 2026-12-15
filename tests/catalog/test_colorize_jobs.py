@@ -157,7 +157,7 @@ def test_a_job_stores_the_colorized_variant(mono, alice):
     assert image.shape == (mono.height, mono.width, 3)
     lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB).astype(int)
     assert abs(lab[..., 1].mean() - 128 - 30) < 3  # a = 25 × 1.2
-    thumbs = [variant_storage.thumb_path(variant.image_key, s) for s in (400, 1600)]
+    thumbs = [variant_storage.thumb_path(variant.image_key, s) for s in (400, 800, 1600)]
     assert all(thumb.is_file() for thumb in thumbs)
     assert variant.size == path.stat().st_size + sum(t.stat().st_size for t in thumbs)
     assert variant_storage.used_bytes() == variant.size
@@ -265,7 +265,7 @@ def test_deleting_a_variant_is_for_its_creator_or_an_administrator(mono, alice, 
 def test_the_worker_removes_the_files_of_a_deleted_variant(mono, alice):
     variant = run(alice, mono).variant
     files = [variant_storage.path(variant.image_key)] + [
-        variant_storage.thumb_path(variant.image_key, s) for s in (400, 1600)
+        variant_storage.thumb_path(variant.image_key, s) for s in (400, 800, 1600)
     ]
     job = ColorizeJob.objects.get()
 
