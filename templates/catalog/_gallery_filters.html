@@ -43,21 +43,21 @@
     </dl>
     <div class="filter-tiles" style="--tiles: 3" data-exhaustive data-note="{% translate 'Las tres marcadas es lo mismo que ninguna: se ha quitado el filtro.' %}">
       {% for origin in panel.origins %}
-      <label class="filter-tile origin-{{ origin.key }}{% if not origin.count %} is-empty{% endif %}" title="{{ origin.label }}: {{ origin.help }}">
-        <input type="checkbox" class="visually-hidden" name="origin" value="{{ origin.key }}" {% if origin.chosen %}checked{% endif %} aria-label="{{ origin.label }}, {{ origin.count|thousands }}">
-        {% icon origin.icon %}<span class="filter-count" aria-hidden="true">{{ origin.count|thousands }}</span>
+      <label class="filter-tile origin-{{ origin.key }}{% if not origin.count %} is-empty{% endif %}" title="{{ origin.label }} · {{ origin.count|photo_count }}">
+        <input type="checkbox" class="visually-hidden" name="origin" value="{{ origin.key }}" {% if origin.chosen %}checked{% endif %} aria-label="{{ origin.label }}, {{ origin.count|photo_count }}">
+        {% icon origin.icon %}
       </label>
       {% endfor %}
     </div>
     <p class="filter-note" role="status" data-exhaustive-note></p>
     {% if panel.uploaders %}
-    <div class="filter-uploaders">
-      <span class="filter-row-label">{% translate "Subidas por" %}</span>
+    <div class="filter-uploaders" role="group" aria-labelledby="filter-uploaders-title">
+      <span class="filter-row-label" id="filter-uploaders-title">{% translate "Subidas por" %}</span>
       <div class="filter-avatars">
         {% for uploader in panel.uploaders %}
-        <label class="filter-avatar{% if not uploader.count %} is-empty{% endif %}"{% if uploader.color %} style="--avatar-bg: {{ uploader.color }}"{% endif %} title="{{ uploader.name }} · {{ uploader.count|thousands }}">
-          <input type="checkbox" class="visually-hidden" name="uploader" value="{{ uploader.value }}" {% if uploader.chosen %}checked{% endif %} aria-label="{{ uploader.name }} · {{ uploader.count|thousands }}">
-          {% if uploader.scanner %}{% icon "document_scanner" %}{% else %}<span aria-hidden="true">{{ uploader.initial }}</span>{% endif %}
+        <label class="filter-avatar{% if not uploader.count %} is-empty{% endif %}"{% if uploader.color %} style="--avatar-bg: {{ uploader.color }}"{% endif %} title="{{ uploader.name }} · {{ uploader.count|photo_count }}">
+          <input type="checkbox" class="visually-hidden" name="uploader" value="{{ uploader.value }}" {% if uploader.chosen %}checked{% endif %} aria-label="{{ uploader.name }} · {{ uploader.count|photo_count }}">
+          {% if uploader.scanner %}{% icon "document_scanner" %}{% elif uploader.face_id %}{% face_img uploader.face_id 32 class="filter-avatar-face" %}{% else %}<span aria-hidden="true">{{ uploader.initial }}</span>{% endif %}
         </label>
         {% endfor %}
       </div>
@@ -69,9 +69,9 @@
     <h3 id="filter-status-title">{% translate "Estado" %}</h3>
     <div class="filter-tiles" style="--tiles: 4">
       {% for option in panel.statuses %}
-      <label class="filter-tile{% if not option.count %} is-empty{% endif %}" title="{{ option.label }}">
-        <input type="checkbox" class="visually-hidden" name="status" value="{{ option.value }}" {% if option.chosen %}checked{% endif %} aria-label="{{ option.label }}, {{ option.count|thousands }}">
-        {% icon option.icon %}<span class="filter-count" aria-hidden="true">{{ option.count|thousands }}</span>
+      <label class="filter-tile{% if not option.count %} is-empty{% endif %}" title="{{ option.label }} · {{ option.count|photo_count }}">
+        <input type="checkbox" class="visually-hidden" name="status" value="{{ option.value }}" {% if option.chosen %}checked{% endif %} aria-label="{{ option.label }}, {{ option.count|photo_count }}">
+        {% icon option.icon %}
       </label>
       {% endfor %}
     </div>
@@ -81,9 +81,9 @@
     <h3 id="filter-has-title">{% translate "Tiene" %}</h3>
     <div class="filter-tiles" style="--tiles: 4">
       {% for option in panel.has %}
-      <label class="filter-tile{% if not option.count %} is-empty{% endif %}" title="{{ option.label }}">
-        <input type="checkbox" class="visually-hidden" name="has" value="{{ option.value }}" {% if option.chosen %}checked{% endif %} aria-label="{{ option.label }}, {{ option.count|thousands }}">
-        {% icon option.icon %}<span class="filter-count" aria-hidden="true">{{ option.count|thousands }}</span>
+      <label class="filter-tile{% if not option.count %} is-empty{% endif %}" title="{{ option.label }} · {{ option.count|photo_count }}">
+        <input type="checkbox" class="visually-hidden" name="has" value="{{ option.value }}" {% if option.chosen %}checked{% endif %} aria-label="{{ option.label }}, {{ option.count|photo_count }}">
+        {% icon option.icon %}
       </label>
       {% endfor %}
     </div>
@@ -104,9 +104,9 @@
     <h3 id="filter-tone-title">{% translate "Tono del original" %}</h3>
     <div class="filter-tiles" style="--tiles: 4"{% if panel.tones_exhaustive %} data-exhaustive data-note="{% translate 'Las cuatro marcadas es lo mismo que ninguna: se ha quitado el filtro.' %}"{% endif %}>
       {% for option in panel.tones %}
-      <label class="filter-tile{% if not option.count %} is-empty{% endif %}" title="{{ option.label }}">
-        <input type="checkbox" class="visually-hidden" name="tone" value="{{ option.value }}" {% if option.chosen %}checked{% endif %} aria-label="{{ option.label }}, {{ option.count|thousands }}">
-        <span class="tone-swatch tone-{{ option.value }}" aria-hidden="true"></span><span class="filter-count" aria-hidden="true">{{ option.count|thousands }}</span>
+      <label class="filter-tile{% if not option.count %} is-empty{% endif %}" title="{{ option.label }} · {{ option.count|photo_count }}">
+        <input type="checkbox" class="visually-hidden" name="tone" value="{{ option.value }}" {% if option.chosen %}checked{% endif %} aria-label="{{ option.label }}, {{ option.count|photo_count }}">
+        <span class="tone-swatch tone-{{ option.value }}" aria-hidden="true"></span>
       </label>
       {% endfor %}
     </div>

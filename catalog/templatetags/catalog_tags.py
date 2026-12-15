@@ -140,6 +140,14 @@ def thousands(value):
 
 
 @register.filter
+def photo_count(value):
+    """«3.120 fotos» / «1 foto», with thousands grouped (filter toggles' title and aria-label)."""
+    from django.utils.translation import ngettext
+
+    return ngettext("%(n)s foto", "%(n)s fotos", int(value)) % {"n": thousands(value)}
+
+
+@register.filter
 def aspect_ratio(photo):
     """Width/height as a locale-independent number for inline CSS."""
     return f"{photo.width / photo.height:.4f}" if photo.height else "1"

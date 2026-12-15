@@ -4064,23 +4064,23 @@ dialog.celebration::backdrop { background: #111318; }
   .filter-places .option-count { font-size: .75rem; color: var(--md-on-surface-variant); font-variant-numeric: tabular-nums; }
   .filter-hint { margin: 0; font-size: .7rem; color: var(--md-on-surface-variant); }
 
-  /* Icon toggles (Origen, Estado, Tiene, Tono): only the icon and the count; the name in title and aria-label. */
+  /* Icon toggles (Origen, Estado, Tiene, Tono): only the icon; the name and the count in title and aria-label. */
   .filter-tiles { display: grid; grid-template-columns: repeat(var(--tiles, 4), minmax(0, 1fr)); gap: .375rem; }
   .filter-tile, .filter-chip, .filter-avatar { position: relative; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .filter-tile {
-    display: flex; align-items: center; justify-content: center; gap: .3rem; min-width: 0; height: 40px; padding: 0 .25rem;
+    display: flex; align-items: center; justify-content: center; min-width: 0; height: 40px; padding: 0 .25rem;
     border-radius: 12px; border: 1px solid var(--md-outline-variant); color: var(--md-on-surface);
   }
-  .filter-tile .icon { width: 18px; height: 18px; flex: none; }
+  .filter-tile .icon { width: 20px; height: 20px; flex: none; }
   .filter-tile.origin-scan .icon, .filter-tile.origin-mobile .icon, .filter-tile.origin-single .icon { color: var(--origin); }
-  .filter-count { font-size: .75rem; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .filter-count { font-size: .75rem; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .filter-tile:hover, .filter-chip:hover { background: color-mix(in srgb, var(--md-on-surface) 8%, transparent); }
   .filter-tile:has(input:checked), .filter-chip:has(input:checked) {
     border-color: var(--md-primary); background: var(--md-secondary-container); color: var(--md-on-secondary-container);
   }
   .filter-tile:has(input:focus-visible), .filter-chip:has(input:focus-visible), .filter-avatar:has(input:focus-visible) { outline: 2px solid var(--md-primary); outline-offset: 2px; }
   .filter-tile.is-empty, .filter-chip.is-empty, .filter-avatar.is-empty { opacity: .45; }
-  .tone-swatch { width: 16px; height: 16px; flex: none; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--md-on-surface) 35%, transparent); }
+  .tone-swatch { width: 20px; height: 20px; flex: none; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--md-on-surface) 35%, transparent); }
   .tone-color { background: conic-gradient(#e85d5d, #e8c95d, #5de87a, #5db8e8, #a65de8, #e85d5d); }
   .tone-sepia { background: #a8865a; }
   .tone-grayscale { background: linear-gradient(90deg, #222 50%, #ddd 50%); }
@@ -4088,19 +4088,20 @@ dialog.celebration::backdrop { background: #111318; }
   .filter-note { margin: 0; font-size: .75rem; color: var(--md-tertiary, var(--md-primary)); }
   .filter-note:empty { display: none; }
 
-  /* «Subidas por»: round avatars with the initial. */
-  .filter-uploaders { display: flex; align-items: center; gap: .375rem; }
-  .filter-uploaders .filter-row-label { width: 4.25rem; flex: none; }
-  .filter-avatars { display: flex; flex-wrap: wrap; gap: .375rem; min-width: 0; }
+  /* «Subidas por»: the sublabel above, then one wrapping row of 32 px avatars (the face, or the initial). */
+  .filter-uploaders { display: flex; flex-direction: column; gap: .375rem; }
+  .filter-uploaders .filter-row-label { font-size: 12px; }
+  .filter-avatars { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
   .filter-avatar {
-    display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
-    background: var(--avatar-bg, var(--md-surface-container-highest)); color: var(--avatar-fg, #fff); font-weight: 500;
-    border: 2px solid transparent; opacity: .6;
+    display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; overflow: hidden;
+    background: var(--avatar-bg, var(--md-surface-container-highest)); color: var(--avatar-fg, #fff);
+    font-size: .8125rem; font-weight: 500;
   }
+  .filter-avatar .icon { width: 20px; height: 20px; }
+  .filter-avatar .ph-face { width: 32px; height: 32px; }
   .filter-avatar:not([style]) { --avatar-fg: var(--md-on-surface); }
-  .filter-avatar:hover { opacity: .85; }
-  .filter-avatar:has(input:checked) { opacity: 1; border-color: var(--md-primary); box-shadow: inset 0 0 0 2px var(--md-surface-container-low); }
-  .filter-avatar.is-empty:not(:has(input:checked)) { opacity: .3; }
+  .filter-avatar:hover { filter: brightness(1.1); }
+  .filter-avatar:has(input:checked) { overflow: visible; box-shadow: 0 0 0 2px var(--md-surface-container-low), 0 0 0 4px var(--md-primary); }
 
   /* Small text chips («Hecha con», «Trabajo de edición»). */
   .filter-chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
