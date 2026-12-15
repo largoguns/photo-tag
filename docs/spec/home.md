@@ -90,7 +90,7 @@ La lista completa «Pendientes de mi voto» (queda la línea), la tarjeta «Tu n
 
 - Nada pesado al cargar: el recuerdo se elige una vez al día por usuario (y su descripción se cachea), la cara que se repite la calcula el `worker`, y «Entre todos», «Jugar», el progreso del colaborador y las décadas se cachean 10 minutos.
 - Como mucho 20 consultas en una visita, contando la sesión, el menú y los avatares (`tests/catalog/test_home.py`).
-- El recuerdo con `fetchpriority="high"` y `srcset` de 400 y 1600 px; el resto, con carga diferida.
+- El recuerdo con `fetchpriority="high"` y `srcset` de 400, 800 y 1600 px; el resto, con carga diferida.
 
 ## Accesibilidad y textos
 

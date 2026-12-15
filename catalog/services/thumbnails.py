@@ -1,8 +1,9 @@
 """Thumbnails that are missing (fix-image-cache, point 5).
 
 A gallery must never download whole originals because a thumbnail is missing: the views
-serve the other size first (400 → 1600 → original, and the other way round), with a
-short cache, and queue the thumbnail so the worker makes it again.
+serve the nearest other size first (then the original), with a short cache, and queue the
+thumbnail so the worker makes it again. A size smaller than 1600 is made from the 1600
+thumbnail when it exists, without reading the original (which may be on Drive).
 """
 
 import logging
@@ -19,10 +20,11 @@ from scanner.services import images
 logger = logging.getLogger("catalog")
 
 BATCH = 20
+QUIET_SIZE = 800  # added after the others: missing on old photos until the backfill
 
 
 def pick(original, thumb, size, *, photo=None, variant=None):
-    """(path, stand_in) to serve for `size` ("400", "1600" or "full").
+    """(path, stand_in) to serve for `size` ("400", "800", "1600" or "full").
 
     original: Path of the full image; thumb(size) → Path of a thumbnail. stand_in is True
     when another size is served because the requested one is missing.
@@ -33,13 +35,16 @@ def pick(original, thumb, size, *, photo=None, variant=None):
     path = thumb(wanted)
     if path.exists():
         return path, False
-    logger.warning(
-        "event=thumbnail_missing photo=%s variant=%s size=%s",
-        photo.pk if photo else None,
-        variant.pk if variant else None,
-        size,
-    )
-    queue(photo=photo, variant=variant)
+    if queue(photo=photo, variant=variant):
+        # Once per photo (the queue de-duplicates). The 800 was added later: every old photo
+        # misses it until the backfill ends, which is expected, not a warning.
+        logger.log(
+            logging.INFO if wanted == QUIET_SIZE else logging.WARNING,
+            "event=thumbnail_missing photo=%s variant=%s size=%s",
+            photo.pk if photo else None,
+            variant.pk if variant else None,
+            size,
+        )
     others = sorted(
         (s for s in settings.THUMBNAIL_SIZES if s != wanted), key=lambda s: abs(s - wanted)
     )
@@ -50,20 +55,34 @@ def pick(original, thumb, size, *, photo=None, variant=None):
 
 
 def queue(photo=None, variant=None):
+    """Queue the thumbnails of a photo or variant; True when it was not queued yet."""
     if photo is None and variant is None:
-        return
+        return False
     lookup = {"photo": photo} if variant is None else {"variant": variant}
     try:
-        MissingThumbnail.objects.get_or_create(**lookup)
+        _row, created = MissingThumbnail.objects.get_or_create(**lookup)
     except IntegrityError:  # queued at the same time by another request
-        pass
+        return False
+    return created
 
 
 def _key(row):
     return row.photo.file_name if row.photo_id else row.variant.image_key
 
 
+def _from_larger(key):
+    """Make the missing smaller sizes from the 1600 thumbnail. True when nothing is left
+    missing (so the original need not be read)."""
+    missing = [s for s in settings.THUMBNAIL_SIZES if not images.thumb_path(key, s).exists()]
+    largest = max(settings.THUMBNAIL_SIZES)
+    if not missing or largest in missing:
+        return not missing
+    return all(images.thumbnail_from_larger(key, size, largest) for size in missing)
+
+
 def _make(key):
+    if _from_larger(key):
+        return True
     if images.photo_path(key).exists():
         images.make_thumbnails(key)
         return True
@@ -128,6 +147,47 @@ def pending_count():
     return MissingThumbnail.objects.count()
 
 
+def add_size(size, missing_only=True, out=None, batch=200):
+    """Backfill one thumbnail size (the 800) for every photo and variant, made from the
+    1600 thumbnail; the original is read only when the 1600 is missing too. Returns a dict
+    of counts. Runs in the worker (`regenerate_thumbs --missing --size 800`)."""
+    say = out or (lambda text: None)
+    counts = {"made": 0, "from_original": 0, "skipped": 0, "no_source": 0, "failed": 0}
+    keys = [
+        (key, images.photo_path(key))
+        for key in Photo.objects.order_by("pk").values_list("file_name", flat=True)
+        if key
+    ]
+    keys += [
+        (key, variant_storage.path(key))
+        for key in PhotoVariant.objects.order_by("pk").values_list("image_key", flat=True)
+        if key
+    ]
+    for index, (key, source) in enumerate(keys, 1):
+        try:
+            if missing_only and images.thumb_path(key, size).exists():
+                counts["skipped"] += 1
+            elif images.thumbnail_from_larger(key, size):
+                counts["made"] += 1
+            else:
+                if source.exists():
+                    images.make_thumbnails(key, sizes=(size,), source=source)
+                    counts["from_original"] += 1
+                else:
+                    counts["no_source"] += 1
+        except Exception:
+            logger.exception("event=thumbnail_add_size_failed key=%s size=%s", key, size)
+            counts["failed"] += 1
+        if index % batch == 0 or index == len(keys):
+            say(f"{index}/{len(keys)} images")
+    logger.info(
+        "event=thumbnail_size_added size=%s %s",
+        size,
+        " ".join(f"{k}={v}" for k, v in counts.items()),
+    )
+    return counts
+
+
 # --- Thumbnails and previews on the local SSD (docs/spec/drive-storage.md) ---------------
 
 
@@ -190,6 +250,9 @@ def regenerate(missing_only=False, out=None):
         if missing_only and not _missing(key, thumb):
             continue
         try:
+            if missing_only and _from_larger(key):  # no need to read the original
+                counts["thumbs"] += 1
+                continue
             if not source.exists():
                 counts["no_original"] += 1
                 continue

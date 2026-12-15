@@ -228,7 +228,9 @@ REMOTE_MODELS_DIR = Path(env("REMOTE_MODELS_DIR", str(BASE_DIR / "models")))
 YUNET_MODEL_PATH = Path(
     env("YUNET_MODEL_PATH", str(REMOTE_MODELS_DIR / "face_detection_yunet_2023mar.onnx"))
 )
-THUMBNAIL_SIZES = (400, 1600)
+# 400 for gallery tiles, 800 for stretched or zoomed tiles and cards, 1600 for the photo
+# page. The first one stays 400: scene.py reads THUMBNAIL_SIZES[0].
+THUMBNAIL_SIZES = (400, 800, 1600)
 
 # Network scanner (eSCL/AirScan, e.g. HP DeskJet 2700) driven from the web by the worker.
 # Empty SCANNER_URL hides the feature. Example: http://192.168.1.50/eSCL

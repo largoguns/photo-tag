@@ -9,6 +9,26 @@ def thumb_width(photo, size):
     return min(int(size), photo.width)
 
 
+# Gallery row heights (--row-h in static/css/app.css: 104px at :73, 160px from 600px at
+# :961, 200px from 840px at :978), widest breakpoint first, for `tile_sizes`.
+GALLERY_ROW_HEIGHTS = ((840, 200), (600, 160), (0, 104))
+TILE_STRETCH = 1.3  # a justified row stretches its tiles to fill the width
+TILE_MAX = 1440
+
+
+@register.filter
+def tile_sizes(photo):
+    """`sizes` of a gallery tile for browsers without `sizes="auto"`: its width at each
+    row height (docs/spec/screens.md, fix-gallery-image-weight), never 25vw/50vw guesses
+    that make a 1.5× desktop pick the 1600 thumbnail for a 137 px tile."""
+    ratio = photo.width / photo.height if photo.width and photo.height else 1
+    parts = []
+    for min_width, row_h in GALLERY_ROW_HEIGHTS:
+        width = min(round(ratio * row_h * TILE_STRETCH), TILE_MAX)
+        parts.append(f"(min-width: {min_width}px) {width}px" if min_width else f"{width}px")
+    return ", ".join(parts)
+
+
 @register.filter
 def thumb_height(photo, size):
     """Height of the width-bounded thumbnail: with `thumb_width`, an img's natural size."""
@@ -271,7 +291,7 @@ def photo_img(
         return f"{reverse('photo_image', args=[photo.pk, s])}?v={version}"
 
     width, height = photo.width or 1, photo.height or 1
-    srcset = ", ".join(f"{url(s)} {min(s, width)}w" for s in (400, 1600))
+    srcset = ", ".join(f"{url(s)} {min(s, width)}w" for s in (400, 800, 1600))
     preview = getattr(photo, "ph_hint", "") if hint else ""
     box_class = "ph ph-hint" if hint else "ph"
     if attrs.get("class"):

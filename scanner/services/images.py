@@ -37,8 +37,33 @@ def save_photo(image, file_name):
     return path
 
 
+def _save_thumbnail(img, file_name, size):
+    thumb = img.copy()
+    if thumb.width > size:
+        height = round(thumb.height * size / thumb.width)
+        thumb = thumb.resize((size, height), Image.Resampling.LANCZOS)
+    target = thumb_path(file_name, size)
+    tmp = target.with_suffix(".tmp")
+    thumb.save(tmp, "JPEG", quality=85, optimize=True, progressive=True)
+    tmp.replace(target)
+
+
+def thumbnail_from_larger(file_name, size, larger=None):
+    """Make the `size` thumbnail from a larger thumbnail already on the SSD, without
+    opening the original (which may live on Drive). Returns False when there is none."""
+    larger = larger or max(settings.THUMBNAIL_SIZES)
+    if size >= larger:
+        return False
+    source = thumb_path(file_name, larger)
+    if not source.exists():
+        return False
+    with Image.open(source) as img:
+        _save_thumbnail(img.convert("RGB"), file_name, size)
+    return True
+
+
 def make_thumbnails(file_name, sizes=None, source=None):
-    """Create width-bounded thumbnails (400 and 1600 px by default) for srcset.
+    """Create width-bounded thumbnails (400, 800 and 1600 px by default) for srcset.
 
     They go to THUMBS_DIR, on the local SSD; `source` is the image when it is not in the
     photos folder (the temporary previews of the restore sheet).
@@ -49,14 +74,7 @@ def make_thumbnails(file_name, sizes=None, source=None):
     with Image.open(source) as img:
         img = img.convert("RGB")
         for size in sizes:
-            thumb = img.copy()
-            if thumb.width > size:
-                height = round(thumb.height * size / thumb.width)
-                thumb = thumb.resize((size, height), Image.Resampling.LANCZOS)
-            target = thumb_path(file_name, size)
-            tmp = target.with_suffix(".tmp")
-            thumb.save(tmp, "JPEG", quality=85, optimize=True, progressive=True)
-            tmp.replace(target)
+            _save_thumbnail(img, file_name, size)
 
 
 def delete_photo_files(file_name):

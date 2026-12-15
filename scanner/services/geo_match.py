@@ -81,7 +81,8 @@ def photo_image(photo):
 
     from scanner.services.images import photo_path, thumb_path
 
-    sizes = sorted(settings.THUMBNAIL_SIZES, key=lambda size: (size < SIDE, abs(size - SIDE)))
+    # The smallest thumbnail larger than SIDE first (the 1600, as before the 800 existed).
+    sizes = sorted(settings.THUMBNAIL_SIZES, key=lambda size: (size <= SIDE, abs(size - SIDE)))
     for path in [
         *(thumb_path(photo.file_name, size) for size in sizes),
         photo_path(photo.file_name),

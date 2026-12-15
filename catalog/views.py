@@ -72,7 +72,7 @@ from scanner.services.images import photo_path, thumb_path
 QUESTIONS_STATUS = "questions"  # gallery «Estado»: photos with open questions (5.17)
 PERSON_PREVIEW_PHOTOS = 10  # person page; «Ver todas las fotos» opens the gallery
 IMAGE_CACHE = "private, max-age=86400"  # images without a version (then and now)
-IMAGE_SIZES = ("400", "1600", "full")
+IMAGE_SIZES = ("400", "800", "1600", "full")
 
 
 # ---------------------------------------------------------------------------

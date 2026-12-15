@@ -497,6 +497,14 @@ chown 1000:100 /srv/mergerfs/storage/data/phototag/models   # tu PUID:PGID
 
 **Al estrenar la caché de imágenes** no hay que hacer nada: `web` y `worker` comparten el volumen Docker `phototag-cache` (`/data/cache`) con los avatares y las fotos difuminadas por vetos, que se regeneran solos si se borra. Si prefieres tenerlo en una carpeta del NAS, créala con el mismo propietario que las demás y pon su ruta en `HOST_CACHE_DIR`; su tamaño máximo es `IMAGE_CACHE_MAX_MB` (1024). No hace falta incluirla en las copias de seguridad. Para comprobar que ninguna foto se ha quedado sin miniaturas: `python manage.py check_thumbnails` en el `worker` (`--fix` las regenera; el `worker` también lo revisa cada noche y Administración avisa si falta alguna).
 
+**Al estrenar la miniatura de 800 px** (la galería deja de descargar la de 1600), tras desplegar ejecuta una vez en la consola del `worker`:
+
+```bash
+python manage.py regenerate_thumbs --missing --size 800
+```
+
+La hace a partir de la miniatura de 1600 que ya está en el SSD, sin leer los originales de Drive (solo si falta la de 1600 lee el original), por tandas y mostrando el avance. Mientras termina, la galería sirve la de 400 en su lugar y encola la que falta sin llenar el registro de avisos.
+
 Las variables de entorno se cambian en la misma pantalla del stack (**Environment variables**) y se aplican con **Update the stack**.
 
 **Al estrenar la gamificación** (niveles y ranking), ejecuta una vez en la consola del contenedor `worker` el cálculo de puntos de lo que la familia ya ha hecho:

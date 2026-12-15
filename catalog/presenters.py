@@ -535,7 +535,7 @@ def stage_urls(photo, user, variant=None):
             version += f"&engine={variant.engine}"
     return {
         size: f"{reverse(name, args=[photo.pk, size])}?v={version}"
-        for size in ("400", "1600", "full")
+        for size in ("400", "800", "1600", "full")
     }
 
 
@@ -635,7 +635,7 @@ def eye_context(variant, user):
     if variant.raw_key:
         raw = {
             size: f"{reverse('eye_raw_image', args=[variant.pk, size])}?v={variant.raw_key[-16:-4]}"
-            for size in ("400", "1600", "full")
+            for size in ("400", "800", "1600", "full")
         }
     return {"eye_names": eye_colors.corrected_names(variant), "eye_raw": raw}
 

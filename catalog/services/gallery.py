@@ -455,25 +455,30 @@ def block_photos(block, user, show_origin=False):
         .values_list("photo_id", flat=True)
     )
     # The restored thumbnails, for those who chose to see them (docs/spec/restore.md).
+    # The ?v= is presenters.variant_stem, the version restored_image and color_image check:
+    # anything else is never "current" and loses the long cache (catalog/http.py).
+    from catalog.presenters import variant_stem
+
+    variant_fields = ("pk", "photo_id", "created_at", "image_key")
     restored = {}
     if getattr(user, "gallery_restored", False):
         restored = {
-            photo_id: f"c{pk}-{int(created.timestamp())}"
-            for pk, photo_id, created in PhotoVariant.objects.filter(
+            variant.photo_id: variant_stem(variant)
+            for variant in PhotoVariant.objects.filter(
                 photo_id__in=block.ids, kind=PhotoVariant.Kind.RESTORED
-            ).values_list("pk", "photo_id", "created_at")
+            ).only(*variant_fields)
         }
     # And the colour ones, which win over the restored (docs/spec/colorize.md): the newest,
     # the same one the photo page shows first.
     coloured = {}
     if getattr(user, "gallery_colorized", False):
         coloured = {  # oldest first: the newest of each photo stays
-            photo_id: f"c{pk}-{int(created.timestamp())}"
-            for pk, photo_id, created in PhotoVariant.objects.filter(
+            variant.photo_id: variant_stem(variant)
+            for variant in PhotoVariant.objects.filter(
                 photo_id__in=block.ids, kind=PhotoVariant.Kind.COLORIZED
             )
             .order_by("created_at", "pk")
-            .values_list("pk", "photo_id", "created_at")
+            .only(*variant_fields)
         }
     told = set(_story_photos().filter(photo_id__in=block.ids).values_list("photo_id", flat=True))
     now = set(_then_now_photos().filter(photo_id__in=block.ids).values_list("photo_id", flat=True))

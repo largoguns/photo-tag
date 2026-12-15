@@ -12,18 +12,18 @@
   <div class="immersive-stage" data-viewer-stage tabindex="-1" aria-label="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}">
     <div class="viewer-content{% if color_view %} show-color{% elif restored_view %} show-restored{% endif %}" data-ph-stage{% if photo.ph_hint %}="hint"{% endif %} style="--ph-color:{{ photo.ph_color|default:'var(--md-surface-container-high)' }};{% if photo.ph_hint %} --ph-img:url({{ photo.ph_hint }});{% endif %}" data-viewer-content data-color-frame>
       <img class="photo-original" src="{{ stage.1600 }}" data-full-src="{{ stage.full }}"
-           srcset="{{ stage.400 }} {{ photo|thumb_width:400 }}w, {{ stage.1600 }} {{ photo|thumb_width:1600 }}w" sizes="100vw"
+           srcset="{{ stage.400 }} {{ photo|thumb_width:400 }}w, {{ stage.800 }} {{ photo|thumb_width:800 }}w, {{ stage.1600 }} {{ photo|thumb_width:1600 }}w" sizes="100vw"
            loading="eager" fetchpriority="high" decoding="async" data-ph
            alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if variant_view %} aria-hidden="true"{% endif %}>
       {% if restored_stage %}
       <img class="photo-restored" src="{{ restored_stage.1600 }}" data-full-src="{{ restored_stage.full }}"
-           srcset="{{ restored_stage.400 }} {{ photo|thumb_width:400 }}w, {{ restored_stage.1600 }} {{ photo|thumb_width:1600 }}w" sizes="100vw"
+           srcset="{{ restored_stage.400 }} {{ photo|thumb_width:400 }}w, {{ restored_stage.800 }} {{ photo|thumb_width:800 }}w, {{ restored_stage.1600 }} {{ photo|thumb_width:1600 }}w" sizes="100vw"
            loading="eager" decoding="async"
            alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}, restaurada{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if not restored_view %} aria-hidden="true"{% endif %}>
       {% endif %}
       {% for variant, vstage in color_stages %}
       <img class="photo-color" src="{{ vstage.1600 }}" data-full-src="{{ vstage.full }}"
-           srcset="{{ vstage.400 }} {{ photo|thumb_width:400 }}w, {{ vstage.1600 }} {{ photo|thumb_width:1600 }}w" sizes="100vw"
+           srcset="{{ vstage.400 }} {{ photo|thumb_width:400 }}w, {{ vstage.800 }} {{ photo|thumb_width:800 }}w, {{ vstage.1600 }} {{ photo|thumb_width:1600 }}w" sizes="100vw"
            loading="eager" decoding="async" data-engine="{{ variant.engine }}"{% if variant.pk == colorize.variant.pk %} data-current{% endif %}
            alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}, coloreada automáticamente{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if not color_view or variant.pk != colorize.variant.pk %} aria-hidden="true"{% endif %}>
       {% endfor %}

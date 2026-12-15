@@ -149,8 +149,10 @@ def compute(image, faces, min_face=MIN_FACE):
 
 def _read(photo):
     """The photo at about READ_SIDE px (its thumbnail), and the scale from the photo."""
+    # The smallest thumbnail larger than READ_SIDE first (the 1600: never the 800, so the
+    # fingerprints stay comparable with the ones made before it existed).
     sizes = sorted(
-        settings.THUMBNAIL_SIZES, key=lambda size: (size < READ_SIDE, abs(size - READ_SIDE))
+        settings.THUMBNAIL_SIZES, key=lambda size: (size <= READ_SIDE, abs(size - READ_SIDE))
     )
     for path in [
         *(thumb_path(photo.file_name, size) for size in sizes),

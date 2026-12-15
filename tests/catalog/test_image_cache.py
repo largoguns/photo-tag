@@ -285,7 +285,7 @@ def test_a_missing_thumbnail_serves_the_other_size_and_is_queued(client, alice, 
 
 
 def test_without_any_thumbnail_the_original_is_the_last_resort(client, alice, photo):
-    for size in (400, 1600):
+    for size in (400, 800, 1600):
         images.thumb_path(photo.file_name, size).unlink()
     client.force_login(alice)
     response = client.get(_photo_url(photo, alice, size="1600"))

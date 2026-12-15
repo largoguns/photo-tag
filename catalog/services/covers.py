@@ -12,6 +12,7 @@ class CoverImage:
     photo: object
     src: str  # the large thumbnail (1600): the first tile spans two rows
     small: str  # the gallery thumbnail (400), for srcset
+    medium: str = ""  # the 800 thumbnail, for srcset
     focal: str = "50% 40%"  # object-position that keeps the faces (catalog/services/focal.py)
 
     @property
@@ -21,7 +22,8 @@ class CoverImage:
     @property
     def srcset(self):
         width = self.photo.width
-        return f"{self.small} {min(400, width)}w, {self.src} {min(1600, width)}w"
+        middle = f"{self.medium} {min(800, width)}w, " if self.medium else ""
+        return f"{self.small} {min(400, width)}w, {middle}{self.src} {min(1600, width)}w"
 
 
 def cover_photos(photos, limit=COVER_PHOTOS, first=None):
@@ -79,13 +81,15 @@ def cover_images(photos, user):
             )
         version = presenters.image_version(photo, user, variant)
         urls = {
-            size: f"{reverse(name, args=[photo.pk, size])}?v={version}" for size in ("400", "1600")
+            size: f"{reverse(name, args=[photo.pk, size])}?v={version}"
+            for size in ("400", "800", "1600")
         }
         images.append(
             CoverImage(
                 photo=photo,
                 src=urls["1600"],
                 small=urls["400"],
+                medium=urls["800"],
                 focal=focal.css(points[photo.pk]),
             )
         )

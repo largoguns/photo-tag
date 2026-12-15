@@ -1713,6 +1713,52 @@ async function imageCacheFlows(page, variant, problems) {
   if (left) fail(`${left} images still in the service worker after signing out`);
 }
 
+// Gallery image weight (fix-gallery-image-weight): with a real DPR, gallery tiles load the
+// 400 or 800 thumbnail, never the 1600; colour/restored tiles are immutable; scrolling back
+// up downloads nothing again. Prints the bytes moved.
+async function galleryWeightFlows(page, variant, problems) {
+  const tile = /^\/photos\/\d+\/(image|color|restored)\/(\d+|full)\/$/;
+  for (const [width, height, dpr] of [[1440, 900, 1.5], [390, 844, 3]]) {
+    const fail = (issue) => problems.push({ variant: variant.name, width, url: "gallery-weight", issues: [issue] });
+    const context = await page.context().browser().newContext({ viewport: { width, height }, deviceScaleFactor: dpr, colorScheme: variant.scheme, locale: variant.locale });
+    await context.addCookies(await page.context().cookies());
+    const tab = await context.newPage();
+    const responses = [];
+    tab.on("response", (response) => {
+      const url = new URL(response.url());
+      if (tile.test(url.pathname)) responses.push({ url: response.url(), path: url.pathname, status: response.status(), cache: response.headers()["cache-control"] || "" });
+    });
+    await tab.goto(`${base}/gallery/`, { waitUntil: "networkidle" });
+    for (let screen = 0; screen < 5; screen++) {
+      await tab.mouse.wheel(0, height);
+      await tab.waitForTimeout(500);
+    }
+    await tab.waitForLoadState("networkidle");
+    const entries = await tab.evaluate(() => performance.getEntriesByType("resource").map((e) => ({ url: e.name, transfer: e.transferSize })));
+    const tiles = entries.filter((e) => tile.test(new URL(e.url).pathname));
+    const bySize = {};
+    for (const e of tiles) { const size = new URL(e.url).pathname.split("/")[4]; bySize[size] = (bySize[size] || 0) + 1; }
+    const bytes = tiles.reduce((sum, e) => sum + e.transfer, 0);
+    console.log(`gallery-weight ${width}@${dpr}x: ${tiles.length} tiles ${JSON.stringify(bySize)} ${(bytes / 1024).toFixed(0)} kB`);
+    if (!tiles.length) fail("no gallery tiles loaded");
+    // At 3× a landscape tile alone on its row is ~1170 device px wide: Chromium (sizes=auto)
+    // rightly takes the 1600 for it. Allow those few on phones, none on desktop.
+    const big = (bySize["1600"] || 0) + (bySize.full || 0);
+    if (bySize.full || (dpr < 2 ? big : big > tiles.length * 0.05)) fail(`gallery tiles loaded the 1600 or the original: ${JSON.stringify(bySize)}`);
+    const short = responses.filter((r) => /\/(color|restored)\//.test(r.path) && r.status === 200 && !r.cache.includes("immutable"));
+    if (short.length) fail(`colour/restored tiles without immutable: ${short.slice(0, 2).map((r) => r.url).join(" ")}`);
+    const revalidated = responses.filter((r) => r.status === 304);
+    if (revalidated.length) fail(`${revalidated.length} tiles revalidated (304)`);
+    const seen = responses.length;
+    await tab.evaluate(() => window.scrollTo(0, 0));
+    await tab.waitForTimeout(800);
+    const again = responses.slice(seen).filter((r) => responses.slice(0, seen).some((old) => old.url === r.url) && r.status !== 200);
+    if (again.length) fail(`${again.length} tiles requested again when scrolling up`);
+    await tab.screenshot({ path: path.join(outDir, `${variant.name}-${width}-gallery-weight.png`) });
+    await context.close();
+  }
+}
+
 // Voice stories (docs/spec/voice-stories.md): the stories of a complete photo from the
 // indicator of the immersive view, the player, the recording sheet (with Chromium's fake
 // microphone: record, stop, listen and save, first variant only) and the writing mode.
@@ -2537,7 +2583,7 @@ for (const variant of variants) {
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
-    thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows,
+    thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows, galleryWeight: galleryWeightFlows,
     photoView: photoViewFlows, eyes: eyeFlows, eventDetail: eventDetailFlows, reviewQueue: reviewQueueFlows,
     segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows, selectionBar: selectionBarFlows, sameMoment: sameMomentFlows,
   };

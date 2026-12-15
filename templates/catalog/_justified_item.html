@@ -6,15 +6,16 @@
     {# (docs/spec/colorize.md, docs/spec/restore.md). #}
     {% if photo.colorized_version %}
     <img src="{% url 'color_image' photo.pk 400 %}?v={{ photo.colorized_version }}{{ image_key }}"
-         srcset="{% url 'color_image' photo.pk 400 %}?v={{ photo.colorized_version }}{{ image_key }} {{ photo|thumb_width:400 }}w, {% url 'color_image' photo.pk 1600 %}?v={{ photo.colorized_version }}{{ image_key }} {{ photo|thumb_width:1600 }}w"
+         srcset="{% url 'color_image' photo.pk 400 %}?v={{ photo.colorized_version }}{{ image_key }} {{ photo|thumb_width:400 }}w, {% url 'color_image' photo.pk 800 %}?v={{ photo.colorized_version }}{{ image_key }} {{ photo|thumb_width:800 }}w, {% url 'color_image' photo.pk 1600 %}?v={{ photo.colorized_version }}{{ image_key }} {{ photo|thumb_width:1600 }}w"
     {% elif photo.restored_version %}
     <img src="{% url 'restored_image' photo.pk 400 %}?v={{ photo.restored_version }}{{ image_key }}"
-         srcset="{% url 'restored_image' photo.pk 400 %}?v={{ photo.restored_version }}{{ image_key }} {{ photo|thumb_width:400 }}w, {% url 'restored_image' photo.pk 1600 %}?v={{ photo.restored_version }}{{ image_key }} {{ photo|thumb_width:1600 }}w"
+         srcset="{% url 'restored_image' photo.pk 400 %}?v={{ photo.restored_version }}{{ image_key }} {{ photo|thumb_width:400 }}w, {% url 'restored_image' photo.pk 800 %}?v={{ photo.restored_version }}{{ image_key }} {{ photo|thumb_width:800 }}w, {% url 'restored_image' photo.pk 1600 %}?v={{ photo.restored_version }}{{ image_key }} {{ photo|thumb_width:1600 }}w"
     {% else %}
     <img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}"
-         srcset="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:400 }}w, {% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:1600 }}w"
+         srcset="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:400 }}w, {% url 'photo_image' photo.pk 800 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:800 }}w, {% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:1600 }}w"
     {% endif %}
-         sizes="(min-width: 840px) 25vw, 50vw"
+         {# auto: Chromium uses the rendered width of lazy images; the rest, tile_sizes. #}
+         sizes="auto, {{ photo|tile_sizes }}"
          alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}{% for event in photo.events.all %}{% if forloop.first %} — {% else %}, {% endif %}{{ event.event_type }}{% endfor %}"
          loading="lazy" decoding="async" width="{{ photo.width }}" height="{{ photo.height }}" data-ph>
     <span class="select-mark" aria-hidden="true">{% icon "radio_button_unchecked" %}{% icon "check_circle-fill" %}</span>
