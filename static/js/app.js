@@ -1156,9 +1156,7 @@
         if (message.classList.contains("leaving")) return;
         message.classList.add("leaving");
         window.setTimeout(() => {
-          const box = message.parentElement;
-          message.remove();
-          if (box && !box.children.length) box.remove();
+          message.remove(); // the box stays: #messages is updated out of band
         }, 250);
       };
       window.setTimeout(close, MESSAGE_MS[kind ? kind.slice(8) : ""] || 5000);
@@ -2457,6 +2455,8 @@
     if (!form.matches("form[data-confirm]") || form.hasAttribute("hx-confirm")) return;
     if (form.dataset.confirmed === "true") { delete form.dataset.confirmed; return; }
     event.preventDefault();
+    // HTMX 2 sends boosted forms even when the submit was prevented: stop it reaching them.
+    event.stopImmediatePropagation();
     const submitter = event.submitter;
     askConfirmation(form.dataset.confirm, form).then((accepted) => {
       if (!accepted) return;
