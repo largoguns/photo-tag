@@ -565,5 +565,23 @@
       "url": "/gallery/",
       "label": {"es": "Abrir la galería", "en": "Open the gallery"}
     }
+    },
+  {
+    "seq": 42,
+    "id": "gallery-filters-uploader-faces",
+    "date": "2026-12-15",
+    "icon": "face",
+    "title": {
+      "es": "Las caras de quien sube las fotos, en los filtros",
+      "en": "The faces of who uploaded the photos, in the filters"
+    },
+    "body": {
+      "es": "En el ordenador, en el panel de filtros de la Galería, «Subidas por» muestra ahora la cara de cada persona en lugar de una letra, así no se confunden dos nombres que empiezan igual. Los botones de filtro muestran solo el icono: pasa el ratón por encima para ver cuántas fotos saldrían; el total aparece arriba, junto a las pestañas.",
+      "en": "On the computer, in the Gallery's filter panel, «Uploaded by» now shows each person's face instead of a letter, so two names that start the same are no longer confused. The filter buttons show only the icon: hover over one to see how many photos it would show; the total appears at the top, next to the tabs."
+    },
+    "link": {
+      "url": "/gallery/",
+      "label": {"es": "Abrir la galería", "en": "Open the gallery"}
+    }
   }
 ]

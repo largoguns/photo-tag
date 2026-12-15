@@ -10,8 +10,10 @@ from django.http import QueryDict
 from django.urls import reverse
 from django.utils import translation
 
-from catalog.models import Location, Photo, PhotoStory, PhotoVariant, Proposal, Scan
-from catalog.services import gallery
+from catalog.middleware import versions_for
+from catalog.models import Face, Location, Person, Photo, PhotoStory, PhotoVariant, Proposal, Scan
+from catalog.services import gallery, vetoes
+from catalog.templatetags import catalog_tags as gallery_tags
 from catalog.templatetags.catalog_tags import thousands
 from tests.conftest import make_user
 
@@ -266,17 +268,92 @@ def panel_of(client, query=""):
     return content, content.split('class="gallery-filters"', 1)[1].split("</aside>", 1)[0]
 
 
-def test_the_toggles_show_only_the_icon_and_the_count(client, four, alice):
+def test_the_toggles_show_only_the_icon(client, four, alice):
     client.force_login(alice)
     _content, panel = panel_of(client, "status=pending")
     tiles = re.findall(r'<label class="filter-tile[^"]*"[^>]*>(.*?)</label>', panel, re.S)
     assert len(tiles) == 3 + 4 + 4 + 4  # Origen, Estado, Tiene, Tono
     for tile in tiles:
-        visible = re.sub(r"<[^>]+>", "", tile).strip()
-        assert re.fullmatch(r"[\d.]+", visible), visible  # no visible label text
-    assert 'name="status" value="pending" checked aria-label="Por catalogar, 2"' in panel
-    assert 'title="Por catalogar"' in panel  # the name on hover
-    assert 'aria-label="Sepia, 1"' in panel  # honours «Por catalogar»
+        assert re.sub(r"<[^>]+>", "", tile).strip() == ""  # no visible number nor label
+        assert "filter-count" not in tile
+    assert 'name="status" value="pending" checked aria-label="Por catalogar, 2 fotos"' in panel
+    assert 'title="Por catalogar · 2 fotos"' in panel  # the name and the count on hover
+    assert 'aria-label="Sepia, 1 foto"' in panel  # honours «Por catalogar»
+
+
+def test_the_toggle_counts_are_in_full_and_zero_is_dimmed(client, four, alice):
+    client.force_login(alice)
+    with translation.override("es"):
+        assert gallery_tags.photo_count(3120) == "3.120 fotos"
+    _content, panel = panel_of(client)
+    tile = re.search(r'<label class="filter-tile([^"]*)"[^>]*>\s*<input[^>]*value="tinted"', panel)
+    assert "is-empty" in tile.group(1)
+    assert 'aria-label="Monocromo tintado, 0 fotos"' in panel
+
+
+def test_the_header_total_follows_a_boosted_filter_change(client, four, alice):
+    client.force_login(alice)
+    response = client.get(reverse("gallery") + "?status=pending", HTTP_HX_REQUEST="true")
+    body = response.content.decode()
+    assert '<p class="muted gallery-count">2 fotos</p>' in body
+    assert body.index('id="gallery-body"') < body.index("gallery-count")
+
+
+@pytest.fixture
+def uploaders(four):
+    """María (linked to a person with a face), Pablo (no person) and the scanner."""
+    maria, pablo = make_user("maria", display_name="María"), make_user("pablo")
+    person = Person.objects.create(display_name="María", user=maria)
+    face = Face.objects.create(photo=four[0], x=10, y=10, w=50, h=50, score=0.9, person=person)
+    for index, user in ((2, maria), (3, pablo)):
+        scan = Scan.objects.create(
+            reviewed=True, sha256=str(index) * 64, file_name=f"u{index}.jpg", uploaded_by=user
+        )
+        Photo.objects.filter(pk=four[index].pk).update(scan=scan)
+    return maria, pablo, person, face
+
+
+def test_origin_filter_gives_each_uploader_their_face(uploaders, alice):
+    maria, pablo, _person, face = uploaders
+    entries = {
+        e["value"]: e for e in gallery.origin_filter(QueryDict(""), alice)["uploader_entries"]
+    }
+    assert entries[str(maria.pk)]["face_id"] == face.pk
+    assert entries[str(pablo.pk)]["face_id"] is None
+    assert entries[str(pablo.pk)]["initial"] == "P"
+    assert entries["scanner"]["face_id"] is None
+
+
+def test_the_uploader_buttons_show_the_face_or_the_initial(client, uploaders, alice):
+    maria, pablo, _person, face = uploaders
+    client.force_login(alice)
+    _content, panel = panel_of(client)
+    avatars = dict(
+        re.findall(
+            r'<label class="filter-avatar[^"]*"[^>]*>\s*<input[^>]*value="(\w+)"'
+            r"[^>]*>(.*?)</label>",
+            panel,
+            re.S,
+        )
+    )
+    assert reverse("face_image", args=[face.pk]) in avatars[str(maria.pk)]
+    assert 'alt=""' in avatars[str(maria.pk)]
+    assert "<img" not in avatars[str(pablo.pk)] and ">P</span>" in avatars[str(pablo.pk)]
+    assert 'aria-label="María · 1 foto"' in panel
+    assert "document_scanner" in avatars["scanner"] or "<svg" in avatars["scanner"]
+
+
+def test_a_vetoed_uploader_face_carries_the_vetoing_user_version(client, uploaders, alice):
+    _maria, _pablo, person, face = uploaders
+    vetoes.veto(alice, person)
+    client.force_login(alice)
+    content, _panel = panel_of(client)
+    url = f"{reverse('face_image', args=[face.pk])}?v={versions_for([face.pk], alice)[face.pk]}"
+    assert url in content
+    assert (
+        versions_for([face.pk], alice)[face.pk]
+        != versions_for([face.pk], make_user("eva"))[face.pk]
+    )
 
 
 def test_origin_has_the_info_list_instead_of_the_paragraph(client, four, alice):
@@ -286,7 +363,7 @@ def test_origin_has_the_info_list_instead_of_the_paragraph(client, four, alice):
     assert "data-filter-info" in panel and 'id="filter-origin-help"' in panel
     help_list = panel.split('id="filter-origin-help"', 1)[1].split("</dl>", 1)[0]
     assert help_list.count("<dt>") == 3 and "A mano" in help_list
-    assert 'title="Escaneadas: papel pasado por el escáner"' in panel
+    assert 'title="Escaneadas · 4 fotos"' in panel
     assert 'Origen <span class="filter-block-summary">· todas</span>' in panel
 
 

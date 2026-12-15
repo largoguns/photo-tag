@@ -815,11 +815,34 @@ def origin_filter(params, user, facets=None):
         "origins": origins,
         "chosen_origins": chosen,
         "uploaders": uploaders,
+        "uploader_entries": _uploader_entries(uploaders, (facets or {}).get("uploader", {})),
         "uploader": chosen_uploaders[0] if chosen_uploaders else "",
         "chosen_uploaders": chosen_uploaders,
         "origin_chips": chips,
         "origin_clear_url": _without_keys(params, ("origin", "uploader")),
     }
+
+
+def _uploader_entries(uploaders, counts):
+    """[{value, label, face_id, initial, count}] of «Subidas por»: each user's profile
+    avatar (one `avatar_ids` call for all), None for users without a face and the scanner."""
+    from django.contrib.auth import get_user_model
+
+    from accounts.services.users import avatar_ids
+
+    ids = [int(value) for value, _label in uploaders if value != photo_origin.SCANNER]
+    users = get_user_model().objects.filter(pk__in=ids).only("pk", "avatar_face_id")
+    faces = avatar_ids(list(users)) if ids else {}
+    return [
+        {
+            "value": value,
+            "label": label,
+            "face_id": None if value == photo_origin.SCANNER else faces.get(int(value)),
+            "initial": label[:1].upper(),
+            "count": counts.get(value, 0),
+        }
+        for value, label in uploaders
+    ]
 
 
 def _without_keys(params, keys):
@@ -911,16 +934,15 @@ def filter_panel(params, user, facets, event_types):
         [str(photo_origin.LABELS[key]).lower() for key in chosen_origins], gettext("o")
     )
     uploaders = []
-    for value, name in origin["uploaders"]:
+    for entry in origin["uploader_entries"]:
+        value = entry["value"]
         scanner = value == photo_origin.SCANNER
         uploaders.append(
             {
-                "value": value,
-                "name": name,
-                "initial": name[:1].upper(),
+                **entry,
+                "name": entry["label"],
                 "scanner": scanner,
                 "color": "" if scanner else UPLOADER_COLORS[int(value) % len(UPLOADER_COLORS)],
-                "count": facets["uploader"].get(value, 0),
                 "chosen": value in origin["chosen_uploaders"],
             }
         )
