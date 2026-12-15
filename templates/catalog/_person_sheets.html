@@ -8,7 +8,10 @@
     <h2 id="sheet-person-data-title">{% translate "Editar datos" %}</h2>
     <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
   </div>
-  <div class="sheet-body sheet-form stack person-data">
+  {# Saving a block swaps only this body (the sheet stays open) plus the header and the #}
+  {# messages out of band; «Es una mascota» changes the whole page and swaps #main. #}
+  <div class="sheet-body sheet-form stack person-data" id="person-data-body"
+       hx-target="#person-data-body" hx-select="#person-data-body" hx-swap="outerHTML" hx-select-oob="#person-header,#messages">
     <section class="stack person-data-block" id="person-data-name" aria-label="{% translate 'Nombre y tratamiento' %}">
       {# Each field with its own save button on the same row: the sheet fits without scrolling. #}
       <form method="post" class="field" action="{% url 'set_honorific' person.pk %}" hx-boost="true">
@@ -34,6 +37,7 @@
     <section class="stack person-data-block" id="person-data-sex">
       {% include "catalog/_person_sex.html" %}
       <form method="post" id="person-data-pet" class="person-pet-form" action="{% url 'set_pet' person.pk %}" hx-boost="true"
+            hx-target="#main" hx-select="#main" hx-swap="outerHTML show:none" hx-select-oob="#messages"
             data-confirm="{% if person.is_pet %}{% blocktranslate with name=person %}¿{{ name }} es una persona? Volverá a tener sugerencias de caras y podrá estar en el árbol.{% endblocktranslate %}{% else %}{% blocktranslate with name=person %}¿{{ name }} es una mascota? Dejará de recibir sugerencias de caras de personas y quedará fuera del árbol familiar.{% endblocktranslate %}{% endif %}"
             data-confirm-ok="{% if person.is_pet %}{% translate 'Es una persona' %}{% else %}{% translate 'Es una mascota' %}{% endif %}">
         {% csrf_token %}<input type="hidden" name="next" value="{{ next }}"><input type="hidden" name="is_pet" value="{% if person.is_pet %}0{% else %}1{% endif %}">

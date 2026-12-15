@@ -1,7 +1,4 @@
-{% if messages %}
-<div class="messages" role="status">
-  {% for message in messages %}
+{# Always there (empty too): forms that swap only part of a page update it out of band. #}
+<div class="messages" id="messages" role="status">{% for message in messages %}
   <p class="message message-{{ message.tags|default:'info' }}">{{ message }}</p>
-  {% endfor %}
-</div>
-{% endif %}
+{% endfor %}</div>

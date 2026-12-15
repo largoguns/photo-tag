@@ -267,3 +267,15 @@ def test_nickname_emojis_save_by_themselves(client, paco, alice):
     emoji_form = sheet.split('class="nickname-emoji"', 1)[1].split(">", 1)[0]
     assert "data-autosubmit" in emoji_form
     assert "Sin apodos todavía" not in sheet
+
+
+def test_saving_a_block_swaps_only_the_sheet_and_the_pet_swaps_the_page(client, paco, alice):
+    client.force_login(alice)
+    content = client.get(reverse("person_detail", args=[paco.pk])).content.decode()
+    body = content.split('id="person-data-body"', 1)[1].split(">", 1)[0]
+    assert 'hx-target="#person-data-body"' in body and 'hx-select="#person-data-body"' in body
+    assert 'hx-select-oob="#person-header,#messages"' in body
+    pet = content.split('id="person-data-pet"', 1)[1].split(">", 1)[0]
+    assert 'hx-target="#main"' in pet and 'hx-select="#main"' in pet
+    assert 'id="person-header"' in content
+    assert 'id="messages"' in content  # there even without messages, for the out-of-band swap
