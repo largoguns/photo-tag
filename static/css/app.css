@@ -4539,3 +4539,90 @@ a.stats-card-value:hover { text-decoration: underline; }
 .scan-origin { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .scan-origin select { min-height: var(--tap); flex: 1 1 10rem; min-width: 0; }
 .scan-origin .button { min-height: var(--tap); }
+
+/* ------------------------------------------------ «Limpiar caras» (faces-cleanup) -- */
+.toolbar-faces-notice .clean-faces-chip { white-space: nowrap; gap: .35rem; }
+.button.danger-tonal { background: var(--md-error-container); color: var(--md-on-error-container); border-color: transparent; }
+.button.danger-tonal:disabled { opacity: .5; }
+/* The photo darkened a little; each face is a button: kept (green, ✓) or to quit (red, ×). */
+.photo-frame.cleaning { cursor: default; }
+.photo-frame.cleaning::after { content: ""; position: absolute; inset: 0; background: rgb(0 0 0 / .35); border-radius: 12px; pointer-events: none; }
+.face-box.clean-face, .clean-box { z-index: 1; border-radius: 4px; }
+.face-box.clean-face.kept, .clean-box.kept { border: 2.5px solid #3ccf6b; }
+.face-box.clean-face.quit, .clean-box.quit { border: 2px dashed #ff6b5e; }
+.face-box.clean-face.locked { cursor: not-allowed; }
+.face-box.clean-face:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.clean-badge {
+  position: absolute; top: -9px; right: -9px; width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; color: #fff; pointer-events: none;
+}
+.clean-badge .icon { width: 14px; height: 14px; }
+.kept > .clean-badge { background: #1e8e3e; }
+.quit > .clean-badge { background: #d93025; }
+.kept .clean-mark-quit, .quit .clean-mark-keep { display: none; }
+.clean-mark-keep, .clean-mark-quit { display: contents; }
+.locked > .clean-badge { background: #5f6368; }
+
+.clean-faces-form { display: flex; flex-direction: column; gap: .75rem; }
+.clean-head { display: flex; align-items: center; gap: .5rem; }
+.clean-head h2 { margin: 0; font-size: 1.25rem; flex: 1; }
+.clean-hint { margin: 0; }
+.clean-counters { display: flex; gap: .5rem; margin: 0; flex-wrap: wrap; }
+.clean-count { display: inline-flex; align-items: center; gap: .35rem; padding: .35rem .75rem; border-radius: 999px; font-weight: 500; }
+.clean-count .icon { width: 18px; height: 18px; }
+.clean-count.keep { background: var(--md-success-container); color: var(--md-success); }
+.clean-count.quit { background: var(--md-error-container); color: var(--md-on-error-container); }
+.clean-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.clean-crop {
+  position: relative; display: block; aspect-ratio: 1; border-radius: 10px; cursor: pointer;
+  min-width: 44px; min-height: 44px;
+}
+.clean-crop img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; display: block; transition: opacity .15s, filter .15s; }
+.clean-crop.kept img { outline: 2.5px solid #1e8e3e; outline-offset: -2.5px; }
+.clean-crop.quit img { opacity: .45; filter: grayscale(1); }
+.clean-crop.locked { cursor: not-allowed; }
+.clean-crop .clean-badge { top: 3px; right: 3px; }
+.clean-crop:has(input:focus-visible) { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+.clean-num {
+  position: absolute; left: 3px; bottom: 3px; min-width: 1.25rem; padding: 0 .25rem; border-radius: 999px;
+  background: rgb(0 0 0 / .6); color: #fff; font-size: .72rem; font-weight: 700; text-align: center;
+}
+.clean-quick-title { margin: .25rem 0 0; font-size: .95rem; }
+.clean-quick { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.clean-quick .chip { flex: none; min-height: 44px; }
+.clean-note { margin: 0; font-size: .85rem; }
+.clean-actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.clean-actions .button { min-height: 48px; }
+.clean-summary { margin: 0; flex: 1 1 100%; font-size: .9rem; }
+.clean-toast { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.clean-toast form { margin: 0; }
+.clean-toast .button { min-height: 44px; }
+.removed-faces-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: .5rem; }
+.removed-faces-grid li { display: flex; flex-direction: column; align-items: center; gap: .25rem; }
+.removed-faces-grid img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
+.removed-faces-grid .button { min-height: 44px; }
+
+/* Phone and tablet: a full-screen sheet; the photo on top (boxes not clickable), the grid
+   as the only way to toggle, the quick selection sideways and the button fixed below. */
+@media (max-width: 1199px) {
+  .clean-faces {
+    position: fixed; inset: 0; z-index: var(--z-sheet); overflow-y: auto; overscroll-behavior: contain;
+    background: var(--md-surface); padding: .75rem 1rem 0; margin: 0;
+  }
+  .clean-photo { position: relative; width: min(100%, calc(38dvh * var(--r, 1.5))); margin: 0 auto; flex: none; }
+  .clean-photo img { width: 100%; height: 100%; object-fit: contain; border-radius: 12px; display: block; }
+  .clean-box { position: absolute; pointer-events: none; }
+  .clean-counters { display: none; }
+  .clean-actions {
+    position: sticky; bottom: 0; margin: 0 -1rem; padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom));
+    background: var(--md-surface-container); box-shadow: 0 -1px 0 var(--md-outline-variant);
+  }
+  .clean-actions .button[data-clean-submit] { flex: 1; }
+  body:has(.clean-faces) { overflow: hidden; }
+}
+@media (min-width: 1200px) {
+  .clean-photo, .clean-close, .clean-summary { display: none; }
+  .clean-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .clean-faces { padding: 1rem; border-radius: 24px; background: var(--md-surface-container-low); }
+  .clean-quick { flex-wrap: wrap; overflow: visible; }
+}

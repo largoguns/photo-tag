@@ -557,6 +557,17 @@ def _render_photo(request, photo, status=200):
     # Panels start folded; the one just used stays open (its result or error shows).
     panel = request.POST.get("panel") or request.GET.get("panel", "")
     context["open_panel"] = panel if panel in ("event", "date", "location", "questions") else ""
+    # «Limpiar caras» (faces-cleanup): its notice, its mode (?panel=clean-faces) and the
+    # «… caras quitadas · Deshacer» toast after applying it.
+    if not view_mode:
+        from catalog import face_cleanup_views
+        from catalog.services import face_cleanup
+
+        context["faces_notice"] = face_cleanup.notice_count(photo, request.user)
+        context["can_clean_faces"] = face_cleanup.can_clean(photo, request.user)
+        if panel == "clean-faces" and context["can_clean_faces"]:
+            context["clean_faces"] = face_cleanup.grid(context["faces"])
+        context["clean_undo"] = face_cleanup_views.undo_toast(request, photo)
     # A non-specific event suggestion was just used: offer the same moment (a toast).
     context["moment_prompt"] = getattr(request, "moment_prompt", False)
     # Questions (spec 5.17): the panel opens when there are open ones or one is being asked.

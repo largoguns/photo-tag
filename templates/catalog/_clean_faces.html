@@ -1,0 +1,66 @@
+{% load catalog_tags i18n %}
+{# «Limpiar caras» (faces-cleanup): from 1200 px the side panel, replacing the info panels #}
+{# (the faces of the photo on the left toggle too); below, a full-screen sheet with the photo #}
+{# on top (its boxes are not clickable: too small for a finger) and the grid of crops as the #}
+{# only way to toggle. Each crop is a checkbox «keep», so it works without JS; app.js keeps #}
+{# the photo's boxes, the counters and the button in step. #}
+<aside class="photo-panels clean-faces" id="clean-faces" aria-labelledby="clean-faces-title" data-clean-faces
+       data-largest="{{ clean_faces.largest }}"
+       data-submit-one="{% blocktranslate count counter=1 %}Quitar {{ counter }} cara{% plural %}Quitar {{ counter }} caras{% endblocktranslate %}"
+       data-submit-other="{% blocktranslate count counter=2 %}Quitar {{ counter }} cara{% plural %}Quitar {{ counter }} caras{% endblocktranslate %}">
+  <form method="post" action="{% url 'photo_faces_clean' photo.pk %}" hx-post="{% url 'photo_faces_clean' photo.pk %}" class="clean-faces-form">
+    {% csrf_token %}
+    <div class="clean-head">
+      <a class="button text icon-only clean-close" href="{{ here_url }}" hx-get="{{ here_url }}" hx-push-url="true" aria-label="{% translate 'Cerrar' %}" title="{% translate 'Cerrar' %}">{% icon "close" %}</a>
+      <h2 id="clean-faces-title">{% translate "Limpiar caras" %}</h2>
+      <span class="clean-detected muted">{% blocktranslate count counter=clean_faces.detected %}{{ counter }} detectada{% plural %}{{ counter }} detectadas{% endblocktranslate %}</span>
+    </div>
+    <div class="clean-photo" aria-hidden="true" style="--r: {{ photo|aspect_ratio }}; aspect-ratio: {{ photo.width }} / {{ photo.height }}">
+      <img src="{{ stage.800 }}" alt="" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false">
+      {% for face in clean_faces.faces %}
+      <span class="clean-box {% if face.clean_locked %}kept locked{% else %}quit{% endif %}" data-face="{{ face.pk }}"
+            style="left: {{ face.box.left|css_num }}%; top: {{ face.box.top|css_num }}%; width: {{ face.box.width|css_num }}%; height: {{ face.box.height|css_num }}%;"></span>
+      {% endfor %}
+    </div>
+    <p class="clean-hint">{% translate "Toca las caras que quieras conservar. El resto se quitarán." %}</p>
+    <p class="clean-counters">
+      <span class="clean-count keep">{% icon "check" %}{% translate "Conservar" %} <strong data-clean-count="keep">{{ clean_faces.kept }}</strong></span>
+      <span class="clean-count quit">{% icon "close" %}{% translate "Quitar" %} <strong data-clean-count="quit">{{ clean_faces.toggleable }}</strong></span>
+    </p>
+    <ul class="clean-grid" aria-label="{% translate 'Caras, de la más grande a la más pequeña' %}">
+      {% for face in clean_faces.faces %}
+      <li>
+        {% if face.clean_locked %}
+        <span class="clean-crop kept locked" data-face="{{ face.pk }}" title="{% if face.person %}{% translate 'Ya tiene nombre' %}{% endif %}">
+          <img src="{% face_url face.pk %}" alt="" width="96" height="96">
+          <span class="clean-num">{{ face.number }}</span>
+          <span class="clean-badge">{% icon "lock" %}</span>
+          <span class="visually-hidden">{% blocktranslate with number=face.number %}Cara {{ number }}, se conserva{% endblocktranslate %}{% if face.person %} · {% translate "Ya tiene nombre" %}{% endif %}</span>
+        </span>
+        {% else %}
+        <label class="clean-crop quit" data-face="{{ face.pk }}">
+          <input type="checkbox" class="visually-hidden" name="keep" value="{{ face.pk }}" data-clean-keep
+                 aria-label="{% blocktranslate with number=face.number %}Cara {{ number }}{% endblocktranslate %}">
+          <img src="{% face_url face.pk %}" alt="" width="96" height="96">
+          <span class="clean-num">{{ face.number }}</span>
+          <span class="clean-badge" aria-hidden="true"><span class="clean-mark-keep">{% icon "check" %}</span><span class="clean-mark-quit">{% icon "close" %}</span></span>
+        </label>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <h3 class="clean-quick-title">{% translate "Selección rápida" %}</h3>
+    <div class="clean-quick" role="group" aria-label="{% translate 'Selección rápida' %}">
+      <button type="button" class="chip" data-clean-quick="largest">{% blocktranslate count counter=clean_faces.largest %}La más grande{% plural %}Las {{ counter }} más grandes{% endblocktranslate %}</button>
+      <button type="button" class="chip" data-clean-quick="none">{% translate "Quitar todas" %}</button>
+      <button type="button" class="chip" data-clean-quick="all">{% translate "Conservar todas" %}</button>
+    </div>
+    <p class="muted clean-note">{% translate "Las caras ya identificadas se conservan siempre." %}</p>
+    <p class="muted clean-note">{% translate "Se recuperan desde Actividad → «Caras quitadas»." %}</p>
+    <div class="clean-actions">
+      <p class="clean-summary"><span>{% translate "Conservar" %} <strong data-clean-count="keep">{{ clean_faces.kept }}</strong></span> · <span>{% translate "Quitar" %} <strong data-clean-count="quit">{{ clean_faces.toggleable }}</strong></span></p>
+      <button type="submit" class="button danger-tonal" data-clean-submit>{% blocktranslate count counter=clean_faces.toggleable %}Quitar {{ counter }} cara{% plural %}Quitar {{ counter }} caras{% endblocktranslate %}</button>
+      <a class="button text" href="{{ here_url }}" hx-get="{{ here_url }}" hx-push-url="true">{% translate "Cancelar" %}</a>
+    </div>
+  </form>
+</aside>

@@ -353,6 +353,9 @@ SFACE_MODEL_PATH = Path(
 FACE_MATCH_THRESHOLD = float(env("FACE_MATCH_THRESHOLD", "0.363"))
 # Deleted people stay in the bin this many days (docs/spec/delete-persons.md).
 DELETED_PERSON_KEEP_DAYS = int(env("DELETED_PERSON_KEEP_DAYS", "30"))
+# «Limpiar caras» (faces-cleanup): the photo's edit view suggests it from this many active
+# faces with no person, not ignored (a crowd, a school performance).
+FACES_CLEANUP_THRESHOLD = int(env("FACES_CLEANUP_THRESHOLD", "12"))
 FACE_MATCH_STRONG = float(env("FACE_MATCH_STRONG", "0.5"))
 EMBEDDING_POLL_SECONDS = int(env("EMBEDDING_POLL_SECONDS", "60"))
 

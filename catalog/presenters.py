@@ -72,6 +72,14 @@ def photo_context(photo, user, selected_face=None, nav_query="", editing=False):
         faces = [face for face in faces if face.pk not in hidden]
         open_proposals = [p for p in open_proposals if p.face_id not in hidden]
     vetoed = vetoes.vetoed_ids(user)
+    # Ignored faces («No sugerir esta cara», «Limpiar caras») are not drawn on the photo
+    # nor listed: only in the viewer's «Mostrar caras» and in «Caras quitadas». They are
+    # numbered after the others.
+    ignored = [face for face in faces if face.ignored and not face.person_id]
+    faces = [face for face in faces if face not in ignored]
+    for number, face in enumerate(ignored, start=len(faces) + 1):
+        face.number = number
+        face.box = face.as_percent()
     index = IdentityIndex() if any(not f.person_id for f in faces) else None
     for number, face in enumerate(faces, start=1):
         face.number = number
@@ -129,6 +137,8 @@ def photo_context(photo, user, selected_face=None, nav_query="", editing=False):
     return {
         "photo": photo,
         "faces": faces,
+        "ignored_faces": ignored,
+        "viewer_faces": faces + ignored,
         "selected_face": selected_face,
         "event_proposals": event_proposals,
         "photo_events": events,

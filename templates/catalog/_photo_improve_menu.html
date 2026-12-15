@@ -31,6 +31,11 @@
     {% endif %}
     <p class="improve-section">{% translate "Más" %}</p>
     <ul class="improve-items">
+      {% if can_clean_faces and not variant_view %}
+      <li><a class="improve-item" href="{{ here_url }}&amp;panel=clean-faces" hx-get="{{ here_url }}&amp;panel=clean-faces" hx-push-url="true" data-clean-faces-open>
+        <span class="improve-icon">{% icon "person_remove" %}</span><span class="improve-text"><strong>{% translate "Limpiar caras" %}</strong><span>{% translate "Quita de golpe las caras que no importan" %}</span></span>
+      </a></li>
+      {% endif %}
       <li><button type="button" class="improve-item" data-open-sheet="color-mode-sheet" aria-haspopup="dialog">
         <span class="improve-icon">{% icon "contrast" %}</span><span class="improve-text"><strong>{% translate "Modo de color" %}</strong><span>{% translate "Color, blanco y negro o sepia" %}</span></span>
       </button></li>

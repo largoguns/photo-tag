@@ -1713,6 +1713,63 @@ async function imageCacheFlows(page, variant, problems) {
   if (left) fail(`${left} images still in the service worker after signing out`);
 }
 
+// «Limpiar caras» (faces-cleanup) on the demo's crowd photo (seed_demo.py --crowd): the
+// chip opens the mode, keep 3 (photo boxes on desktop, the grid on phones), apply, check
+// the faces left and the «… caras quitadas · Deshacer» toast, and undo.
+async function facesCleanupFlows(page, variant, problems) {
+  const crowd = await page.evaluate(async () => {
+    for (let id = 1; id <= 800; id++) {
+      const response = await fetch(`/photos/${id}/?edit=1`);
+      if (response.ok && (await response.text()).includes("data-clean-faces-chip")) return `/photos/${id}/?edit=1`;
+    }
+    return null;
+  });
+  if (!crowd) { problems.push({ variant: variant.name, url: "faces-cleanup", issues: ["no crowd photo (seed_demo.py --crowd)"] }); return; }
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (name, issue) => problems.push({ variant: variant.name, width, url: `faces-cleanup-${name}`, issues: [issue] });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-faces-cleanup-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `faces-cleanup-${name}`, issues });
+    };
+    await page.goto(base + crowd, { waitUntil: "networkidle" });
+    const before = await page.locator(".photo-frame .face-box").count();
+    await page.locator("[data-clean-faces-chip]").first().click();
+    await page.waitForSelector("[data-clean-faces]");
+    await page.waitForLoadState("networkidle");
+    if (!page.url().includes("panel=clean-faces")) fail("enter", "the address has no ?panel=clean-faces");
+    const locked = await page.locator(".clean-face.locked").count();
+    await check("mode");
+    // Keep 3: on desktop on the photo, on phones in the grid (the photo's boxes do not react).
+    const ids = await page.locator("[data-clean-keep]").evaluateAll((inputs) => inputs.slice(0, 3).map((input) => input.value));
+    for (const id of ids) {
+      if (width >= 1200) await page.click(`.clean-face[data-face="${id}"]`);
+      else await page.click(`.clean-crop[data-face="${id}"]`);
+    }
+    const keepLabel = await page.locator(`.clean-face[data-face="${ids[0]}"]`).getAttribute("aria-pressed");
+    if (keepLabel !== "true") fail("toggle", "the photo's box did not follow the grid");
+    const submit = page.locator("[data-clean-submit]");
+    const box = await submit.boundingBox();
+    if (!box || box.height < 44) fail("button", `«Quitar N caras» is ${box ? Math.round(box.height) : 0}px high`);
+    const expected = before - locked - 3;
+    if (!(await submit.textContent()).includes(String(expected))) fail("button", `the button does not say ${expected}: ${await submit.textContent()}`);
+    await check("kept-3");
+    await submit.click();
+    await page.waitForSelector(".clean-toast", { timeout: 5000 }).catch(() => fail("apply", "no toast"));
+    await page.waitForLoadState("networkidle");
+    const left = await page.locator(".photo-frame .face-box").count();
+    if (left !== locked + 3) fail("apply", `${left} faces left, expected ${locked + 3}`);
+    if (page.url().includes("panel=clean-faces")) fail("apply", "the address still has the mode");
+    await check("applied");
+    await page.click(".clean-toast button[type=submit]");
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(300);
+    const back = await page.locator(".photo-frame .face-box").count();
+    if (back !== before) fail("undo", `${back} faces after undo, expected ${before}`);
+  }
+}
+
 // «← Galería» from a photo (fix-gallery-return-position): scroll down, open a photo, move
 // twice with the arrow, go back with the link, with the browser's Back and from a photo
 // opened in a new tab: the last photo viewed is on screen, outlined, and the gallery is not
@@ -2657,7 +2714,7 @@ for (const variant of variants) {
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
-    thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows, galleryWeight: galleryWeightFlows, galleryReturn: galleryReturnFlows,
+    thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows, galleryWeight: galleryWeightFlows, galleryReturn: galleryReturnFlows, facesCleanup: facesCleanupFlows,
     photoView: photoViewFlows, eyes: eyeFlows, eventDetail: eventDetailFlows, reviewQueue: reviewQueueFlows,
     segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows, selectionBar: selectionBarFlows, sameMoment: sameMomentFlows,
   };

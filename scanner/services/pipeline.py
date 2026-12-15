@@ -38,6 +38,9 @@ SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".tif", ".tiff"}
 SETTLE_SECONDS = 5
 # Overlap above which a newly detected face duplicates a kept one on reprocessing.
 FACE_DUPLICATE_IOU = 0.3
+# A face detected again over one that was quitted («Limpiar caras», «No sugerir esta cara»)
+# inherits it, so the faces cleaned up do not come back after reprocessing or recropping.
+FACE_IGNORED_IOU = 0.5
 
 
 class ScanError(Exception):
@@ -277,11 +280,19 @@ def create_photo(scan, item, index, name, **extra):
     return photo
 
 
-def _create_faces(photo, detected):
-    Face.objects.bulk_create(
-        Face(photo=photo, x=f.x, y=f.y, w=f.w, h=f.h, score=f.score, source=Face.Source.AUTO)
-        for f in detected
-    )
+def _create_faces(photo, detected, ignored=()):
+    """New automatic faces. `ignored`: [(box, ignored_by_id, ignored_at)] of the faces that
+    were ignored before, in the new photo's coordinates: one detected over any of them
+    (IoU ≥ FACE_IGNORED_IOU) comes back ignored, by the same admin and at the same time."""
+    faces = []
+    for f in detected:
+        face = Face(photo=photo, x=f.x, y=f.y, w=f.w, h=f.h, score=f.score, source=Face.Source.AUTO)
+        box = (f.x, f.y, f.w, f.h)
+        best = max(ignored, key=lambda old: _iou(box, old[0]), default=None)
+        if best is not None and _iou(box, best[0]) >= FACE_IGNORED_IOU:
+            face.ignored, face.ignored_by_id, face.ignored_at = True, best[1], best[2]
+        faces.append(face)
+    Face.objects.bulk_create(faces)
 
 
 def _embed_photos(pairs):
@@ -503,16 +514,20 @@ def _iou(a, b):
 def _refresh_faces(photo, old_size, detected):
     """Keep faces with human input (rescaled), replace untouched automatic ones."""
     sx, sy = photo.width / old_size[0], photo.height / old_size[1]
-    kept = []
+    kept, ignored = [], []
     for face in photo.faces.all():
         touched = face.person_id or face.source == Face.Source.MANUAL or face.proposals.exists()
-        if not touched:
-            face.delete()
-            continue
         face.x = min(round(face.x * sx), photo.width - 1)
         face.y = min(round(face.y * sy), photo.height - 1)
         face.w = max(1, min(round(face.w * sx), photo.width - face.x))
         face.h = max(1, min(round(face.h * sy), photo.height - face.y))
+        if not touched:
+            if face.ignored:  # detected again here, it stays ignored
+                ignored.append(
+                    ((face.x, face.y, face.w, face.h), face.ignored_by_id, face.ignored_at)
+                )
+            face.delete()
+            continue
         face.embedding = None  # the crop changed: recompute
         face.landmarks = face.sharpness = None
         face.save(update_fields=["x", "y", "w", "h", "embedding", "landmarks", "sharpness"])
@@ -520,7 +535,7 @@ def _refresh_faces(photo, old_size, detected):
     fresh = [
         f for f in detected if all(_iou((f.x, f.y, f.w, f.h), k) < FACE_DUPLICATE_IOU for k in kept)
     ]
-    _create_faces(photo, fresh)
+    _create_faces(photo, fresh, ignored)
 
 
 def _discard_variants(photo):

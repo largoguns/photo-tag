@@ -51,7 +51,8 @@ Nuevo campo en `Face`: **`ignored`** (booleano, con quién y cuándo).
 - Una cara descartada **no aparece** en «¿Sabes quién es?», en los grupos de caras sin nombre ([nuevo Inicio](home.md)), en la cola de caras por identificar ni en los juegos.
 - **Cuenta como resuelta** en el progreso del catálogo («Entre todos»): no tiene sentido que el vecino deje el porcentaje al 99 %.
 - En la vista de foto, al pulsar «Mostrar caras», se ve con borde discontinuo y el texto **«Sin identificar»**; un colaborador puede **«Ponerle nombre»** igualmente (propuesta normal), y si se acepta deja de estar descartada.
-- Los administradores pueden **descartar** cualquier cara sin nombre desde la vista de foto («No sugerir esta cara») y **volver a activarla**.
+- Los administradores pueden **descartar** cualquier cara sin nombre desde la vista de foto («No sugerir esta cara») y **volver a activarla**. En la edición, una cara descartada no se dibuja ni sale en los paneles: se recupera desde Actividad → **«Caras quitadas»**.
+- **«Limpiar caras»** ([pantallas](screens.md), vista de foto) usa este mismo campo para quitar de golpe todas las caras sin nombre de una foto menos las que se elijan: no hay datos nuevos.
 - Las caras descartadas siguen teniendo su embedding: si alguien identifica a esa persona en otra foto, la sugerencia de parecido puede proponerla (no se borra información).
 
 ## Confirmación

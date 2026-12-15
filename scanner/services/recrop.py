@@ -424,9 +424,15 @@ def _apply(photo, scan_image):
     new_size = (image.shape[1], image.shape[0])
 
     # Faces with human input follow the photo; automatic ones are detected again.
-    kept = []
+    kept, ignored = [], []
     for face in Face.objects.filter(photo=photo):
         if not _touched(face):
+            # An ignored face detected again in the new crop stays ignored (faces cleanup).
+            moved = face.ignored and _move_box(
+                photo.rotation, old, new, (face.x, face.y, face.w, face.h)
+            )
+            if moved:
+                ignored.append((moved, face.ignored_by_id, face.ignored_at))
             face.delete()
             continue
         moved = _move_box(photo.rotation, old, new, (face.x, face.y, face.w, face.h))
@@ -451,7 +457,7 @@ def _apply(photo, scan_image):
         for f in detected
         if all(pipeline._iou((f.x, f.y, f.w, f.h), k) < pipeline.FACE_DUPLICATE_IOU for k in kept)
     ]
-    pipeline._create_faces(photo, fresh)
+    pipeline._create_faces(photo, fresh, ignored)
 
     photo.width, photo.height = new_size
     if "quad" in crop:

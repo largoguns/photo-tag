@@ -122,6 +122,8 @@ EVENTS = {
     "person.keep": ("persons", _("Persona marcada para mantener")),
     "face.ignore": ("persons", _("Cara marcada para no sugerirla")),
     "face.unignore": ("persons", _("Cara vuelta a sugerir")),
+    "faces.clean": ("persons", _("Caras de una foto limpiadas")),
+    "faces.clean_undo": ("persons", _("Limpieza de caras deshecha")),
     "person.veto": ("persons", _("Persona vetada (solo deja de verla quien la veta)")),
     "person.unveto": ("persons", _("Veto de una persona quitado")),
     "relationship.add": ("persons", _("Relación añadida")),

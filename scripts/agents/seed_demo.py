@@ -5,6 +5,7 @@ Usage (never against the real database):
     python manage.py migrate
     python scripts/agents/seed_demo.py
     python scripts/agents/seed_demo.py --many 3000   # plus N extra photos (gallery at scale)
+    python scripts/agents/seed_demo.py --crowd       # only the photo with 24 faces (faces-cleanup)
 
 Creates the users demo (superadmin) and maria (collaborator), both with the password
 "Demo-Password-1", several synthetic scans with dated photos in different years and a
@@ -1591,10 +1592,80 @@ def seed_many(count):
     print(f"Added {count} photos ({Photo.objects.count()} in total).")
 
 
+def seed_crowd(faces=24):
+    """A school performance with `faces` detected faces (faces-cleanup): two named, one
+    drawn by hand and waiting for its vote, the rest with no name. Its edit view shows the
+    «N caras detectadas · Limpiar caras» chip. Returns the photo."""
+    import random
+
+    from catalog.models import Scan
+    from scanner.services import images
+
+    if not settings.DEBUG:
+        sys.exit("Refusing to seed: set DJANGO_DEBUG=1 and a throw-away DATABASE_URL/DATA_DIR.")
+    sha = "c" * 64
+    existing = Photo.objects.filter(scan__sha256=sha).first()
+    if existing:
+        print(f"Crowd photo: /photos/{existing.pk}/?edit=1")
+        return existing
+    rng = random.Random(683)
+    width, height = 1600, 1000
+    image = np.full((height, width, 3), (60, 52, 70), np.uint8)
+    cv2.rectangle(image, (0, 700), (width, height), (40, 90, 120), -1)  # the stage
+    boxes = []
+    for index in range(faces):
+        row = index // 8
+        size = int((90 - row * 22) * rng.uniform(0.8, 1.2))
+        x = 60 + (index % 8) * 190 + rng.randint(-20, 20)
+        y = 140 + row * 230 + rng.randint(-20, 20)
+        cv2.ellipse(
+            image,
+            (x + size // 2, y + size // 2),
+            (size // 2, int(size * 0.6)),
+            0,
+            0,
+            360,
+            (150 + rng.randint(0, 60), 170 + rng.randint(0, 40), 205),
+            -1,
+        )
+        boxes.append((x, y, size, int(size * 1.2)))
+    scan = Scan.objects.create(reviewed=True, sha256=sha, file_name="demo-crowd.png")
+    file_name = f"{sha[:12]}_00.jpg"
+    images.save_photo(image, file_name)
+    images.make_thumbnails(file_name)
+    photo = Photo.objects.create(
+        scan=scan,
+        file_name=file_name,
+        index=0,
+        width=width,
+        height=height,
+        date_value=datetime.date(1994, 6, 18),
+        date_precision="exact",
+    )
+    named = list(Person.objects.filter(is_provisional=False).order_by("pk")[:2])
+    for index, (x, y, w, h) in enumerate(boxes):
+        Face.objects.create(
+            photo=photo,
+            x=x,
+            y=y,
+            w=w,
+            h=h,
+            score=0.9,
+            person=named[index] if index < len(named) else None,
+            status=Face.Status.PROPOSED if index == len(named) else Face.Status.ACTIVE,
+            source=Face.Source.MANUAL if index == len(named) else Face.Source.AUTO,
+        )
+    print(f"Crowd photo: /photos/{photo.pk}/?edit=1")
+    return photo
+
+
 if __name__ == "__main__":
     if "--usage" in sys.argv:
         seed_usage()
     elif "--many" in sys.argv:
         seed_many(int(sys.argv[sys.argv.index("--many") + 1]))
+    elif "--crowd" in sys.argv:
+        seed_crowd()
     else:
         main()
+        seed_crowd()

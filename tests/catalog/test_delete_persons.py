@@ -243,7 +243,9 @@ def test_admins_ignore_and_unignore_from_the_photo(client, photo, admin_user, al
     face.refresh_from_db()
     assert face.ignored
     content = client.get(reverse("photo_detail", args=[photo.pk]), {"edit": "1"}).content.decode()
-    assert "face-box status-active ignored" in content and "Volver a sugerirla" in content
+    # Not drawn on the photo any more (faces-cleanup): in Actividad → «Caras quitadas».
+    assert 'class="face-box status-active' not in content.split(f'data-face="{face.pk}"')[0][-300:]
+    assert 'id="removed-faces"' in content and "Recuperar" in content
 
     client.post(reverse("face_ignore", args=[face.pk]), {"ignored": "0"})
     face.refresh_from_db()

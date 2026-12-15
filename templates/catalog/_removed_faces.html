@@ -1,0 +1,25 @@
+{% load catalog_tags i18n %}
+{# Actividad → «Caras quitadas (N)» (faces-cleanup, administrators): the ignored faces, #}
+{# from «Limpiar caras» or «No sugerir esta cara», each with «Recuperar», and all at once. #}
+<details class="panel removed-faces" id="removed-faces">
+  <summary><span class="panel-title">{% icon "person_remove" %}{% translate "Caras quitadas" %}</span><span class="badge">{{ ignored_faces|length }}</span></summary>
+  <div class="panel-body stack">
+    <ul class="removed-faces-grid">
+      {% for face in ignored_faces %}
+      <li>
+        <img src="{% face_url face.pk %}" alt="{% blocktranslate with number=face.number %}Cara {{ number }}{% endblocktranslate %}" width="96" height="96" loading="lazy">
+        <form method="post" action="{% url 'face_ignore' face.pk %}" hx-post="{% url 'face_ignore' face.pk %}">
+          {% csrf_token %}<input type="hidden" name="ignored" value="0">
+          <button type="submit" class="button small text">{% translate "Recuperar" context "faces" %}</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% if ignored_faces|length > 1 %}
+    <form method="post" action="{% url 'photo_faces_restore' photo.pk %}" hx-post="{% url 'photo_faces_restore' photo.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="button tonal">{% icon "undo" %}<span>{% translate "Recuperar todas" %}</span></button>
+    </form>
+    {% endif %}
+  </div>
+</details>

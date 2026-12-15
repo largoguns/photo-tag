@@ -179,6 +179,8 @@ services:
       # Versioned images the installed app keeps on the device (docs/spec/ui.md, PWA).
       SW_IMAGE_CACHE_ENTRIES: ${SW_IMAGE_CACHE_ENTRIES:-1500}
       FACE_MATCH_THRESHOLD: ${FACE_MATCH_THRESHOLD:-0.363}
+      # «Limpiar caras»: its notice from this many faces with no name (faces-cleanup).
+      FACES_CLEANUP_THRESHOLD: ${FACES_CLEANUP_THRESHOLD:-12}
       SCENE_MATCH_THRESHOLD: ${SCENE_MATCH_THRESHOLD:-0.5}
       SCENE_MATCH_STRONG: ${SCENE_MATCH_STRONG:-0.75}
       BATCH_MAX_PHOTOS: ${BATCH_MAX_PHOTOS:-200}

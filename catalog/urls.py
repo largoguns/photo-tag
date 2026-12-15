@@ -11,6 +11,7 @@ from catalog import (
     event_views,
     external_views,
     eye_views,
+    face_cleanup_views,
     family_site_views,
     map_views,
     now_views,
@@ -48,6 +49,22 @@ urlpatterns = [
     path("photos/<int:pk>/compare/", views.photo_compare, name="photo_compare"),
     path("photos/<int:pk>/moment-event/", views.moment_event, name="moment_event"),
     path("photos/<int:pk>/rotate/", views.rotate_photo, name="rotate_photo"),
+    # «Limpiar caras» (faces-cleanup).
+    path(
+        "photos/<int:pk>/faces/clean/",
+        face_cleanup_views.photo_faces_clean,
+        name="photo_faces_clean",
+    ),
+    path(
+        "photos/<int:pk>/faces/clean/undo/",
+        face_cleanup_views.photo_faces_clean_undo,
+        name="photo_faces_clean_undo",
+    ),
+    path(
+        "photos/<int:pk>/faces/restore/",
+        face_cleanup_views.photo_faces_restore,
+        name="photo_faces_restore",
+    ),
     path("photos/<int:pk>/work-status/", views.photo_work_status, name="photo_work_status"),
     path(
         "photos/<int:pk>/crop-covers/dismiss/",

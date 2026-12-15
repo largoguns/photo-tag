@@ -213,8 +213,76 @@
     }
   }
 
+  // --- «Limpiar caras» (faces-cleanup) ------------------------------------------------
+  // The grid's checkboxes («keep») are the state; the photo's boxes, the counters and the
+  // «Quitar N caras» button follow them. Tapping a box on the photo toggles its checkbox.
+  function cleanRoot() { return document.querySelector("[data-clean-faces]"); }
+
+  function cleanSync() {
+    const root = cleanRoot();
+    if (!root) return;
+    const scope = workspace() || document;
+    const inputs = [...root.querySelectorAll("[data-clean-keep]")];
+    inputs.forEach((input) => {
+      const keep = input.checked;
+      scope.querySelectorAll(`.clean-face[data-face="${input.value}"], .clean-box[data-face="${input.value}"], .clean-crop[data-face="${input.value}"]`).forEach((el) => {
+        el.classList.toggle("kept", keep);
+        el.classList.toggle("quit", !keep);
+        if (el.matches(".clean-face")) {
+          el.setAttribute("aria-pressed", keep ? "true" : "false");
+          el.setAttribute("aria-label", keep ? el.dataset.labelKeep : el.dataset.labelQuit);
+        }
+      });
+    });
+    const quit = inputs.filter((input) => !input.checked).length;
+    const keep = root.querySelectorAll(".clean-crop").length - quit;
+    root.querySelectorAll('[data-clean-count="keep"]').forEach((el) => { el.textContent = String(keep); });
+    root.querySelectorAll('[data-clean-count="quit"]').forEach((el) => { el.textContent = String(quit); });
+    const submit = root.querySelector("[data-clean-submit]");
+    if (submit) {
+      submit.textContent = (quit === 1 ? root.dataset.submitOne : root.dataset.submitOther).replace(/\d+/, String(quit));
+      submit.disabled = quit === 0;
+    }
+  }
+
+  function cleanSet(ids, keep) {
+    const root = cleanRoot();
+    if (!root) return;
+    root.querySelectorAll("[data-clean-keep]").forEach((input) => {
+      if (!ids || ids.includes(input.value)) input.checked = keep;
+    });
+    cleanSync();
+  }
+
+  document.addEventListener("change", (event) => {
+    if (event.target.matches("[data-clean-keep]")) cleanSync();
+  });
+
+  document.addEventListener("click", (event) => {
+    const quick = event.target.closest("[data-clean-quick]");
+    if (!quick) return;
+    const root = cleanRoot();
+    const inputs = [...root.querySelectorAll("[data-clean-keep]")];
+    if (quick.dataset.cleanQuick === "all") cleanSet(null, true);
+    else if (quick.dataset.cleanQuick === "none") cleanSet(null, false);
+    else {
+      // The grid goes from the largest face down: keep its first N.
+      const largest = inputs.slice(0, Number(root.dataset.largest) || 0).map((input) => input.value);
+      cleanSet(null, false);
+      cleanSet(largest, true);
+    }
+  });
+
+  ready(cleanSync);
+  document.addEventListener("htmx:afterSettle", cleanSync);
+
   document.addEventListener("click", (event) => {
     const box = event.target.closest(".face-box");
+    if (box && box.matches(".clean-face")) {
+      const input = cleanRoot() && cleanRoot().querySelector(`[data-clean-keep][value="${box.dataset.face}"]`);
+      if (input && !box.disabled) { input.checked = !input.checked; cleanSync(); }
+      return;
+    }
     if (box) { selectFace(box.dataset.face); return; }
 
     const summary = event.target.closest(".face-panel > summary");
@@ -379,7 +447,7 @@
     const dy = event.clientY - gesture.y;
     const frame = gesture.frame;
     gesture = null;
-    if (event.target.closest(".face-box")) return;
+    if (event.target.closest(".face-box") || frame.classList.contains("cleaning")) return;
     if (Math.abs(dx) >= SWIPE_MIN_X && Math.abs(dy) <= SWIPE_MAX_Y) {
       const url = dx < 0 ? frame.dataset.nextUrl : frame.dataset.prevUrl;
       if (url) window.location.href = url;
