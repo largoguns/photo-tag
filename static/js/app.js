@@ -790,6 +790,7 @@
   function immersiveBack() {
     const root = immersiveRoot();
     if (!root) return;
+    if (backToGallery()) return;
     if (immersive.cameFromApp) history.back();
     else window.location.href = root.dataset.galleryUrl;
   }
@@ -813,6 +814,7 @@
       phReady(next); // a prefetched photo is already here: no fade from its preview
       history.replaceState(history.state, "", url);
       setupImmersive(next);
+      trackGalleryReturn("pop"); // same entry: the last photo viewed is this one now
       if (window.htmx) window.htmx.process(next);
     } catch (error) {
       window.location.replace(url);
@@ -1632,6 +1634,50 @@
   function galleryBase(href) {
     const url = new URL(href, window.location.href);
     url.searchParams.delete("anchor");
+    url.searchParams.delete("focus");
+    return url.pathname + url.search;
+  }
+
+  // {base, photo, top, depth}: the gallery a photo was opened from, the photo shown now
+  // (the last one viewed), its height on screen when it was opened, and how many history
+  // entries back that gallery is (docs/spec/screens.md, «Volver desde una foto»).
+  function galleryEntry() {
+    try { return JSON.parse(sessionStorage.getItem(GALLERY_ANCHOR_KEY) || "null"); } catch (error) { return null; }
+  }
+
+  function saveGalleryEntry(entry) {
+    try { sessionStorage.setItem(GALLERY_ANCHOR_KEY, JSON.stringify(entry)); } catch (error) { /* private mode */ }
+  }
+
+  // A brief outline on the photo the user comes back to.
+  function markGalleryItem(item) {
+    item.classList.remove("jitem-focus");
+    void item.offsetWidth; // restart the fade when it lands twice
+    item.classList.add("jitem-focus");
+    window.setTimeout(() => item.classList.remove("jitem-focus"), 1200);
+  }
+
+  // Put photo `id` on screen: at `top` if known (where it was when opened), else centred.
+  // False when that photo is not in the page.
+  function landOnGalleryPhoto(root, id, top) {
+    const item = id && root.querySelector(`.jitem[data-photo-id="${CSS.escape(String(id))}"]`);
+    if (!item) return false;
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    window.requestAnimationFrame(() => {
+      const rect = item.getBoundingClientRect();
+      const offset = typeof top === "number" ? rect.top - top : rect.top + rect.height / 2 - (window.innerHeight || 800) / 2;
+      window.scrollBy(0, offset);
+      markGalleryItem(item);
+    });
+    return true;
+  }
+
+  // The same gallery opened around a photo (?focus=), when the page in the history does
+  // not have it (the last photo viewed is in a block that is not loaded).
+  function galleryFocusUrl(id) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("anchor");
+    url.searchParams.set("focus", id);
     return url.pathname + url.search;
   }
 
@@ -1779,15 +1825,23 @@
       }, 150);
     });
 
-    // Back from a photo: the page came with that block (?anchor=i); put it where it was.
-    const saved = (() => { try { return JSON.parse(sessionStorage.getItem(GALLERY_ANCHOR_KEY) || "null"); } catch (error) { return null; } })();
-    if (saved && saved.base === galleryBase(window.location.href)) {
-      if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-      const item = root.querySelector(`.jitem[data-photo-id="${saved.photo}"]`);
-      if (item) window.requestAnimationFrame(() => window.scrollBy(0, item.getBoundingClientRect().top - saved.top));
+    // Back from a photo: the page came with that block (?anchor=i) or around the photo
+    // (?focus=id): the last photo viewed, where it was or centred, with a brief outline.
+    const saved = galleryEntry();
+    const same = saved && saved.base === galleryBase(window.location.href);
+    const focus = root.dataset.focus;
+    const target = focus || (same ? saved.photo : null);
+    const top = same && saved.photo === target ? saved.top : null;
+    if (target && !landOnGalleryPhoto(root, target, top)) {
+      if (!focus) window.location.replace(galleryFocusUrl(target));
+      else {
+        // No longer in these filters: where it would be.
+        const block = root.querySelector(`.gallery-block[data-block="${root.dataset.anchor}"]`);
+        if (block) window.requestAnimationFrame(() => block.scrollIntoView({ block: "start" }));
+      }
     }
 
-    gallery = { relayout, blocks, root };
+    gallery = { relayout, blocks, root, sweep };
     scheduleRail();
   }
 
@@ -1799,12 +1853,89 @@
     const block = link.closest(".gallery-block");
     const url = new URL(window.location.href);
     url.searchParams.set("anchor", block.dataset.block);
+    url.searchParams.delete("focus");
     history.replaceState(history.state, "", url.pathname + url.search);
-    try {
-      sessionStorage.setItem(GALLERY_ANCHOR_KEY, JSON.stringify({
-        base: galleryBase(url.href), photo: item.dataset.photoId, top: item.getBoundingClientRect().top,
-      }));
-    } catch (error) { /* private mode: no restore */ }
+    saveGalleryEntry({
+      base: galleryBase(url.href), photo: item.dataset.photoId, top: item.getBoundingClientRect().top, depth: null,
+    });
+  });
+
+  // Back from the browser's cache (bfcache): the page is as it was left. Land on the last
+  // photo viewed (it may not be the one opened) and wake the blocks and the rail.
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted || !gallery || !gallery.root.isConnected) return;
+    const saved = galleryEntry();
+    if (saved && saved.base === galleryBase(window.location.href) && saved.photo) {
+      const item = gallery.root.querySelector(`.jitem[data-photo-id="${CSS.escape(String(saved.photo))}"]`);
+      if (!item) { window.location.replace(galleryFocusUrl(saved.photo)); return; }
+      const rect = item.getBoundingClientRect();
+      const visible = rect.bottom > 0 && rect.top < (window.innerHeight || 800);
+      if (visible) markGalleryItem(item);
+      else landOnGalleryPhoto(gallery.root, saved.photo, null);
+    }
+    gallery.sweep();
+    scheduleRail();
+  });
+
+  // --- From a photo: «← Galería» takes you back to your place ---------------------------
+  // The link's href opens the gallery around the photo (?focus=), which works without JS
+  // and in a new tab. When the gallery is right behind in the history (opened from it, then
+  // arrows, the strip, swipes…), going back instead lets the browser restore the page as
+  // it was. Each photo entry stores in history.state how many entries back the gallery is.
+  function galleryBackSource() {
+    return document.querySelector("[data-gallery-back]") || document.querySelector("#photo-immersive[data-gallery-url]");
+  }
+
+  function shownPhotoId(source) {
+    const href = source.matches("[data-gallery-back]") ? source.getAttribute("href") : source.dataset.galleryUrl;
+    return new URL(href, window.location.href).searchParams.get("focus");
+  }
+
+  function setGalleryDepth(depth) {
+    history.replaceState({ ...(history.state || {}), galleryDepth: depth }, "");
+  }
+
+  // how: "load" (a page load), "push" (an HTMX navigation added an entry) or "pop" (back
+  // or forward inside the photo page).
+  function trackGalleryReturn(how = "load") {
+    const source = galleryBackSource();
+    const entry = galleryEntry();
+    if (!source || !entry) return;
+    const state = history.state || {};
+    let depth = typeof state.galleryDepth === "number" ? state.galleryDepth : null;
+    if (how === "push") {
+      depth = typeof entry.depth === "number" ? entry.depth + 1 : null;
+      setGalleryDepth(depth);
+    } else if (how === "load" && !("galleryDepth" in state)) {
+      let from = null;
+      try { from = new URL(document.referrer); } catch (error) { from = null; }
+      if (from && from.origin === window.location.origin) {
+        if (galleryBase(from.href) === entry.base) depth = 1;
+        else if (typeof entry.depth === "number" && /^\/photos\/\d+\//.test(from.pathname)) depth = entry.depth + 1;
+      }
+      setGalleryDepth(depth);
+    }
+    const photo = shownPhotoId(source);
+    if (photo && photo !== entry.photo) { entry.photo = photo; entry.top = null; }
+    entry.depth = depth;
+    saveGalleryEntry(entry);
+  }
+
+  // True when it went back in the history (the caller does nothing else).
+  function backToGallery() {
+    const depth = history.state && history.state.galleryDepth;
+    if (typeof depth !== "number" || depth < 1 || !galleryEntry()) return false;
+    history.go(-depth);
+    return true;
+  }
+
+  ready(() => trackGalleryReturn("load"));
+  document.addEventListener("htmx:pushedIntoHistory", () => trackGalleryReturn("push"));
+  window.addEventListener("popstate", () => window.setTimeout(() => trackGalleryReturn("pop"), 0));
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest("[data-gallery-back]");
+    if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (backToGallery()) event.preventDefault();
   });
 
   // --- Gallery: year rail to jump anywhere (Google Photos style fast scroller) --------------

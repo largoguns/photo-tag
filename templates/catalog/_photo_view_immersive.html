@@ -4,7 +4,7 @@
 {# controls, the information panel and the colour fade. #}
 <div id="photo-immersive" class="immersive{% if color_view %} color-on{% elif restored_view %} restored-on{% endif %}"
      data-width="{{ photo.width }}" data-height="{{ photo.height }}"
-     data-gallery-url="{% url 'gallery' %}{% if gallery_query %}?{{ gallery_query }}{% endif %}"
+     data-gallery-url="{{ gallery_back_url }}"
      {% if prev_photo %}data-prev-url="{{ prev_url }}"{% endif %}
      {% if next_photo %}data-next-url="{{ next_url }}"{% endif %}
      {% if prefetch_urls %}data-prefetch="{{ prefetch_urls }}"{% endif %}
@@ -37,7 +37,7 @@
   </div>
 
   <header class="immersive-bar" data-immersive-controls>
-    <a class="immersive-icon" href="{% url 'gallery' %}" data-immersive-back aria-label="{% translate 'Atrás' %}" title="{% translate 'Atrás' %}">{% icon "arrow_back" %}</a>
+    <a class="immersive-icon" href="{{ gallery_back_url }}" data-immersive-back aria-label="{% translate 'Atrás' %}" title="{% translate 'Atrás' %}">{% icon "arrow_back" %}</a>
     <p class="immersive-date">{% if photo.date_value %}<time datetime="{{ photo.date_value|date:'Y-m-d' }}" title="{{ photo.date_long }}" aria-label="{{ photo.date_long }}">{{ photo.date_short }}</time>{% endif %}</p>
     {# Something left to catalogue (2.1): what, and a way into «Editar». #}
     {% if missing_summary %}<a class="incomplete-chip" href="{% url 'photo_detail' photo.pk %}?edit=1&amp;{{ nav }}" title="{% blocktranslate %}Incompleta · {{ missing_summary }}{% endblocktranslate %}">

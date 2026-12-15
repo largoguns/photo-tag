@@ -19,7 +19,7 @@
     {# tools show, above the photo; the status stays in the panel, as on the phone today. #}
     <div class="photo-stage-head">
       <div class="photo-edit-header">
-        <a class="button text photo-back" href="{% url 'gallery' %}{% if gallery_query %}?{{ gallery_query }}{% endif %}">{% icon "arrow_back" %}<span>{% translate "Galería" %}</span></a>
+        <a class="button text photo-back" href="{{ gallery_back_url }}" data-gallery-back>{% icon "arrow_back" %}<span>{% translate "Galería" %}</span></a>
         <nav class="mode-switch" aria-label="{% translate 'Modo' %}">
           <a href="{% url 'photo_detail' photo.pk %}?{{ nav }}" hx-boost="false">{% icon "visibility" %}<span>{% translate "Ver" %}</span></a>
           <a href="{% url 'photo_detail' photo.pk %}?edit=1&amp;{{ nav }}" aria-current="page">{% icon "edit" %}<span>{% translate "Editar" %}</span></a>

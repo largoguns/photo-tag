@@ -86,7 +86,7 @@ def test_a_complete_photo_opens_full_screen(client, complete, alice):  # noqa: F
     assert 'class="immersive-page' in content
     # Top bar: «Atrás», the short date (the long one for screen readers) and «Información».
     bar = content.split('class="immersive-bar"', 1)[1].split("</header>", 1)[0]
-    assert "data-immersive-back" in bar and f'href="{reverse("gallery")}"' in bar
+    assert "data-immersive-back" in bar and f'href="{reverse("gallery")}?focus=' in bar
     assert '<time datetime="1992-06-14" title="14 de junio de 1992"' in bar
     assert 'aria-label="14 de junio de 1992">14 jun 1992</time>' in bar
     assert 'aria-controls="immersive-info"' in bar
@@ -128,7 +128,7 @@ def test_neighbours_are_there_to_swipe(client, complete, alice):  # noqa: F811
 
     assert f'data-next-url="{reverse("photo_detail", args=[following.pk])}?g="' in root
     assert "data-prev-url" not in root  # the first photo
-    assert f'data-gallery-url="{reverse("gallery")}"' in root
+    assert f'data-gallery-url="{reverse("gallery")}?focus={complete.pk}"' in root
 
 
 def test_administrators_delete_with_confirmation(client, complete, admin_user):  # noqa: F811

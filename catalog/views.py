@@ -176,9 +176,16 @@ def gallery(request):
             {"block": block, "query": gallery_service.filters_query(params)},
         )
 
-    # Sent filled with the page: the first blocks, or those around where the user was.
+    # Sent filled with the page: the first blocks, or those around where the user was
+    # (?anchor=<block>), or around a photo (?focus=<photo>, «← Galería» from a photo).
     anchor = params.get("anchor", "")
     anchor = min(int(anchor), len(all_blocks) - 1) if anchor.isdigit() and all_blocks else 0
+    focus = params.get("focus", "")
+    focus = int(focus) if focus.isdigit() else None
+    if focus is not None:
+        index = gallery_service.focus_block(all_blocks, photos, focus)
+        anchor = anchor if index is None else index
+        focus = None if index is None else focus
     show_origin = gallery_service.show_origin(params)
     for block in all_blocks[max(0, anchor - 1) : anchor + 2]:
         block.photos = gallery_service.block_photos(block, request.user, show_origin=show_origin)
@@ -241,6 +248,7 @@ def gallery(request):
             "gallery_summary": " · ".join(summary),
             "filter_events": [e for e in event_types if e.photo_count or e in chosen_events],
             "anchor": anchor,
+            "focus": focus,
             # Also what its photos carry (?g=…) to move in its order (screens.md).
             "query": gallery_service.filters_query(params),
             # Plus the photos with open questions (spec 5.17), as one more state.

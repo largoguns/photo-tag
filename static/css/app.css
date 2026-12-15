@@ -402,6 +402,14 @@ progress { width: 100%; height: .5rem; accent-color: var(--md-primary); border-r
   min-width: 0; max-width: 100%; overflow: hidden; background: var(--md-surface-container-high);
 }
 .jitem a { display: block; }
+/* Back from a photo: a brief outline on the last photo viewed (docs/spec/screens.md). */
+.jitem.jitem-focus::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  outline: 3px solid var(--md-primary); outline-offset: -3px; border-radius: inherit;
+  animation: jitem-focus 1.2s ease-out forwards;
+}
+@keyframes jitem-focus { 0%, 50% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .jitem.jitem-focus::after { animation: none; } }
 .jitem img { width: 100%; height: auto; aspect-ratio: var(--r); object-fit: cover; }
 .jitem-status {
   position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%;

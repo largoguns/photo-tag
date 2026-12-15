@@ -182,8 +182,8 @@ def test_navigation_only_filters_never_reach_the_gallery(client, photo, alice, m
     ]:
         html = client.get(reverse("photo_detail", args=[photo.pk]), {"g": nav}).content.decode()
         root = html.split('id="photo-immersive"', 1)[1].split(">", 1)[0]
-        expected = reverse("gallery") + (f"?{gallery_query}" if gallery_query else "")
-        assert f'data-gallery-url="{expected}"' in root
+        expected = reverse("gallery") + (f"?{gallery_query}&amp;" if gallery_query else "?")
+        assert f'data-gallery-url="{expected}focus={photo.pk}"' in root
     # And the gallery shows no chip nor «Borrar filtros» for them.
     response = client.get(reverse("gallery"), {"same_day": photo.pk, "only": photo.pk})
     assert response.context["has_filters"] is False

@@ -253,7 +253,15 @@ def _neighbour_urls(photo, user, nav_query, editing=False):
         "nav_query": nav_query,
         # Back to the gallery with its filters, never the navigation-only ones (home.md).
         "gallery_query": gallery.gallery_filters(nav_query),
+        # …opened around this photo (?focus=, docs/spec/screens.md «Volver desde una foto»).
+        "gallery_back_url": _gallery_back_url(gallery.gallery_filters(nav_query), photo.pk),
     }
+
+
+def _gallery_back_url(filters, pk):
+    from django.urls import reverse
+
+    return f"{reverse('gallery')}?{f'{filters}&' if filters else ''}focus={pk}"
 
 
 def photo_is_complete(photo, has_open_proposals, open_questions):

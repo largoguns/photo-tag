@@ -539,5 +539,16 @@
       "es": "En «Subir fotos» ya no hay nada marcado de antemano: elige «Escaneo con varias fotos» o «Foto suelta» y se activa «Subir». Si subes como escaneo una foto hecha con una cámara, un móvil o un dron, se guarda entera como foto suelta. En la galería, el filtro «Origen» cuenta esas fotos en «Subidas a mano».",
       "en": "In «Upload photos» nothing is ticked in advance: choose «Scan with several photos» or «Single photo» and «Upload» turns on. If you upload a picture taken with a camera, a phone or a drone as a scan, it is kept whole as a single photo. In the gallery, the «Origin» filter counts those photos under «Uploaded by hand»."
     }
+  },
+  {
+    "seq": 40,
+    "id": "gallery-back-to-your-place",
+    "date": "2026-12-15",
+    "icon": "photo_library",
+    "title": {"es": "Volver a la galería te deja donde estabas", "en": "Going back to the gallery leaves you where you were"},
+    "body": {
+      "es": "Al pulsar «← Galería» desde una foto (o el botón Atrás del navegador), la galería ya no empieza desde arriba: vuelves al mismo punto y la última foto que viste aparece marcada un momento, aunque hayas pasado a otras con las flechas.",
+      "en": "When you press «← Gallery» from a photo (or the browser's Back button), the gallery no longer starts from the top: you go back to the same place and the last photo you saw is marked for a moment, even if you moved to others with the arrows."
+    }
   }
 ]

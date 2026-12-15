@@ -59,7 +59,7 @@
   {% if maybe_in_decade %}<p class="gallery-hint"><a href="{% url 'gallery' %}?maybe_decade={{ params.decade }}">{% icon "cake" %}{% blocktranslate count counter=maybe_in_decade %}Puede que también sea de esta década: {{ counter }} foto sin fecha{% plural %}Puede que también sean de esta década: {{ counter }} fotos sin fecha{% endblocktranslate %}</a></p>{% endif %}
   <div class="gallery-frame">
     <div id="gallery-results" hx-boost="false" data-gallery-zoom data-gallery
-         data-block-url="{% url 'gallery' %}?{% if query %}{{ query }}&{% endif %}block=" data-anchor="{{ anchor }}">
+         data-block-url="{% url 'gallery' %}?{% if query %}{{ query }}&{% endif %}block=" data-anchor="{{ anchor }}"{% if focus %} data-focus="{{ focus }}"{% endif %}>
       {% for block in blocks %}
       {% if block.header %}<h2 class="gallery-section-title" id="section-{{ block.key }}" data-section="{{ block.key }}">{{ block.label }}</h2>{% endif %}
       <section class="gallery-block" data-block="{{ block.index }}" data-ratio="{{ block.ratio|css_num }}" data-label="{{ block.label }}"

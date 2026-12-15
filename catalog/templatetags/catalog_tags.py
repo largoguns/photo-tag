@@ -74,7 +74,7 @@ def face_url(face):
 def qs_without(params, key, value):
     """Query string without one of the values of a repeated parameter (e.g. one person)."""
     query = params.copy()
-    for name in ("page", "anchor", "block"):
+    for name in ("page", "anchor", "block", "focus"):
         query.pop(name, None)
     query.setlist(key, [v for v in query.getlist(key) if v != str(value)])
     encoded = query.urlencode()
@@ -85,7 +85,7 @@ def qs_without(params, key, value):
 def qs_with(params, key, value):
     """Query string with one more value of a repeated parameter (e.g. one more person)."""
     query = params.copy()
-    for name in ("page", "anchor", "block"):
+    for name in ("page", "anchor", "block", "focus"):
         query.pop(name, None)
     values = query.getlist(key)
     if str(value) not in values:
@@ -105,7 +105,7 @@ def page_qs(params, number):
 def qs(params, key, value=None):
     """Query string with `key` set to `value` (or removed when None); paging is reset."""
     query = params.copy()
-    for name in ("page", "last_group", "anchor", "block"):
+    for name in ("page", "last_group", "anchor", "block", "focus"):
         query.pop(name, None)
     if value is None or value == "":
         query.pop(key, None)

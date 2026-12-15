@@ -1713,6 +1713,80 @@ async function imageCacheFlows(page, variant, problems) {
   if (left) fail(`${left} images still in the service worker after signing out`);
 }
 
+// «← Galería» from a photo (fix-gallery-return-position): scroll down, open a photo, move
+// twice with the arrow, go back with the link, with the browser's Back and from a photo
+// opened in a new tab: the last photo viewed is on screen, outlined, and the gallery is not
+// at the top.
+async function galleryReturnFlows(page, variant, problems) {
+  for (const width of [1440, 390]) {
+    const height = width < 600 ? 844 : 900;
+    await page.setViewportSize({ width, height });
+    const fail = (name, issue) => problems.push({ variant: variant.name, width, url: `gallery-return-${name}`, issues: [issue] });
+    const photoId = () => (new URL(page.url()).pathname.match(/^\/photos\/(\d+)\//) || [])[1];
+    const landed = async (name, id) => {
+      await page.waitForTimeout(400);
+      const state = await page.evaluate((pk) => {
+        const item = document.querySelector(`.jitem[data-photo-id="${pk}"]`);
+        const rect = item && item.getBoundingClientRect();
+        return { y: window.scrollY, found: !!item, visible: !!rect && rect.bottom > 0 && rect.top < window.innerHeight, marked: !!item && item.classList.contains("jitem-focus") };
+      }, id);
+      if (!state.found) fail(name, `photo ${id} is not in the gallery page`);
+      else if (!state.visible) fail(name, `photo ${id} is not on screen`);
+      if (state.found && !state.marked) fail(name, `photo ${id} is not outlined`);
+      if (state.y < 200) fail(name, `the gallery is at the top (scrollY ${state.y})`);
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-gallery-return-${name}.png`) });
+    };
+    const openAndWalk = async () => {
+      await page.goto(`${base}/gallery/`, { waitUntil: "networkidle" });
+      for (let screen = 0; screen < 4; screen++) { await page.mouse.wheel(0, height); await page.waitForTimeout(350); }
+      await page.waitForLoadState("networkidle");
+      const middle = await page.evaluate(() => {
+        const items = [...document.querySelectorAll(".jitem a")];
+        const mid = window.innerHeight / 2;
+        items.sort((a, b) => Math.abs(a.getBoundingClientRect().top - mid) - Math.abs(b.getBoundingClientRect().top - mid));
+        return items[0] ? items[0].closest(".jitem").dataset.photoId : null;
+      });
+      if (!middle) return null;
+      await Promise.all([page.waitForURL(/\/photos\/\d+\//), page.click(`.jitem[data-photo-id="${middle}"] a`)]);
+      await page.waitForLoadState("networkidle");
+      for (let step = 0; step < 2; step++) {
+        const before = photoId();
+        await page.keyboard.press("ArrowRight");
+        await page.waitForFunction((pk) => !location.pathname.startsWith(`/photos/${pk}/`), before, { timeout: 5000 }).catch(() => {});
+        await page.waitForLoadState("networkidle");
+      }
+      return photoId();
+    };
+    const backLink = '[data-gallery-back]:visible, [data-immersive-back]:visible';
+
+    // 1. The «← Galería» link.
+    let last = await openAndWalk();
+    if (!last) { fail("data", "no photo in the gallery"); continue; }
+    await Promise.all([page.waitForURL(/\/gallery\//), page.locator(backLink).first().click()]);
+    await landed("link", last);
+
+    // 2. The browser's Back.
+    last = await openAndWalk();
+    for (let step = 0; step < 4 && !new URL(page.url()).pathname.startsWith("/gallery/"); step++) {
+      await page.goBack({ waitUntil: "load" });
+    }
+    await landed("back-button", last);
+
+    // 3. A photo opened in a new tab.
+    const tab = await page.context().newPage();
+    await tab.setViewportSize({ width, height });
+    await tab.goto(`${base}/photos/${last}/`, { waitUntil: "networkidle" });
+    const href = await tab.locator(backLink).first().getAttribute("href");
+    if (!href || !href.includes(`focus=${last}`)) fail("new-tab", `the gallery link has no focus: ${href}`);
+    await Promise.all([tab.waitForURL(/\/gallery\//), tab.locator(backLink).first().click()]);
+    const swap = page;
+    page = tab;
+    await landed("new-tab", last);
+    page = swap;
+    await tab.close();
+  }
+}
+
 // Gallery image weight (fix-gallery-image-weight): with a real DPR, gallery tiles load the
 // 400 or 800 thumbnail, never the 1600; colour/restored tiles are immutable; scrolling back
 // up downloads nothing again. Prints the bytes moved.
@@ -2583,7 +2657,7 @@ for (const variant of variants) {
     multipleEvents: multipleEventsFlows, unlinkedEvents: unlinkedEventsFlows, music: musicFlows,
     colorize: colorizeFlows, colorizeBatch: colorizeBatchFlows, immersive: immersiveFlows,
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
-    thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows, galleryWeight: galleryWeightFlows,
+    thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows, galleryWeight: galleryWeightFlows, galleryReturn: galleryReturnFlows,
     photoView: photoViewFlows, eyes: eyeFlows, eventDetail: eventDetailFlows, reviewQueue: reviewQueueFlows,
     segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows, selectionBar: selectionBarFlows, sameMoment: sameMomentFlows,
   };

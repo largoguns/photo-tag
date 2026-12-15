@@ -134,5 +134,5 @@ def test_the_immersive_view_carries_the_filters(client, photos, alice, monkeypat
 
     root = content.split('id="photo-immersive"', 1)[1].split(">", 1)[0]
     assert f'data-next-url="{reverse("photo_detail", args=[d.pk])}?g=status%3Dpending"' in root
-    assert f'data-gallery-url="{reverse("gallery")}?status=pending"' in root
+    assert f'data-gallery-url="{reverse("gallery")}?status=pending&amp;focus={a.pk}"' in root
     assert "?edit=1&amp;g=status%3Dpending" in content

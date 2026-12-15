@@ -288,8 +288,9 @@ def _story_photos():
     return PhotoStory.objects.filter(status=PhotoStory.Status.READY).values("photo_id")
 
 
-# Parameters of the gallery that are not filters (where it was, which block).
-NOT_FILTERS = ("block", "anchor", "page")
+# Parameters of the gallery that are not filters (where it was, which block, which photo
+# to open it around).
+NOT_FILTERS = ("block", "anchor", "page", "focus")
 
 
 def filters_query(params):
@@ -423,6 +424,40 @@ def blocks(queryset, size=None):
     return result
 
 
+def focus_block(all_blocks, queryset, photo_id):
+    """Index of the block to open the gallery at for `?focus=<photo>` («← Galería» from a
+    photo, docs/spec/screens.md): the block with that photo, or, when it is no longer in
+    the filtered gallery, the block where it would be by the gallery's order. None when
+    the photo does not exist or the gallery is empty."""
+    if not all_blocks:
+        return None
+    for block in all_blocks:
+        if photo_id in block.ids:
+            return block.index
+    row = Photo.objects.filter(pk=photo_id).values("date_value", "date_precision").first()
+    if row is None:
+        return None
+    # Same key as gallery_queryset: date_value desc (nulls last), decade_only, -pk.
+    date_value = row["date_value"]
+    decade_only = 1 if row["date_precision"] == Photo.DatePrecision.DECADE else 0
+    if date_value is None:
+        before = Q(date_value__isnull=False) | Q(date_value__isnull=True, pk__gt=photo_id)
+    else:
+        same_date = Q(date_value=date_value)
+        before = (
+            Q(date_value__gt=date_value)
+            | (same_date & Q(decade_only__lt=decade_only))
+            | (same_date & Q(decade_only=decade_only, pk__gt=photo_id))
+        )
+    position = queryset.filter(before).count()
+    seen = 0
+    for block in all_blocks:
+        seen += block.count
+        if position < seen:
+            return block.index
+    return all_blocks[-1].index
+
+
 def sections(all_blocks):
     """[(key, label, photo count)] for the year rail."""
     found = []
@@ -513,7 +548,7 @@ def origin_filter(params, user):
     chosen = photo_origin.selected_origins(params)
     others = QueryDict(mutable=True)
     for key, values in params.lists():
-        if key not in ("origin", "block", "anchor"):
+        if key not in ("origin", *NOT_FILTERS):
             others.setlist(key, values)
     counts = photo_origin.counts(gallery_queryset(others, user))
     origins = [
@@ -557,7 +592,7 @@ def origin_filter(params, user):
 
 def _without_keys(params, keys):
     query = params.copy()
-    for name in (*keys, "page", "anchor", "block"):
+    for name in (*keys, *NOT_FILTERS):
         query.pop(name, None)
     encoded = query.urlencode()
     return f"?{encoded}" if encoded else "?"
