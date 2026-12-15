@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 20:48+0100\n"
+"POT-Creation-Date: 2026-12-15 21:37+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1316,7 +1316,7 @@ msgid_plural "%(counter)s fotos"
 msgstr[0] "%(counter)s photo"
 msgstr[1] "%(counter)s photos"
 
-#: catalog/event_views.py:215 templates/catalog/_person_sheets.html:30
+#: catalog/event_views.py:215
 msgid "Cambiar nombre"
 msgstr "Rename"
 
@@ -1670,7 +1670,7 @@ msgid "Fecha exacta"
 msgstr "Exact date"
 
 #: catalog/models.py:144 catalog/models.py:386 catalog/models.py:1775
-#: templates/catalog/_batch_sheet.html:59 templates/catalog/_life_dates.html:33
+#: templates/catalog/_batch_sheet.html:59 templates/catalog/_life_dates.html:34
 #: templates/catalog/_photo_workspace.html:402
 #: templates/catalog/anecdotes/_form.html:53
 #: templates/catalog/anecdotes/_tell.html:79
@@ -1799,11 +1799,11 @@ msgstr "List"
 msgid "Con error"
 msgstr "With an error"
 
-#: catalog/models.py:384 templates/catalog/_life_dates.html:23
+#: catalog/models.py:384 templates/catalog/_life_dates.html:24
 msgid "Día"
 msgstr "Day"
 
-#: catalog/models.py:385 templates/catalog/_life_dates.html:27
+#: catalog/models.py:385 templates/catalog/_life_dates.html:28
 msgid "Mes"
 msgstr "Month"
 
@@ -2027,12 +2027,13 @@ msgstr "Superseded"
 msgid "Anulada"
 msgstr "Cancelled"
 
-#: catalog/models.py:902 templates/catalog/_person_sheets.html:68
+#: catalog/models.py:902 templates/catalog/_person_sheets.html:78
 #: templates/catalog/admin/event_types.html:20
 msgid "Añadir"
 msgstr "Add"
 
-#: catalog/models.py:903 templates/catalog/_photo_workspace.html:332
+#: catalog/models.py:903 templates/catalog/_person_sheets.html:29
+#: templates/catalog/_photo_workspace.html:332
 #: templates/catalog/_photo_workspace.html:480
 #: templates/catalog/admin/family_site.html:7
 #: templates/catalog/anecdotes/_question.html:25
@@ -2044,7 +2045,7 @@ msgstr "Change"
 #: templates/catalog/_clean_faces.html:61
 #: templates/catalog/_colorize_sheet.html:37
 #: templates/catalog/_person_family.html:57
-#: templates/catalog/_person_sheets.html:51
+#: templates/catalog/_person_sheets.html:64
 #: templates/catalog/_photo_workspace.html:294
 #: templates/catalog/_photo_workspace.html:335
 #: templates/catalog/_photo_workspace.html:337
@@ -6403,11 +6404,11 @@ msgstr[1] "%(colour)s belt with %(stars)s stars"
 msgid "¿Quién es?"
 msgstr "Who is it?"
 
-#: gamification/services/quiz.py:90 templates/catalog/_person_sheets.html:37
+#: gamification/services/quiz.py:90 templates/catalog/_person_sheets.html:49
 msgid "Apodos"
 msgstr "Nicknames"
 
-#: gamification/services/quiz.py:91 templates/catalog/_life_dates.html:5
+#: gamification/services/quiz.py:91 templates/catalog/_life_dates.html:6
 msgid "Fechas"
 msgstr "Dates"
 
@@ -7505,7 +7506,7 @@ msgstr "What's new in PhotoTag"
 #: templates/catalog/_origin_sheet.html:7
 #: templates/catalog/_person_sheet.html:7
 #: templates/catalog/_person_sheets.html:9
-#: templates/catalog/_person_sheets.html:92
+#: templates/catalog/_person_sheets.html:91
 #: templates/catalog/_photo_chip.html:20
 #: templates/catalog/_photo_compare.html:84
 #: templates/catalog/_photo_dialogs.html:15
@@ -7791,7 +7792,7 @@ msgstr "Gallery"
 #: templates/catalog/_external_upload.html:30
 #: templates/catalog/_person_family.html:38
 #: templates/catalog/_person_sex.html:15
-#: templates/catalog/_person_sheets.html:21
+#: templates/catalog/_person_sheets.html:19
 #: templates/catalog/_photo_workspace.html:288
 #: templates/catalog/_photo_workspace.html:436
 #: templates/catalog/_story_card.html:51 templates/catalog/_story_sheet.html:64
@@ -8227,7 +8228,7 @@ msgstr "AI chat"
 
 #: templates/catalog/_ai_chat_panel.html:15
 #: templates/catalog/_ai_chat_panel.html:28
-#: templates/catalog/_person_sheets.html:85
+#: templates/catalog/_person_sheets.html:84
 msgid "Hecho"
 msgstr "Done"
 
@@ -8469,7 +8470,7 @@ msgstr[1] ""
 "%(counter)s already have events: the new one is added to theirs (if it is of "
 "a type they already have, they are skipped unless you tick “Also change it”)."
 
-#: templates/catalog/_batch_sheet.html:52 templates/catalog/_life_dates.html:17
+#: templates/catalog/_batch_sheet.html:52 templates/catalog/_life_dates.html:18
 #: templates/catalog/_photo_workspace.html:395
 #: templates/catalog/anecdotes/_form.html:54
 #: templates/catalog/anecdotes/_tell.html:80
@@ -9274,28 +9275,32 @@ msgstr "Has then and now"
 msgid "Tiene preguntas abiertas"
 msgstr "Has open questions"
 
-#: templates/catalog/_life_dates.html:7
+#: templates/catalog/_life_dates.html:6
+msgid "sin fechas"
+msgstr "no dates"
+
+#: templates/catalog/_life_dates.html:8
 msgid "Aceptadas:"
 msgstr "Accepted:"
 
-#: templates/catalog/_life_dates.html:11
+#: templates/catalog/_life_dates.html:12
 msgid "Qué fecha"
 msgstr "Which date"
 
-#: templates/catalog/_life_dates.html:12
+#: templates/catalog/_life_dates.html:13
 msgid "Nacimiento"
 msgstr "Birth"
 
-#: templates/catalog/_life_dates.html:13
+#: templates/catalog/_life_dates.html:14
 msgid "Fallecimiento"
 msgstr "Death"
 
-#: templates/catalog/_life_dates.html:37
+#: templates/catalog/_life_dates.html:38
 #: templates/catalog/_photo_workspace.html:409
 msgid "Guardar fecha"
 msgstr "Save date"
 
-#: templates/catalog/_life_dates.html:37
+#: templates/catalog/_life_dates.html:38
 #: templates/catalog/_photo_workspace.html:409
 msgid "Proponer fecha"
 msgstr "Propose date"
@@ -9484,11 +9489,11 @@ msgstr ""
 msgid "Editar datos"
 msgstr "Edit details"
 
-#: templates/catalog/_person_sheets.html:13
+#: templates/catalog/_person_sheets.html:12
 msgid "Nombre y tratamiento"
 msgstr "Name and honorific"
 
-#: templates/catalog/_person_sheets.html:17
+#: templates/catalog/_person_sheets.html:16
 msgid "Honorífico"
 msgstr "Honorific"
 
@@ -9496,61 +9501,16 @@ msgstr "Honorific"
 msgid "Tito, Tita, Abuela…"
 msgstr "Uncle, Auntie, Grandma…"
 
-#: templates/catalog/_person_sheets.html:19
+#: templates/catalog/_person_sheets.html:21
 #, python-format
-msgid "Va delante del nombre: «Tito %(name)s». Déjalo vacío para quitarlo."
-msgstr ""
-"It goes before the name: “Uncle %(name)s”. Leave it empty to remove it."
+msgid "Delante del nombre: «Tito %(name)s»"
+msgstr "Before the name: «Uncle %(name)s»"
 
-#: templates/catalog/_person_sheets.html:27
+#: templates/catalog/_person_sheets.html:26
 msgid "Nombre a mostrar (administración)"
 msgstr "Display name (administration)"
 
-#: templates/catalog/_person_sheets.html:46
-#, python-format
-msgid "Emoji de «%(text)s»"
-msgstr "Emoji for “%(text)s”"
-
-#: templates/catalog/_person_sheets.html:47
-#, python-format
-msgid "Guardar el emoji de «%(text)s»"
-msgstr "Save the emoji for “%(text)s”"
-
-#: templates/catalog/_person_sheets.html:51
-#, python-format
-msgid "¿Quitar el apodo «%(text)s»?"
-msgstr "Remove the nickname “%(text)s”?"
-
-#: templates/catalog/_person_sheets.html:53
-#, python-format
-msgid "Quitar el apodo «%(text)s»"
-msgstr "Remove the nickname “%(text)s”"
-
-#: templates/catalog/_person_sheets.html:59
-msgid "Sin apodos todavía."
-msgstr "No nicknames yet."
-
-#: templates/catalog/_person_sheets.html:61
-msgid ""
-"Ponle a cada apodo de 1 a 3 emojis que lo recuerden: se usan en el quiz "
-"«Emojis»."
-msgstr ""
-"Give each nickname 1 to 3 emojis that bring it to mind: they are used in the "
-"“Emojis” quiz."
-
-#: templates/catalog/_person_sheets.html:64
-msgid "Añadir apodo"
-msgstr "Add nickname"
-
-#: templates/catalog/_person_sheets.html:66
-msgid "Emoji (opcional)"
-msgstr "Emoji (optional)"
-
-#: templates/catalog/_person_sheets.html:67
-msgid "Pico pata"
-msgstr "Speedy"
-
-#: templates/catalog/_person_sheets.html:74
+#: templates/catalog/_person_sheets.html:37
 #, python-format
 msgid ""
 "¿%(name)s es una persona? Volverá a tener sugerencias de caras y podrá estar "
@@ -9559,7 +9519,7 @@ msgstr ""
 "Is %(name)s a person? Face suggestions will come back and they can be in the "
 "tree."
 
-#: templates/catalog/_person_sheets.html:74
+#: templates/catalog/_person_sheets.html:37
 #, python-format
 msgid ""
 "¿%(name)s es una mascota? Dejará de recibir sugerencias de caras de personas "
@@ -9568,16 +9528,56 @@ msgstr ""
 "Is %(name)s a pet? It will no longer get suggestions of people's faces and "
 "will stay out of the family tree."
 
-#: templates/catalog/_person_sheets.html:75
+#: templates/catalog/_person_sheets.html:38
 msgid "Es una persona"
 msgstr "It is a person"
 
-#: templates/catalog/_person_sheets.html:75
-#: templates/catalog/_person_sheets.html:79
+#: templates/catalog/_person_sheets.html:38
+#: templates/catalog/_person_sheets.html:42
 msgid "Es una mascota"
 msgstr "It is a pet"
 
-#: templates/catalog/_person_sheets.html:91
+#: templates/catalog/_person_sheets.html:58
+#, python-format
+msgid "Emoji de «%(text)s»"
+msgstr "Emoji for “%(text)s”"
+
+#: templates/catalog/_person_sheets.html:60
+#, python-format
+msgid "Guardar el emoji de «%(text)s»"
+msgstr "Save the emoji for “%(text)s”"
+
+#: templates/catalog/_person_sheets.html:64
+#, python-format
+msgid "¿Quitar el apodo «%(text)s»?"
+msgstr "Remove the nickname “%(text)s”?"
+
+#: templates/catalog/_person_sheets.html:66
+#, python-format
+msgid "Quitar el apodo «%(text)s»"
+msgstr "Remove the nickname “%(text)s”"
+
+#: templates/catalog/_person_sheets.html:74
+msgid "Añadir apodo"
+msgstr "Add nickname"
+
+#: templates/catalog/_person_sheets.html:76
+msgid "Emoji (opcional)"
+msgstr "Emoji (optional)"
+
+#: templates/catalog/_person_sheets.html:77
+msgid "Pico pata"
+msgstr "Speedy"
+
+#: templates/catalog/_person_sheets.html:80
+msgid ""
+"Ponle a cada apodo de 1 a 3 emojis que lo recuerden: se usan en el quiz "
+"«Emojis»."
+msgstr ""
+"Give each nickname 1 to 3 emojis that bring it to mind: they are used in the "
+"“Emojis” quiz."
+
+#: templates/catalog/_person_sheets.html:90
 #: templates/catalog/person_detail.html:82
 msgid "Familia y relaciones"
 msgstr "Family and relationships"

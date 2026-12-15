@@ -1239,7 +1239,11 @@ body.editor-page.has-nav { padding-bottom: 0; }
 .relation-add[open] > summary { margin-bottom: .75rem; }
 .relation-role { color: var(--md-on-surface-variant); font-size: .875rem; }
 .nickname-list, .relation-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .25rem; }
-.nickname { display: flex; align-items: center; gap: .25rem; padding: .25rem; border-radius: 8px; background: var(--md-surface-container); min-width: 0; }
+.nickname { display: flex; align-items: center; gap: .25rem; min-height: 44px; padding: 0 0 0 .125rem; border-radius: 8px; background: var(--md-surface-container); min-width: 0; }
+.person-data .nickname-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: .375rem; }
+.nickname input[type="text"].emoji-input { width: 3.5rem; min-height: 40px; font-size: 1.05rem; border-color: transparent; background: transparent; }
+.person-data .nickname-text { padding-left: 0; }
+.nickname input.emoji-input:hover, .nickname input.emoji-input:focus { border-color: var(--md-outline); }
 .nickname-text { flex: 1; min-width: 0; overflow-wrap: anywhere; padding-left: .25rem; }
 .nickname-emoji { display: flex; align-items: center; flex: none; }
 /* Emoji fields: wide enough for 3 emojis, a full touch target. */
@@ -1276,12 +1280,18 @@ input[type="text"].emoji-input { flex: none; width: 5.5rem; min-height: 44px; te
   .person-actions { grid-column: 2; display: flex; flex-wrap: wrap; }
 }
 
-/* «Editar datos»: one block under another, each with its own save. */
-.person-data-block + .person-data-block { padding-top: 1rem; border-top: 1px solid var(--md-outline-variant); }
+/* «Editar datos»: one block under another, each with its own save, compact enough to fit
+   a laptop screen without scrolling (fields and their save on one row, dates folded). */
+.sheet-body.person-data { gap: .75rem; }
+.person-data-block + .person-data-block { padding-top: .75rem; border-top: 1px solid var(--md-outline-variant); }
+.person-data-block.stack { gap: .5rem; }
+.person-data-block .field { margin: 0; }
+.person-data-block .helptext { margin: .25rem 0 0; }
+.person-data-block .life-dates > summary { min-height: 44px; }
 .person-data-block > h3 { margin: 0; font-size: 1rem; font-weight: 500; }
 .person-data-block .person-sex { margin-top: 0; }
 .person-data-block .life-dates { margin: 0; }
-.person-pet-switch { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 52px; padding: 0;
+.person-pet-switch { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 44px; padding: 0;
   border: 0; background: none; color: var(--md-on-surface); font: inherit; text-align: start; cursor: pointer; }
 .person-pet-switch:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; border-radius: 8px; }
 .person-pet-track { position: relative; flex: none; width: 52px; height: 32px; border-radius: 16px; border: 2px solid var(--md-outline); background: var(--md-surface-container-highest, var(--md-surface-container)); }
@@ -3851,7 +3861,7 @@ dialog.celebration::backdrop { background: #111318; }
     height: 100dvh; max-height: 100dvh; border-radius: 28px 0 0 28px;
     box-shadow: -8px 0 32px var(--md-shadow); overflow-y: auto; overscroll-behavior: contain;
   }
-  .sheet.sheet-side[open] { display: block; animation: sheet-side-in .2s ease-out; }
+  .sheet.sheet-side[open] { display: block; overflow-y: auto; animation: sheet-side-in .2s ease-out; } /* beats .sheet:has(> .sheet-body)[open] */
   .sheet.sheet-side::backdrop { background: transparent; }
   .sheet-side .sheet-header { position: sticky; top: 0; z-index: 3; padding-top: .75rem; background: inherit; }
   .sheet-side .sheet-body { max-height: none; overflow: visible; }

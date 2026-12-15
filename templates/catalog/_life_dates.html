@@ -1,8 +1,9 @@
 {% load i18n catalog_tags %}
 {# Birth and death dates of a person (docs/spec/life-dates.md): accepted, open #}
 {# proposals with their votes and the form to propose one (day, month, year or decade). #}
-<details class="panel life-dates" id="life-dates"{% if life_proposals %} open{% elif not life_label %} data-open-from="600"{% endif %}>
-  <summary><span class="panel-title">{% icon "calendar_month" %}{% translate "Fechas" %}</span>{% if life_label %}<span class="muted">· {{ life_label }}</span>{% endif %}{% if life_proposals %}<span class="badge">{{ life_proposals|length }}</span>{% endif %}</summary>
+{# Folded unless there is something to vote: the summary says what is there (fits without scrolling). #}
+<details class="panel life-dates" id="life-dates"{% if life_proposals %} open{% endif %}>
+  <summary><span class="panel-title">{% icon "calendar_month" %}{% translate "Fechas" %}</span><span class="muted">· {% if life_label %}{{ life_label }}{% else %}{% translate "sin fechas" %}{% endif %}</span>{% if life_proposals %}<span class="badge">{{ life_proposals|length }}</span>{% endif %}</summary>
   <div class="panel-body stack">
     {% if life_label %}<p>{% translate "Aceptadas:" %} <strong>{{ life_label }}</strong>{% if age_label %} · {{ age_label }}{% endif %}</p>{% endif %}
     {% if life_proposals %}<ul class="proposals">{% for proposal in life_proposals %}<li class="life-proposal-kind muted">{{ proposal.get_kind_display }}</li>{% include "catalog/_proposal.html" with face=None panel="" %}{% endfor %}</ul>{% endif %}

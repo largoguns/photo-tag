@@ -226,3 +226,44 @@ def test_admin_separates_honorifics_written_in_the_name(client, admin_user, alic
     assert (doubled.honorific, doubled.display_name) == ("Abuela", "Isabel")
     assert other.display_name == "Tito Paco"
     assert "No hay ninguna" in client.get(url).content.decode()
+
+
+# --- «Editar datos», compact (no scrolling on a laptop) -----------------------------------
+
+
+def data_sheet(client, person):
+    content = client.get(reverse("person_detail", args=[person.pk])).content.decode()
+    return content.split('id="sheet-person-data"', 1)[1].split("</dialog>", 1)[0]
+
+
+def test_the_pet_switch_sits_with_the_sex(client, paco, alice):
+    client.force_login(alice)
+    sheet = data_sheet(client, paco)
+    sex = sheet.split('id="person-data-sex"', 1)[1].split("</section>", 1)[0]
+    assert 'id="person-data-pet"' in sex and "person-pet-switch" in sex
+
+
+def test_dates_are_folded_with_what_there_is(client, paco, alice):
+    client.force_login(alice)
+    sheet = data_sheet(client, paco)
+    details = sheet.split('<details class="panel life-dates"', 1)[1].split(">", 1)[0]
+    assert " open" not in details and "data-open-from" not in details
+    assert "· sin fechas" in sheet
+
+
+def test_each_name_field_saves_on_its_own_row(client, paco, alice):
+    client.force_login(alice)
+    sheet = data_sheet(client, paco)
+    name = sheet.split('id="person-data-name"', 1)[1].split("</section>", 1)[0]
+    assert name.count('class="input-row"') == 1  # the honorific (the rename is for admins)
+    assert "Delante del nombre: «Tito Paco»" in name
+
+
+def test_nickname_emojis_save_by_themselves(client, paco, alice):
+    person_details.add_nickname(alice, paco, "Pacorro")
+    client.force_login(alice)
+    sheet = data_sheet(client, paco)
+    assert 'class="nickname-emoji"' in sheet
+    emoji_form = sheet.split('class="nickname-emoji"', 1)[1].split(">", 1)[0]
+    assert "data-autosubmit" in emoji_form
+    assert "Sin apodos todavía" not in sheet
