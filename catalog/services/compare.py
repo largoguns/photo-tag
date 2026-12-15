@@ -29,6 +29,7 @@ class Side:
     events: list = field(default_factory=list)
     date: str = ""
     location: str = ""
+    also: dict | None = None  # «También» of «Sí, es este evento» (also_options)
 
 
 def describe(photos, user, faces=None):
@@ -150,3 +151,62 @@ def more_faces(face, match, user):
     hidden = vetoes.hidden_among(user, ids)
     loaded = Face.objects.select_related("photo__location", "person").in_bulk(ids)
     return [match] + [loaded[pk] for pk in ids if pk in loaded and pk not in hidden]
+
+
+def _date_key(photo):
+    """What a photo's date says, to tell «the same date» (the label is localised)."""
+    if not photo.date_value:
+        return None
+    if photo.date_precision == Photo.DatePrecision.DECADE:
+        return (photo.date_precision, photo.decade)
+    if photo.date_precision == Photo.DatePrecision.YEAR:
+        return (photo.date_precision, photo.date_value.year)
+    return (photo.date_precision, photo.date_value)
+
+
+def also_options(photo, others, user, event_type=None):
+    """For «Sí, es este evento» (compare-accept-date-location.md, 1): per other photo, its
+    date and place offered to propose too ({"date": …, "location": …}, None when not shown).
+
+    Ticked when my photo has no value nor an open proposal of mine for it; unticked, with
+    my value («ahora: …»), when it differs; hidden when it is the same. A catch-all event
+    («Misceláneo») is not the same day: its date is offered unticked.
+    """
+    from catalog.models import Proposal
+
+    open_kinds = set(
+        Proposal.objects.filter(
+            photo=photo,
+            author=user,
+            status=Proposal.Status.OPEN,
+            kind__in=[Proposal.Kind.DATE, Proposal.Kind.LOCATION],
+        ).values_list("kind", flat=True)
+    )
+    catch_all = bool(event_type and event_type.is_catch_all)
+    mine_date = _date_key(photo)
+    options = []
+    for other in others:
+        date = None
+        other_date = _date_key(other)
+        if other_date and other_date != mine_date:
+            precision, value = other_date
+            date = {
+                "label": other.date_label(),
+                "precision": precision,
+                "year": value if precision == Photo.DatePrecision.DECADE else other.date_value.year,
+                "date": other.date_value.isoformat()
+                if precision == Photo.DatePrecision.EXACT
+                else "",
+                "now": photo.date_label() if mine_date else "",
+                "checked": not mine_date and Proposal.Kind.DATE not in open_kinds and not catch_all,
+            }
+        location = None
+        if other.location_id and other.location_id != photo.location_id:
+            location = {
+                "pk": other.location_id,
+                "label": other.location.name,
+                "now": photo.location.name if photo.location_id else "",
+                "checked": not photo.location_id and Proposal.Kind.LOCATION not in open_kinds,
+            }
+        options.append({"date": date, "location": location})
+    return options

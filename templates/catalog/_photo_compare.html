@@ -20,6 +20,24 @@
     {% for side in others %}
     <div class="compare-item" data-compare-item{% if not forloop.first %} hidden{% endif %}>
       {% include "catalog/_compare_side.html" with reference=forloop.first %}
+      {% if side.also %}{# «También» (compare-accept-date-location.md): sent with the accept form, only the shown photo's. #}
+      <fieldset class="compare-also">
+        <legend>{% translate "También" %}</legend>
+        {% with also=side.also %}
+        {% if also.date %}
+        <label class="checkbox"><input type="checkbox" form="compare-accept" name="with_date" value="1"{% if also.date.checked %} checked{% endif %}{% if not forloop.first %} disabled{% endif %}>
+          <span><strong>{% translate "Fecha" %}</strong> {{ also.date.label }}{% if also.date.now %} <span class="muted">{% blocktranslate with value=also.date.now %}(ahora: {{ value }}){% endblocktranslate %}</span>{% endif %}</span></label>
+        <input type="hidden" form="compare-accept" name="date_precision" value="{{ also.date.precision }}"{% if not forloop.first %} disabled{% endif %}>
+        <input type="hidden" form="compare-accept" name="date_year" value="{{ also.date.year }}"{% if not forloop.first %} disabled{% endif %}>
+        {% if also.date.date %}<input type="hidden" form="compare-accept" name="date_date" value="{{ also.date.date }}"{% if not forloop.first %} disabled{% endif %}>{% endif %}
+        {% endif %}
+        {% if also.location %}
+        <label class="checkbox"><input type="checkbox" form="compare-accept" name="with_location" value="{{ also.location.pk }}"{% if also.location.checked %} checked{% endif %}{% if not forloop.first %} disabled{% endif %}>
+          <span><strong>{% translate "Ubicación" %}</strong> {{ also.location.label }}{% if also.location.now %} <span class="muted">{% blocktranslate with value=also.location.now %}(ahora: {{ value }}){% endblocktranslate %}</span>{% endif %}</span></label>
+        {% endif %}
+        {% endwith %}
+      </fieldset>
+      {% endif %}
     </div>
     {% endfor %}
   </section>
@@ -34,7 +52,7 @@
     <button type="submit" class="button primary">{% blocktranslate %}Sí, es {{ person }}{% endblocktranslate %}</button>
   </form>
   {% elif not moment_view %}
-  <form method="post" action="{{ action }}"{% if not next %} hx-post="{{ action }}"{% endif %}>
+  <form method="post" action="{{ action }}"{% if field == "event" %} id="compare-accept"{% endif %}{% if not next %} hx-post="{{ action }}"{% endif %}>
     {% include "catalog/_suggestion_fields.html" %}{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
     <button type="submit" class="button primary">{% if field == "event" %}{% translate "Sí, es este evento" %}{% elif field == "date" %}{% translate "Sí, es esta fecha" %}{% else %}{% translate "Sí, es este lugar" %}{% endif %}</button>
   </form>

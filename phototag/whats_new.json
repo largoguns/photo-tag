@@ -583,5 +583,19 @@
       "url": "/gallery/",
       "label": {"es": "Abrir la galería", "en": "Open the gallery"}
     }
+    },
+  {
+    "seq": 43,
+    "id": "compare-accept-date-location",
+    "date": "2026-12-15",
+    "icon": "event",
+    "title": {
+      "es": "Al aceptar un evento parecido, también su fecha y su lugar",
+      "en": "When you accept a similar event, its date and place too"
+    },
+    "body": {
+      "es": "En una foto, al pulsar «Comparar con tu foto» en un evento sugerido, debajo de la foto parecida aparece «También» con su fecha y su lugar. Si tu foto no los tiene, ya van marcados: al pulsar «Sí, es este evento» se proponen a la vez. Puedes desmarcar lo que no cuadre.",
+      "en": "On a photo, when you press «Compare with your photo» on a suggested event, «Also» appears under the similar photo with its date and place. If your photo doesn't have them, they are already ticked: pressing «Yes, it is this event» proposes them at the same time. You can untick whatever doesn't fit."
+    }
   }
 ]

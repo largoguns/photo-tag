@@ -6,6 +6,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Count, F, Max, Min, Q
 from django.http import (
     FileResponse,
@@ -19,6 +20,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.text import get_text_list
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
@@ -768,9 +770,15 @@ def photo_compare(request, pk):
             context["same_moment"] = photo_events.has_room(photo) and any(
                 c.photo_id == reference.pk for c in candidates
             )
+        sides = compare.describe(others, request.user)
+        if field == compare.EVENT:
+            # «También»: the date and place of each similar photo (compare-accept-date-location.md).
+            also = compare.also_options(photo, others, request.user, found.event_type)
+            for side, options in zip(sides, also, strict=True):
+                side.also = options if options["date"] or options["location"] else None
         context.update(
             mine=compare.describe([photo], request.user)[0],
-            others=compare.describe(others, request.user),
+            others=sides,
             suggestion=found,
             action=reverse(COMPARE_ACTIONS[field], args=[photo.pk]),
         )
@@ -919,8 +927,39 @@ def propose_event(request, pk):
             proposal.event_type, proposal.value.get("description", "")
         ):
             request.moment_prompt = True
+        if request.POST.get("suggested"):
+            _propose_also(request, photo)
 
-    return _run(request, photo, action)
+    def in_one_go():
+        with transaction.atomic():
+            action()
+
+    return _run(request, photo, in_one_go)
+
+
+def _propose_also(request, photo):
+    """«También» of «Sí, es este evento» (compare-accept-date-location.md, 2): the similar
+    photo's date and place as ordinary proposals, in the event's transaction."""
+    done = [_("evento")]
+    if request.POST.get("with_date") == "1":
+        _propose_date(request, photo, _date_value(request.POST, prefix="date_"))
+        done.append(_("fecha"))
+    pk = request.POST.get("with_location", "")
+    location = Location.objects.enabled().filter(pk=pk).first() if pk.isdigit() else None
+    if location is not None:
+        voting.create_proposal(
+            request.user,
+            photo,
+            Proposal.Kind.LOCATION,
+            location_name=location.name,
+            locality="",
+        )
+        done.append(_("ubicación"))
+    if len(done) > 1:
+        messages.success(
+            request,
+            _("Propuesto: %(items)s") % {"items": get_text_list(done, _("y"))},
+        )
 
 
 @require_POST
@@ -968,28 +1007,34 @@ def propose_location(request, pk):
     )
 
 
+def _date_value(post, prefix=""):
+    """The value of a date proposal from a form: `{prefix}precision`, `{prefix}year` and, for
+    exact dates, `{prefix}date` (YYYY-MM-DD). Shared by «Fecha» and the comparison's «También»."""
+    precision = post.get(f"{prefix}precision")
+    value = {"precision": precision, "year": post.get(f"{prefix}year")}
+    if precision == Photo.DatePrecision.EXACT:
+        parts = (post.get(f"{prefix}date") or "").split("-")
+        if len(parts) != 3:
+            raise ValidationError(_("Indica la fecha completa."))
+        value.update(year=parts[0], month=parts[1], day=parts[2])
+    return value
+
+
+def _propose_date(request, photo, value):
+    voting.create_proposal(request.user, photo, Proposal.Kind.DATE, value=value)
+    # Out of what who is in it allows: a warning, never a block (life-dates.md).
+    normalized = voting.normalize_date(
+        value["precision"], value["year"], value.get("month"), value.get("day")
+    )
+    warning = life_dates.out_of_range_warning(photo, normalized)
+    if warning:
+        messages.warning(request, warning)
+
+
 @require_POST
 def propose_date(request, pk):
     photo = get_object_or_404(Photo, pk=pk)
-
-    def action():
-        precision = request.POST.get("precision")
-        value = {"precision": precision, "year": request.POST.get("year")}
-        if precision == Photo.DatePrecision.EXACT:
-            parts = (request.POST.get("date") or "").split("-")
-            if len(parts) != 3:
-                raise ValidationError(_("Indica la fecha completa."))
-            value.update(year=parts[0], month=parts[1], day=parts[2])
-        voting.create_proposal(request.user, photo, Proposal.Kind.DATE, value=value)
-        # Out of what who is in it allows: a warning, never a block (life-dates.md).
-        normalized = voting.normalize_date(
-            precision, value["year"], value.get("month"), value.get("day")
-        )
-        warning = life_dates.out_of_range_warning(photo, normalized)
-        if warning:
-            messages.warning(request, warning)
-
-    return _run(request, photo, action)
+    return _run(request, photo, lambda: _propose_date(request, photo, _date_value(request.POST)))
 
 
 @admin_required

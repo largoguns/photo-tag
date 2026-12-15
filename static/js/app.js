@@ -661,7 +661,11 @@
     const items = [...pager.querySelectorAll("[data-compare-item]")];
     const current = items.findIndex((item) => !item.hidden);
     const next = (current + Number(step.dataset.compareStep) + items.length) % items.length;
-    items.forEach((item, index) => { item.hidden = index !== next; });
+    items.forEach((item, index) => {
+      item.hidden = index !== next;
+      // «También»: only the shown photo's date and place go with «Sí, es este evento».
+      item.querySelectorAll("[form='compare-accept']").forEach((input) => { input.disabled = item.hidden; });
+    });
     const index = pager.querySelector("[data-compare-index]");
     if (index) index.textContent = String(next + 1);
   });

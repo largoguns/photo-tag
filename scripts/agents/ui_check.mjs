@@ -790,6 +790,66 @@ async function sameMomentFlows(page, variant, problems) {
   }
 }
 
+// «Comparar con tu foto» of an event (compare-accept-date-location.md): «También» with the
+// similar photo's date and place, the pager switching them, and accepting without the place.
+async function compareAlsoFlows(page, variant, problems) {
+  const found = await page.evaluate(async () => {
+    for (let pk = 1; pk <= 120; pk++) {
+      const response = await fetch(`/photos/${pk}/?edit=1&panel=event`);
+      if (!response.ok) continue;
+      const html = await response.text();
+      const match = html.match(/hx-get="([^"]*field=event&amp;ref=[^"]*event_type=[^"]*)"/);
+      if (!match) continue;
+      const compare = await fetch(match[1].replaceAll("&amp;", "&"));
+      if ((await compare.text()).includes("compare-also")) return `/photos/${pk}/`;
+    }
+    return null;
+  });
+  if (!found) {
+    problems.push({ variant: variant.name, url: "compare-also", issues: ["no event suggestion with a dated or placed similar photo in the demo data"] });
+    return;
+  }
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (issue) => problems.push({ variant: variant.name, width, url: "compare-also", issues: [issue] });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-compare-also-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `compare-also-${name}`, issues });
+    };
+    await page.goto(`${base}${found}?edit=1&panel=event`, { waitUntil: "networkidle" });
+    const open = page.locator('[hx-get*="field=event&ref="][hx-get*="event_type="]').first();
+    await open.scrollIntoViewIfNeeded();
+    await open.click();
+    await page.waitForSelector("#compare-sheet .compare-also", { state: "attached" });
+    await page.waitForTimeout(300);
+    const shown = page.locator("#compare-sheet .compare-item:not([hidden]) .compare-also");
+    if (!(await shown.isVisible())) fail("«También» not shown");
+    await check("open");
+    const step = page.locator('#compare-sheet [data-compare-step="1"]');
+    if (await step.count()) {
+      const before = await shown.innerText();
+      await step.click();
+      const after = await page.locator("#compare-sheet .compare-item:not([hidden]) .compare-also").innerText().catch(() => "");
+      const enabled = await page.locator("#compare-sheet .compare-item[hidden] [form='compare-accept']:not([disabled])").count();
+      if (enabled) fail(`${enabled} inputs of hidden items still enabled`);
+      if (after && after === before) fail("the pager did not change «También»");
+      await check("paged");
+      await page.locator('#compare-sheet [data-compare-step="-1"]').click();
+    }
+    if (width === 1440) {
+      const place = page.locator("#compare-sheet .compare-item:not([hidden]) input[name=with_location]");
+      if (await place.count()) await place.uncheck();
+      await Promise.all([
+        page.waitForResponse((r) => r.url().includes("/propose/event") || r.request().method() === "POST"),
+        page.locator("#compare-accept button[type=submit]").click(),
+      ]);
+      await page.waitForTimeout(600);
+      await check("accepted");
+    }
+  }
+}
+
 // Old events without protagonists (docs/spec/events.md): «Sin enlazar a sus personas» with
 // «Enlazar» in the photo panel, and «Eventos sin protagonistas» in Administration with
 // its shared «Elegir personas» sheet.
@@ -2792,7 +2852,7 @@ for (const variant of variants) {
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, galleryFilters: galleryFiltersFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
     thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows, galleryWeight: galleryWeightFlows, galleryReturn: galleryReturnFlows, facesCleanup: facesCleanupFlows,
     photoView: photoViewFlows, eyes: eyeFlows, eventDetail: eventDetailFlows, reviewQueue: reviewQueueFlows,
-    segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows, selectionBar: selectionBarFlows, sameMoment: sameMomentFlows,
+    segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows, selectionBar: selectionBarFlows, sameMoment: sameMomentFlows, compareAlso: compareAlsoFlows,
   };
   if (onlyPages.length) {
     // Only these pages (and the flows in UI_FLOWS, if any): a change that touches a few screens.

@@ -801,6 +801,10 @@ button.suggestion-face:hover img, button.suggestion-face:focus-visible img { out
 .compare-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .compare-suggested { padding: .35rem .5rem; border-radius: 8px; background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 .compare-suggested dt { color: inherit; }
+/* «También» of «Sí, es este evento»: the shown photo's date and place (compare-accept-date-location.md). */
+.compare-also { display: flex; flex-direction: column; gap: .25rem; margin: .25rem 0 0; padding: .5rem .75rem; border: 1px solid var(--md-outline-variant); border-radius: 12px; min-width: 0; }
+.compare-also legend { padding: 0 .25rem; font-size: .75rem; font-weight: 500; color: var(--md-on-surface-variant); }
+.compare-also .checkbox { overflow-wrap: anywhere; }
 .compare-actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1rem; padding: .75rem 0 calc(.25rem + env(safe-area-inset-bottom)); background: var(--md-surface-container-low); border-top: 1px solid var(--md-outline-variant); }
 .compare-actions form { margin: 0; }
 .compare-actions .button { min-height: 44px; }
