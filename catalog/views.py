@@ -776,6 +776,7 @@ def photo_compare(request, pk):
             also = compare.also_options(photo, others, request.user, found.event_type)
             for side, options in zip(sides, also, strict=True):
                 side.also = options if options["date"] or options["location"] else None
+            context["others_also"] = any(side.also for side in sides)
         context.update(
             mine=compare.describe([photo], request.user)[0],
             others=sides,

@@ -823,23 +823,33 @@ async function compareAlsoFlows(page, variant, problems) {
     await open.click();
     await page.waitForSelector("#compare-sheet .compare-also", { state: "attached" });
     await page.waitForTimeout(300);
-    const shown = page.locator("#compare-sheet .compare-item:not([hidden]) .compare-also");
-    if (!(await shown.isVisible())) fail("«También» not shown");
+    const shown = page.locator("#compare-sheet [data-compare-also-group]:not([hidden])");
+    if (!(await shown.locator(".compare-chip").first().isVisible())) fail("«También» chips not shown");
+    for (const chip of await shown.locator(".compare-chip").all()) {
+      const box = await chip.boundingBox();
+      if (box && box.height < 44) fail(`chip ${box.width}x${box.height}`);
+    }
     await check("open");
     const step = page.locator('#compare-sheet [data-compare-step="1"]');
     if (await step.count()) {
       const before = await shown.innerText();
       await step.click();
-      const after = await page.locator("#compare-sheet .compare-item:not([hidden]) .compare-also").innerText().catch(() => "");
-      const enabled = await page.locator("#compare-sheet .compare-item[hidden] [form='compare-accept']:not([disabled])").count();
+      const after = await page.locator("#compare-sheet [data-compare-also-group]:not([hidden])").innerText().catch(() => "");
+      const enabled = await page.locator("#compare-sheet [data-compare-also-group][hidden] input:not([disabled])").count();
       if (enabled) fail(`${enabled} inputs of hidden items still enabled`);
       if (after && after === before) fail("the pager did not change «También»");
       await check("paged");
       await page.locator('#compare-sheet [data-compare-step="-1"]').click();
     }
     if (width === 1440) {
-      const place = page.locator("#compare-sheet .compare-item:not([hidden]) input[name=with_location]");
-      if (await place.count()) await place.uncheck();
+      const accept = page.locator("#compare-sheet [data-compare-accept]");
+      const place = page.locator("#compare-sheet [data-compare-also-group]:not([hidden]) .compare-chip:has(input[name=with_location])");
+      if (await place.count()) {
+        const before = await accept.innerText();
+        await place.click();
+        if ((await accept.innerText()) === before) fail("the button label did not follow the chips");
+        await check("toggled");
+      }
       await Promise.all([
         page.waitForResponse((r) => r.url().includes("/propose/event") || r.request().method() === "POST"),
         page.locator("#compare-accept button[type=submit]").click(),

@@ -20,29 +20,43 @@
     {% for side in others %}
     <div class="compare-item" data-compare-item{% if not forloop.first %} hidden{% endif %}>
       {% include "catalog/_compare_side.html" with reference=forloop.first %}
-      {% if side.also %}{# «También» (compare-accept-date-location.md): sent with the accept form, only the shown photo's. #}
-      <fieldset class="compare-also">
-        <legend>{% translate "También" %}</legend>
-        {% with also=side.also %}
-        {% if also.date %}
-        <label class="checkbox"><input type="checkbox" form="compare-accept" name="with_date" value="1"{% if also.date.checked %} checked{% endif %}{% if not forloop.first %} disabled{% endif %}>
-          <span><strong>{% translate "Fecha" %}</strong> {{ also.date.label }}{% if also.date.now %} <span class="muted">{% blocktranslate with value=also.date.now %}(ahora: {{ value }}){% endblocktranslate %}</span>{% endif %}</span></label>
-        <input type="hidden" form="compare-accept" name="date_precision" value="{{ also.date.precision }}"{% if not forloop.first %} disabled{% endif %}>
-        <input type="hidden" form="compare-accept" name="date_year" value="{{ also.date.year }}"{% if not forloop.first %} disabled{% endif %}>
-        {% if also.date.date %}<input type="hidden" form="compare-accept" name="date_date" value="{{ also.date.date }}"{% if not forloop.first %} disabled{% endif %}>{% endif %}
-        {% endif %}
-        {% if also.location %}
-        <label class="checkbox"><input type="checkbox" form="compare-accept" name="with_location" value="{{ also.location.pk }}"{% if also.location.checked %} checked{% endif %}{% if not forloop.first %} disabled{% endif %}>
-          <span><strong>{% translate "Ubicación" %}</strong> {{ also.location.label }}{% if also.location.now %} <span class="muted">{% blocktranslate with value=also.location.now %}(ahora: {{ value }}){% endblocktranslate %}</span>{% endif %}</span></label>
-        {% endif %}
-        {% endwith %}
-      </fieldset>
-      {% endif %}
     </div>
     {% endfor %}
   </section>
 </div>
 <div class="compare-actions">
+  {% if field == "event" and not moment_view and others_also %}
+  {# «También» (compare-accept-date-location.md): the shown photo's date and place as chips; #}
+  {# one group per similar photo, the pager shows the current one and disables the rest. #}
+  <div class="compare-also" role="group" aria-label="{% translate 'Proponer también' %}">
+    {% for side in others %}
+    <div class="compare-also-group" data-compare-also-group{% if not forloop.first %} hidden{% endif %}>
+      {% with also=side.also %}
+      {% if also.date %}
+      <label class="chip compare-chip">
+        <input type="checkbox" class="visually-hidden" form="compare-accept" name="with_date" value="1" data-also="date"{% if also.date.checked %} checked{% endif %}{% if not forloop.first %} disabled{% endif %}
+               aria-label="{% blocktranslate with value=also.date.label %}Fecha {{ value }}{% endblocktranslate %}{% if also.date.now %}, {% blocktranslate with value=also.date.now %}ahora: {{ value }}{% endblocktranslate %}{% endif %}">
+        {% icon "check" %}{% icon "event" %}
+        <span class="compare-chip-text"><span>{{ also.date.label }}</span>{% if also.date.now %}<small>{% blocktranslate with value=also.date.now %}ahora: {{ value }}{% endblocktranslate %}</small>{% endif %}</span>
+      </label>
+      <input type="hidden" form="compare-accept" name="date_precision" value="{{ also.date.precision }}"{% if not forloop.first %} disabled{% endif %}>
+      <input type="hidden" form="compare-accept" name="date_year" value="{{ also.date.year }}"{% if not forloop.first %} disabled{% endif %}>
+      {% if also.date.date %}<input type="hidden" form="compare-accept" name="date_date" value="{{ also.date.date }}"{% if not forloop.first %} disabled{% endif %}>{% endif %}
+      {% endif %}
+      {% if also.location %}
+      <label class="chip compare-chip">
+        <input type="checkbox" class="visually-hidden" form="compare-accept" name="with_location" value="{{ also.location.pk }}" data-also="location"{% if also.location.checked %} checked{% endif %}{% if not forloop.first %} disabled{% endif %}
+               aria-label="{% blocktranslate with value=also.location.label %}Ubicación {{ value }}{% endblocktranslate %}{% if also.location.now %}, {% blocktranslate with value=also.location.now %}ahora: {{ value }}{% endblocktranslate %}{% endif %}">
+        {% icon "check" %}{% icon "location_on" %}
+        <span class="compare-chip-text"><span>{{ also.location.label }}</span>{% if also.location.now %}<small>{% blocktranslate with value=also.location.now %}ahora: {{ value }}{% endblocktranslate %}</small>{% endif %}</span>
+      </label>
+      {% endif %}
+      {% endwith %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="compare-buttons">
   {% if field == "face" %}
   <form method="post" action="{% url 'propose_identity' face.pk %}" hx-post="{% url 'propose_identity' face.pk %}">
     {% csrf_token %}
@@ -54,10 +68,19 @@
   {% elif not moment_view %}
   <form method="post" action="{{ action }}"{% if field == "event" %} id="compare-accept"{% endif %}{% if not next %} hx-post="{{ action }}"{% endif %}>
     {% include "catalog/_suggestion_fields.html" %}{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-    <button type="submit" class="button primary">{% if field == "event" %}{% translate "Sí, es este evento" %}{% elif field == "date" %}{% translate "Sí, es esta fecha" %}{% else %}{% translate "Sí, es este lugar" %}{% endif %}</button>
+    {% if field == "event" %}
+    {% with first=others.0.also %}
+    <button type="submit" class="button primary" data-compare-accept
+            data-label-none="{% translate 'Sí, es este evento' %}" data-label-date="{% translate 'Sí, con la fecha' %}"
+            data-label-location="{% translate 'Sí, con el lugar' %}" data-label-both="{% translate 'Sí, con fecha y lugar' %}">{% if first.date.checked and first.location.checked %}{% translate "Sí, con fecha y lugar" %}{% elif first.date.checked %}{% translate "Sí, con la fecha" %}{% elif first.location.checked %}{% translate "Sí, con el lugar" %}{% else %}{% translate "Sí, es este evento" %}{% endif %}</button>
+    {% endwith %}
+    {% else %}
+    <button type="submit" class="button primary">{% if field == "date" %}{% translate "Sí, es esta fecha" %}{% else %}{% translate "Sí, es este lugar" %}{% endif %}</button>
+    {% endif %}
   </form>
   {# The reference looks like the same moment (photo-suggestions.md): one event for all. #}
   {% if same_moment %}<button type="button" class="button" data-open-sheet="moment-sheet" aria-haspopup="dialog">{% icon "history" %}<span>{% translate "Crear evento para este momento" %}</span></button>{% endif %}
   {% endif %}
   <form method="dialog"><button class="button">{% translate "Cerrar" %}</button></form>
+  </div>
 </div>

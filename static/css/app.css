@@ -801,18 +801,40 @@ button.suggestion-face:hover img, button.suggestion-face:focus-visible img { out
 .compare-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .compare-suggested { padding: .35rem .5rem; border-radius: 8px; background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 .compare-suggested dt { color: inherit; }
-/* «También» of «Sí, es este evento»: the shown photo's date and place (compare-accept-date-location.md). */
-.compare-also { display: flex; flex-direction: column; gap: .25rem; margin: .25rem 0 0; padding: .5rem .75rem; border: 1px solid var(--md-outline-variant); border-radius: 12px; min-width: 0; }
-.compare-also legend { padding: 0 .25rem; font-size: .75rem; font-weight: 500; color: var(--md-on-surface-variant); }
-.compare-also .checkbox { overflow-wrap: anywhere; }
-.compare-actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1rem; padding: .75rem 0 calc(.25rem + env(safe-area-inset-bottom)); background: var(--md-surface-container-low); border-top: 1px solid var(--md-outline-variant); }
-.compare-actions form { margin: 0; }
-.compare-actions .button { min-height: 44px; }
+.compare-actions {
+  position: sticky; bottom: 0; display: flex; flex-direction: column; gap: .75rem; margin-top: 1rem;
+  padding: .75rem 0 calc(.25rem + env(safe-area-inset-bottom)); background: var(--md-surface-container-low); border-top: 1px solid var(--md-outline-variant);
+}
+.compare-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.compare-buttons form { margin: 0; }
+.compare-buttons .button { min-height: 44px; }
+/* «También» of «Sí, es este evento» (compare-accept-date-location.md): filter chips with the */
+/* shown photo's date and place, ticked = proposed too. */
+.compare-also { min-width: 0; }
+.compare-also-group { display: flex; flex-wrap: wrap; gap: .5rem; }
+.compare-also-group:not(:has(.compare-chip)) { display: none; }
+.compare-chip { min-height: 44px; max-width: 100%; padding: .25rem .875rem .25rem .625rem; border-radius: 12px; white-space: normal; }
+.compare-chip::before { display: none; }
+.compare-chip .icon:first-of-type { display: none; }
+.compare-chip:has(input:checked) { background: var(--md-secondary-container); border-color: transparent; color: var(--md-on-secondary-container); }
+.compare-chip:has(input:checked) .icon:first-of-type { display: block; }
+.compare-chip:has(input:checked) .icon:nth-of-type(2) { display: none; }
+.compare-chip:hover { background: color-mix(in srgb, var(--md-on-surface) 8%, transparent); }
+.compare-chip:has(input:checked):hover { background: color-mix(in srgb, var(--md-on-secondary-container) 8%, var(--md-secondary-container)); }
+.compare-chip:has(input:focus-visible) { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+.compare-chip-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.compare-chip-text > span { overflow-wrap: anywhere; }
+.compare-chip-text small { font-size: .75rem; font-weight: 400; opacity: .8; }
 @media (max-width: 599px) {
-  .compare-actions { flex-wrap: nowrap; }
-  .compare-actions form { flex: 0 0 auto; }
-  .compare-actions form:first-child { flex: 1 1 auto; min-width: 0; }
-  .compare-actions .button { width: 100%; }
+  .compare-buttons { flex-wrap: nowrap; }
+  .compare-buttons form { flex: 0 0 auto; }
+  .compare-buttons form:first-child { flex: 1 1 auto; min-width: 0; }
+  .compare-buttons .button { width: 100%; }
+}
+@media (min-width: 600px) {
+  .compare-actions { flex-direction: row; align-items: center; justify-content: flex-end; }
+  .compare-also { flex: 1 1 auto; }
+  .compare-buttons { flex: 0 0 auto; }
 }
 @media (min-width: 600px) {
   .sheet.sheet-wide.compare-sheet { width: min(72rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); margin: auto; border-radius: 28px; }

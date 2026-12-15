@@ -51,12 +51,18 @@ def compare(client, photo, ref, event_type):
 
 
 def item(content, index):
-    parts = content.split('class="compare-item"')[1:]
-    return parts[index].split('class="compare-actions"')[0]
+    """The «También» chips of the index-th similar photo, in the actions bar."""
+    parts = content.split("data-compare-also-group")[1:]
+    return parts[index].split('class="compare-buttons"')[0]
 
 
 def checkbox(html, name):
-    found = re.search(rf'<input type="checkbox" form="compare-accept" name="{name}"[^>]*>', html)
+    found = re.search(
+        rf'<input type="checkbox" class="visually-hidden" form="compare-accept" '
+        rf'name="{name}"[^>]*>',
+        html,
+        re.S,
+    )
     return found.group(0) if found else None
 
 
@@ -68,11 +74,11 @@ def test_empty_photo_offers_both_ticked_per_similar_photo(client, scene, alice, 
     client.force_login(alice)
     content = compare(client, mine, refs[0], boda)
     first, second = item(content, 0), item(content, 1)
-    assert "También" in first and "1973" in first and "Parque de María Luisa" in first
+    assert "1973" in first and "Parque de María Luisa" in first
     assert "checked" in checkbox(first, "with_date") and "disabled" not in checkbox(
         first, "with_date"
     )
-    assert f'value="{park.pk}" checked' in checkbox(first, "with_location")
+    assert f'value="{park.pk}" data-also="location" checked' in checkbox(first, "with_location")
     assert (
         'name="date_precision" value="year"' in first and 'name="date_year" value="1973"' in first
     )
@@ -82,6 +88,7 @@ def test_empty_photo_offers_both_ticked_per_similar_photo(client, scene, alice, 
     assert "disabled" in checkbox(second, "with_location")
     assert re.search(r'name="date_year" value="1975" disabled', second)
     assert 'id="compare-accept"' in content
+    assert "Sí, con fecha y lugar</button>" in content  # both ticked on the first photo
 
 
 def test_same_value_hidden_and_different_value_unticked_with_now(client, scene, alice, boda):
@@ -93,11 +100,11 @@ def test_same_value_hidden_and_different_value_unticked_with_now(client, scene, 
     first = item(content, 0)
     assert checkbox(first, "with_location") is None  # same place
     assert "checked" not in checkbox(first, "with_date")
-    assert "(ahora: 1975)" in first
+    assert "ahora: 1975" in first
     second = item(content, 1)
     assert checkbox(second, "with_date") is None  # same year
     assert "checked" not in checkbox(second, "with_location")
-    assert "(ahora: Parque de María Luisa)" in second
+    assert "ahora: Parque de María Luisa" in second
 
 
 def test_a_catch_all_event_offers_the_date_unticked(client, scene, alice, boda):
@@ -107,7 +114,7 @@ def test_a_catch_all_event_offers_the_date_unticked(client, scene, alice, boda):
     client.force_login(alice)
     first = item(compare(client, mine, refs[0], boda), 0)
     assert "checked" not in checkbox(first, "with_date")
-    assert f'value="{park.pk}" checked' in checkbox(first, "with_location")
+    assert f'value="{park.pk}" data-also="location" checked' in checkbox(first, "with_location")
 
 
 def test_an_open_date_proposal_of_mine_leaves_the_date_unticked(client, scene, alice, boda):

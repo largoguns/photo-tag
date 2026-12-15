@@ -661,13 +661,31 @@
     const items = [...pager.querySelectorAll("[data-compare-item]")];
     const current = items.findIndex((item) => !item.hidden);
     const next = (current + Number(step.dataset.compareStep) + items.length) % items.length;
-    items.forEach((item, index) => {
-      item.hidden = index !== next;
-      // «También»: only the shown photo's date and place go with «Sí, es este evento».
-      item.querySelectorAll("[form='compare-accept']").forEach((input) => { input.disabled = item.hidden; });
+    items.forEach((item, index) => { item.hidden = index !== next; });
+    // «También»: only the shown photo's date and place go with «Sí, es este evento».
+    const sheet = pager.closest("#compare-body") || document;
+    sheet.querySelectorAll("[data-compare-also-group]").forEach((group, index) => {
+      group.hidden = index !== next;
+      group.querySelectorAll("input").forEach((input) => { input.disabled = group.hidden; });
     });
+    compareAcceptLabel(sheet);
     const index = pager.querySelector("[data-compare-index]");
     if (index) index.textContent = String(next + 1);
+  });
+
+  // «Sí, es este evento» says what goes with it: «Sí, con la fecha», «Sí, con fecha y lugar»…
+  function compareAcceptLabel(scope) {
+    const button = scope.querySelector("[data-compare-accept]");
+    if (!button) return;
+    const on = (kind) => Boolean(scope.querySelector(`[data-compare-also-group]:not([hidden]) input[data-also="${kind}"]:checked`));
+    const date = on("date");
+    const place = on("location");
+    const key = date && place ? "labelBoth" : date ? "labelDate" : place ? "labelLocation" : "labelNone";
+    button.textContent = button.dataset[key];
+  }
+  document.addEventListener("change", (event) => {
+    if (!event.target.matches("[data-also]")) return;
+    compareAcceptLabel(event.target.closest("#compare-body") || document);
   });
 
   function closeViewer(fromHistory) {
