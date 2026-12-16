@@ -44,9 +44,11 @@
       {% include "catalog/_photo_notices.html" with part="panel" %}
     </div>
     {# The original and, on top, its restored and colour versions: app.js fades between them #}
-    {# (colorize.md 4.1, restore.md). #}
+    {# (colorize.md 4.1, restore.md). The one shown (`display`) is rendered here, so it shows #}
+    {# at once; outside the version view the face boxes stay over it #}
+    {# (photo-page-preferred-version.md). #}
     {# Both keep their element across HTMX swaps (hx-preserve, ids that change with the image). #}
-    <div class="photo-frame{% if busy %} locked{% endif %}{% if clean_faces and not variant_view %} cleaning{% endif %}{% if photo.pending_rotation %} rotating{% endif %}{% if color_view %} show-color{% elif restored_view %} show-restored{% endif %}" id="photo-frame" data-color-frame data-ph-stage{% if photo.ph_hint %}="hint"{% endif %}
+    <div class="photo-frame{% if busy %} locked{% endif %}{% if clean_faces and not variant_view %} cleaning{% endif %}{% if photo.pending_rotation %} rotating{% endif %}{% if display == "color" %} show-color{% elif display == "restored" %} show-restored{% endif %}{% if variant_view %} is-variant-view{% endif %}" id="photo-frame" data-photo-id="{{ photo.pk }}" data-color-frame data-ph-stage{% if photo.ph_hint %}="hint"{% endif %}
          style="--ph-color:{{ photo.ph_color|default:'var(--md-surface-container-high)' }};{% if photo.ph_hint %} --ph-img:url({{ photo.ph_hint }});{% endif %} aspect-ratio: {{ photo.width }} / {{ photo.height }};{% if photo.pending_rotation %} --pending: {% if photo.pending_rotation == 270 %}-90{% else %}{{ photo.pending_rotation }}{% endif %}deg; --fit: {{ photo|rotation_fit }};{% endif %}"
          data-width="{{ photo.width }}" data-height="{{ photo.height }}"
          data-src="{{ stage.1600 }}" data-full-url="{{ stage.full }}"
@@ -59,12 +61,12 @@
       <img id="photo-image-{{ photo.pk }}-{{ photo.image_version }}" hx-preserve class="photo-original" src="{{ stage.1600 }}"
            srcset="{{ stage.400 }} {{ photo|thumb_width:400 }}w, {{ stage.800 }} {{ photo|thumb_width:800 }}w, {{ stage.1600 }} {{ photo|thumb_width:1600 }}w"
            sizes="(min-width: 1024px) 62vw, 100vw" loading="eager" fetchpriority="high" decoding="async" data-ph
-           alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if variant_view %} aria-hidden="true"{% endif %}>
+           alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if display != "original" %} aria-hidden="true"{% endif %}>
       {% if restored_stage %}
       <img id="photo-restored-{{ restore.variant.pk }}" hx-preserve class="photo-restored" src="{{ restored_stage.1600 }}"
            srcset="{{ restored_stage.400 }} {{ photo|thumb_width:400 }}w, {{ restored_stage.800 }} {{ photo|thumb_width:800 }}w, {{ restored_stage.1600 }} {{ photo|thumb_width:1600 }}w"
            sizes="(min-width: 1024px) 62vw, 100vw" loading="eager" decoding="async"
-           alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}, restaurada{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if not restored_view %} aria-hidden="true"{% endif %}>
+           alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}, restaurada{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if display != "restored" %} aria-hidden="true"{% endif %}>
       {% endif %}
       {# One image per colour style; the current one is shown (colorize-engines.md). #}
       {% for variant, vstage in color_stages %}
@@ -72,9 +74,9 @@
            srcset="{{ vstage.400 }} {{ photo|thumb_width:400 }}w, {{ vstage.800 }} {{ photo|thumb_width:800 }}w, {{ vstage.1600 }} {{ photo|thumb_width:1600 }}w"
            sizes="(min-width: 1024px) 62vw, 100vw" loading="eager" decoding="async"
            data-engine="{{ variant.engine }}" data-full-url="{{ vstage.full }}"{% if variant.pk == colorize.variant.pk %} data-current{% endif %}
-           alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}, coloreada automáticamente{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if not color_view or variant.pk != colorize.variant.pk %} aria-hidden="true"{% endif %}>
+           alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}, coloreada automáticamente{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false"{% if display != "color" or variant.pk != colorize.variant.pk %} aria-hidden="true"{% endif %}>
       {% endfor %}
-      {# In the colour version the boxes fade out with the original (no cataloging there). #}
+      {# In the version view the boxes fade out with the original (no cataloguing there). #}
       {% if clean_faces and not variant_view %}
       {# «Limpiar caras»: each face toggles «keep» (green ✓) / «quit» (red ×); named and #}
       {# drawn-by-hand faces are always kept. #}
@@ -123,7 +125,7 @@
     <dialog class="viewer{% if variant_view %} color{% endif %}" id="photo-viewer" aria-label="{% translate 'Foto a pantalla completa' %}" data-width="{{ photo.width }}" data-height="{{ photo.height }}">
       <div class="viewer-stage" data-viewer-stage>
         <div class="viewer-content" data-viewer-content>
-          <img src="{% if color_view %}{{ color_stage.1600 }}{% elif restored_view %}{{ restored_stage.1600 }}{% else %}{{ stage.1600 }}{% endif %}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false">
+          <img src="{% if display == "color" %}{{ color_stage.1600 }}{% elif display == "restored" %}{{ restored_stage.1600 }}{% else %}{{ stage.1600 }}{% endif %}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" width="{{ photo.width }}" height="{{ photo.height }}" draggable="false">
           <div class="viewer-faces">
             {% for face in viewer_faces %}
             <button type="button" class="viewer-face{% if face.person %} known{% elif face.ignored %} ignored{% endif %}" data-face="{{ face.pk }}"

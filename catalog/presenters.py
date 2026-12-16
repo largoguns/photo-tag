@@ -945,9 +945,64 @@ def _restore_ai_sheet(photo, offered):
     }
 
 
-def versions(photo, colorize, restore):
+DISPLAYS = ("original", "restored", "color")
+# A version whose shape differs more than this from the photo's would misplace the boxes.
+ASPECT_TOLERANCE = 0.01
+_aspect_fits = {}  # (image_key, width, height) → bool: logged once per variant
+
+
+def variant_fits(photo, variant):
+    """Whether `variant` keeps the photo's geometry (its aspect ratio within 1 %), so the
+    face boxes, in percentages, land on the faces. An image that cannot be read now (the
+    archive away) is given the benefit of the doubt and checked again next time."""
+    import logging
+
+    from PIL import Image
+
+    from catalog.services import variant_storage
+
+    if not photo.width or not photo.height:
+        return True
+    cache_key = (variant.image_key, photo.width, photo.height)
+    if cache_key in _aspect_fits:
+        return _aspect_fits[cache_key]
+    try:
+        with Image.open(variant_storage.path(variant.image_key)) as image:
+            width, height = image.size
+    except (OSError, ValueError):
+        return True
+    expected = photo.width / photo.height
+    fits = bool(height) and abs(width / height - expected) / expected <= ASPECT_TOLERANCE
+    if not fits:
+        logging.getLogger(__name__).warning(
+            "event=variant_aspect_mismatch photo=%s variant=%s size=%sx%s photo_size=%sx%s",
+            photo.pk,
+            variant.pk,
+            width,
+            height,
+            photo.width,
+            photo.height,
+        )
+    _aspect_fits[cache_key] = fits
+    return fits
+
+
+def default_display(photo, user, colorize, restore):
+    """The image the photo page shows first (photo-page-preferred-version.md): the same
+    version the gallery shows to `user`, colour over restored, if it keeps the photo's
+    geometry; else the original."""
+    colour, restored = colorize["variant"], restore["variant"]
+    if getattr(user, "gallery_colorized", False) and colour and variant_fits(photo, colour):
+        return "color"
+    if getattr(user, "gallery_restored", False) and restored and variant_fits(photo, restored):
+        return "restored"
+    return "original"
+
+
+def versions(photo, colorize, restore, shown=None):
     """The versions of the photo for the switch (docs/spec/restore.md): «Original ·
-    Restaurada · Color», only those that exist; and the one shown."""
+    Restaurada · Color», only those that exist; and the one shown (`shown`, the displayed
+    image, if it exists; else the version view's)."""
     from django.urls import reverse
 
     url = reverse("photo_detail", args=[photo.pk])
@@ -966,13 +1021,15 @@ def versions(photo, colorize, restore):
         if len(colorize["variants"]) > 1:
             color_url += f"&engine={colorize['variant'].engine}"
         rows.append({"key": "color", "label": _("Color"), "icon": "palette", "url": color_url})
-    shown = (
-        "color"
-        if colorize["color_view"]
-        else "restored"
-        if restore["restored_view"]
-        else "original"
-    )
+    keys = [row["key"] for row in rows]
+    if shown not in keys:
+        shown = (
+            "color"
+            if colorize["color_view"]
+            else "restored"
+            if restore["restored_view"]
+            else "original"
+        )
     for index, row in enumerate(rows):
         row["index"] = index
     active = next(row["index"] for row in rows if row["key"] == shown)

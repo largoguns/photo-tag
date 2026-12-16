@@ -8006,10 +8006,10 @@ msgstr "Original photos"
 #: templates/accounts/profile.html:153
 msgid ""
 "Las fotos que tengan esa versión se ven así en la galería; si tienen las "
-"dos, en color. Al abrirlas se sigue viendo la original."
+"dos, en color. También en la página de cada foto."
 msgstr ""
 "Photos with that version are shown that way in the gallery; if they have "
-"both, in colour. When you open them, you still see the original."
+"both, in colour. Also on each photo's page."
 
 #: templates/accounts/profile.html:165
 msgid ""

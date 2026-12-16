@@ -584,8 +584,11 @@
     track("photo.fullscreen");
     const version = shownVersion(frame);
     const variant = version !== "original";
-    parts.el.classList.toggle("color", variant); // no face boxes on a restored or colour version
-    if (variant) parts.el.classList.remove("show-faces");
+    // No face boxes in the version view (to look at it); a version shown while cataloguing
+    // keeps them (photo-page-preferred-version.md).
+    const lookOnly = variant && frame.classList.contains("is-variant-view");
+    parts.el.classList.toggle("color", lookOnly);
+    if (lookOnly) parts.el.classList.remove("show-faces");
     const img = parts.content.querySelector("img");
     if (img.dataset.version !== version) {
       img.src = variant ? frame.dataset[`${version}Src`] : frame.dataset.src;
@@ -1046,10 +1049,23 @@
   wideScreen.addEventListener("change", () => { if (immersiveRoot()) setInfo(immersive.info, { remember: false }); });
 
   // --- «Original · Restaurada · Color» (colorize.md 4.1, restore.md): the versions fade
-  // into each other (400 ms) without reloading; the URL keeps the version (?v=color,
-  // ?v=restored). When editing, the rest of the page follows with HTMX once the fade is
-  // over, keeping the images.
+  // into each other (400 ms) without reloading. In the version view (?v=color,
+  // ?v=restored, look-only) the URL keeps the version and, when editing, the rest of the
+  // page follows with HTMX once the fade is over, keeping the images. Otherwise the switch
+  // only changes the image shown (photo-page-preferred-version.md): the choice is kept for
+  // the photo during the session and sent with the workspace's requests (X-Photo-Display),
+  // so the server answers with the same image.
   const COLOR_FADE_MS = 400;
+  const displayKey = (id) => `phototag:display:${id}`;
+
+  function rememberDisplay(frame, version) {
+    if (!frame.dataset.photoId) return;
+    try { sessionStorage.setItem(displayKey(frame.dataset.photoId), version); } catch { /* private mode */ }
+  }
+
+  function rememberedDisplay(id) {
+    try { return id ? sessionStorage.getItem(displayKey(id)) : null; } catch { return null; }
+  }
   const VARIANTS = ["restored", "color"];
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -1065,6 +1081,8 @@
 
   function showVersion(scope, frame, version, control) {
     const img = versionImage(frame, version);
+    const variantView = frame.classList.contains("is-variant-view");
+    rememberDisplay(frame, version);
     const token = (frame.colorToken || 0) + 1;
     frame.colorToken = token;
     frame.dataset.wanted = version;
@@ -1078,11 +1096,13 @@
       });
     });
     const url = new URL(window.location.href);
-    if (version !== "original") url.searchParams.set("v", version);
-    else url.searchParams.delete("v");
-    if (version === "color" && img && frame.querySelectorAll(".photo-color").length > 1) url.searchParams.set("engine", img.dataset.engine);
-    else url.searchParams.delete("engine");
-    history.replaceState(history.state, "", url);
+    if (variantView) {
+      if (version !== "original") url.searchParams.set("v", version);
+      else url.searchParams.delete("v");
+      if (version === "color" && img && frame.querySelectorAll(".photo-color").length > 1) url.searchParams.set("engine", img.dataset.engine);
+      else url.searchParams.delete("engine");
+      history.replaceState(history.state, "", url);
+    }
     const start = () => {
       if (frame.colorToken !== token) return; // switched again meanwhile
       if (control) control.classList.remove("loading");
@@ -1094,7 +1114,7 @@
         if (each === img || (version === "original" && each.classList.contains("photo-original"))) each.removeAttribute("aria-hidden");
         else each.setAttribute("aria-hidden", "true");
       });
-      if (scope.id !== "photo-workspace" || !window.htmx) return;
+      if (!variantView || scope.id !== "photo-workspace" || !window.htmx) return;
       setTimeout(() => {
         if (frame.colorToken !== token) return;
         window.htmx.ajax("GET", url.pathname + url.search, { target: "#photo-workspace", swap: "outerHTML" });
@@ -1145,6 +1165,61 @@
     });
     showVersion(scope, frame, "color", null);
   });
+
+  // The image a redrawn workspace shows is the server's (the same as before an edit): it
+  // appears without fading, and the preserved images take the current style from the new
+  // render, not from the old page (photo-page-preferred-version.md).
+  let swappedCurrent; // the id of the colour image the new render marks as current
+  document.addEventListener("htmx:beforeSwap", (event) => {
+    if (event.detail.target.id !== "photo-workspace" || !event.detail.shouldSwap) return;
+    const html = event.detail.serverResponse;
+    if (typeof html !== "string") return;
+    // The frame arrives as text: mark it before it is inserted, so nothing fades.
+    event.detail.serverResponse = html.replace(/(<div class="photo-frame)([^"]*")/, "$1 is-instant$2");
+    const current = html.match(/<img id="(photo-color-\d+)"[^>]*data-current/);
+    swappedCurrent = current ? current[1] : "";
+  });
+  document.addEventListener("htmx:afterSwap", (event) => {
+    const frame = document.querySelector("#photo-workspace #photo-frame");
+    if (!frame || swappedCurrent === undefined) return;
+    const current = swappedCurrent;
+    swappedCurrent = undefined;
+    // htmx keeps the old classes until it settles: no fading meanwhile either.
+    frame.classList.add("is-instant");
+    frame.querySelectorAll(".photo-color").forEach((img) => img.toggleAttribute("data-current", img.id === current));
+  });
+  document.addEventListener("htmx:afterSettle", () => {
+    const frame = document.querySelector("#photo-workspace #photo-frame.is-instant");
+    if (frame) requestAnimationFrame(() => requestAnimationFrame(() => frame.classList.remove("is-instant")));
+  });
+
+  // The switch's choice goes with every request of the workspace about this photo; a
+  // request for another photo's page does not take it along.
+  document.addEventListener("htmx:configRequest", (event) => {
+    const frame = document.querySelector("#photo-workspace [data-color-frame], #photo-immersive [data-color-frame]");
+    const chosen = frame && rememberedDisplay(frame.dataset.photoId);
+    if (!chosen) return;
+    const elt = event.detail.elt;
+    const target = event.detail.target;
+    if (!(elt.closest && elt.closest("#photo-workspace, #photo-immersive")) && !(target && target.id === "photo-workspace")) return;
+    const page = new URL(event.detail.path, window.location.href).pathname.match(/\/photos\/(\d+)\/$/);
+    if (page && page[1] !== frame.dataset.photoId) return;
+    event.detail.headers["X-Photo-Display"] = chosen;
+  });
+
+  // A reload keeps the choice too: the page opens on the preferred version, and the image
+  // chosen earlier in the session replaces it without fading.
+  function applyRememberedDisplay() {
+    const frame = document.querySelector("#photo-workspace [data-color-frame], #photo-immersive [data-color-frame]");
+    if (!frame || frame.classList.contains("is-variant-view")) return;
+    const chosen = rememberedDisplay(frame.dataset.photoId);
+    if (!chosen || chosen === shownVersion(frame) || (chosen !== "original" && !versionImage(frame, chosen))) return;
+    const scope = frame.closest("#photo-workspace, #photo-immersive");
+    frame.classList.add("is-instant");
+    showVersion(scope, frame, chosen, null);
+    requestAnimationFrame(() => requestAnimationFrame(() => frame.classList.remove("is-instant")));
+  }
+  ready(applyRememberedDisplay);
 
   // --- Flash messages fade out by themselves; tapping one closes it sooner -------------
   const MESSAGE_MS = { error: 10000, warning: 10000 };

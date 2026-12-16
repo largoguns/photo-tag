@@ -150,7 +150,7 @@
         {% csrf_token %}
         <label class="checkbox"><input type="checkbox" name="gallery_restored" value="1"{% if user.gallery_restored %} checked{% endif %}><span>{% translate "Ver las versiones restauradas en la galería" %}</span></label>
         <label class="checkbox"><input type="checkbox" name="gallery_colorized" value="1"{% if user.gallery_colorized %} checked{% endif %}><span>{% translate "Ver las versiones en color en la galería" %}</span></label>
-        <p class="muted">{% translate "Las fotos que tengan esa versión se ven así en la galería; si tienen las dos, en color. Al abrirlas se sigue viendo la original." %}</p>
+        <p class="muted">{% translate "Las fotos que tengan esa versión se ven así en la galería; si tienen las dos, en color. También en la página de cada foto." %}</p>
         <div class="actions"><button type="submit" name="save_gallery" class="button primary">{% translate "Guardar" %}</button></div>
       </form>
     </details>

@@ -610,11 +610,11 @@ def _render_photo(request, photo, status=200):
     context["story_max_seconds"] = settings.STORY_MAX_SECONDS
     # Then and now (docs/spec/then-and-now.md).
     context["now_photos"] = then_now.ready_for(photo)
-    # Colour version (docs/spec/colorize.md 4.1): only on request (?v=color) and only to
-    # look at it; actions (POST) always answer with the original, where cataloging is.
-    # The page holds both images and app.js fades between them; when editing, the rest of
-    # the page follows with an HTMX GET that keeps the images (hx-preserve).
-    # The restored version (docs/spec/restore.md) works the same way (?v=restored).
+    # The version view (docs/spec/colorize.md 4.1, restore.md): only on request (?v=color,
+    # ?v=restored) and only to look at it; actions (POST) answer outside it, where
+    # cataloguing is. The page holds every image and app.js fades between them; when
+    # editing, the rest of the page follows with an HTMX GET that keeps the images
+    # (hx-preserve).
     wanted = request.GET.get("v") if request.method == "GET" else None
     colorize = presenters.colorize_context(
         photo,
@@ -628,12 +628,23 @@ def _render_photo(request, photo, status=200):
     )
     context["colorize"] = colorize
     context["restore"] = restore
-    context["versions"] = presenters.versions(photo, colorize, restore)
     context["color_view"] = colorize["color_view"]
     context["restored_view"] = restore["restored_view"]
-    context["variant_view"] = context["versions"]["shown"] != "original"
+    view_version = presenters.versions(photo, colorize, restore)["shown"]
+    context["variant_view"] = view_version != "original"
+    # The image the frame shows (photo-page-preferred-version.md): the version view's, or
+    # the one chosen with the switch (X-Photo-Display, kept by app.js for the session),
+    # or the user's preferred version, the gallery's; the same for GET and POST, so an
+    # edit never changes the image.
+    context["display"] = (
+        view_version
+        if context["variant_view"]
+        else _chosen_display(request, colorize, restore)
+        or presenters.default_display(photo, request.user, colorize, restore)
+    )
+    context["versions"] = presenters.versions(photo, colorize, restore, context["display"])
     context["here_url"] = presenters.here_url(
-        photo, context["nav_query"], not view_mode, context["versions"]["shown"]
+        photo, context["nav_query"], not view_mode, view_version
     )
     context["stage"] = presenters.stage_urls(photo, request.user)
     context["color_stage"] = (
@@ -682,6 +693,17 @@ def _render_photo(request, photo, status=200):
     else:
         template = "catalog/photo.html"
     return render(request, template, context, status=status)
+
+
+def _chosen_display(request, colorize, restore):
+    """The image chosen with the version switch (X-Photo-Display), if the photo has it."""
+    chosen = request.headers.get("X-Photo-Display", "")
+    exists = {
+        "original": True,
+        "restored": restore["variant"] is not None,
+        "color": colorize["variant"] is not None,
+    }
+    return chosen if exists.get(chosen) else ""
 
 
 def photo_detail(request, pk):
