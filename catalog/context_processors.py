@@ -171,6 +171,9 @@ def navigation(request):
         "nav_usage": settings.USAGE_TRACKING,
         "gallery_names": GALLERY_NAMES,
         "nav_section": nav_section(request, bool(settings.SCANNER_URL)),
+        # The desktop drawer folded into a rail by the user (nav-drawer-collapse.md): per
+        # device, in a cookie app.js writes, so the first paint is already right.
+        "nav_collapsed": request.COOKIES.get("nav_collapsed") == "1",
         **whats_new_context(request, user, not user.must_change_password),
         **celebration_context(request, user, not user.must_change_password),
     }

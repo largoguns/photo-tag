@@ -624,5 +624,19 @@
       "en": "If in your Profile, under «Gallery», you chose to see the colour or restored versions, each photo now opens that way too, and you can still name the faces on it. With the «Original · Restored · Colour» switch above the photo you can change version whenever you like."
     },
     "link": {"url": "/accounts/profile/", "label": {"es": "Abrir tu perfil", "en": "Open your profile"}}
+  },
+  {
+    "seq": 46,
+    "id": "nav-collapse",
+    "date": "2026-12-16",
+    "icon": "left_panel_close",
+    "title": {
+      "es": "Menú lateral más estrecho en el ordenador",
+      "en": "A narrower side menu on the computer"
+    },
+    "body": {
+      "es": "En el ordenador, el botón que hay junto al logo, arriba del menú de la izquierda, lo estrecha a una columna de iconos y deja más sitio para las fotos. Púlsalo otra vez para volver a abrirlo. Se queda como lo dejes en ese ordenador.",
+      "en": "On the computer, the button next to the logo, at the top of the menu on the left, narrows it to a column of icons and leaves more room for the photos. Press it again to open it again. It stays the way you leave it on that computer."
+    }
   }
 ]

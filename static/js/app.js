@@ -6809,6 +6809,44 @@
     });
   });
   // ---- Desktop frame (docs/spec/desktop-layout.md, 1.2 and 1.3) ----------------------
+  // The drawer folded into a rail and back (nav-drawer-collapse.md): both classes on the
+  // body, the choice in a cookie (per device) the server reads to paint it right at once.
+  // Widths depending on the layout (the gallery's rows, the map) follow the resize event.
+  function toggleNav() {
+    const body = document.body;
+    const collapsed = !body.classList.contains("nav-collapsed");
+    body.classList.add("nav-animate");
+    body.classList.toggle("nav-compact", collapsed);
+    body.classList.toggle("nav-collapsed", collapsed);
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = collapsed
+      ? `nav_collapsed=1; path=/; max-age=31536000; SameSite=Lax${secure}`
+      : `nav_collapsed=; path=/; max-age=0; SameSite=Lax${secure}`;
+    document.querySelectorAll("[data-nav-toggle]").forEach((button) => {
+      const label = collapsed ? button.dataset.expandLabel : button.dataset.collapseLabel;
+      button.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      button.setAttribute("aria-label", label);
+      button.title = label;
+    });
+    window.dispatchEvent(new Event("resize"));
+    // Once more when the width has finished moving.
+    window.setTimeout(() => window.dispatchEvent(new Event("resize")), 220);
+    if (collapsed) track("nav.collapse");
+    else track("nav.expand");
+  }
+  document.addEventListener("click", (event) => {
+    if (event.target.closest && event.target.closest("[data-nav-toggle]")) toggleNav();
+  });
+  // Ctrl B / ⌘B does the same where the toggle is shown, unless typing.
+  document.addEventListener("keydown", (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "b") return;
+    const toggle = document.querySelector("[data-nav-toggle]");
+    if (!toggle || toggle.offsetParent === null) return;
+    if (event.target.closest && event.target.closest("input, textarea, select, [contenteditable='true']")) return;
+    event.preventDefault();
+    toggleNav();
+  });
+
   // Global search: a combobox over the HTMX results; arrows move, Enter opens, Escape closes.
   const searchInput = document.getElementById("global-search");
   const searchBox = document.getElementById("global-search-results");

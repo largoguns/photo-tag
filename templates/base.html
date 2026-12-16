@@ -25,7 +25,7 @@
   <script src="{% static 'js/app.js' %}" defer></script>
   {% block head %}{% endblock %}
 </head>
-<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' class="{% block shell_class %}{% if nav_shell %}has-nav{% endif %}{% endblock %}{% block nav_compact %}{% endblock %}{% block body_class %}{% endblock %}"{% if nav_shell and nav_push_key %} data-push-key="{{ nav_push_key }}" data-subscribe-url="{% url 'push_subscribe' %}"{% endif %}{% if nav_usage %} data-usage-url="{% url 'usage_events' %}"{% endif %}>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' class="{% block shell_class %}{% if nav_shell %}has-nav{% endif %}{% endblock %}{% block nav_compact %}{% if nav_shell and nav_collapsed %} nav-compact nav-collapsed{% endif %}{% endblock %}{% block body_class %}{% endblock %}"{% if nav_shell and nav_push_key %} data-push-key="{{ nav_push_key }}" data-subscribe-url="{% url 'push_subscribe' %}"{% endif %}{% if nav_usage %} data-usage-url="{% url 'usage_events' %}"{% endif %}>
   <a class="skip-link" href="#main">{% translate "Saltar al contenido" %}</a>
   {# Pages that take the whole screen (the immersive photo view) leave the shell out. #}
   {% block shell %}
@@ -81,49 +81,60 @@
   </header>
 
   {% with name=request.resolver_match.url_name %}
-  <nav class="nav-bar" aria-label="{% translate 'Navegación principal' %}">
-    <a class="nav-brand" href="{% url 'home' %}"><img src="{% static 'img/icons/icon-192.png' %}" alt="" width="36" height="36"><span>PhotoTag</span></a>
-    <a class="nav-item" href="{% url 'home' %}" {% if name == 'home' %}aria-current="page"{% endif %}>
+  <nav class="nav-bar" id="nav-bar" aria-label="{% translate 'Navegación principal' %}">
+    <div class="nav-head">
+      <a class="nav-brand" href="{% url 'home' %}"><img src="{% static 'img/icons/icon-192.png' %}" alt="" width="36" height="36"><span>PhotoTag</span></a>
+      {# Fold the drawer into a rail and back (nav-drawer-collapse.md); only ≥ 1200 px, and #}
+      {# not on the pages that always use the rail. app.js swaps the label and the icon. #}
+      <button type="button" class="nav-toggle" data-nav-toggle aria-controls="nav-bar"
+              aria-expanded="{% if nav_collapsed %}false{% else %}true{% endif %}"
+              aria-label="{% if nav_collapsed %}{% translate 'Expandir menú' %}{% else %}{% translate 'Contraer menú' %}{% endif %}"
+              title="{% if nav_collapsed %}{% translate 'Expandir menú' %}{% else %}{% translate 'Contraer menú' %}{% endif %}"
+              data-collapse-label="{% translate 'Contraer menú' %}" data-expand-label="{% translate 'Expandir menú' %}">
+        <span class="nav-toggle-close">{% icon "left_panel_close" %}</span><span class="nav-toggle-open">{% icon "left_panel_open" %}</span>
+      </button>
+    </div>
+    <a class="nav-item" href="{% url 'home' %}" {% if name == 'home' %}aria-current="page"{% endif %} title="{% translate 'Inicio' %}">
       <span class="nav-indicator">{% if name == 'home' %}{% icon "home-fill" %}{% else %}{% icon "home" %}{% endif %}</span>
       <span class="nav-label">{% translate "Inicio" %}</span>
     </a>
-    <a class="nav-item" href="{% url 'gallery' %}" {% if name in gallery_names %}aria-current="page"{% endif %}>
+    <a class="nav-item" href="{% url 'gallery' %}" {% if name in gallery_names %}aria-current="page"{% endif %} title="{% translate 'Galería' %}">
       <span class="nav-indicator">{% if name in gallery_names %}{% icon "photo_library-fill" %}{% else %}{% icon "photo_library" %}{% endif %}</span>
       <span class="nav-label">{% translate "Galería" %}</span>
     </a>
-    <a class="nav-item" href="{% url 'persons' %}" {% if name == 'persons' or name == 'person_detail' %}aria-current="page"{% endif %}>
+    <a class="nav-item" href="{% url 'persons' %}" {% if name == 'persons' or name == 'person_detail' %}aria-current="page"{% endif %} title="{% translate 'Personas' %}">
       <span class="nav-indicator">{% if name == 'persons' or name == 'person_detail' %}{% icon "group-fill" %}{% else %}{% icon "group" %}{% endif %}</span>
       <span class="nav-label">{% translate "Personas" %}</span>
     </a>
-    <a class="nav-item" href="{% url 'tree' %}" {% if name == 'tree' %}aria-current="page"{% endif %}>
+    <a class="nav-item" href="{% url 'tree' %}" {% if name == 'tree' %}aria-current="page"{% endif %} title="{% translate 'Árbol' %}">
       <span class="nav-indicator">{% if name == 'tree' %}{% icon "family_history-fill" %}{% else %}{% icon "family_history" %}{% endif %}</span>
       <span class="nav-label">{% translate "Árbol" %}</span>
     </a>
-    <a class="nav-item" href="{% url 'photo_map' %}" {% if name == 'photo_map' %}aria-current="page"{% endif %}>
+    <a class="nav-item" href="{% url 'photo_map' %}" {% if name == 'photo_map' %}aria-current="page"{% endif %} title="{% translate 'Mapa' %}">
       <span class="nav-indicator">{% if name == 'photo_map' %}{% icon "map-fill" %}{% else %}{% icon "map" %}{% endif %}</span>
       <span class="nav-label">{% translate "Mapa" %}</span>
     </a>
     {# Only in the desktop drawer (≥ 1200 px); below, these stay in the avatar menu. #}
     <p class="nav-section nav-extra" role="presentation">{% translate "Para ti" %}</p>
-    <a class="nav-item nav-extra" href="{% url 'quiz_home' %}" {% if name == 'quiz_home' or name == 'quiz_play' %}aria-current="page"{% endif %}>
+    <a class="nav-item nav-extra" href="{% url 'quiz_home' %}" {% if name == 'quiz_home' or name == 'quiz_play' %}aria-current="page"{% endif %} title="{% translate 'Juegos' %}">
       <span class="nav-indicator">{% icon "quiz" %}</span><span class="nav-label">{% translate "Juegos" %}</span>
     </a>
-    <a class="nav-item nav-extra" href="{% url 'questions' %}" {% if name == 'questions' %}aria-current="page"{% endif %}>
+    <a class="nav-item nav-extra" href="{% url 'questions' %}" {% if name == 'questions' %}aria-current="page"{% endif %} title="{% translate 'Preguntas' %}">
       <span class="nav-indicator">{% icon "help" %}</span><span class="nav-label">{% translate "Preguntas" %}</span>
       {% if nav_questions %}<span class="nav-badge">{{ nav_questions }}</span>{% endif %}
     </a>
-    <a class="nav-item nav-extra" href="{% url 'whats_new' %}" {% if name == 'whats_new' %}aria-current="page"{% endif %}>
+    <a class="nav-item nav-extra" href="{% url 'whats_new' %}" {% if name == 'whats_new' %}aria-current="page"{% endif %} title="{% translate 'Novedades' %}">
       <span class="nav-indicator">{% icon "info" %}</span><span class="nav-label">{% translate "Novedades" %}</span>
       {% if whats_new_dot %}<span class="nav-dot" title="{% translate 'Novedades sin ver' %}"></span>{% endif %}
     </a>
     {% if user.is_catalog_admin %}
     <p class="nav-section nav-extra" role="presentation">{% translate "Administración" %}</p>
     {% if nav_scanner %}
-    <a class="nav-item nav-extra" href="{% url 'scan' %}" {% if nav_section == 'scan' %}aria-current="page"{% endif %}>
+    <a class="nav-item nav-extra" href="{% url 'scan' %}" {% if nav_section == 'scan' %}aria-current="page"{% endif %} title="{% translate 'Escanear' %}">
       <span class="nav-indicator">{% icon "document_scanner" %}</span><span class="nav-label">{% translate "Escanear" %}</span>
     </a>
     {% endif %}
-    <a class="nav-item nav-extra" href="{% url 'admin_home' %}" {% if nav_section == 'admin' %}aria-current="page"{% endif %}>
+    <a class="nav-item nav-extra" href="{% url 'admin_home' %}" {% if nav_section == 'admin' %}aria-current="page"{% endif %} title="{% translate 'Administración' %}">
       <span class="nav-indicator">{% icon "admin_panel_settings" %}</span><span class="nav-label">{% translate "Administración" %}</span>
       <span hx-get="{% url 'nav_admin_alerts' %}" hx-trigger="load[window.matchMedia('(min-width: 1200px)').matches]" hx-swap="outerHTML"></span>
     </a>

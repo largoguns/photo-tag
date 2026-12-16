@@ -4795,3 +4795,66 @@ a.stats-card-value:hover { text-decoration: underline; }
   .clean-faces { padding: 1rem; border-radius: 24px; background: var(--md-surface-container-low); }
   .clean-quick { flex-wrap: wrap; overflow: visible; }
 }
+
+/* ---- The drawer folded by the user (≥ 1200, nav-drawer-collapse.md) ----------------------
+   body.nav-collapsed (with nav-compact, from the nav_collapsed cookie): the rail from the
+   top, with the toggle, the logo and every item of the drawer. The pages that always use
+   the rail (nav-compact alone) keep it as it was, without the toggle. */
+.nav-head { display: contents; }
+.nav-toggle { display: none; }
+@media (min-width: 1200px) {
+  .nav-toggle {
+    flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; place-items: center;
+    background: none; color: var(--md-on-surface-variant); cursor: pointer;
+  }
+  .nav-toggle:hover { background: color-mix(in srgb, var(--md-on-surface) 8%, transparent); }
+  .nav-toggle:focus-visible { outline: 3px solid var(--md-primary); outline-offset: -3px; }
+  .nav-toggle > span { display: grid; place-items: center; }
+  .nav-toggle > .nav-toggle-open, body.nav-collapsed .nav-toggle > .nav-toggle-close { display: none; }
+  body.nav-collapsed .nav-toggle > .nav-toggle-open { display: grid; }
+  body.has-nav:not(.nav-compact) .nav-toggle, body.has-nav.nav-collapsed .nav-toggle { display: grid; }
+  /* Drawer: the logo and, on its right, «Contraer menú». */
+  body.has-nav:not(.nav-compact) .nav-head { display: flex; align-items: center; gap: .25rem; margin-bottom: .5rem; }
+  body.has-nav:not(.nav-compact) .nav-head .nav-brand { flex: 1; min-width: 0; margin-bottom: 0; }
+
+  /* Rail: «Expandir menú», the logo, the items and, between the groups, a line. */
+  body.has-nav.nav-collapsed .nav-bar {
+    top: 0; z-index: var(--z-nav); gap: 4px; padding: .5rem 0 5.5rem; overflow: hidden auto; scrollbar-width: none;
+    background: var(--md-surface-container-low); border-right: 1px solid var(--md-outline-variant);
+  }
+  body.has-nav.nav-collapsed .nav-head { display: flex; flex-direction: column-reverse; align-items: center; gap: .25rem; margin-bottom: .25rem; }
+  body.has-nav.nav-collapsed .nav-brand { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; }
+  body.has-nav.nav-collapsed .nav-brand img { width: 32px; height: 32px; border-radius: 8px; }
+  body.has-nav.nav-collapsed .nav-brand span { display: none; }
+  body.has-nav.nav-collapsed .nav-brand:focus-visible { outline: 3px solid var(--md-primary); outline-offset: -3px; }
+  body.has-nav.nav-collapsed .nav-extra { display: flex; }
+  body.has-nav.nav-collapsed .nav-item { position: relative; min-height: 56px; padding: 0 4px; }
+  body.has-nav.nav-collapsed .nav-section {
+    display: block; height: 1px; margin: .375rem 1.25rem; padding: 0; overflow: hidden;
+    font-size: 0; color: transparent; background: var(--md-outline-variant);
+  }
+  /* Badges on the icon's top-right corner. */
+  body.has-nav.nav-collapsed .nav-badge {
+    position: absolute; top: 0; left: calc(50% + 8px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+    font-size: .6875rem; box-shadow: 0 0 0 2px var(--md-surface-container-low);
+  }
+  body.has-nav.nav-collapsed .nav-dot { position: absolute; top: 4px; left: calc(50% + 18px); box-shadow: 0 0 0 2px var(--md-surface-container-low); }
+  body.has-nav.nav-collapsed .top-app-bar > .user-menu { background: var(--md-surface-container-low); border-right: 1px solid var(--md-outline-variant); }
+
+  /* Around it: the top bar starts beside the rail (the logo is in the rail). */
+  body.has-nav.nav-collapsed .top-app-bar { left: var(--rail-w); padding-left: 1.5rem; }
+  body.has-nav.nav-collapsed .top-app-bar .brand { display: none; }
+  body.has-nav.nav-collapsed main .page-title { left: calc(var(--rail-w) + .75rem); }
+  body.has-nav.nav-compact main .gallery-tabs { left: calc(var(--rail-w) + 10rem); }
+  body.has-nav.nav-collapsed main .gallery-tabs { left: calc(var(--rail-w) + 1.5rem); }
+
+  /* Folding and unfolding (never on load: nav-animate comes with the first toggle). */
+  body.nav-animate.has-nav { transition: padding-left .2s ease; }
+  body.nav-animate .nav-bar { transition: width .2s ease, transform .25s ease; }
+  body.nav-animate .top-app-bar { transition: left .2s ease, background-color .2s, box-shadow .2s; }
+  body.nav-animate main .page-title, body.nav-animate main .gallery-tabs { transition: left .2s ease; }
+}
+@media (min-width: 1200px) and (prefers-reduced-motion: reduce) {
+  body.nav-animate.has-nav, body.nav-animate .nav-bar, body.nav-animate .top-app-bar,
+  body.nav-animate main .page-title, body.nav-animate main .gallery-tabs { transition: none; }
+}
