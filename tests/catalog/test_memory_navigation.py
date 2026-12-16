@@ -147,8 +147,9 @@ def test_without_an_event_it_moves_only_through_that_day(client, photo, alice):
     assert url.startswith(reverse("photo_detail", args=[morning.pk]) + "?")
     nav = _query(url)["g"][0]
     assert nav == f"same_day={morning.pk}"
-    assert gallery.neighbours(morning, nav, alice) == (evening.pk, None)
-    assert gallery.neighbours(evening, nav, alice) == (None, morning.pk)
+    # The same day follows the scan (gallery-order-by-event-and-place.md): morning first.
+    assert gallery.neighbours(morning, nav, alice) == (None, evening.pk)
+    assert gallery.neighbours(evening, nav, alice) == (morning.pk, None)
 
 
 def test_alone_that_day_or_without_an_exact_date_no_arrows(client, photo, alice):

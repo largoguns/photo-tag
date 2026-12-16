@@ -391,21 +391,89 @@ def _filtered(photos, params, user, skip=()):
 
 
 def gallery_queryset(params, user):
-    """Visible photos, newest year first (decade-only after precise dates, undated last)."""
+    """Visible photos with the filters of `params`, in the gallery's order (`ordered`)."""
     params = normalize(params, user)
-    photos = (
-        Photo.objects.visible()
+    photos = _filtered(Photo.objects.visible(), params, user)
+    return ordered(_navigation_filters(photos, params, selected_event_types(params)))
+
+
+def ordered(queryset):
+    """The photos of `queryset` in the gallery's order (gallery-order-by-event-and-place.md).
+
+    The sections as always: newest year first, decade-only dates after the precise ones of
+    their year, undated last. Inside a section the photos of one specific event sit
+    together, and so do those without one taken in the same place: each group where its
+    latest date and then where it starts in the albums put it, and inside it by date and
+    then in the order of the scan. A photo without event nor place is a group of one.
+    """
+    from django.db.models import CharField, Max, Min, OuterRef, Subquery, Window
+    from django.db.models.functions import Cast, Coalesce, Concat, ExtractYear, LPad
+
+    from catalog.models import PhotoEvent
+
+    text = CharField()
+    # Its first specific event (photo_events.is_specific): not a catch-all, described.
+    specific = (
+        PhotoEvent.objects.filter(photo=OuterRef("pk"), event_type__is_catch_all=False)
+        .exclude(description_key="")
+        .order_by("accepted_at", "pk")
         .annotate(
-            decade_only=Case(
-                When(date_precision=Photo.DatePrecision.DECADE, then=Value(1)),
-                default=Value(0),
-                output_field=IntegerField(),
+            key=Concat(
+                Value("e:"),
+                Cast("event_type_id", text),
+                Value(":"),
+                "description_key",
+                output_field=text,
             )
         )
-        .order_by(F("date_value").desc(nulls_last=True), "decade_only", "-pk")
+        .values("key")[:1]
     )
-    photos = _filtered(photos, params, user)
-    return _navigation_filters(photos, params, selected_event_types(params))
+    photos = Photo.objects.filter(pk__in=queryset.order_by().values("pk")).annotate(
+        decade_only=Case(
+            When(date_precision=Photo.DatePrecision.DECADE, then=Value(1)),
+            default=Value(0),
+            output_field=IntegerField(),
+        ),
+        section_year=ExtractYear("date_value"),
+        # Album position, as text that sorts like (scan, index) and never collides.
+        album_key=Concat(
+            LPad(Cast("scan_id", text), 10, Value("0")),
+            LPad(Cast("index", text), 5, Value("0")),
+            output_field=text,
+        ),
+    )
+    # The event («e:…»), else the place («l:…»), else the photo alone («p:…»). The event's
+    # subquery appears once in the expression: it is repeated wherever `group` is used.
+    photos = photos.annotate(
+        group=Coalesce(
+            Subquery(specific, output_field=text),
+            Case(
+                When(
+                    location__isnull=False,
+                    then=Concat(Value("l:"), Cast("location_id", text), output_field=text),
+                ),
+                default=Concat(Value("p:"), Cast("pk", text), output_field=text),
+                output_field=text,
+            ),
+            output_field=text,
+        )
+    )
+    partition = [F("section_year"), F("decade_only"), F("group")]
+    photos = photos.annotate(
+        group_date=Window(Max("date_value"), partition_by=partition),
+        group_start=Window(Min("album_key"), partition_by=partition),
+    )
+    return photos.order_by(
+        F("section_year").desc(nulls_last=True),
+        "decade_only",
+        F("group_date").desc(nulls_last=True),
+        "group_start",
+        "group",
+        F("date_value").desc(nulls_last=True),
+        "scan_id",
+        "index",
+        "pk",
+    )
 
 
 def _facet_base(params, user, skip):
@@ -693,37 +761,27 @@ def blocks(queryset, size=None):
     return result
 
 
-def focus_block(all_blocks, queryset, photo_id):
+def focus_block(all_blocks, photo_id):
     """Index of the block to open the gallery at for `?focus=<photo>` («← Galería» from a
     photo, docs/spec/screens.md): the block with that photo, or, when it is no longer in
-    the filtered gallery, the block where it would be by the gallery's order. None when
-    the photo does not exist or the gallery is empty."""
+    the filtered gallery, the block of its nearest neighbour that is, in the order of the
+    whole gallery (the previous one, else the next one). None when the photo does not
+    exist or the gallery is empty."""
     if not all_blocks:
         return None
-    for block in all_blocks:
-        if photo_id in block.ids:
-            return block.index
-    row = Photo.objects.filter(pk=photo_id).values("date_value", "date_precision").first()
-    if row is None:
-        return None
-    # Same key as gallery_queryset: date_value desc (nulls last), decade_only, -pk.
-    date_value = row["date_value"]
-    decade_only = 1 if row["date_precision"] == Photo.DatePrecision.DECADE else 0
-    if date_value is None:
-        before = Q(date_value__isnull=False) | Q(date_value__isnull=True, pk__gt=photo_id)
-    else:
-        same_date = Q(date_value=date_value)
-        before = (
-            Q(date_value__gt=date_value)
-            | (same_date & Q(decade_only__lt=decade_only))
-            | (same_date & Q(decade_only=decade_only, pk__gt=photo_id))
-        )
-    position = queryset.filter(before).count()
-    seen = 0
-    for block in all_blocks:
-        seen += block.count
-        if position < seen:
-            return block.index
+    where = {pk: block.index for block in all_blocks for pk in block.ids}
+    if photo_id in where:
+        return where[photo_id]
+    whole = list(ordered(Photo.objects.visible()).values_list("pk", flat=True))
+    if photo_id not in whole:
+        return None if not Photo.objects.filter(pk=photo_id).exists() else all_blocks[-1].index
+    position = whole.index(photo_id)
+    for pk in reversed(whole[:position]):
+        if pk in where:
+            return where[pk]
+    for pk in whole[position + 1 :]:
+        if pk in where:
+            return where[pk]
     return all_blocks[-1].index
 
 

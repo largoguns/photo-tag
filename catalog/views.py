@@ -171,7 +171,7 @@ def gallery(request):
     focus = params.get("focus", "")
     focus = int(focus) if focus.isdigit() else None
     if focus is not None:
-        index = gallery_service.focus_block(all_blocks, photos, focus)
+        index = gallery_service.focus_block(all_blocks, focus)
         anchor = anchor if index is None else index
         focus = None if index is None else focus
     show_origin = gallery_service.show_origin(params)
