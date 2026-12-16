@@ -272,7 +272,7 @@ def test_the_toggles_show_only_the_icon(client, four, alice):
     client.force_login(alice)
     _content, panel = panel_of(client, "status=pending")
     tiles = re.findall(r'<label class="filter-tile[^"]*"[^>]*>(.*?)</label>', panel, re.S)
-    assert len(tiles) == 3 + 4 + 4 + 4  # Origen, Estado, Tiene, Tono
+    assert len(tiles) == 3 + 4 + 4 + 4 + 4  # Origen, Estado, Le falta, Tiene, Tono
     for tile in tiles:
         assert re.sub(r"<[^>]+>", "", tile).strip() == ""  # no visible number nor label
         assert "filter-count" not in tile
