@@ -1694,6 +1694,114 @@ async function selectionBarFlows(page, variant, problems) {
   await context.close();
 }
 
+// «Crear evento» from the selection (event-from-selection.md), as a user who is not an
+// administrator: 5 photos, the sheet with suggestions, the live count, a new event; then 2
+// other photos added to an existing one (the photos already in it, dimmed).
+async function eventFromSelectionFlows(page, variant, problems) {
+  const context = await page.context().browser().newContext({ colorScheme: variant.scheme, locale: variant.locale });
+  const tab = await context.newPage();
+  tab.on("pageerror", (error) => problems.push({ variant: variant.name, url: "event-selection", issues: [`JS error: ${error.message}`] }));
+  await tab.goto(`${base}/accounts/login/`);
+  await tab.fill("#id_username", "pablo");
+  await tab.fill("#id_password", password);
+  await Promise.all([tab.waitForNavigation(), tab.click('button[type="submit"]')]);
+  const count = () => tab.locator("[data-event-submit-label]").textContent();
+  for (const width of [390, 1440]) {
+    const fail = (issue) => problems.push({ variant: variant.name, width, url: "event-selection", issues: [issue] });
+    const check = async (name) => {
+      await tab.screenshot({ path: path.join(outDir, `${variant.name}-${width}-event-selection-${name}.png`) });
+      const issues = await findIssues(tab);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `event-selection-${name}`, issues });
+    };
+    const select = async (from, howMany) => {
+      await tab.goto(`${base}/gallery/`, { waitUntil: "networkidle" });
+      await tab.waitForTimeout(500);
+      await tab.evaluate(() => document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close()));
+      await tab.locator('[data-selection="start"]:visible').first().click();
+      const items = tab.locator(".jitem a");
+      // The first photo from `from` on that has similar ones (the demo's same moment).
+      const start = await tab.evaluate(async (first) => {
+        const ids = [...document.querySelectorAll(".jitem[data-photo-id]")].map((item) => item.dataset.photoId);
+        for (let i = first; i < Math.min(ids.length, first + 40); i++) {
+          const html = await (await fetch(`/gallery/selection/event/?ids=${ids[i]}`)).text();
+          if (html.includes("data-maybe")) return i;
+        }
+        return first;
+      }, from);
+      for (let i = start; i < start + howMany; i++) await items.nth(i).click();
+      await tab.click('[data-selection="event"]');
+      await tab.waitForSelector("#event-sheet[open] [data-selection-event-form]", { timeout: 8000 }).catch(() => fail("«Crear evento» does not open the sheet"));
+      await tab.waitForTimeout(300);
+    };
+    await tab.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    await select(0, 5);
+    const chosen = await tab.locator("#event-sheet input[data-chosen]:checked").count();
+    if (chosen !== 5) fail(`${chosen} chosen photos ticked, not 5`);
+    const maybe = tab.locator("#event-sheet input[data-maybe]");
+    if (!(await maybe.count())) fail("no suggestions for the first 5 photos of the demo");
+    await check("sheet");
+    // The footer stays visible and, on the phone, the sheet fills the screen.
+    const footer = await tab.locator("#event-sheet .selection-event-actions").boundingBox();
+    if (!footer || footer.y + footer.height > (width < 600 ? 844 : 900) + 1) fail("footer not visible");
+    if (width < 600) {
+      const sheet = await tab.locator("#event-sheet").boundingBox();
+      if (!sheet || sheet.height < 840 || sheet.width < 389) fail(`sheet not full screen (${sheet && sheet.width}x${sheet && sheet.height})`);
+    }
+    const before = await count();
+    await tab.locator("#event-sheet li.is-chosen .moment-pick").first().click();
+    if ((await count()) === before) fail("unticking a chosen photo does not change the count");
+    const unticked = tab.locator("#event-sheet input[data-maybe]:not(:checked)");
+    if (await unticked.count()) {
+      const middle = await count();
+      await unticked.first().check();
+      if ((await count()) === middle) fail("ticking a suggestion does not change the count");
+    }
+    const reason = await tab.locator("#event-sheet [data-maybe] + .muted").first().textContent().catch(() => "");
+    if ((await maybe.count()) && !reason.trim()) fail("a suggestion without its reason");
+    const name = `Paseo de prueba ${width}`;
+    const type = tab.locator("#selection-event-type");
+    if (!(await type.inputValue())) await type.selectOption({ index: 1 });
+    await tab.fill("#selection-event-description", name);
+    await check("filled");
+    await Promise.all([tab.waitForNavigation(), tab.locator("#event-sheet [data-event-submit]").click()]);
+    await tab.waitForTimeout(400);
+    if (await tab.evaluate(() => document.body.classList.contains("selecting"))) fail("selection mode still on after saving");
+    const message = await tab.locator(".message").first().textContent().catch(() => "");
+    if (!message.includes(name)) fail(`no message after creating the event: «${message.trim()}»`);
+    await check("created");
+
+    // Two other photos, added to an existing event: from «Sugeridos», else from the search
+    // (part of the first event's name, in capitals: case is ignored).
+    await select(6, 2);
+    await tab.locator('#event-sheet label:has([data-event-mode][value="existing"])').click();
+    let row = tab.locator("#event-sheet [data-event-suggested] [data-event-row]").first();
+    if (!(await row.count())) {
+      const words = (await tab.locator("#event-sheet [data-event-results] [data-event-row]").first().getAttribute("data-search")) || "";
+      const query = words.split(" ").slice(-1)[0].toUpperCase();
+      await tab.fill("#selection-event-search", query);
+      row = tab.locator("#event-sheet [data-event-results] [data-event-row]:visible").first();
+      if (!(await row.count())) { fail(`the search «${query}» finds nothing`); continue; }
+    }
+    const shown = await tab.locator("#event-sheet [data-event-results] [data-event-row]:visible").count();
+    if (shown > 8) fail(`${shown} search results, more than 8`);
+    const eventName = ((await row.locator(".existing-event-name").textContent()) || "").trim();
+    await row.locator("label").click();
+    await check("existing");
+    const done = await tab.locator("#event-sheet [data-event-photo].is-done").count();
+    const dimmedWithInput = await tab.locator("#event-sheet [data-event-photo].is-done input:not(:disabled)").count();
+    if (dimmedWithInput) fail("a photo already in the event would be sent");
+    if (!(await tab.locator("#event-sheet [data-event-submit]").isEnabled())) {
+      if (!done) fail("«Añadir» disabled with photos ticked");
+      await tab.keyboard.press("Escape");
+      continue;
+    }
+    await Promise.all([tab.waitForNavigation(), tab.locator("#event-sheet [data-event-submit]").click()]);
+    const added = await tab.locator(".message").first().textContent().catch(() => "");
+    if (!added.includes(eventName)) fail(`no message after adding to «${eventName}»: «${added.trim()}»`);
+  }
+  await context.close();
+}
+
 async function placeholdersFlows(page, variant, problems) {
   const slow = async (route) => { await new Promise((done) => setTimeout(done, 400)); await route.continue(); };
   const pattern = /\/(photos\/\d+\/image|faces\/\d+\/image|scans\/\d+\/preview|videos\/\d+\/thumbnail)\//;
@@ -2862,7 +2970,7 @@ for (const variant of variants) {
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, galleryFilters: galleryFiltersFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
     thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows, galleryWeight: galleryWeightFlows, galleryReturn: galleryReturnFlows, facesCleanup: facesCleanupFlows,
     photoView: photoViewFlows, eyes: eyeFlows, eventDetail: eventDetailFlows, reviewQueue: reviewQueueFlows,
-    segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows, selectionBar: selectionBarFlows, sameMoment: sameMomentFlows, compareAlso: compareAlsoFlows,
+    segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows, selectionBar: selectionBarFlows, eventFromSelection: eventFromSelectionFlows, sameMoment: sameMomentFlows, compareAlso: compareAlsoFlows,
   };
   if (onlyPages.length) {
     // Only these pages (and the flows in UI_FLOWS, if any): a change that touches a few screens.

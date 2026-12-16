@@ -98,10 +98,10 @@
   {% include "catalog/_filter_sheet.html" with wide=True key="color" title=t_color all_label=t_all options=color_options current=color_current params=color_params searchable=False %}
 </div>
 <div class="selection-bar" id="selection-bar" hidden
-     data-max="{% if user.is_catalog_admin %}{{ batch_max }}{% else %}{{ share_max }}{% endif %}" data-share-max="{{ share_max }}"
+     data-max="{{ batch_max }}" data-share-max="{{ share_max }}"
      data-download-url="{% url 'download_photos' %}" data-log-url="{% url 'log_share' %}"
      data-one="{% translate '1 seleccionada' %}" data-many="{% translate '%s seleccionadas' %}"
-     data-limit="{% if user.is_catalog_admin %}{% blocktranslate %}Máximo {{ batch_max }} fotos a la vez{% endblocktranslate %}{% else %}{% blocktranslate %}Máximo {{ share_max }} fotos a la vez{% endblocktranslate %}{% endif %}"
+     data-limit="{% blocktranslate %}Máximo {{ batch_max }} fotos a la vez{% endblocktranslate %}"
      data-share-limit="{% blocktranslate %}compartir: máximo {{ share_max }}{% endblocktranslate %}"
      data-ready-text="{% translate 'Compartir ahora' %}">
   <button type="button" class="button text icon-only" data-selection="cancel" aria-label="{% translate 'Cancelar selección' %}">{% icon "close" %}</button>
@@ -110,6 +110,9 @@
   <button type="button" class="button text icon-only" data-selection="download" disabled aria-label="{% translate 'Descargar' %}" title="{% translate 'Descargar' %}">{% icon "download" %}<span class="selection-label" aria-hidden="true">{% translate "Descargar" %}</span></button>
   {% if user.is_catalog_admin %}
   <button type="button" class="button text icon-only" data-selection="tag" disabled data-batch-url="{% url 'batch_tag' %}" aria-label="{% translate 'Etiquetar' %}" title="{% translate 'Etiquetar' %}">{% icon "sell" %}<span class="selection-label" aria-hidden="true">{% translate "Etiquetar" %}</span></button>
+  {% endif %}
+  <button type="button" class="button text icon-only" data-selection="event" disabled data-batch-url="{% url 'selection_event_sheet' %}" data-batch-sheet="event-sheet" aria-label="{% translate 'Crear evento' %}" title="{% translate 'Crear evento' %}">{% icon "event" %}<span class="selection-label" aria-hidden="true">{% translate "Crear evento" %}</span></button>
+  {% if user.is_catalog_admin %}
   <button type="button" class="button text icon-only" data-selection="colorize" disabled data-batch-url="{% url 'admin_colorize_batch_sheet' %}" aria-label="{% translate 'Colorear en lote' %}" title="{% translate 'Colorear en lote' %}">{% icon "palette" %}<span class="selection-label" aria-hidden="true">{% translate "Colorear" %}</span></button>
   <button type="button" class="button text icon-only" data-selection="restore" disabled data-batch-url="{% url 'admin_restore_batch_sheet' %}" aria-label="{% translate 'Restaurar en lote' %}" title="{% translate 'Restaurar en lote' %}">{% icon "wand_stars" %}<span class="selection-label" aria-hidden="true">{% translate "Restaurar" %}</span></button>
   <button type="button" class="button text icon-only" data-selection="eyes" disabled data-eyes-url="{% url 'admin_eye_color' %}" aria-label="{% translate 'Corregir ojos' %}" title="{% translate 'Corregir ojos' %}">{% icon "visibility" %}<span class="selection-label" aria-hidden="true">{% translate "Ojos" %}</span></button>
@@ -119,5 +122,15 @@
 {# Batch tagging (spec 5.5): bottom sheet on mobile, side panel on desktop; filled on opening. #}
 <dialog class="sheet batch-sheet" id="batch-sheet" aria-labelledby="batch-sheet-title"><div id="batch-sheet-content"></div></dialog>
 {% endif %}
+{# «Crear evento» from the selection (event-from-selection.md): every user; filled on opening. #}
+<dialog class="sheet sheet-wide selection-event-sheet" id="event-sheet" aria-labelledby="event-sheet-title"><div id="event-sheet-content" class="selection-event-content"></div></dialog>
+<dialog class="sheet sheet-wide compare-sheet" id="compare-sheet" aria-labelledby="compare-sheet-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="compare-sheet-title">{% translate "Comparar con tu foto" %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}" title="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <div class="sheet-body compare-body" id="compare-body" data-loading="{% translate 'Cargando…' %}"></div>
+</dialog>
 {% endblock %}
 {% block fab %}<a class="fab fab-upload" href="{% url 'upload' %}">{% icon "add_photo_alternate" %}<span>{% translate "Subir" %}</span></a>{% endblock %}

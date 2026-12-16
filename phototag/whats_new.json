@@ -597,5 +597,17 @@
       "es": "En una foto, al pulsar «Comparar con tu foto» en un evento sugerido, debajo de la foto parecida aparece «También» con su fecha y su lugar. Si tu foto no los tiene, ya van marcados: al pulsar «Sí, es este evento» se proponen a la vez. Puedes desmarcar lo que no cuadre.",
       "en": "On a photo, when you press «Compare with your photo» on a suggested event, «Also» appears under the similar photo with its date and place. If your photo doesn't have them, they are already ticked: pressing «Yes, it is this event» proposes them at the same time. You can untick whatever doesn't fit."
     }
+  },
+  {
+    "seq": 44,
+    "id": "event-from-selection",
+    "date": "2026-12-16",
+    "icon": "event",
+    "title": {"es": "Crear un evento con las fotos que elijas", "en": "Create an event with the photos you choose"},
+    "body": {
+      "es": "En la Galería, mantén pulsada una foto para elegir varias y pulsa «Crear evento» en la barra de arriba. Puedes crear un evento nuevo o añadirlas a uno que ya existe, por ejemplo con las fotos que salen luego en otro escaneo. Debajo verás otras fotos parecidas por si también son de ese momento: marca las que sí lo sean. Ahora puedes elegir muchas más fotos a la vez.",
+      "en": "In the Gallery, press and hold a photo to choose several and tap «Create event» in the top bar. You can create a new event or add them to one that already exists, for example with photos that turn up later in another scan. Below you will see other similar photos in case they are from that moment too: tick the ones that are. You can now choose many more photos at once."
+    },
+    "link": {"url": "/gallery/", "label": {"es": "Abrir la galería", "en": "Open the gallery"}}
   }
 ]

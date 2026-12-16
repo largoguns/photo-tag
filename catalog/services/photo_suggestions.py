@@ -391,6 +391,9 @@ MOMENT_SAME_SCAN = 0.7
 MOMENT_STRONG = 0.9
 MOMENT_HOPS = 2
 MOMENT_MAX = 30
+# The clothing of the same person this alike (event-matching.md): «misma ropa».
+MOMENT_CLOTHING = 0.85
+MOMENT_REASON_NAMES = 3
 # Lowest cosine to the photo that a photo two steps away can have (each step at least
 # MOMENT_SAME_SCAN apart): only those rows are compared again in the second step.
 _TWO_HOPS_FLOOR = float(np.cos(2 * np.arccos(MOMENT_SAME_SCAN)))
@@ -419,6 +422,25 @@ class Candidate:
         return ", ".join(
             f"{t.localized_name} · {d}" if d else t.localized_name for t, d in self.events
         )
+
+
+def moment_reason(same_scan, same_scene, people=(), same_clothes=False):
+    """Why a photo looks like the same moment, in a short line: «Mismo carrete», «Misma
+    escena · Mamá, Sonia», «Mismas personas y misma ropa». `people`: names of the persons
+    both photos show; `same_clothes`: one of them wears alike clothes in both."""
+    people = list(people)
+    if people and same_clothes:
+        return _("Mismas personas y misma ropa")
+    if same_scan and same_scene:
+        text = _("Mismo carrete y misma escena")
+    elif same_scan:
+        text = _("Mismo carrete")
+    else:
+        text = _("Misma escena")
+    if people:
+        names = people[:MOMENT_REASON_NAMES]
+        text = f"{text} · {', '.join(names)}{'…' if len(people) > len(names) else ''}"
+    return text
 
 
 def _linked(scores, scans, scan_id):

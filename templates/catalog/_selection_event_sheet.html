@@ -1,0 +1,104 @@
+{% load i18n catalog_tags %}
+{# «Crear evento» from the gallery selection (docs/spec/event-from-selection.md): a new event #}
+{# or an existing one for the chosen photos and the similar ones ticked. Loaded into #event-sheet. #}
+{{ location_names|json_script:"event-sheet-places" }}
+<div class="sheet-handle" aria-hidden="true"></div>
+<div class="sheet-header">
+  <h2 id="event-sheet-title">{% translate "Crear evento" %}</h2>
+  <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}" title="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+</div>
+<form method="post" action="{% url 'selection_event' %}" class="selection-event-form" data-selection-event-form
+      data-create-one="{% translate 'Crear evento para %s foto' %}" data-create-many="{% translate 'Crear evento para %s fotos' %}"
+      data-add-one="{% translate 'Añadir %s foto al evento' %}" data-add-many="{% translate 'Añadir %s fotos al evento' %}"
+      data-date-one="{% translate 'a la %s que no la tiene' %}" data-date-many="{% translate 'a las %s que no la tienen' %}"
+      data-place-one="{% translate 'a la %s que no lo tiene' %}" data-place-many="{% translate 'a las %s que no lo tienen' %}"
+      data-tick-all="{% translate 'Marcar todas' %}" data-untick-all="{% translate 'Desmarcar todas' %}">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="" data-batch-next>
+  <div class="sheet-body selection-event-body">
+    <div class="segmented selection-event-mode" role="radiogroup" aria-label="{% translate 'Crear evento' %}">
+      <label><input type="radio" name="mode" value="new" checked data-event-mode><span><span>{% translate "Nuevo" %}</span></span></label>
+      <label><input type="radio" name="mode" value="existing" data-event-mode><span><span>{% translate "Añadir a uno existente" %}</span></span></label>
+    </div>
+
+    <section class="stack selection-event-section" aria-labelledby="event-chosen-title">
+      <h3 class="small-title" id="event-chosen-title">{% translate "Fotos elegidas" %} · {% blocktranslate with count=sheet.selected|length total=sheet.selected|length %}<span data-chosen-count>{{ count }}</span> de {{ total }}{% endblocktranslate %}</h3>
+      <ul class="moment-grid">
+        {% for item in sheet.selected %}
+        <li class="moment-photo is-chosen" data-event-photo>
+          <label class="moment-pick">
+            <span class="moment-thumb"><img src="{% url 'photo_image' item.photo.pk 400 %}?v={{ item.photo.image_version }}{{ image_key }}" alt="" loading="lazy" width="{{ item.photo|thumb_width:400 }}" height="{{ item.photo|thumb_height:400 }}"></span>
+            <span class="moment-photo-label"><input type="checkbox" name="photos" value="{{ item.photo.pk }}" checked data-chosen {% include "catalog/_selection_event_attrs.html" %}>
+              <span class="visually-hidden">{% blocktranslate with id=item.photo.pk %}Foto {{ id }}{% endblocktranslate %}</span><span class="moment-done-label" hidden>{% translate "Ya en este evento" %}</span></span>
+          </label>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    {% if sheet.candidates %}
+    <section class="stack selection-event-section" aria-labelledby="event-maybe-title" data-maybe-section>
+      <div class="selection-event-subhead">
+        <h3 class="small-title" id="event-maybe-title">{% translate "Quizá también" %} · <span class="muted">{% translate "parecidas a las elegidas" %}</span></h3>
+        <button type="button" class="button text" data-toggle-maybe>{% if sheet.all_candidates_checked %}{% translate "Desmarcar todas" %}{% else %}{% translate "Marcar todas" %}{% endif %}</button>
+      </div>
+      {% if sheet.sampled %}<p class="muted hint">{% blocktranslate %}Sugerencias a partir de {{ sample_size }} de las fotos elegidas{% endblocktranslate %}</p>{% endif %}
+      <ul class="moment-grid">
+        {% for candidate in sheet.candidates %}{% include "catalog/_moment_photo.html" with checked=candidate.checked selection=True %}{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    <fieldset class="plain-fieldset stack" data-mode-panel="new">
+      <div class="field">
+        <label for="selection-event-type">{% translate "Tipo de evento" %}</label>
+        <select id="selection-event-type" name="event_type" required>
+          <option value=""{% if not sheet.event_type_id %} selected{% endif %}>{% translate "— Elige —" %}</option>
+          {% for event_type in event_types %}
+          <option value="{{ event_type.pk }}"{% if event_type.pk == sheet.event_type_id %} selected{% endif %}>{{ event_type }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="selection-event-description">{% translate "Descripción" %}</label>
+        <input type="text" id="selection-event-description" name="description" required maxlength="255" autocomplete="off" placeholder="{% translate 'Baño en casa de la abuela' %}">
+      </div>
+    </fieldset>
+
+    <fieldset class="plain-fieldset stack" data-mode-panel="existing" hidden disabled>
+      <div class="field">
+        <label for="selection-event-search">{% translate "Buscar evento" %}</label>
+        <input type="search" id="selection-event-search" autocomplete="off" data-event-search>
+      </div>
+      {% if sheet.suggested %}
+      <div class="stack" data-event-suggested>
+        <h4 class="small-title">{% translate "Sugeridos" %}</h4>
+        <ul class="option-list existing-events">
+          {% for event in sheet.suggested %}{% include "catalog/_selection_event_row.html" with position=0 %}{% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+      <ul class="option-list existing-events" data-event-results{% if sheet.suggested %} hidden{% endif %}>
+        {% for event in sheet.existing %}{% include "catalog/_selection_event_row.html" with position=forloop.counter %}{% endfor %}
+      </ul>
+      <p class="muted" data-event-none{% if sheet.existing %} hidden{% endif %}>{% translate "No hay eventos con ese nombre" %}</p>
+    </fieldset>
+
+    <div class="stack selection-event-extras">
+      <div data-extra="date"{% if not sheet.date or not sheet.without_date %} hidden{% endif %}>
+        <label class="checkbox"><input type="checkbox" name="with_date" value="1"{% if sheet.date_checked %} checked{% endif %}{% if not sheet.date or not sheet.without_date %} disabled{% endif %} data-extra-check>
+          <span>{% translate "Poner también la fecha" %} <strong data-extra-value>{{ sheet.date_text }}</strong> · <span class="muted" data-extra-count>{% blocktranslate count counter=sheet.without_date %}a la {{ counter }} que no la tiene{% plural %}a las {{ counter }} que no la tienen{% endblocktranslate %}</span></span></label>
+        <input type="hidden" name="precision" value="{{ sheet.date.0|default:'' }}" data-extra-precision>
+        <input type="hidden" name="year" value="{{ sheet.date.1|default:'' }}" data-extra-year>
+      </div>
+      <div data-extra="place"{% if not sheet.location or not sheet.without_location %} hidden{% endif %}>
+        <label class="checkbox"><input type="checkbox" name="with_location" value="{{ sheet.location.pk|default:'' }}"{% if sheet.location_checked %} checked{% endif %}{% if not sheet.location or not sheet.without_location %} disabled{% endif %} data-extra-check>
+          <span>{% translate "Poner también el lugar" %} <strong data-extra-value>{{ sheet.location.name|default:'' }}</strong> · <span class="muted" data-extra-count>{% blocktranslate count counter=sheet.without_location %}a la {{ counter }} que no lo tiene{% plural %}a las {{ counter }} que no lo tienen{% endblocktranslate %}</span></span></label>
+      </div>
+    </div>
+  </div>
+  <div class="moment-actions selection-event-actions">
+    <button type="button" class="button" data-close-dialog>{% translate "Cancelar" %}</button>
+    <button type="submit" class="button primary" data-event-submit><span data-event-submit-label>{% blocktranslate count counter=sheet.checked_count %}Crear evento para {{ counter }} foto{% plural %}Crear evento para {{ counter }} fotos{% endblocktranslate %}</span></button>
+  </div>
+</form>

@@ -2189,7 +2189,7 @@
     if (count > shareMax && bar.dataset.shareLimit) text += ` · ${bar.dataset.shareLimit}`;
     bar.querySelector("[data-selection-count]").textContent = message ? `${text} · ${message}` : text;
     bar.querySelectorAll('[data-selection="share"], [data-selection="download"]').forEach((b) => { b.disabled = count === 0 || count > shareMax; });
-    bar.querySelectorAll('[data-selection="tag"], [data-selection="colorize"], [data-selection="restore"], [data-selection="eyes"]').forEach((b) => { b.disabled = count === 0; });
+    bar.querySelectorAll('[data-selection="tag"], [data-selection="event"], [data-selection="colorize"], [data-selection="restore"], [data-selection="eyes"]').forEach((b) => { b.disabled = count === 0; });
   }
 
   function startSelection(firstId) {
@@ -2217,16 +2217,20 @@
     renderSelection();
   }
 
-  // Batch tagging (administrators): the sheet is loaded for the current selection.
+  // Batch tagging (administrators) and «Crear evento» (everyone): the sheet is loaded for
+  // the current selection (data-batch-sheet: its dialog, #batch-sheet by default).
   function openBatchSheet(button) {
-    const sheet = document.getElementById("batch-sheet");
+    const id = button.dataset.batchSheet || "batch-sheet";
+    const sheet = document.getElementById(id);
     if (!sheet || !window.htmx || !selection.size) return;
     const url = `${button.dataset.batchUrl}?ids=${[...selection].join(",")}`;
     button.disabled = true;
-    window.htmx.ajax("GET", url, { target: "#batch-sheet-content", swap: "innerHTML" }).then(() => {
+    window.htmx.ajax("GET", url, { target: `#${id}-content`, swap: "innerHTML" }).then(() => {
       button.disabled = false;
       const next = sheet.querySelector("[data-batch-next]");
       if (next) next.value = window.location.pathname + window.location.search;
+      const eventForm = sheet.querySelector("[data-selection-event-form]");
+      if (eventForm) refreshEventSheet(eventForm);
       if (typeof sheet.showModal === "function" && !sheet.open) sheet.showModal();
     }, () => { button.disabled = false; });
   }
@@ -2270,7 +2274,7 @@
       if (action === "start") startSelection();
       if (action === "cancel") endSelection();
       if (action === "download") window.location.href = selectionUrls().download;
-      if (action === "tag" || action === "colorize" || action === "restore") openBatchSheet(control);
+      if (action === "tag" || action === "event" || action === "colorize" || action === "restore") openBatchSheet(control);
       // «Corregir ojos» (docs/spec/eye-color.md, 7): the module, with these photos chosen.
       if (action === "eyes") window.location.href = `${control.dataset.eyesUrl}?photos=${[...selection].join(",")}#eye-launch-title`;
       if (action === "share") {
@@ -2602,6 +2606,126 @@
     field.hidden = !other;
     if (other) field.querySelector("input").focus();
   });
+  // --- «Crear evento» from the gallery selection (event-from-selection.md) -------------
+  // Everything is counted from the ticks: the button, «N de M», and the date and place
+  // offered (the event's own when adding to an existing one, else the one most share).
+  const EVENT_RESULTS = 8;
+  function sheetFill(template, count) { return String(template || "").replace("%s", String(count)); }
+  function mostCommon(values) {
+    const counts = new Map();
+    values.filter(Boolean).forEach((value) => counts.set(value, (counts.get(value) || 0) + 1));
+    let best = "";
+    counts.forEach((count, value) => { if (!best || count > counts.get(best)) best = value; });
+    return { value: best, agree: counts.size === 1 };
+  }
+  function eventPlaces() {
+    const data = document.getElementById("event-sheet-places");
+    try { return data ? JSON.parse(data.textContent) : {}; } catch (error) { return {}; }
+  }
+  function setExtra(form, kind, value, text, missing, agree) {
+    const box = form.querySelector(`[data-extra="${kind}"]`);
+    if (!box) return;
+    const check = box.querySelector("[data-extra-check]");
+    const show = !!value && missing > 0;
+    box.hidden = !show;
+    check.disabled = !show;
+    if (box.dataset.value !== value) {
+      // A new value: ticked by default only when every photo agrees (as the moment sheet).
+      if (box.dataset.value !== undefined) check.checked = agree;
+      box.dataset.value = value;
+    }
+    box.querySelector("[data-extra-value]").textContent = text;
+    const many = kind === "date" ? [form.dataset.dateOne, form.dataset.dateMany] : [form.dataset.placeOne, form.dataset.placeMany];
+    box.querySelector("[data-extra-count]").textContent = sheetFill(missing === 1 ? many[0] : many[1], missing);
+    if (kind === "date") {
+      const [precision, year] = (value || ":").split(":");
+      box.querySelector("[data-extra-precision]").value = precision;
+      box.querySelector("[data-extra-year]").value = year;
+    } else {
+      check.value = value;
+    }
+  }
+  function refreshEventSheet(form) {
+    const existing = form.querySelector('[data-event-mode][value="existing"]').checked;
+    form.querySelectorAll("[data-mode-panel]").forEach((panel) => {
+      const on = panel.dataset.modePanel === (existing ? "existing" : "new");
+      panel.hidden = !on;
+      panel.disabled = !on;
+    });
+    const picked = existing ? form.querySelector('input[name="existing"]:checked') : null;
+    const key = picked ? picked.dataset.key : "";
+    // The photos already in the chosen event are dimmed and not sent.
+    form.querySelectorAll("[data-event-photo]").forEach((item) => {
+      const box = item.querySelector('input[name="photos"]');
+      const done = !!key && (box.dataset.events || "").split("|").includes(key);
+      item.classList.toggle("is-done", done);
+      box.disabled = done;
+      const label = item.querySelector(".moment-done-label");
+      if (label) label.hidden = !done;
+    });
+    const ticked = [...form.querySelectorAll('input[name="photos"]:checked:not(:disabled)')];
+    const chosen = form.querySelector("[data-chosen-count]");
+    if (chosen) chosen.textContent = String(ticked.filter((box) => box.hasAttribute("data-chosen")).length);
+    const missingDate = ticked.filter((box) => box.dataset.hasDate === "0").length;
+    const missingPlace = ticked.filter((box) => box.dataset.hasLocation === "0").length;
+    const places = eventPlaces();
+    if (existing) {
+      const date = picked ? picked.dataset.date : "";
+      const place = picked ? picked.dataset.location : "";
+      setExtra(form, "date", date, picked ? picked.dataset.dateText : "", missingDate, true);
+      setExtra(form, "place", place, places[place] || "", missingPlace, true);
+    } else {
+      const date = mostCommon(ticked.map((box) => box.dataset.date));
+      const dateBox = ticked.find((box) => box.dataset.date === date.value);
+      setExtra(form, "date", date.value, dateBox ? dateBox.dataset.dateText : "", missingDate, date.agree);
+      const place = mostCommon(ticked.map((box) => box.dataset.location));
+      setExtra(form, "place", place.value, places[place.value] || "", missingPlace, place.agree);
+    }
+    const toggle = form.querySelector("[data-toggle-maybe]");
+    if (toggle) {
+      const maybe = [...form.querySelectorAll("input[data-maybe]:not(:disabled)")];
+      toggle.textContent = maybe.length && maybe.every((box) => box.checked) ? form.dataset.untickAll : form.dataset.tickAll;
+    }
+    const count = ticked.length;
+    const label = form.querySelector("[data-event-submit-label]");
+    const texts = existing ? [form.dataset.addOne, form.dataset.addMany] : [form.dataset.createOne, form.dataset.createMany];
+    label.textContent = sheetFill(count === 1 ? texts[0] : texts[1], count);
+    const named = existing
+      ? !!picked
+      : !!(form.elements.event_type.value && form.elements.description.value.trim());
+    form.querySelector("[data-event-submit]").disabled = count === 0 || !named;
+  }
+  ["change", "input"].forEach((type) => document.addEventListener(type, (event) => {
+    const form = event.target.closest && event.target.closest("[data-selection-event-form]");
+    if (form && !event.target.matches("[data-event-search]")) refreshEventSheet(form);
+  }));
+  document.addEventListener("click", (event) => {
+    const toggle = event.target.closest && event.target.closest("[data-toggle-maybe]");
+    if (!toggle) return;
+    const form = toggle.closest("[data-selection-event-form]");
+    const maybe = [...form.querySelectorAll("input[data-maybe]:not(:disabled)")];
+    const tick = !maybe.every((box) => box.checked);
+    maybe.forEach((box) => { box.checked = tick; });
+    refreshEventSheet(form);
+  });
+  // «Buscar evento»: accents and case ignored, at most 8 rows; empty, «Sugeridos».
+  document.addEventListener("input", (event) => {
+    if (!event.target.matches || !event.target.matches("[data-event-search]")) return;
+    const form = event.target.closest("[data-selection-event-form]");
+    const query = nameKey(event.target.value);
+    const suggested = form.querySelector("[data-event-suggested]");
+    const results = form.querySelector("[data-event-results]");
+    if (suggested) suggested.hidden = !!query;
+    results.hidden = !query && !!suggested;
+    let shown = 0;
+    results.querySelectorAll("[data-event-row]").forEach((row) => {
+      const show = (!query || looseMatch(query, row.dataset.search)) && shown < EVENT_RESULTS;
+      row.hidden = !show;
+      if (show) shown += 1;
+    });
+    form.querySelector("[data-event-none]").hidden = shown > 0 || (!query && !!suggested);
+  });
+
   // «Crear evento para este momento»: the button counts the photo plus the ticked ones.
   document.addEventListener("change", (event) => {
     const form = event.target.closest && event.target.closest("[data-moment-form]");

@@ -15,7 +15,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
 from accounts.services import audit
-from catalog.models import Photo, Proposal, event_key
+from catalog.models import Photo, PhotoEvent, Proposal, event_key
 from catalog.services import photo_events, voting
 from catalog.services.photo_suggestions import MOMENT_MAX
 
@@ -101,8 +101,10 @@ class Result:
     proposed: list = field(default_factory=list)
     skipped_open: int = 0
     skipped_other: int = 0
+    skipped_done: int = 0  # the photo already has that event
 
     def message(self, user, description):
+        """«Crear evento para este momento»."""
         count = len(self.proposed)
         if user.is_catalog_admin:
             text = _("Guardado")
@@ -112,7 +114,42 @@ class Result:
                 'Propuesto el evento "%(name)s" para %(count)s fotos',
                 count,
             ) % {"name": description, "count": count}
+        return self._with_notes(text)
+
+    def selection_message(self, user, name, existing=False):
+        """«Crear evento» from the gallery selection: `name` is «Tipo — Descripción»."""
+        count = len(self.proposed)
+        if existing:
+            text = ngettext(
+                "Añadida %(count)s foto a «%(name)s»",
+                "Añadidas %(count)s fotos a «%(name)s»",
+                count,
+            )
+        elif user.is_catalog_admin:
+            text = ngettext(
+                "Guardado «%(name)s» en %(count)s foto",
+                "Guardado «%(name)s» en %(count)s fotos",
+                count,
+            )
+        else:
+            text = ngettext(
+                "Propuesto «%(name)s» para %(count)s foto",
+                "Propuesto «%(name)s» para %(count)s fotos",
+                count,
+            )
+        return self._with_notes(text % {"name": name, "count": count})
+
+    def _with_notes(self, text):
         notes = []
+        if self.skipped_done:
+            notes.append(
+                ngettext(
+                    "%(count)s ya lo tenía",
+                    "%(count)s ya lo tenían",
+                    self.skipped_done,
+                )
+                % {"count": self.skipped_done}
+            )
         if self.skipped_open:
             notes.append(
                 ngettext(
@@ -134,13 +171,33 @@ class Result:
         return f"{text}. {'; '.join(notes)}." if notes else text
 
 
-def _has_open_event(photo, event_type, description):
+def _clean(event_type, description):
+    description = " ".join((description or "").split())
+    if event_type is None:
+        raise ValidationError(_("Elige un tipo de evento."))
+    if not description:
+        raise ValidationError(_("Escribe una descripción del momento."))
+    return description
+
+
+def _with_open_event(photo_ids, event_type, description):
+    """Pks of the photos with an open proposal of this very event."""
     key = event_key(description)
-    return any(
-        event_key(p.value.get("description", "")) == key
-        for p in Proposal.objects.filter(
-            photo=photo, kind=Kind.EVENT, status=Proposal.Status.OPEN, event_type=event_type
-        )
+    rows = Proposal.objects.filter(
+        photo_id__in=photo_ids,
+        kind=Kind.EVENT,
+        status=Proposal.Status.OPEN,
+        event_type=event_type,
+    ).values_list("photo_id", "value")
+    return {pk for pk, value in rows if event_key((value or {}).get("description", "")) == key}
+
+
+def _with_event(photo_ids, event_type, description):
+    """Pks of the photos that already have this event."""
+    return set(
+        PhotoEvent.objects.filter(
+            photo_id__in=photo_ids, event_type=event_type, description_key=event_key(description)
+        ).values_list("photo_id", flat=True)
     )
 
 
@@ -148,34 +205,61 @@ def _has_open_event(photo, event_type, description):
 def create_for_moment(user, photo, photo_ids, event_type, description, date=None, location=None):
     """One EVENT proposal per photo (`photo` always included), plus the DATE and LOCATION
     ones where the photo has none. Returns a Result. At most MOMENT_MAX photos."""
-    description = " ".join((description or "").split())
-    if event_type is None:
-        raise ValidationError(_("Elige un tipo de evento."))
-    if not description:
-        raise ValidationError(_("Escribe una descripción del momento."))
+    description = _clean(event_type, description)
     ids = [photo.pk] + [pk for pk in dict.fromkeys(photo_ids) if pk != photo.pk]
     if len(ids) > MOMENT_MAX:
         raise ValidationError(_("Como mucho %(count)s fotos a la vez.") % {"count": MOMENT_MAX})
     photos = Photo.objects.visible().in_bulk(ids)
     if photo.pk not in photos:
         raise ValidationError(_("La foto no está disponible."))
+    result = create_for_photos(
+        user,
+        [photos[pk] for pk in ids if pk in photos],
+        event_type,
+        description,
+        date=date,
+        location=location,
+    )
+    result.skipped_other += len(ids) - len(photos)
+    audit.log(
+        user,
+        "event.moment_created",
+        photo,
+        photos=len(result.proposed),
+        skipped=result.skipped_open + result.skipped_other + result.skipped_done,
+        event_type=event_type.pk,
+        description=description,
+    )
+    return result
+
+
+@transaction.atomic
+def create_for_photos(user, photos, event_type, description, date=None, location=None):
+    """One EVENT proposal per photo (Photo instances, already visible), plus the DATE and
+    LOCATION ones where the photo has none. No limit on how many: the caller bounds them.
+    The same type and description as an existing event join it (description_key)."""
+    description = _clean(event_type, description)
+    photos = list({photo.pk: photo for photo in photos}.values())
+    ids = [photo.pk for photo in photos]
+    done = _with_event(ids, event_type, description)
+    open_ = _with_open_event(ids, event_type, description)
     result = Result()
-    for pk in ids:
-        target = photos.get(pk)
-        if target is None:
-            result.skipped_other += 1
+    for target in photos:
+        if target.pk in done:
+            result.skipped_done += 1
             continue
-        if _has_open_event(target, event_type, description):
+        if target.pk in open_:
             result.skipped_open += 1
             continue
         try:
-            voting.create_proposal(
-                user,
-                target,
-                Kind.EVENT,
-                event_type=event_type,
-                value={"description": description},
-            )
+            with transaction.atomic():
+                voting.create_proposal(
+                    user,
+                    target,
+                    Kind.EVENT,
+                    event_type=event_type,
+                    value={"description": description},
+                )
         except ValidationError:
             result.skipped_other += 1
             continue
@@ -185,15 +269,6 @@ def create_for_moment(user, photo, photo_ids, event_type, description, date=None
             _optional(user, target, Kind.DATE, value={"precision": precision, "year": year})
         if location is not None and not target.location_id:
             _optional(user, target, Kind.LOCATION, location=location)
-    audit.log(
-        user,
-        "event.moment_created",
-        photo,
-        photos=len(result.proposed),
-        skipped=result.skipped_open + result.skipped_other,
-        event_type=event_type.pk,
-        description=description,
-    )
     return result
 
 

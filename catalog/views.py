@@ -60,6 +60,7 @@ from catalog.services import (
     photo_suggestions,
     photo_work,
     questions,
+    selection_events,
     sharing,
     similarity,
     stories,
@@ -990,6 +991,92 @@ def moment_event(request, pk):
         messages.success(request, result.message(request.user, " ".join(description.split())))
 
     return _run(request, photo, action)
+
+
+def selection_event_sheet(request):
+    """«Crear evento» from the gallery selection (event-from-selection.md): the sheet, for
+    every user, with the selected photos and the similar ones."""
+    try:
+        ids = batch_tagging.parse_ids(request.GET.get("ids"))
+    except ValidationError as exc:
+        return HttpResponseBadRequest(" ".join(exc.messages))
+    photos = batch_tagging.photos_for(ids)
+    if not photos:
+        raise Http404
+    sheet = selection_events.build(photos, request.user)
+    return render(
+        request,
+        "catalog/_selection_event_sheet.html",
+        {
+            "sheet": sheet,
+            "photo": sheet.photo,
+            "event_types": voting.event_types().filter(subjects=0),
+            "location_names": selection_events.location_names(sheet),
+            "sample_size": selection_events.SAMPLE_SIZE,
+        },
+    )
+
+
+def _selection_event_values(post):
+    """(event type, description) of the sheet: typed (new) or an existing event."""
+    if post.get("mode") == "existing":
+        type_id, _sep, description = post.get("existing", "").partition(":")
+    else:
+        type_id, description = post.get("event_type", ""), post.get("description", "")
+    event_type = (
+        voting.event_types().filter(pk=type_id, subjects=0).first() if type_id.isdigit() else None
+    )
+    return event_type, " ".join(description.split())
+
+
+@require_POST
+def selection_event(request):
+    """Save «Crear evento» from the gallery selection: one proposal per ticked photo."""
+    next_url = request.POST.get("next", "")
+    if not url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        next_url = reverse("gallery")
+    existing = request.POST.get("mode") == "existing"
+    try:
+        ids = batch_tagging.parse_ids(
+            request.POST.getlist("photos"),
+            limit=settings.BATCH_MAX_PHOTOS + selection_events.SELECTION_EVENT_SUGGESTIONS,
+        )
+        photos = batch_tagging.photos_for(ids)
+        if not photos:
+            raise ValidationError(_("Marca al menos una foto."))
+        event_type, description = _selection_event_values(request.POST)
+        date = None
+        if request.POST.get("with_date") and request.POST.get("year", "").isdigit():
+            precision = request.POST.get("precision")
+            if precision != Photo.DatePrecision.DECADE:
+                precision = Photo.DatePrecision.YEAR
+            date = (precision, int(request.POST["year"]))
+        location = None
+        if request.POST.get("with_location", "").isdigit():
+            location = Location.objects.enabled().filter(pk=request.POST["with_location"]).first()
+        result = moments.create_for_photos(
+            request.user, photos, event_type, description, date=date, location=location
+        )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return redirect(next_url)
+    audit.log(
+        request.user,
+        "event.selection",
+        None,
+        photos=len(result.proposed),
+        skipped_open=result.skipped_open,
+        skipped_done=result.skipped_done,
+        skipped_other=result.skipped_other,
+        event_type=event_type.pk,
+        description=description,
+        existing=existing,
+    )
+    name = f"{event_type} — {description}"
+    messages.success(request, result.selection_message(request.user, name, existing=existing))
+    return redirect(next_url)
 
 
 @require_POST
