@@ -234,16 +234,24 @@ def _neighbour_urls(photo, user, nav_query, editing=False):
         )
     }
     versions = {pk: row[0] for pk, row in rows.items()}
-    prefetch = [
-        f"{reverse('photo_image', args=[pk, '1600'])}?v={versions[pk]}{key}"
-        for pk in (previous, following)
-        if pk in versions
-    ]
+    # The version the user sees instead of the original, as in the gallery
+    # (photo-page-preferred-version.md): the same URLs the photo page then uses.
+    preferred = gallery.preferred_versions(strip_pks, user)
+
+    def image(pk, size):
+        kind, stem, engine = preferred.get(pk, ("", "", ""))
+        if kind == "color":
+            return f"{reverse('color_image', args=[pk, size])}?v={stem}{key}&engine={engine}"
+        if kind == "restored":
+            return f"{reverse('restored_image', args=[pk, size])}?v={stem}{key}"
+        return f"{reverse('photo_image', args=[pk, size])}?v={versions[pk]}{key}"
+
+    prefetch = [image(pk, "1600") for pk in (previous, following) if pk in versions]
     strip = [
         {
             "pk": pk,
             "url": url(pk),
-            "thumb": f"{reverse('photo_image', args=[pk, '400'])}?v={versions[pk]}{key}",
+            "thumb": image(pk, "400"),
             "current": pk == photo.pk,
             # Placeholder colour and size: the strip keeps its place while it loads.
             "color": rows[pk][1],

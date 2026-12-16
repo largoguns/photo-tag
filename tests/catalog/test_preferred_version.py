@@ -207,3 +207,62 @@ def test_a_choice_the_photo_lacks_is_ignored(client, photo, alice):
     content = edit_page(client, photo, HTTP_X_PHOTO_DISPLAY="restored")
 
     assert "show-color" in frame(content) and "show-restored" not in frame(content)
+
+
+# --- The strip of nearby photos and the neighbours' prefetch -----------------------------
+
+
+def neighbour(photo):
+    from catalog.models import Photo
+
+    return Photo.objects.create(
+        scan=photo.scan, file_name=photo.file_name, index=1, width=800, height=600
+    )
+
+
+def strip(content):
+    return content.split('class="photo-strip"', 1)[1].split("</nav>", 1)[0]
+
+
+def prefetch(content):
+    return content.split('data-prefetch="', 1)[1].split('"', 1)[0]
+
+
+def test_the_strip_and_the_prefetch_show_the_preferred_version(client, photo, alice):
+    other = neighbour(photo)
+    variant(other, "restored")
+    coloured = variant(other, "colorized")
+    client.force_login(prefer(alice, colour=True, restored=True))
+
+    content = edit_page(client, photo)
+
+    assert reverse("color_image", args=[other.pk, "400"]) in strip(content)
+    assert reverse("restored_image", args=[other.pk, "400"]) not in strip(content)
+    assert reverse("photo_image", args=[photo.pk, "400"]) in strip(content)  # no version
+    # The same URL the neighbour's page uses: its image is already in the cache.
+    other_page = edit_page(client, other)
+    stage = presenters.stage_urls(other, alice, coloured)["1600"]
+    assert stage.replace("&", "&amp;") in other_page
+    assert prefetch(content) == stage.replace("&", "&amp;")
+
+
+def test_the_strip_shows_the_restored_version_when_chosen(client, photo, alice):
+    other = neighbour(photo)
+    variant(other, "restored")
+    client.force_login(prefer(alice, restored=True))
+
+    content = edit_page(client, photo)
+
+    assert reverse("restored_image", args=[other.pk, "400"]) in strip(content)
+    assert reverse("restored_image", args=[other.pk, "1600"]) in prefetch(content)
+
+
+def test_without_preferences_the_strip_shows_originals(client, photo, alice):
+    other = neighbour(photo)
+    variant(other, "colorized")
+    client.force_login(alice)
+
+    content = edit_page(client, photo)
+
+    assert reverse("photo_image", args=[other.pk, "400"]) in strip(content)
+    assert reverse("color_image", args=[other.pk, "400"]) not in content
