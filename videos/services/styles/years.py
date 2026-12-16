@@ -74,7 +74,10 @@ def _age(face):
     when = life_dates.photo_period(face.photo)
     if face.person is None or when is None:
         return ""
-    return life_dates.age_caption(life_dates.age_range(face.person, when))
+    return life_dates.age_caption(
+        life_dates.age_range(face.person, when),
+        months=life_dates.month_range(face.person, when),
+    )
 
 
 def _caption(face, item, show_event, event_type_id=None, show_age=False):

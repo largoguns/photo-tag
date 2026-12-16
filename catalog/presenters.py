@@ -105,7 +105,10 @@ def photo_context(photo, user, selected_face=None, nav_query="", editing=False):
     when = life_dates.photo_period(photo)
     for face in faces:
         face.age_label = (
-            life_dates.age_text(life_dates.age_range(face.person, when))
+            life_dates.age_text(
+                life_dates.age_range(face.person, when),
+                months=life_dates.month_range(face.person, when),
+            )
             if face.person and when
             else ""
         )

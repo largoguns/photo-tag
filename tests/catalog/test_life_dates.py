@@ -153,7 +153,7 @@ def test_labels_and_ages(carmen):
     assert life_dates.current_age_label(carmen, today) == "76 años"
     assert life_dates.age_text((29, 29)) == "29 años"
     assert life_dates.age_text((29, 31)) == "unos 30 años"
-    assert life_dates.age_text((0, 0)) == "meses"
+    assert life_dates.age_text((0, 0)) == "menos de 1 año"
     assert life_dates.age_text((1, 1)) == "1 año"
 
 
@@ -161,8 +161,69 @@ def test_ages_in_the_videos_say_how_old_they_were():
     assert life_dates.age_caption((29, 29)) == "Tenía 29 años"
     assert life_dates.age_caption((1, 1)) == "Tenía 1 año"
     assert life_dates.age_caption((29, 31)) == "Tenía unos 30 años"
-    assert life_dates.age_caption((0, 0)) == "Tenía meses"
+    assert life_dates.age_caption((0, 0)) == "Tenía menos de 1 año"
     assert life_dates.age_caption(None) == ""
+
+
+def test_months_between():
+    d = datetime.date
+    assert life_dates.months_between(d(1973, 3, 2), d(1973, 8, 2)) == 5
+    assert life_dates.months_between(d(1973, 3, 2), d(1973, 8, 1)) == 4
+    assert life_dates.months_between(d(1972, 11, 15), d(1973, 2, 20)) == 3
+
+
+def _baby(person, birth, precision, when):
+    """(age_text, age_caption) of `person` born on `birth` during the period `when`."""
+    person.birth_date, person.birth_precision = birth, precision
+    ages = life_dates.age_range(person, when)
+    months = life_dates.month_range(person, when)
+    return life_dates.age_text(ages, months), life_dates.age_caption(ages, months)
+
+
+BABIES = [
+    # (birth, precision, photo period, text, caption)
+    ((1973, 3, 2), "day", ((1973, 8, 20), (1973, 8, 20)), "5 meses", "Tenía 5 meses"),
+    ((1973, 3, 2), "day", ((1973, 3, 12), (1973, 3, 12)), "menos de 1 mes", "Tenía menos de 1 mes"),
+    ((1973, 3, 1), "month", ((1973, 6, 15), (1973, 6, 15)), "3 meses", "Tenía 3 meses"),
+    (
+        (1973, 6, 1),
+        "month",
+        ((1973, 1, 1), (1973, 12, 31)),
+        "menos de 1 año",
+        "Tenía menos de 1 año",
+    ),
+    (
+        (1973, 1, 1),
+        "year",
+        ((1973, 8, 20), (1973, 8, 20)),
+        "menos de 1 año",
+        "Tenía menos de 1 año",
+    ),
+]
+
+
+@pytest.mark.parametrize(("birth", "precision", "when", "text", "caption"), BABIES)
+def test_a_babys_age_in_months(carmen, birth, precision, when, text, caption):
+    period = tuple(datetime.date(*day) for day in when)
+    assert _baby(carmen, datetime.date(*birth), precision, period) == (text, caption)
+
+
+def test_a_range_of_a_few_months_is_approximate():
+    assert life_dates.age_text((0, 0), (2, 5)) == "unos 4 meses"
+    assert life_dates.age_caption((0, 0), (2, 5)) == "Tenía unos 4 meses"
+    assert life_dates.age_text((0, 0), (1, 1)) == "1 mes"
+
+
+def test_a_baby_never_shows_a_bare_meses():
+    for months in [None, (0, 0), (0, 1), (3, 4), (2, 5), (0, 11)]:
+        assert life_dates.age_text((0, 0), months) != "meses"
+        assert life_dates.age_caption((0, 0), months) != "Tenía meses"
+    assert life_dates.age_text((0, 0)) == "menos de 1 año"
+
+
+def test_a_baby_born_on_a_known_day_shows_months_today(carmen):
+    born(carmen, 2026, "day", 9, 1)
+    assert life_dates.current_age_label(carmen, datetime.date(2026, 12, 4)) == "3 meses"
 
 
 def test_who_is_in_it_shows_their_age(client, photo, carmen, alice):

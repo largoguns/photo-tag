@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 10:09+0100\n"
+"POT-Creation-Date: 2026-12-16 10:59+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1175,7 +1175,7 @@ msgstr "Catalog"
 msgid "Sin clasificar"
 msgstr "Not classified"
 
-#: catalog/colorize_admin_views.py:124 catalog/presenters.py:862
+#: catalog/colorize_admin_views.py:124 catalog/presenters.py:865
 #: catalog/services/gallery.py:891 scanner/services/colorize.py:286
 #: templates/catalog/_colorize_batch_form.html:45
 #: templates/catalog/_colorize_sheet.html:77
@@ -1385,7 +1385,7 @@ msgstr[1] ""
 "type."
 
 #: catalog/external_views.py:83 catalog/models.py:1163
-#: catalog/presenters.py:956 catalog/presenters.py:989
+#: catalog/presenters.py:959 catalog/presenters.py:992
 #: catalog/restore_views.py:196 catalog/services/external_versions.py:108
 #: catalog/services/family_site_build.py:214 catalog/services/gallery.py:886
 #: templates/catalog/_external_upload.html:44
@@ -1393,13 +1393,13 @@ msgid "Restaurada"
 msgstr "Restored"
 
 #: catalog/external_views.py:84 catalog/models.py:1162
-#: catalog/presenters.py:988 catalog/services/gallery.py:885
+#: catalog/presenters.py:991 catalog/services/gallery.py:885
 #: templates/catalog/_external_upload.html:51
 msgid "Coloreada"
 msgstr "Colorized"
 
-#: catalog/external_views.py:108 catalog/presenters.py:951
-#: catalog/presenters.py:990 catalog/restore_views.py:195
+#: catalog/external_views.py:108 catalog/presenters.py:954
+#: catalog/presenters.py:993 catalog/restore_views.py:195
 #: catalog/services/external_versions.py:100
 #: catalog/services/family_site_build.py:205 templates/catalog/admin/ai.html:84
 msgid "Original"
@@ -1691,7 +1691,7 @@ msgstr "Year"
 msgid "Década"
 msgstr "Decade"
 
-#: catalog/models.py:148 catalog/presenters.py:965
+#: catalog/models.py:148 catalog/presenters.py:968
 #: catalog/services/family_site_build.py:215
 #: templates/catalog/eyes/_tool.html:40 templates/catalog/eyes/admin.html:107
 #: templates/catalog/eyes/admin.html:114 templates/videos/new_event.html:28
@@ -1832,13 +1832,13 @@ msgstr "honorific"
 msgid "mascota"
 msgstr "pet"
 
-#: catalog/models.py:473 catalog/presenters.py:1110
+#: catalog/models.py:473 catalog/presenters.py:1113
 #: templates/catalog/_person_sex.html:8
 #: templates/catalog/admin/people_cleanup.html:45
 msgid "Femenino"
 msgstr "Female"
 
-#: catalog/models.py:474 catalog/presenters.py:1110
+#: catalog/models.py:474 catalog/presenters.py:1113
 #: templates/catalog/_person_sex.html:9
 #: templates/catalog/admin/people_cleanup.html:46
 msgid "Masculino"
@@ -2565,7 +2565,7 @@ msgstr "No answer"
 msgid "Marrón oscuro"
 msgstr "Dark brown"
 
-#: catalog/models.py:2339 catalog/presenters.py:696
+#: catalog/models.py:2339 catalog/presenters.py:699
 #: scanner/services/eye_color.py:63
 msgid "Marrón"
 msgstr "Brown"
@@ -2574,17 +2574,17 @@ msgstr "Brown"
 msgid "Avellana"
 msgstr "Hazel"
 
-#: catalog/models.py:2341 catalog/presenters.py:692
+#: catalog/models.py:2341 catalog/presenters.py:695
 #: scanner/services/eye_color.py:65
 msgid "Verde"
 msgstr "Green"
 
-#: catalog/models.py:2342 catalog/presenters.py:693
+#: catalog/models.py:2342 catalog/presenters.py:696
 #: scanner/services/eye_color.py:66
 msgid "Azul"
 msgstr "Blue"
 
-#: catalog/models.py:2343 catalog/presenters.py:699
+#: catalog/models.py:2343 catalog/presenters.py:702
 #: scanner/services/eye_color.py:67
 msgid "Gris"
 msgstr "Grey"
@@ -2702,228 +2702,228 @@ msgstr ""
 msgid "Veto quitado: vuelves a ver a %(name)s."
 msgstr "Veto lifted: you see %(name)s again."
 
-#: catalog/presenters.py:298
+#: catalog/presenters.py:301
 #, python-format
 msgid "%(n)s cara sin identificar"
 msgid_plural "%(n)s caras sin identificar"
 msgstr[0] "%(n)s unidentified face"
 msgstr[1] "%(n)s unidentified faces"
 
-#: catalog/presenters.py:302
+#: catalog/presenters.py:305
 msgid "falta el evento"
 msgstr "no event yet"
 
-#: catalog/presenters.py:304
+#: catalog/presenters.py:307
 msgid "falta la fecha"
 msgstr "no date yet"
 
-#: catalog/presenters.py:306
+#: catalog/presenters.py:309
 msgid "falta el lugar"
 msgstr "no place yet"
 
-#: catalog/presenters.py:309
+#: catalog/presenters.py:312
 #, python-format
 msgid "%(n)s pregunta abierta"
 msgid_plural "%(n)s preguntas abiertas"
 msgstr[0] "%(n)s open question"
 msgstr[1] "%(n)s open questions"
 
-#: catalog/presenters.py:313
+#: catalog/presenters.py:316
 msgid "propuestas por votar"
 msgstr "proposals to vote on"
 
-#: catalog/presenters.py:315
+#: catalog/presenters.py:318
 msgid "por catalogar"
 msgstr "not catalogued yet"
 
-#: catalog/presenters.py:327
+#: catalog/presenters.py:330
 #, python-format
 msgid "%(first)s y %(second)s"
 msgstr "%(first)s and %(second)s"
 
-#: catalog/presenters.py:407
+#: catalog/presenters.py:410
 msgid "¡La familia ha catalogado todo el álbum!"
 msgstr "The family has catalogued the whole album!"
 
-#: catalog/presenters.py:409
+#: catalog/presenters.py:412
 msgid "¡Ya tenéis tres cuartas partes del álbum catalogadas!"
 msgstr "Three quarters of the album are catalogued!"
 
-#: catalog/presenters.py:411
+#: catalog/presenters.py:414
 msgid "¡La familia ha catalogado la mitad del álbum!"
 msgstr "The family has catalogued half the album!"
 
-#: catalog/presenters.py:413
+#: catalog/presenters.py:416
 msgid "¡Un cuarto del álbum ya está catalogado!"
 msgstr "A quarter of the album is catalogued!"
 
-#: catalog/presenters.py:494 templates/catalog/_person_family.html:24
+#: catalog/presenters.py:497 templates/catalog/_person_family.html:24
 #: templates/catalog/person_detail.html:55
 #: templates/catalog/person_detail.html:120
 msgid "Familia"
 msgstr "Family"
 
-#: catalog/presenters.py:494 templates/catalog/_person_family.html:27
+#: catalog/presenters.py:497 templates/catalog/_person_family.html:27
 #: templates/catalog/tree.html:9
 msgid "Relaciones"
 msgstr "Relationships"
 
-#: catalog/presenters.py:689
+#: catalog/presenters.py:692
 msgid "Rojo"
 msgstr "Red"
 
-#: catalog/presenters.py:690
+#: catalog/presenters.py:693
 msgid "Naranja"
 msgstr "Orange"
 
-#: catalog/presenters.py:691
+#: catalog/presenters.py:694
 msgid "Amarillo"
 msgstr "Yellow"
 
-#: catalog/presenters.py:694
+#: catalog/presenters.py:697
 msgid "Morado"
 msgstr "Purple"
 
-#: catalog/presenters.py:695
+#: catalog/presenters.py:698
 msgid "Rosa"
 msgstr "Pink"
 
-#: catalog/presenters.py:697
+#: catalog/presenters.py:700
 msgid "Negro"
 msgstr "Black"
 
-#: catalog/presenters.py:698
+#: catalog/presenters.py:701
 msgid "Blanco"
 msgstr "White"
 
-#: catalog/presenters.py:700
+#: catalog/presenters.py:703
 msgid "Piel clara"
 msgstr "Light skin"
 
-#: catalog/presenters.py:701
+#: catalog/presenters.py:704
 msgid "Piel media"
 msgstr "Medium skin"
 
-#: catalog/presenters.py:702
+#: catalog/presenters.py:705
 msgid "Piel oscura"
 msgstr "Dark skin"
 
-#: catalog/presenters.py:707 catalog/presenters.py:712
+#: catalog/presenters.py:710 catalog/presenters.py:715
 msgid "Baja"
 msgstr "Low"
 
-#: catalog/presenters.py:707 catalog/presenters.py:712
+#: catalog/presenters.py:710 catalog/presenters.py:715
 msgid "Media"
 msgstr "Medium"
 
-#: catalog/presenters.py:707 catalog/presenters.py:712
+#: catalog/presenters.py:710 catalog/presenters.py:715
 msgid "Alta"
 msgstr "High"
 
-#: catalog/presenters.py:712
+#: catalog/presenters.py:715
 msgid "No"
 msgstr "No"
 
-#: catalog/presenters.py:726
+#: catalog/presenters.py:729
 msgid "color y contraste"
 msgstr "colour and contrast"
 
-#: catalog/presenters.py:729
+#: catalog/presenters.py:732
 #, python-format
 msgid "detalle y grano (intensidad %(strength)s)"
 msgstr "detail and grain (%(strength)s strength)"
 
-#: catalog/presenters.py:735
+#: catalog/presenters.py:738
 #, python-format
 msgid "%(count)s cara reconstruida"
 msgid_plural "%(count)s caras reconstruidas"
 msgstr[0] "%(count)s face rebuilt"
 msgstr[1] "%(count)s faces rebuilt"
 
-#: catalog/presenters.py:738 catalog/presenters.py:768
+#: catalog/presenters.py:741 catalog/presenters.py:771
 msgid "ninguno"
 msgstr "none"
 
-#: catalog/presenters.py:748
+#: catalog/presenters.py:751
 msgid "Restaurada con IA de Google"
 msgstr "Restored with Google AI"
 
-#: catalog/presenters.py:750
+#: catalog/presenters.py:753
 msgid "Editada fuera con IA"
 msgstr "Edited outside with AI"
 
-#: catalog/presenters.py:752
+#: catalog/presenters.py:755
 msgid "baja"
 msgstr "low"
 
-#: catalog/presenters.py:752
+#: catalog/presenters.py:755
 msgid "media"
 msgstr "medium"
 
-#: catalog/presenters.py:752
+#: catalog/presenters.py:755
 msgid "alta"
 msgstr "high"
 
-#: catalog/presenters.py:756
+#: catalog/presenters.py:759
 #, python-format
 msgid "polvo y motas (intensidad %(strength)s)"
 msgstr "dust and specks (%(strength)s strength)"
 
-#: catalog/presenters.py:760
+#: catalog/presenters.py:763
 msgid "arañazos"
 msgstr "scratches"
 
-#: catalog/presenters.py:761
+#: catalog/presenters.py:764
 msgid "color"
 msgstr "colour"
 
-#: catalog/presenters.py:762
+#: catalog/presenters.py:765
 msgid "contraste"
 msgstr "contrast"
 
-#: catalog/presenters.py:763
+#: catalog/presenters.py:766
 msgid "grano"
 msgstr "grain"
 
-#: catalog/presenters.py:764
+#: catalog/presenters.py:767
 msgid "nitidez"
 msgstr "sharpness"
 
-#: catalog/presenters.py:863
+#: catalog/presenters.py:866
 #, python-format
 msgid "%(night)s de noche · %(now)s ahora"
 msgstr "%(night)s at night · %(now)s now"
 
-#: catalog/presenters.py:918 templates/catalog/admin/_text_ai.html:8
+#: catalog/presenters.py:921 templates/catalog/admin/_text_ai.html:8
 msgid "Modelo"
 msgstr "Model"
 
-#: catalog/presenters.py:921 catalog/services/external_versions.py:480
+#: catalog/presenters.py:924 catalog/services/external_versions.py:480
 msgid "Pista"
 msgstr "Hint"
 
-#: catalog/presenters.py:923
+#: catalog/presenters.py:926
 msgid "Coste"
 msgstr "Cost"
 
-#: catalog/presenters.py:988
+#: catalog/presenters.py:991
 msgid "La que se ve por defecto"
 msgstr "The one shown by default"
 
-#: catalog/presenters.py:989
+#: catalog/presenters.py:992
 msgid "Sin arañazos ni motas"
 msgstr "Without scratches or specks"
 
-#: catalog/presenters.py:990
+#: catalog/presenters.py:993
 msgid "Tal como se escaneó"
 msgstr "As it was scanned"
 
-#: catalog/presenters.py:1108 templates/catalog/_person_sex.html:8
+#: catalog/presenters.py:1111 templates/catalog/_person_sex.html:8
 #: templates/catalog/admin/people_cleanup.html:45
 msgid "Hembra"
 msgstr "Female"
 
-#: catalog/presenters.py:1108 templates/catalog/_person_sex.html:9
+#: catalog/presenters.py:1111 templates/catalog/_person_sex.html:9
 #: templates/catalog/admin/people_cleanup.html:46
 msgid "Macho"
 msgstr "Male"
@@ -4704,58 +4704,94 @@ msgctxt "short month format"
 msgid "b Y"
 msgstr "M Y"
 
-#: catalog/services/life_dates.py:166
-msgid "meses"
-msgstr "a few months old"
+#: catalog/services/life_dates.py:201
+msgid "menos de 1 mes"
+msgstr "less than a month old"
 
-#: catalog/services/life_dates.py:168
+#: catalog/services/life_dates.py:203
+#, python-format
+msgid "%(n)s mes"
+msgid_plural "%(n)s meses"
+msgstr[0] "%(n)s month"
+msgstr[1] "%(n)s months"
+
+#: catalog/services/life_dates.py:205
+#, python-format
+msgid "alrededor de %(n)s mes"
+msgid_plural "unos %(n)s meses"
+msgstr[0] "about %(n)s month old"
+msgstr[1] "about %(n)s months old"
+
+#: catalog/services/life_dates.py:206
+msgid "menos de 1 año"
+msgstr "under a year old"
+
+#: catalog/services/life_dates.py:212
+msgid "Tenía menos de 1 mes"
+msgstr "Less than a month old"
+
+#: catalog/services/life_dates.py:214
+#, python-format
+msgid "Tenía %(n)s mes"
+msgid_plural "Tenía %(n)s meses"
+msgstr[0] "%(n)s month old"
+msgstr[1] "%(n)s months old"
+
+#: catalog/services/life_dates.py:216
+#, python-format
+msgid "Tenía alrededor de %(n)s mes"
+msgid_plural "Tenía unos %(n)s meses"
+msgstr[0] "About %(n)s month old"
+msgstr[1] "About %(n)s months old"
+
+#: catalog/services/life_dates.py:217
+msgid "Tenía menos de 1 año"
+msgstr "Under a year old"
+
+#: catalog/services/life_dates.py:229
 #, python-format
 msgid "%(age)s año"
 msgid_plural "%(age)s años"
 msgstr[0] "%(age)s year"
 msgstr[1] "%(age)s years"
 
-#: catalog/services/life_dates.py:169
+#: catalog/services/life_dates.py:230
 #, python-format
 msgid "unos %(age)s año"
 msgid_plural "unos %(age)s años"
 msgstr[0] "about %(age)s year old"
 msgstr[1] "about %(age)s years old"
 
-#: catalog/services/life_dates.py:178
-msgid "Tenía meses"
-msgstr "A few months old"
-
-#: catalog/services/life_dates.py:180
+#: catalog/services/life_dates.py:241
 #, python-format
 msgid "Tenía %(age)s año"
 msgid_plural "Tenía %(age)s años"
 msgstr[0] "Aged %(age)s"
 msgstr[1] "Aged %(age)s"
 
-#: catalog/services/life_dates.py:181
+#: catalog/services/life_dates.py:242
 #, python-format
 msgid "Tenía unos %(age)s año"
 msgid_plural "Tenía unos %(age)s años"
 msgstr[0] "Aged about %(age)s"
 msgstr[1] "Aged about %(age)s"
 
-#: catalog/services/life_dates.py:191
+#: catalog/services/life_dates.py:252
 #, python-format
 msgid "n. %(date)s"
 msgstr "b. %(date)s"
 
-#: catalog/services/life_dates.py:193
+#: catalog/services/life_dates.py:254
 #, python-format
 msgid "† %(date)s"
 msgstr "† %(date)s"
 
-#: catalog/services/life_dates.py:215
+#: catalog/services/life_dates.py:276
 #, python-format
 msgid "murió con %(age)s"
 msgstr "died aged %(age)s"
 
-#: catalog/services/life_dates.py:243
+#: catalog/services/life_dates.py:305
 #, python-format
 msgid ""
 "%(name)s sale en una foto de %(date)s, antes de esa fecha de nacimiento: "
@@ -4764,64 +4800,64 @@ msgstr ""
 "%(name)s is in a photo from %(date)s, before that date of birth: the photo "
 "may be wrongly dated."
 
-#: catalog/services/life_dates.py:264
+#: catalog/services/life_dates.py:326
 msgid "El fallecimiento no puede ser anterior al nacimiento."
 msgstr "Death cannot be earlier than birth."
 
-#: catalog/services/life_dates.py:268
+#: catalog/services/life_dates.py:330
 msgid "El nacimiento no puede ser posterior al fallecimiento."
 msgstr "Birth cannot be later than death."
 
-#: catalog/services/life_dates.py:275
+#: catalog/services/life_dates.py:337
 msgid "Esa fecha ya está aceptada."
 msgstr "That date is already accepted."
 
-#: catalog/services/life_dates.py:368
+#: catalog/services/life_dates.py:430
 #, python-format
 msgid "%(name)s nació en %(birth)s: ¿seguro que es de %(date)s?"
 msgstr "%(name)s was born in %(birth)s: are you sure it is from %(date)s?"
 
-#: catalog/services/life_dates.py:374
+#: catalog/services/life_dates.py:436
 #, python-format
 msgid "%(name)s falleció en %(death)s: ¿seguro que es de %(date)s?"
 msgstr "%(name)s died in %(death)s: are you sure it is from %(date)s?"
 
-#: catalog/services/life_dates.py:395
+#: catalog/services/life_dates.py:457
 #, python-format
 msgid "%(name)s (%(low)s–%(high)s años)"
 msgstr "%(name)s (%(low)s–%(high)s years)"
 
-#: catalog/services/life_dates.py:400
+#: catalog/services/life_dates.py:462
 #, python-format
 msgid "Hacia %(first)s–%(last)s, por la edad de %(names)s"
 msgstr "Around %(first)s–%(last)s, by the age of %(names)s"
 
-#: catalog/services/life_dates.py:411
+#: catalog/services/life_dates.py:473
 #, python-format
 msgid "No después de %(last)s, por quién sale"
 msgstr "Not after %(last)s, by who is in it"
 
-#: catalog/services/life_dates.py:413
+#: catalog/services/life_dates.py:475
 #, python-format
 msgid "Entre %(first)s y %(last)s, por quién sale"
 msgstr "Between %(first)s and %(last)s, by who is in it"
 
-#: catalog/services/life_dates.py:429
+#: catalog/services/life_dates.py:491
 #, python-format
 msgid "la década de %(decade)s"
 msgstr "the %(decade)ss"
 
-#: catalog/services/life_dates.py:458
+#: catalog/services/life_dates.py:520
 #, python-format
 msgid "Sale %(name)s (nacimiento: %(birth)s) en una foto de %(date)s"
 msgstr "%(name)s (born %(birth)s) is in a photo from %(date)s"
 
-#: catalog/services/life_dates.py:464
+#: catalog/services/life_dates.py:526
 #, python-format
 msgid "Sale %(name)s (fallecimiento: %(death)s) en una foto de %(date)s"
 msgstr "%(name)s (died %(death)s) is in a photo from %(date)s"
 
-#: catalog/services/life_dates.py:508
+#: catalog/services/life_dates.py:570
 #, python-format
 msgid ""
 "%(parent)s tendría menos de %(age)s años al nacer %(child)s: revisa las "

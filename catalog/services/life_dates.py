@@ -148,6 +148,27 @@ def age_range(person, when):
     return max(0, youngest), oldest
 
 
+def months_between(earlier, later):
+    """Whole months from `earlier` to `later`."""
+    months = (later.year - earlier.year) * 12 + later.month - earlier.month
+    if later.day < earlier.day:
+        months -= 1
+    return months
+
+
+def month_range(person, when):
+    """(youngest, oldest) age in months of `person` during the period `when`, or None
+    (the counterpart of age_range, for babies)."""
+    birth = birth_period(person)
+    if birth is None or when is None:
+        return None
+    youngest = months_between(birth[1], when[0])
+    oldest = months_between(birth[0], when[1])
+    if oldest < 0:
+        return None
+    return max(0, youngest), oldest
+
+
 def _age(ages):
     """(age, exact): the age, or the middle of the range when the dates leave a margin."""
     youngest, oldest = ages
@@ -156,26 +177,66 @@ def _age(ages):
     return round((youngest + oldest) / 2), False
 
 
-def age_text(ages):
-    """For the photo page: «29 años», «unos 30 años» when the precisions leave a margin,
-    «meses» under a year."""
+MONTHS_EXACT = 1  # a range of months this wide is shown as its upper end
+MONTHS_ABOUT = 3  # up to this wide, «unos N meses»; wider, «menos de 1 año»
+
+
+def _baby(months):
+    """Under a year: ("under_month" | "exact" | "about" | "under_year", months)."""
+    if months is None:
+        return "under_year", None
+    youngest, oldest = months
+    if oldest == 0:
+        return "under_month", 0
+    if oldest - youngest <= MONTHS_EXACT:
+        return "exact", oldest
+    if oldest - youngest <= MONTHS_ABOUT:
+        return "about", round((youngest + oldest) / 2)
+    return "under_year", None
+
+
+def _baby_text(months):
+    kind, n = _baby(months)
+    if kind == "under_month":
+        return _("menos de 1 mes")
+    if kind == "exact":
+        return ngettext("%(n)s mes", "%(n)s meses", n) % {"n": n}
+    if kind == "about":
+        return ngettext("alrededor de %(n)s mes", "unos %(n)s meses", n) % {"n": n}
+    return _("menos de 1 año")
+
+
+def _baby_caption(months):
+    kind, n = _baby(months)
+    if kind == "under_month":
+        return _("Tenía menos de 1 mes")
+    if kind == "exact":
+        return ngettext("Tenía %(n)s mes", "Tenía %(n)s meses", n) % {"n": n}
+    if kind == "about":
+        return ngettext("Tenía alrededor de %(n)s mes", "Tenía unos %(n)s meses", n) % {"n": n}
+    return _("Tenía menos de 1 año")
+
+
+def age_text(ages, months=None):
+    """For the photo page: «29 años», «unos 30 años» when the precisions leave a margin;
+    under a year, from `months` (month_range): «5 meses», «unos 4 meses», «menos de 1 año»."""
     if ages is None:
         return ""
     age, exact = _age(ages)
     if age == 0:
-        return _("meses")
+        return _baby_text(months)
     if exact:
         return ngettext("%(age)s año", "%(age)s años", age) % {"age": age}
     return ngettext("unos %(age)s año", "unos %(age)s años", age) % {"age": age}
 
 
-def age_caption(ages):
-    """For the videos' captions: «Tenía 29 años», «Tenía unos 30 años», «Tenía meses»."""
+def age_caption(ages, months=None):
+    """For the videos' captions: «Tenía 29 años», «Tenía unos 30 años», «Tenía 5 meses»."""
     if ages is None:
         return ""
     age, exact = _age(ages)
     if age == 0:
-        return _("Tenía meses")
+        return _baby_caption(months)
     if exact:
         return ngettext("Tenía %(age)s año", "Tenía %(age)s años", age) % {"age": age}
     return ngettext("Tenía unos %(age)s año", "Tenía unos %(age)s años", age) % {"age": age}
@@ -211,9 +272,10 @@ def current_age_label(person, today=None):
         ages = age_range(person, death)
         if ages is None:
             return ""
-        text = age_text(ages)
+        text = age_text(ages, months=month_range(person, death))
         return _("murió con %(age)s") % {"age": text} if text else ""
-    return age_text(age_range(person, (today, today)))
+    now = (today, today)
+    return age_text(age_range(person, now), months=month_range(person, now))
 
 
 # ---------------------------------------------------------------------------
