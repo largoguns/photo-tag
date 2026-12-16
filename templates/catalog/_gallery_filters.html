@@ -77,6 +77,19 @@
     </div>
   </section>
 
+  {# What is left to catalogue (the amber marks of the tiles): to work through it in rounds. #}
+  <section class="filter-block" aria-labelledby="filter-missing-title">
+    <h3 id="filter-missing-title">{% translate "Le falta" %}</h3>
+    <div class="filter-tiles" style="--tiles: 4">
+      {% for option in panel.missing %}
+      <label class="filter-tile{% if not option.count %} is-empty{% endif %}" title="{{ option.label }} · {{ option.count|photo_count }}">
+        <input type="checkbox" class="visually-hidden" name="missing" value="{{ option.value }}" {% if option.chosen %}checked{% endif %} aria-label="{{ option.label }}, {{ option.count|photo_count }}">
+        {% icon option.icon %}
+      </label>
+      {% endfor %}
+    </div>
+  </section>
+
   <section class="filter-block" aria-labelledby="filter-has-title">
     <h3 id="filter-has-title">{% translate "Tiene" %}</h3>
     <div class="filter-tiles" style="--tiles: 4">

@@ -638,5 +638,20 @@
       "es": "En el ordenador, el botón que hay junto al logo, arriba del menú de la izquierda, lo estrecha a una columna de iconos y deja más sitio para las fotos. Púlsalo otra vez para volver a abrirlo. Se queda como lo dejes en ese ordenador.",
       "en": "On the computer, the button next to the logo, at the top of the menu on the left, narrows it to a column of icons and leaves more room for the photos. Press it again to open it again. It stays the way you leave it on that computer."
     }
+  },
+  {
+    "seq": 47,
+    "id": "gallery-missing",
+    "date": "2026-12-16",
+    "icon": "celebration",
+    "title": {
+      "es": "Cada foto dice qué le falta",
+      "en": "Each photo says what it is missing"
+    },
+    "body": {
+      "es": "En la Galería, abajo a la derecha de cada foto verás unos círculos naranjas con lo que le falta: caras sin nombre (con cuántas), el evento, la fecha o el lugar. Cuando la completas, desaparecen. Con el filtro «Le falta» puedes ver, por ejemplo, solo las fotos sin fecha e ir completándolas.",
+      "en": "In the Gallery, at the bottom right of each photo you will see orange circles with what it is missing: faces without a name (and how many), the event, the date or the place. Once it is complete, they disappear. With the «Missing» filter you can see, for example, only the photos without a date and complete them one by one."
+    },
+    "link": {"url": "/gallery/", "label": {"es": "Abrir la galería", "en": "Open the gallery"}}
   }
 ]

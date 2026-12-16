@@ -220,12 +220,14 @@ def gallery(request):
         summary.append(params["decade"])
     summary.extend(place.name for place in places)
     summary.extend(str(chip["label"]) for chip in origin["origin_chips"])
-    for block in ("statuses", "has", "engines", "tones", "work"):
+    for block in ("statuses", "missing", "has", "engines", "tones", "work"):
         summary.extend(str(option["label"]) for option in panel[block] if option["chosen"])
 
     statuses_on = params.getlist(gallery_service.STATUS)
     has_on = params.getlist(gallery_service.HAS)
     single_status = gallery_service.single_status(params)
+    single_missing = gallery_service.single_missing(params)
+    missing_options = list(gallery_service.missing_labels().items())
     single_color = gallery_service.legacy_color(params)
     return render(
         request,
@@ -254,6 +256,10 @@ def gallery(request):
             "selected_status": label(statuses, single_status),
             "status_current": single_status,  # MANY: no option ticked, «Todos» neither
             "status_params": gallery_service.status_sheet_params(params),
+            # «Le falta» (what is left to catalogue), one option on the phone.
+            "missing_options": missing_options,
+            "selected_missing": label(missing_options, single_missing),
+            "missing_current": single_missing,
             "mine_on": gallery_service.MINE in statuses_on,
             "stories_on": gallery_service.STORIES in has_on,
             "then_now_on": gallery_service.THEN_NOW in has_on,

@@ -6808,6 +6808,13 @@
       box.checked = event.target.checked && !box.hasAttribute("data-has-versions");
     });
   });
+  // «Le falta» in the gallery (what is left to catalogue): its use, desktop panel or phone sheet.
+  document.addEventListener("change", (event) => {
+    if (event.target.matches && event.target.matches('input[name="missing"]') && event.target.checked) track("gallery.missing");
+  });
+  document.addEventListener("click", (event) => {
+    if (event.target.closest && event.target.closest("#sheet-missing a.option")) track("gallery.missing");
+  });
   // ---- Desktop frame (docs/spec/desktop-layout.md, 1.2 and 1.3) ----------------------
   // The drawer folded into a rail and back (nav-drawer-collapse.md): both classes on the
   // body, the choice in a cookie (per device) the server reads to paint it right at once.

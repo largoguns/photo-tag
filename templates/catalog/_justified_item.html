@@ -20,10 +20,19 @@
          loading="lazy" decoding="async" width="{{ photo.width }}" height="{{ photo.height }}" data-ph>
     <span class="select-mark" aria-hidden="true">{% icon "radio_button_unchecked" %}{% icon "check_circle-fill" %}</span>
     {# What is left to do, most urgent first; a cataloged photo shows nothing (shared gallery). #}
+    {# «Por catalogar» only when none of the marks below says what is missing. #}
     {% if photo.pending_my_vote %}
     <span class="jitem-status vote" title="{% translate 'Pendiente de mi voto' %}">{% icon "how_to_vote" _("Pendiente de mi voto") %}</span>
-    {% elif photo.status == "pending" %}
+    {% elif photo.status == "pending" and not photo.missing %}
     <span class="jitem-status pending" title="{% translate 'Por catalogar' %}">{% icon "edit_note" _("Por catalogar") %}</span>
+    {% endif %}
+    {# What is left to catalogue, one amber mark each (faces without a name with their #}
+    {# number, event, date, place); on a narrow tile only how many (CSS). #}
+    {% if photo.missing %}
+    <span class="jitem-missing" role="img" aria-label="{{ photo.missing_text }}" title="{{ photo.missing_text }}">
+      {% for mark in photo.missing %}<span class="jitem-miss miss-{{ mark.key }}">{% icon mark.icon %}{% if mark.count %}<span>{{ mark.count }}</span>{% endif %}</span>{% endfor %}
+      <span class="jitem-miss jitem-miss-total">{% icon "edit_note" %}<span>{{ photo.missing|length }}</span></span>
+    </span>
     {% endif %}
     {% if photo.has_color_variant %}
     <span class="jitem-color" title="{% translate 'Tiene versión en color' %}">{% icon "palette" _("Tiene versión en color") %}</span>

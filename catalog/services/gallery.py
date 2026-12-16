@@ -9,7 +9,7 @@ of photos.
 from dataclasses import dataclass, field
 
 from django.db.models import Case, Count, F, IntegerField, Q, Value, When
-from django.utils.translation import gettext
+from django.utils.translation import gettext, ngettext
 from django.utils.translation import gettext_lazy as _
 
 from catalog.models import Face, Location, Person, Photo, PhotoVariant, Question
@@ -135,6 +135,10 @@ def color_options(user=None):
 # --- Filter parameters (docs/spec/gallery-filters-desktop-redesign.md, 4) -----------------
 # Every block takes several values: OR inside a block, AND across blocks.
 STATUS, HAS, ENGINE, TONE, WORK = "status", "has", "engine", "tone", "work"
+# «Le falta» (what is left to catalogue): faces without a name, the event, date and place.
+MISSING = "missing"
+MISSING_FACES, MISSING_EVENT, MISSING_DATE, MISSING_PLACE = "faces", "event", "date", "place"
+MISSING_OPTIONS = (MISSING_FACES, MISSING_EVENT, MISSING_DATE, MISSING_PLACE)
 MINE = "mine"  # «Pendientes de mi voto», one more state
 STATUS_OPTIONS = (Photo.Status.PENDING.value, Photo.Status.CATALOGED.value, QUESTIONS_STATUS, MINE)
 STORIES, THEN_NOW = "stories", "then_now"
@@ -164,6 +168,7 @@ VALID = {
     ENGINE: ENGINES,
     TONE: TONES,
     WORK: WORK_OPTIONS,
+    MISSING: MISSING_OPTIONS,
     "origin": photo_origin.ORIGINS,
 }
 # Gallery filters besides the people: any of them shows «Limpiar» / «Borrar filtros».
@@ -173,6 +178,7 @@ FILTER_PARAMS = (
     ENGINE,
     TONE,
     WORK,
+    MISSING,
     "event",
     "location",
     "decade",
@@ -308,6 +314,35 @@ def _work_q(values):
     return q
 
 
+def unnamed_faces():
+    """Faces still waiting for a name: active, without a person, not marked «Sin
+    identificar» and with no name proposed (a proposal waits for votes, not for a name)."""
+    from catalog.models import Proposal
+
+    proposed = Proposal.objects.filter(
+        kind=Proposal.Kind.FACE_IDENTITY, status=Proposal.Status.OPEN, face__isnull=False
+    ).values("face_id")
+    return Face.objects.filter(
+        status=Face.Status.ACTIVE, person__isnull=True, ignored=False
+    ).exclude(pk__in=proposed)
+
+
+def _missing_q(values):
+    """«Le falta»: any of `values`."""
+    from catalog.models import PhotoEvent
+
+    q = Q()
+    if MISSING_FACES in values:
+        q |= Q(pk__in=unnamed_faces().values("photo_id"))
+    if MISSING_EVENT in values:
+        q |= ~Q(pk__in=PhotoEvent.objects.values("photo_id"))
+    if MISSING_DATE in values:
+        q |= Q(date_value__isnull=True)
+    if MISSING_PLACE in values:
+        q |= Q(location__isnull=True)
+    return q
+
+
 def _filtered(photos, params, user, skip=()):
     """`photos` with the filters of normalised `params`, but those of the blocks in `skip`
     (`facet_counts` counts a block's options without its own filter)."""
@@ -335,6 +370,8 @@ def _filtered(photos, params, user, skip=()):
         photos = photos.filter(color_mode__in=params.getlist(TONE))
     if WORK not in skip and params.getlist(WORK) and _is_admin(user):
         photos = photos.filter(_work_q(params.getlist(WORK)))
+    if MISSING not in skip and params.getlist(MISSING):
+        photos = photos.filter(_missing_q(params.getlist(MISSING)))
     if "location" not in skip and params.getlist("location"):
         locations = selected_locations(params)
         photos = photos.filter(location__in=locations) if locations else photos.none()
@@ -410,6 +447,10 @@ def facet_counts(params, user):
         ),
         TONE: _aggregate(
             _facet_base(params, user, {TONE}), {tone: Q(color_mode=tone) for tone in TONES}
+        ),
+        MISSING: _aggregate(
+            _facet_base(params, user, {MISSING}),
+            {value: _missing_q([value]) for value in MISSING_OPTIONS},
         ),
         "origin": _aggregate(
             _facet_base(params, user, {"origin"}),
@@ -748,7 +789,15 @@ def block_photos(block, user, show_origin=False):
     preferred = preferred_versions(block.ids, user)
     told = set(_story_photos().filter(photo_id__in=block.ids).values_list("photo_id", flat=True))
     now = set(_then_now_photos().filter(photo_id__in=block.ids).values_list("photo_id", flat=True))
+    unnamed = dict(
+        unnamed_faces()
+        .filter(photo_id__in=block.ids)
+        .values("photo_id")
+        .annotate(n=Count("pk"))
+        .values_list("photo_id", "n")
+    )
     for photo in photos:
+        photo.missing, photo.missing_text = missing_marks(photo, unnamed.get(photo.pk, 0))
         photo.pending_my_vote = photo.pk in pending
         photo.has_open_questions = photo.pk in asked
         photo.has_color_variant = photo.pk in colorized
@@ -761,6 +810,29 @@ def block_photos(block, user, show_origin=False):
             photo.origin_label = photo_origin.LABELS[photo.origin]
             photo.origin_icon = photo_origin.ICONS[photo.origin]
     return photos
+
+
+def missing_marks(photo, unnamed):
+    """What the tile marks as left to catalogue (one amber mark each: the faces without a
+    name, with their number, the event, the date and the place) and the sentence that reads
+    them out. `photo.events` comes prefetched."""
+    marks, texts = [], []
+    if unnamed:
+        marks.append({"key": MISSING_FACES, "icon": MISSING_ICONS[MISSING_FACES], "count": unnamed})
+        texts.append(
+            ngettext("%(n)s cara sin identificar", "%(n)s caras sin identificar", unnamed)
+            % {"n": unnamed}
+        )
+    for key, missing, text in (
+        (MISSING_EVENT, not photo.events.all(), gettext("falta el evento")),
+        (MISSING_DATE, photo.date_value is None, gettext("falta la fecha")),
+        (MISSING_PLACE, photo.location_id is None, gettext("falta el lugar")),
+    ):
+        if missing:
+            marks.append({"key": key, "icon": MISSING_ICONS[key], "count": 0})
+            texts.append(text)
+    sentence = ", ".join(texts)
+    return marks, sentence[:1].upper() + sentence[1:]
 
 
 def show_origin(params):
@@ -866,6 +938,23 @@ STATUS_ICONS = {
     MINE: "how_to_vote",
 }
 HAS_ICONS = {STORIES: "mic", THEN_NOW: "compare", COLORIZED: "palette", RESTORED: "wand_stars"}
+MISSING_ICONS = {
+    MISSING_FACES: "face",
+    MISSING_EVENT: "celebration",
+    MISSING_DATE: "calendar_month",
+    MISSING_PLACE: "location_on",
+}
+
+
+def missing_labels():
+    return {
+        MISSING_FACES: _("Caras sin nombre"),
+        MISSING_EVENT: _("Sin evento"),
+        MISSING_DATE: _("Sin fecha"),
+        MISSING_PLACE: _("Sin ubicación"),
+    }
+
+
 # «Subidas por»: the initial on a colour taken from the user's id (white text on all).
 UPLOADER_COLORS = ("#7a4a3f", "#3f6a5a", "#4a4f7a", "#6a5a2c", "#6b3f6a", "#2f5f7a", "#5a4a7a")
 # The controls of the panel's form; any other parameter goes along as a hidden field.
@@ -990,7 +1079,7 @@ def filter_panel(params, user, facets, event_types):
         len(selected_people(params, user))
         + len(chosen_origins)
         + len(origin["chosen_uploaders"])
-        + sum(len(params.getlist(key)) for key in (STATUS, HAS, TONE, WORK))
+        + sum(len(params.getlist(key)) for key in (STATUS, HAS, TONE, WORK, MISSING))
         + len(engines)
         + len(chosen_places)
         + len(chosen_events)
@@ -1006,6 +1095,13 @@ def filter_panel(params, user, facets, event_types):
             STATUS_OPTIONS, status_labels(), facets[STATUS], params.getlist(STATUS), STATUS_ICONS
         ),
         "has": _toggles(HAS_OPTIONS, has_labels(), facets[HAS], has, HAS_ICONS),
+        "missing": _toggles(
+            MISSING_OPTIONS,
+            missing_labels(),
+            facets[MISSING],
+            params.getlist(MISSING),
+            MISSING_ICONS,
+        ),
         "engines": _toggles(_engines_with_variants(), engine_labels(), facets[ENGINE], engines)
         if show_engines
         else [],
@@ -1053,6 +1149,12 @@ def color_sheet_params(params):
     if not query.getlist(HAS):
         query.pop(HAS)
     return query
+
+
+def single_missing(params):
+    """The phone's «Le falta» sheet: one option, "" or MANY."""
+    values = params.getlist(MISSING)
+    return values[0] if len(values) == 1 else (MANY if values else "")
 
 
 def single_status(params):
