@@ -179,3 +179,16 @@ def test_the_panel_counts_and_the_phone_sheet(client, four, alice):
     sheet = content.split('id="sheet-missing"', 1)[1].split("</dialog>", 1)[0]
     assert sheet.count('class="option"') == 5  # «Todos» and the four
     assert "missing=date" in sheet
+
+
+def test_a_ticked_option_can_be_unticked(client, four, alice):
+    """The panel keeps as hidden fields only what it does not show: «Le falta» is its own,
+    so unticking a tile drops it (it was kept, and repeated, as a hidden field)."""
+    client.force_login(alice)
+    content = client.get(
+        reverse("gallery"), {"missing": "faces", "decade": "1990"}
+    ).content.decode()
+    form = content.split('class="gallery-filter-form"', 1)[1].split("</form>", 1)[0]
+
+    assert '<input type="hidden" name="missing"' not in form
+    assert '<input type="hidden" name="decade" value="1990">' in form  # not in the panel's tiles

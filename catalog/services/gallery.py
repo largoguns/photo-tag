@@ -1049,7 +1049,18 @@ def missing_labels():
 # «Subidas por»: the initial on a colour taken from the user's id (white text on all).
 UPLOADER_COLORS = ("#7a4a3f", "#3f6a5a", "#4a4f7a", "#6a5a2c", "#6b3f6a", "#2f5f7a", "#5a4a7a")
 # The controls of the panel's form; any other parameter goes along as a hidden field.
-PANEL_FIELDS = ("origin", "uploader", STATUS, HAS, ENGINE, TONE, WORK, "event", *NOT_FILTERS)
+PANEL_FIELDS = (
+    "origin",
+    "uploader",
+    STATUS,
+    MISSING,
+    HAS,
+    ENGINE,
+    TONE,
+    WORK,
+    "event",
+    *NOT_FILTERS,
+)
 PLACES_TOP = 3  # places shown before typing
 
 
