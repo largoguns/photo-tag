@@ -6808,6 +6808,36 @@
       box.checked = event.target.checked && !box.hasAttribute("data-has-versions");
     });
   });
+  // «Personas» «Por familia» (persons-by-kinship.md): each group folds and unfolds, and
+  // stays so during the session; the server folds «5.º grado o más» by default.
+  const KIN_GROUPS = "phototag:persons-groups";
+  function kinState() {
+    try { return JSON.parse(sessionStorage.getItem(KIN_GROUPS) || "{}"); } catch { return {}; }
+  }
+  function setKinGroup(button, open) {
+    const list = document.getElementById(button.getAttribute("aria-controls"));
+    button.setAttribute("aria-expanded", open ? "true" : "false");
+    if (list) list.hidden = !open;
+  }
+  ready(() => {
+    const state = kinState();
+    document.querySelectorAll("[data-kin-group]").forEach((button) => {
+      if (button.dataset.kinGroup in state) setKinGroup(button, state[button.dataset.kinGroup]);
+    });
+  });
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest && event.target.closest("[data-kin-group]");
+    if (button) {
+      const open = button.getAttribute("aria-expanded") !== "true";
+      setKinGroup(button, open);
+      const state = kinState();
+      state[button.dataset.kinGroup] = open;
+      try { sessionStorage.setItem(KIN_GROUPS, JSON.stringify(state)); } catch { /* private mode */ }
+      return;
+    }
+    if (event.target.closest && event.target.closest('[data-persons-view="family"]')) track("persons.family");
+  });
+
   // «Le falta» in the gallery (what is left to catalogue): its use, desktop panel or phone sheet.
   document.addEventListener("change", (event) => {
     if (event.target.matches && event.target.matches('input[name="missing"]') && event.target.checked) track("gallery.missing");

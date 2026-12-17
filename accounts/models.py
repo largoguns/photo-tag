@@ -40,6 +40,19 @@ class User(AbstractUser):
     gallery_colorized = models.BooleanField(
         _("Ver las versiones en color en la galería"), default=False
     )
+
+    # How «Personas» lists people (persons-by-kinship.md): A–Z, or by kinship to the
+    # user's own person; remembered from the last choice.
+    class PersonsView(models.TextChoices):
+        ALPHA = "alpha", _("A–Z")
+        FAMILY = "family", _("Por familia")
+
+    persons_view = models.CharField(
+        _("vista de personas"),
+        max_length=10,
+        choices=PersonsView.choices,
+        default=PersonsView.ALPHA,
+    )
     # Profile photo chosen among the faces of the person the user identified as.
     avatar_face = models.ForeignKey(
         "catalog.Face", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"

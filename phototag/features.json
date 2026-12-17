@@ -56,5 +56,6 @@
   {"key": "same_moment_event", "name": {"es": "Crear evento para el mismo momento", "en": "Creating an event for the same moment"}, "icon": "history", "since": "2026-12-13", "area": "catalog", "views": ["moment_event"], "events": [], "ask": true},
   {"key": "selection_event", "name": {"es": "Crear evento con las fotos elegidas", "en": "Creating an event from the chosen photos"}, "icon": "event", "since": "2026-12-16", "area": "catalog", "views": ["selection_event_sheet", "selection_event"], "events": [], "ask": true},
   {"key": "nav_collapse", "name": {"es": "Menú lateral contraído", "en": "Collapsed side menu"}, "icon": "left_panel_close", "since": "2026-12-16", "area": "explore", "views": [], "events": ["nav.collapse", "nav.expand"], "whats_new": 46, "ask": false},
-  {"key": "gallery_missing", "name": {"es": "Lo que le falta a cada foto", "en": "What each photo is missing"}, "icon": "celebration", "since": "2026-12-16", "area": "catalog", "views": [], "events": ["gallery.missing"], "whats_new": 47, "ask": true}
+  {"key": "gallery_missing", "name": {"es": "Lo que le falta a cada foto", "en": "What each photo is missing"}, "icon": "celebration", "since": "2026-12-16", "area": "catalog", "views": [], "events": ["gallery.missing"], "whats_new": 47, "ask": true},
+  {"key": "persons_by_family", "name": {"es": "Personas por familia", "en": "People by family"}, "icon": "family_history", "since": "2026-12-17", "area": "explore", "views": [], "events": ["persons.family"], "whats_new": 48, "ask": true}
 ]

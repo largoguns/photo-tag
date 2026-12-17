@@ -3,31 +3,60 @@
 {% block content %}
 <h1 class="visually-hidden">{% translate "Personas" %}</h1>
 {% include "catalog/_persons_tabs.html" with current=show_pets|yesno:"pets,persons" %}
+<div class="persons-toolbar">
 <form method="get" class="search" role="search">
   {% if show_pets %}<input type="hidden" name="type" value="pets">{% endif %}
   <label for="q" class="visually-hidden">{% translate "Buscar personas" %}</label>
   <input type="search" id="q" name="q" value="{{ query }}" placeholder="{% translate 'Buscar por nombre o apodo' %}">
   <button type="submit" class="button">{% translate "Buscar" %}</button>
 </form>
+{% if not show_pets %}
+{# A–Z or «Por familia» (persons-by-kinship.md); the choice is remembered. #}
+<div class="segmented persons-view" role="radiogroup" aria-label="{% translate 'Orden' %}">
+  <a role="radio" href="?view=alpha{% if query %}&amp;q={{ query|urlencode }}{% endif %}" aria-checked="{% if persons_view == 'alpha' %}true{% else %}false{% endif %}"><span>{% icon "sort_by_alpha" %}<span>{% translate "A–Z" %}</span></span></a>
+  {% if family_unavailable %}
+  <a role="radio" aria-checked="false" aria-disabled="true" title="{% translate 'Indica quién eres en tu perfil para ver tu familia' %}"><span>{% icon "family_history" %}<span>{% translate "Por familia" %}</span></span></a>
+  {% else %}
+  <a role="radio" href="?view=family{% if query %}&amp;q={{ query|urlencode }}{% endif %}" aria-checked="{% if persons_view == 'family' %}true{% else %}false{% endif %}" data-persons-view="family"><span>{% icon "family_history" %}<span>{% translate "Por familia" %}</span></span></a>
+  {% endif %}
+</div>
+{% endif %}
+</div>
+{% if family_unavailable and user.persons_view == "family" and not show_pets %}
+<p class="message message-info persons-view-note">{% translate "Para ordenar por familia, indica en tu perfil quién eres" %} · <a href="{% url 'profile' %}">{% translate "Mi perfil" %}</a></p>
+{% endif %}
+{% if persons_view == "family" %}
+<p class="muted kin-intro">{% blocktranslate with name=viewer_person.shown_name %}Parentesco contigo, {{ name }}, según el árbol{% endblocktranslate %} · <a href="{% url 'tree' %}">{% translate "Ver el árbol" %}</a></p>
+{% for group in kin_groups %}
+<section class="kin-group" aria-labelledby="kin-{{ group.key }}-title">
+  <h2 class="kin-group-title" id="kin-{{ group.key }}-title">
+    <button type="button" class="kin-group-toggle" aria-expanded="{% if group.folded %}false{% else %}true{% endif %}" aria-controls="kin-{{ group.key }}" data-kin-group="{{ group.key }}">
+      <span class="kin-group-name">{{ group.title }}</span>
+      <span class="kin-group-hint">{{ group.hint }}</span>
+      <span class="kin-group-count">{% if group.key == "none" %}{{ none_total }}{% else %}{{ group.count }}{% endif %}</span>
+      {% icon "keyboard_arrow_down" %}
+    </button>
+  </h2>
+  <div id="kin-{{ group.key }}"{% if group.folded %} hidden{% endif %}>
+    <ul class="person-grid kin-grid">
+      {% for person, label in group.rows %}
+      <li>{% include "catalog/_person_card.html" with label=label %}</li>
+      {% endfor %}
+    </ul>
+    {% if group.key == "none" %}{% include "_pagination.html" %}{% endif %}
+  </div>
+</section>
+{% empty %}
+<p class="empty">{% if query %}{% translate "Nadie con ese nombre." %}{% else %}{% translate "Todavía no hay personas identificadas." %}{% endif %}</p>
+{% endfor %}
+{% else %}
 <ul class="person-grid">
   {% for person in page %}
-  <li>
-    <a class="person-card" href="{% url 'person_detail' person.pk %}">
-      {% if person.avatar_id %}
-      {% face_img person.avatar_id size=96 %}
-      {% else %}
-      <span class="avatar-placeholder" aria-hidden="true">{{ person.display_name|first|upper }}</span>
-      {% endif %}
-      <span class="person-name">{% if person.is_pet %}🐾 {% endif %}{{ person }}{% if person.nickname_hint %} <span class="muted">· {{ person.nickname_hint }}</span>{% endif %}</span>
-      <span class="muted">{% blocktranslate count counter=person.photo_count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</span>
-      {% if person.candidate_count %}
-      <span class="badge info" title="{% translate 'Caras sin identificar que se le parecen' %}">{% blocktranslate count counter=person.candidate_count %}{{ counter }} posible cara{% plural %}{{ counter }} posibles caras{% endblocktranslate %}</span>
-      {% endif %}
-    </a>
-  </li>
+  <li>{% include "catalog/_person_card.html" with label="" %}</li>
   {% empty %}
   <li class="empty">{% if show_pets %}{% translate "No hay mascotas con ese nombre." %}{% else %}{% translate "Todavía no hay personas identificadas." %}{% endif %}</li>
   {% endfor %}
 </ul>
 {% include "_pagination.html" %}
+{% endif %}
 {% endblock %}

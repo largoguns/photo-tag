@@ -362,11 +362,31 @@ def persons(request):
             person.nickname_hint = nickname
             found.append(person)
         people = found
-    page = Paginator(people, 60).get_page(request.GET.get("page"))
-    page_ids = [person.pk for person in page]
+    # A–Z or «Por familia» (persons-by-kinship.md): the user's choice, remembered.
+    view, viewer_person, family_unavailable = _persons_view(request)
+    groups, total = [], 0
+    family = view == request.user.PersonsView.FAMILY and not show_pets
+    if family:
+        from catalog.services import kin_groups
+
+        groups = kin_groups.groups_for(
+            viewer_person, list(people), hidden=vetoes.vetoed_ids(request.user)
+        )
+        rest = next((group for group in groups if group.key == "none"), None)
+        if rest is not None:  # only the people out of the tree are paginated
+            total = rest.count
+            page = Paginator(rest.rows, PERSONS_PAGE_SIZE).get_page(request.GET.get("page"))
+            rest.rows = list(page)
+        else:
+            page = Paginator([], PERSONS_PAGE_SIZE).get_page(1)
+        shown = [person for group in groups for person, _label in group.rows]
+    else:
+        page = Paginator(people, PERSONS_PAGE_SIZE).get_page(request.GET.get("page"))
+        shown = list(page)
+    page_ids = [person.pk for person in shown]
     avatars = presenters.person_avatars(page_ids)
     candidates = similarity.candidate_counts(page_ids)
-    for person in page:
+    for person in shown:
         person.avatar_id = avatars.get(person.pk)
         person.candidate_count = candidates.get(person.pk, 0)
     return render(
@@ -378,8 +398,32 @@ def persons(request):
             "has_pets": has_pets,
             "show_pets": show_pets,
             "params": request.GET,  # pagination keeps the search and the tab
+            "persons_view": "family" if family else "alpha",
+            "viewer_person": viewer_person,
+            "family_unavailable": family_unavailable,
+            "kin_groups": groups,
+            "none_total": total,
         },
     )
+
+
+PERSONS_PAGE_SIZE = 60
+
+
+def _persons_view(request):
+    """(view, the user's own person, whether «Por familia» is unavailable): `?view=` is
+    saved as the user's choice; without it, the saved one. «Por familia» needs the user's
+    own person: without it the list is A–Z."""
+    user = request.user
+    wanted = request.GET.get("view", "")
+    if wanted in user.PersonsView.values and wanted != user.persons_view:
+        user.persons_view = wanted
+        user.save(update_fields=["persons_view"])
+    view = user.persons_view
+    person = Person.objects.filter(user=user).first()
+    if person is None:
+        return user.PersonsView.ALPHA, None, True
+    return view, person, False
 
 
 def _person_anecdotes(user, person):

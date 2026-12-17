@@ -4898,3 +4898,48 @@ a.stats-card-value:hover { text-decoration: underline; }
   .jitem-miss { display: none; }
   .jitem-miss.jitem-miss-total { display: inline-flex; }
 }
+
+/* ---- «Personas»: A–Z or «Por familia» (persons-by-kinship.md) ----------------------------
+   The card's two wrappers only take part in the family view: in A–Z the card is as before. */
+.persons-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-bottom: var(--space); }
+.persons-toolbar .search { flex: 1 1 16rem; min-width: 0; margin-bottom: 0; }
+.persons-view { flex: none; }
+.persons-view a { display: flex; text-decoration: none; color: inherit; }
+.persons-view a > span { display: flex; align-items: center; gap: .4rem; min-height: var(--tap); padding: 0 .9rem; font-weight: 500; }
+.persons-view a + a > span { border-left: 1px solid var(--md-outline); }
+.persons-view a[aria-checked="true"] > span { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.persons-view a[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+.persons-view a:focus-visible { outline: none; }
+.persons-view a:focus-visible > span { outline: 3px solid var(--md-primary); outline-offset: -3px; }
+.persons-view-note a { color: inherit; font-weight: 500; }
+.kin-intro { margin: 0 0 .5rem; }
+.kin-group { margin-bottom: 1rem; }
+.kin-group-title { margin: 0; font-size: inherit; font-weight: inherit; }
+.kin-group-toggle {
+  display: flex; align-items: baseline; gap: .6rem; width: 100%; min-height: var(--tap); padding: .5rem 0 .4rem;
+  border: 0; border-bottom: 1px solid var(--md-outline-variant); background: none; color: var(--md-on-surface);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.kin-group-toggle:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
+.kin-group-name { flex: none; font-size: 1rem; font-weight: 500; }
+.kin-group-hint { flex: 1; min-width: 0; font-size: .85rem; color: var(--md-on-surface-variant); }
+.kin-group-count { flex: none; font-size: .85rem; color: var(--md-on-surface-variant); font-variant-numeric: tabular-nums; }
+.kin-group-toggle .icon { flex: none; align-self: center; color: var(--md-on-surface-variant); transition: transform .2s; }
+.kin-group-toggle[aria-expanded="true"] .icon { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .kin-group-toggle .icon { transition: none; } }
+.kin-group > div { padding-top: .6rem; }
+.person-card-text, .person-card-meta { display: contents; }
+.person-grid.kin-grid { grid-template-columns: minmax(0, 1fr); }
+.kin-grid .person-card { flex-direction: row; align-items: center; gap: .75rem; min-height: 68px; padding: .6rem .75rem; text-align: left; }
+.kin-grid .person-card img, .kin-grid .avatar-placeholder, .kin-grid .ph-face { width: 48px; height: 48px; flex: none; }
+.kin-grid .avatar-placeholder { font-size: 1.25rem; }
+.kin-grid .person-card-text { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.kin-grid .person-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kin-grid .person-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; font-size: .8rem; }
+.kin-grid .badge { align-self: flex-start; }
+.kin-chip {
+  padding: .05rem .5rem; border-radius: 9px; background: var(--md-secondary-container); color: var(--md-on-secondary-container);
+  white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+}
+@media (min-width: 600px) { .person-grid.kin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .person-grid.kin-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
