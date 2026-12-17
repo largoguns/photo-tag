@@ -401,32 +401,55 @@ def ordered(queryset):
     """The photos of `queryset` in the gallery's order (gallery-order-by-event-and-place.md).
 
     The sections as always: newest year first, decade-only dates after the precise ones of
-    their year, undated last. Inside a section the photos of one specific event sit
-    together, and so do those without one taken in the same place: each group where its
-    latest date and then where it starts in the albums put it, and inside it by date and
-    then in the order of the scan. A photo without event nor place is a group of one.
+    their year, undated last. Inside a section, year → event type → description → place:
+    first the photos with an event, by type (in the types' order, «Misceláneo» last) and,
+    inside a type, the described events before the ones without a description; each event
+    is a group. Then the photos without one, grouped by place. Groups of the same rank go
+    where their latest date and then where they start in the albums put them; inside a
+    group, by date and then in the order of the scan. A photo without event nor place is a
+    group of one.
     """
-    from django.db.models import CharField, Max, Min, OuterRef, Subquery, Window
-    from django.db.models.functions import Cast, Coalesce, Concat, ExtractYear, LPad
-
-    from catalog.models import PhotoEvent
+    from django.db.models import CharField, Max, Min, Window
+    from django.db.models.functions import (
+        Cast,
+        Coalesce,
+        Concat,
+        ExtractYear,
+        LPad,
+        StrIndex,
+        Substr,
+    )
 
     text = CharField()
-    # Its first specific event (photo_events.is_specific): not a catch-all, described.
-    specific = (
-        PhotoEvent.objects.filter(photo=OuterRef("pk"), event_type__is_catch_all=False)
-        .exclude(description_key="")
-        .order_by("accepted_at", "pk")
-        .annotate(
-            key=Concat(
-                Value("e:"),
-                Cast("event_type_id", text),
-                Value(":"),
-                "description_key",
-                output_field=text,
-            )
-        )
-        .values("key")[:1]
+
+    def flag(condition):
+        return Case(When(condition, then=Value("1")), default=Value("0"), output_field=text)
+
+    # Its event: one of a proper type before a catch-all («Misceláneo»), a described one
+    # before one without a description, then the first accepted. The smallest of
+    # «<catch-all><blank><accepted at>|<key>» over its events picks it in one join (the
+    # database computes it once however often it is used); the key, after «|», sorts by
+    # the type's order, the type, described first and the description, and is the same
+    # for every photo of that event in the year:
+    # «e:<order 5>:<type 10>:<0 described | 1 not>:<description>».
+    blank = Q(events__description_key="")
+    picked = Min(
+        Concat(
+            flag(Q(events__event_type__is_catch_all=True)),
+            flag(blank),
+            Cast("events__accepted_at", text),
+            LPad(Cast("events__pk", text), 12, Value("0")),
+            Value("|e:"),
+            LPad(Cast("events__event_type__order", text), 5, Value("0")),
+            Value(":"),
+            LPad(Cast("events__event_type_id", text), 10, Value("0")),
+            Value(":"),
+            flag(blank),
+            Value(":"),
+            "events__description_key",
+            output_field=text,
+        ),
+        filter=Q(events__isnull=False),  # NULL without events (Concat turns NULL into "")
     )
     photos = Photo.objects.filter(pk__in=queryset.order_by().values("pk")).annotate(
         decade_only=Case(
@@ -442,11 +465,10 @@ def ordered(queryset):
             output_field=text,
         ),
     )
-    # The event («e:…»), else the place («l:…»), else the photo alone («p:…»). The event's
-    # subquery appears once in the expression: it is repeated wherever `group` is used.
-    photos = photos.annotate(
+    # The event («e:…»), else the place («l:…»), else the photo alone («p:…»).
+    photos = photos.annotate(picked=picked).annotate(
         group=Coalesce(
-            Subquery(specific, output_field=text),
+            Substr("picked", StrIndex("picked", Value("|")) + 1),
             Case(
                 When(
                     location__isnull=False,
@@ -459,13 +481,24 @@ def ordered(queryset):
         )
     )
     partition = [F("section_year"), F("decade_only"), F("group")]
+    with_event = Q(group__startswith="e:")
     photos = photos.annotate(
         group_date=Window(Max("date_value"), partition_by=partition),
         group_start=Window(Min("album_key"), partition_by=partition),
+        # Events first; among them by type's order, type and described first (the first
+        # 20 characters of the key, digits only besides the fixed «e:» and colons).
+        without_event=Case(
+            When(with_event, then=Value(0)), default=Value(1), output_field=IntegerField()
+        ),
+        rank=Case(
+            When(with_event, then=Substr("group", 1, 20)), default=Value(""), output_field=text
+        ),
     )
     return photos.order_by(
         F("section_year").desc(nulls_last=True),
         "decade_only",
+        "without_event",
+        "rank",
         F("group_date").desc(nulls_last=True),
         "group_start",
         "group",

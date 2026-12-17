@@ -1,5 +1,5 @@
-"""Inside each year, the gallery keeps the photos of one event (or one place) together
-(gallery-order-by-event-and-place.md)."""
+"""Inside each year, the gallery keeps the photos of one event (or one place) together:
+year → event type → description → place (gallery-order-by-event-and-place.md)."""
 
 import datetime
 
@@ -37,12 +37,19 @@ def order(user, params=""):
 
 @pytest.fixture
 def birthday(db):
-    return EventType.objects.get_or_create(name="Cumpleaños")[0]
+    return EventType.objects.update_or_create(name="Cumpleaños", defaults={"order": 1})[0]
+
+
+@pytest.fixture
+def trip(db):
+    return EventType.objects.update_or_create(name="Viaje", defaults={"order": 2})[0]
 
 
 @pytest.fixture
 def catch_all(db):
-    return EventType.objects.update_or_create(name="Misceláneo", defaults={"is_catch_all": True})[0]
+    return EventType.objects.update_or_create(
+        name="Misceláneo", defaults={"is_catch_all": True, "order": 99}
+    )[0]
 
 
 @pytest.fixture
@@ -72,43 +79,70 @@ def test_the_event_and_the_place_sit_together(year_1992, alice):
     assert order(alice) == [first.pk, second.pk, pool.pk, beach.pk, lone.pk]
 
 
-def test_a_catch_all_event_groups_by_place_or_not_at_all(photo, catch_all, benidorm, alice):
-    a, b, c, d = photo, *(another_photo(photo, i) for i in (1, 2, 3))
-    day = datetime.date(1992, 1, 1)
-    for item in (a, b, c, d):
-        dated(item, day)
-    event(a, catch_all, "Verano")  # catch-all: does not group as an event
-    Photo.objects.filter(pk__in=[a.pk, c.pk]).update(location=benidorm)
-    event(b, catch_all, "Verano")  # catch-all and no place: alone
-
-    assert order(alice) == [a.pk, c.pk, b.pk, d.pk]
-
-
-def test_an_event_without_a_description_does_not_group(photo, birthday, alice):
-    a, b, c = photo, another_photo(photo, 1), another_photo(photo, 2)
-    for item in (a, b, c):
+def test_a_described_catch_all_event_groups_and_a_bare_one_goes_next(photo, catch_all, alice):
+    """The «Tarde de fotos» case: three photos of «Misceláneo — Tarde de fotos» uploaded
+    with a bare «Misceláneo» among them."""
+    first, bare, third, fourth = photo, *(another_photo(photo, i) for i in (1, 2, 3))
+    for item in (first, bare, third, fourth):
         dated(item, datetime.date(1992, 1, 1))
-    event(a, birthday, "")
-    event(c, birthday, "")
+    for item in (first, third, fourth):
+        event(item, catch_all, "Tarde de fotos")
+    event(bare, catch_all, "")
 
-    assert order(alice) == [a.pk, b.pk, c.pk]  # the album order, as without events
+    assert order(alice) == [first.pk, third.pk, fourth.pk, bare.pk]
 
 
-def test_a_photo_with_two_events_goes_with_the_first_accepted(photo, birthday, alice):
-    trip = EventType.objects.get_or_create(name="Viaje")[0]
+def test_year_then_type_then_description_then_place(photo, birthday, catch_all, benidorm, alice):
+    """Uploaded mixed: the groups of one type sit together, in the types' order, the
+    described ones first; then the photos without an event, by place."""
+    photos = [photo, *(another_photo(photo, i) for i in range(1, 9))]
+    for item in photos:
+        dated(item, datetime.date(1992, 1, 1))
+    lone, tarde, ana, beach, bare_misc, ana_2, bare_birthday, tarde_2, pool = photos
+    event(tarde, catch_all, "Tarde de fotos")
+    event(tarde_2, catch_all, "Tarde de fotos")
+    event(bare_misc, catch_all, "")
+    event(ana, birthday, "Ana")
+    event(ana_2, birthday, "Ana")
+    event(bare_birthday, birthday, "")  # a birthday whose persons are not linked yet
+    Photo.objects.filter(pk__in=[beach.pk, pool.pk]).update(location=benidorm)
+
+    assert order(alice) == [
+        *(ana.pk, ana_2.pk, bare_birthday.pk),  # Cumpleaños: «Ana», then without description
+        *(tarde.pk, tarde_2.pk, bare_misc.pk),  # Misceláneo (last type): described first
+        *(lone.pk, beach.pk, pool.pk),  # no event: the album order, Benidorm together
+    ]
+
+
+def test_two_events_of_one_type_follow_the_album(photo, birthday, alice):
+    a, b, c, d = photo, *(another_photo(photo, i) for i in (1, 2, 3))
+    for item in (a, b, c, d):
+        dated(item, datetime.date(1992, 1, 1))
+    event(a, birthday, "Luis")
+    event(b, birthday, "Ana")
+    event(c, birthday, "Luis")
+    event(d, birthday, "Ana")
+
+    assert order(alice) == [a.pk, c.pk, b.pk, d.pk]  # «Luis» starts first in the album
+
+
+def test_a_photo_with_two_events_goes_with_its_proper_one_first_accepted(
+    photo, birthday, trip, catch_all, alice
+):
     a, b, c = photo, another_photo(photo, 1), another_photo(photo, 2)
     for item in (a, b, c):
         dated(item, datetime.date(1992, 1, 1))
     event(a, trip, "Roma")
     event(b, birthday, "Ana")
+    event(c, catch_all, "Tarde de fotos", minutes=-5)  # a catch-all loses to a proper one
     event(c, trip, "Roma", minutes=5)
     event(c, birthday, "Ana", minutes=1)  # accepted first: c goes with b
 
-    assert order(alice) == [a.pk, b.pk, c.pk]
+    assert order(alice) == [b.pk, c.pk, a.pk]  # Cumpleaños before Viaje (types' order)
     PhotoEvent.objects.filter(photo=c, event_type=birthday).update(
         accepted_at=timezone.now() + datetime.timedelta(minutes=10)
     )
-    assert order(alice) == [a.pk, c.pk, b.pk]
+    assert order(alice) == [b.pk, a.pk, c.pk]
 
 
 def test_inside_a_group_newest_date_first_then_the_scan(photo, birthday, alice):
@@ -123,15 +157,14 @@ def test_inside_a_group_newest_date_first_then_the_scan(photo, birthday, alice):
     assert order(alice) == [b.pk, a.pk, c.pk, d.pk]
 
 
-def test_a_group_with_a_later_date_comes_first_in_its_year(photo, birthday, benidorm, alice):
+def test_a_group_with_a_later_date_comes_first_among_its_rank(photo, benidorm, alice):
     a, b, c = photo, another_photo(photo, 1), another_photo(photo, 2)
     dated(a, datetime.date(1992, 1, 1))
     dated(b, datetime.date(1992, 1, 1))
     dated(c, datetime.date(1992, 8, 15), EXACT)
-    event(a, birthday, "Ana")
     Photo.objects.filter(pk__in=[b.pk, c.pk]).update(location=benidorm)
 
-    # Benidorm's group reaches August: before the birthday; inside it, August first.
+    # Benidorm's group reaches August: before the lone photo; inside it, August first.
     assert order(alice) == [c.pk, b.pk, a.pk]
 
 
@@ -146,7 +179,8 @@ def test_the_sections_do_not_change(photo, birthday, alice):
     for item in (y93, y92b, decade, undated):
         event(item, birthday, "Ana")
 
-    assert order(alice) == [y93.pk, y92.pk, y92b.pk, decade.pk, undated.pk]
+    # (In 1992 the photo with the event goes before the one without.)
+    assert order(alice) == [y93.pk, y92b.pk, y92.pk, decade.pk, undated.pk]
     keys = [block.key for block in gallery.blocks(gallery.gallery_queryset(QueryDict(""), alice))]
     assert keys == ["y1993", "y1992", "d1990", "none"]
 
