@@ -123,6 +123,8 @@ EVENTS = {
     "person.keep": ("persons", _("Persona marcada para mantener")),
     "face.ignore": ("persons", _("Cara marcada para no sugerirla")),
     "face.unignore": ("persons", _("Cara vuelta a sugerir")),
+    "face.candidate_skip": ("persons", _("Cara descartada como candidata de una persona")),
+    "face.candidate_unskip": ("persons", _("Cara descartada vuelta a sugerir para una persona")),
     "faces.clean": ("persons", _("Caras de una foto limpiadas")),
     "faces.clean_undo": ("persons", _("Limpieza de caras deshecha")),
     "person.veto": ("persons", _("Persona vetada (solo deja de verla quien la veta)")),

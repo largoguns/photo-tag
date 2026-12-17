@@ -891,6 +891,18 @@ button.suggestion-face:hover img, button.suggestion-face:focus-visible img { out
 .candidate-card img { width: 120px; height: 120px; object-fit: cover; border-radius: 50%; }
 .candidate-card form { margin: 0; width: 100%; }
 .candidate-card .button { width: 100%; }
+/* «Es …» and, beside it, «No es …» (fix-face-candidates-quality.md, 6). */
+.candidate-actions { display: flex; gap: .35rem; width: 100%; align-items: stretch; }
+.candidate-actions form:first-child { flex: 1; min-width: 0; }
+.candidate-actions form + form { flex: none; width: auto; }
+.candidate-actions .button.icon-only { width: var(--tap, 44px); min-height: var(--tap, 44px); padding: 0; }
+.candidate-actions form:first-child .button { height: auto; min-height: var(--tap, 44px); white-space: normal; line-height: 1.2; padding-block: .25rem; overflow-wrap: anywhere; }
+.dismissed-faces { margin-top: .75rem; }
+.dismissed-faces summary { min-height: var(--tap, 44px); display: flex; align-items: center; gap: .35rem; cursor: pointer; }
+.dismissed-list { list-style: none; margin: .5rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.dismissed-list li { display: flex; align-items: center; gap: .25rem; padding: .25rem .5rem .25rem .25rem; border-radius: 28px; background: var(--md-surface-container-low); }
+.dismissed-list img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; display: block; }
+.dismissed-list form { margin: 0; }
 
 /* Name autocomplete (combobox). */
 .combobox { position: relative; flex: 1; min-width: 0; }

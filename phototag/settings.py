@@ -357,6 +357,17 @@ DELETED_PERSON_KEEP_DAYS = int(env("DELETED_PERSON_KEEP_DAYS", "30"))
 # faces with no person, not ignored (a crowd, a school performance).
 FACES_CLEANUP_THRESHOLD = int(env("FACES_CLEANUP_THRESHOLD", "12"))
 FACE_MATCH_STRONG = float(env("FACE_MATCH_STRONG", "0.5"))
+# «Puede que aparezca en» (fix-face-candidates-quality.md): only faces that look like faces
+# (detector score, size, sharpness, frontal eyes), the mean of a person's top-k references,
+# and only for the best person by a margin. Tuned with `manage.py face_candidates_eval`.
+FACE_CANDIDATE_THRESHOLD = float(env("FACE_CANDIDATE_THRESHOLD", "0.45"))
+FACE_CANDIDATE_MARGIN = float(env("FACE_CANDIDATE_MARGIN", "0.05"))
+FACE_CANDIDATE_MIN_SCORE = float(env("FACE_CANDIDATE_MIN_SCORE", "0.85"))
+FACE_CANDIDATE_MIN_PX = int(env("FACE_CANDIDATE_MIN_PX", "40"))
+# Empty: the value measured by `face_candidates_eval --write-sharpness` (none: no limit).
+_min_sharpness = env("FACE_CANDIDATE_MIN_SHARPNESS", "")
+FACE_CANDIDATE_MIN_SHARPNESS = float(_min_sharpness) if _min_sharpness else None
+FACE_CANDIDATE_TOP_K = int(env("FACE_CANDIDATE_TOP_K", "3"))
 EMBEDDING_POLL_SECONDS = int(env("EMBEDDING_POLL_SECONDS", "60"))
 
 # Event, year and location suggestions from similar photos (MobileNetV2 scene fingerprints,

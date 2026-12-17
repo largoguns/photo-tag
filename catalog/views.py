@@ -33,6 +33,7 @@ from catalog.http import image_response, photo_image_response
 from catalog.models import (
     EventType,
     Face,
+    FaceCandidateSkip,
     LifePrecision,
     Location,
     Person,
@@ -471,6 +472,16 @@ def person_detail(request, pk):
             ),
             "photo_count": photos.count(),
             "candidates": similarity.candidate_faces_for_person(person),
+            # «Caras descartadas como …» with «Deshacer» (administrators).
+            "dismissed_faces": (
+                list(
+                    FaceCandidateSkip.objects.filter(person=person)
+                    .select_related("face")
+                    .order_by("-created_at")
+                )
+                if request.user.is_catalog_admin
+                else []
+            ),
             "avatar_id": avatars.avatar_face_id(person),
             "avatar_choices": avatars.selectable_faces(person),
             "people_json": presenters.people_json(exclude=person.pk, user=request.user),

@@ -67,12 +67,21 @@
       <a href="{% url 'photo_detail' candidate.face.photo_id %}?edit=1&amp;face={{ candidate.face.pk }}">
         <img src="{% face_url candidate.face.pk %}" alt="{% blocktranslate with id=candidate.face.photo_id %}Cara sin identificar en la foto {{ id }}{% endblocktranslate %}" loading="lazy" width="120" height="120">
       </a>
-      <form method="post" action="{% url 'propose_identity' candidate.face.pk %}">
-        {% csrf_token %}
-        <input type="hidden" name="person_id" value="{{ person.pk }}">
-        <input type="hidden" name="next" value="{{ request.get_full_path }}">
-        <button type="submit" class="button small">{% blocktranslate %}Es {{ person }}{% endblocktranslate %}</button>
-      </form>
+      <div class="candidate-actions">
+        <form method="post" action="{% url 'propose_identity' candidate.face.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="person_id" value="{{ person.pk }}">
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit" class="button small">{% blocktranslate %}Es {{ person }}{% endblocktranslate %}</button>
+        </form>
+        {# «No es …» (fix-face-candidates-quality.md, 6): for everyone, the card goes at once. #}
+        <form method="post" action="{% url 'face_candidate_skip' person.pk candidate.face.pk %}"
+              hx-post="{% url 'face_candidate_skip' person.pk candidate.face.pk %}" hx-target="closest li" hx-swap="outerHTML">
+          {% csrf_token %}
+          {% blocktranslate asvar not_person %}No es {{ person }}{% endblocktranslate %}
+          <button type="submit" class="button small icon-only tonal" aria-label="{{ not_person }}" title="{{ not_person }}">{% icon "close" %}</button>
+        </form>
+      </div>
     </li>
     {% endfor %}
   </ul>
@@ -174,6 +183,22 @@
     <button type="button" class="button danger person-more-item" data-open-sheet="sheet-delete" aria-haspopup="dialog"
             hx-get="{% url 'person_delete' person.pk %}" hx-target="#sheet-delete-body" hx-select="unset" hx-swap="innerHTML">{% icon "person_remove" %}<span class="person-more-text">{% translate "Eliminar persona" %}</span></button>
   </div>
+  {% if dismissed_faces %}
+  {# Faces dismissed with «No es …» on «Puede que aparezca en», to undo (fix-face-candidates-quality.md). #}
+  <details class="dismissed-faces">
+    <summary>{% blocktranslate %}Caras descartadas como {{ person }}{% endblocktranslate %} <span class="muted">· {{ dismissed_faces|length }}</span></summary>
+    <ul class="dismissed-list">
+      {% for skip in dismissed_faces %}
+      <li>
+        <a href="{% url 'photo_detail' skip.face.photo_id %}?edit=1&amp;face={{ skip.face_id }}"><img src="{% face_url skip.face_id %}" alt="{% blocktranslate with id=skip.face.photo_id %}Cara sin identificar en la foto {{ id }}{% endblocktranslate %}" loading="lazy" width="48" height="48"></a>
+        <form method="post" action="{% url 'face_candidate_unskip' person.pk skip.face_id %}">
+          {% csrf_token %}<button type="submit" class="button small text">{% icon "undo" %}<span>{% translate "Deshacer" %}</span></button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
   {% endif %}
 </section>
 {% endif %}

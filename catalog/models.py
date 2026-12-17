@@ -760,6 +760,26 @@ class PhotoEvent(models.Model):
         super().save(*args, **kwargs)
 
 
+class FaceCandidateSkip(models.Model):
+    """«No es <persona>» on a person's page (fix-face-candidates-quality.md, 6): that face
+    is never offered for that person again, to anyone."""
+
+    person = models.ForeignKey("Person", on_delete=models.CASCADE, related_name="+")
+    face = models.ForeignKey("Face", on_delete=models.CASCADE, related_name="+")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["person", "face"], name="unique_face_candidate_skip")
+        ]
+
+    def __str__(self):
+        return f"{self.face_id} ≠ {self.person_id}"
+
+
 class EventCandidateSkip(models.Model):
     """«No son de este evento» on an event's page (docs/spec/event-matching.md, 3.2): the
     photo is not suggested to that event again."""
@@ -1051,6 +1071,10 @@ class CatalogSettings(models.Model):
 
     vote_min_approvals = models.PositiveSmallIntegerField(_("votos mínimos"), default=2)
     vote_approval_ratio = models.FloatField(_("proporción mínima a favor"), default=0.66)
+    # Sharpness below which a face is not used for «Puede que aparezca en» (the 20th
+    # percentile of accepted faces, measured by `face_candidates_eval --write-sharpness`;
+    # the FACE_CANDIDATE_MIN_SHARPNESS setting wins over it). None: not measured yet.
+    face_candidate_min_sharpness = models.FloatField(null=True, blank=True)
 
     class Meta:
         verbose_name = _("ajustes")

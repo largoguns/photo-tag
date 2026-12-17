@@ -181,6 +181,16 @@ urlpatterns = [
     path("persons/<int:pk>/delete/", person_admin_views.person_delete, name="person_delete"),
     path("persons/<int:pk>/keep/", person_admin_views.person_keep, name="person_keep"),
     path("persons/<int:pk>/veto/", person_views.person_veto, name="person_veto"),
+    path(
+        "persons/<int:pk>/candidates/<int:face_pk>/skip/",
+        person_views.face_candidate_skip,
+        name="face_candidate_skip",
+    ),
+    path(
+        "persons/<int:pk>/candidates/<int:face_pk>/unskip/",
+        person_views.face_candidate_unskip,
+        name="face_candidate_unskip",
+    ),
     path("persons/<int:pk>/unveto/", person_views.person_unveto, name="person_unveto"),
     path("persons/<int:pk>/claim/", views.person_claim, name="person_claim"),
     path("persons/<int:pk>/unclaim/", views.person_unclaim, name="person_unclaim"),

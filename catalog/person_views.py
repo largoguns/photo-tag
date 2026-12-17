@@ -13,6 +13,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from accounts.permissions import admin_required
 from catalog.models import Person, PersonNickname, Relationship
 from catalog.services import person_details, relationships
 
@@ -196,3 +197,39 @@ def person_unveto(request, pk):
     if vetoes.lift(request.user, person):
         messages.success(request, _("Veto quitado: vuelves a ver a %(name)s.") % {"name": person})
     return redirect(f"{reverse('profile')}#setting-vetoes")
+
+
+@require_POST
+def face_candidate_skip(request, pk, face_pk):
+    """«No es <persona>» on a candidate of «Puede que aparezca en»: that face is never
+    offered for that person again, to anyone (fix-face-candidates-quality.md, 6). With
+    HTMX the card goes at once (an empty answer swaps it out)."""
+    from django.http import HttpResponse
+
+    from accounts.services import audit
+    from catalog.models import Face, FaceCandidateSkip
+
+    person = get_object_or_404(Person, pk=pk)
+    face = get_object_or_404(Face, pk=face_pk, person__isnull=True)
+    _skip, created = FaceCandidateSkip.objects.get_or_create(
+        person=person, face=face, defaults={"user": request.user}
+    )
+    if created:
+        audit.log(request.user, "face.candidate_skip", person, face=face.pk)
+    if request.htmx_partial:
+        return HttpResponse("")
+    return redirect("person_detail", pk=person.pk)
+
+
+@admin_required
+@require_POST
+def face_candidate_unskip(request, pk, face_pk):
+    """«Deshacer» in «Caras descartadas como <persona>» (administrators)."""
+    from accounts.services import audit
+    from catalog.models import FaceCandidateSkip
+
+    person = get_object_or_404(Person, pk=pk)
+    deleted, _rows = FaceCandidateSkip.objects.filter(person=person, face_id=face_pk).delete()
+    if deleted:
+        audit.log(request.user, "face.candidate_unskip", person, face=face_pk)
+    return redirect(reverse("person_detail", args=[person.pk]) + "#person-more-title")
