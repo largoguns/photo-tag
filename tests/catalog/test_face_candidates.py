@@ -1,6 +1,7 @@
 """«Puede que aparezca en»: only real faces, a robust score, the best person by a margin,
 no junk and «No es <persona>» (fix-face-candidates-quality.md)."""
 
+import re
 from io import StringIO
 
 import numpy as np
@@ -216,7 +217,7 @@ def test_muy_probable_only_for_the_first_and_with_a_margin(adrian, blanca):
 # --- The evaluation -------------------------------------------------------------------------
 
 
-def test_the_eval_command_prints_the_baseline_and_the_grid(adrian, blanca, settings):
+def test_the_eval_command_prints_the_breakdown_the_baseline_and_the_grid(adrian, blanca, settings):
     faces_of(adrian, unit(1, 0.1), unit(1, -0.1), prefix="a2")
     junk = make_face(make_photo("j"), unit(0.5, 0.5, 1))
     Face.objects.filter(pk=junk.pk).update(status=Face.Status.REJECTED)
@@ -227,6 +228,13 @@ def test_the_eval_command_prints_the_baseline_and_the_grid(adrian, blanca, setti
 
     text = out.getvalue()
     assert "FACE_CANDIDATE_MIN_SHARPNESS (measured): 40.0" in text
+    # Where the 8 known faces go, all of them counted once.
+    reasons = re.findall(r"^\s+(\d+)\s+[\d.]+%  (.+)$", text, re.M)
+    assert {why for _count, why in reasons} >= {"offered to its person", "below the threshold"}
+    assert (
+        sum(int(count) for count, _why in reasons)
+        == Face.objects.filter(person__isnull=False).count()
+    )
     assert "baseline" in text and "prec@12" in text
-    assert text.count("\n") > 100  # the grid: 3 × 4 × 3 × 3 rows
-    assert "Suggested:" in text or "No setting keeps" in text
+    assert text.count(" off ") >= 1 and "0.45×5" in text  # the junk rules of the grid
+    assert "Best recall at ≥95% precision:" in text

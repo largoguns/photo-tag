@@ -4,6 +4,7 @@ Only suggestions: accepting an identity always goes through a proposal and votes
 """
 
 import logging
+import warnings
 from dataclasses import dataclass
 
 import numpy as np
@@ -174,8 +175,14 @@ class Params:
     threshold: float = None
     margin: float = None
     top_k: int = None
+    # The junk rule: a «face» above `junk_threshold` for `junk_people` people or more is
+    # dropped (0 people: no junk rule).
+    junk_threshold: float = None
+    junk_people: int = JUNK_PEOPLE
 
     def __post_init__(self):
+        if self.junk_threshold is None:
+            self.junk_threshold = settings.FACE_MATCH_THRESHOLD
         if self.threshold is None:
             self.threshold = settings.FACE_CANDIDATE_THRESHOLD
         if self.margin is None:
@@ -200,30 +207,57 @@ def person_scores(sims, ref_person_ids, top_k):
         k = min(top_k, len(index))
         top = -np.sort(-block, axis=1)[:, :k] if k < len(index) else block
         top = np.where(np.isfinite(top), top, np.nan)
-        with np.errstate(all="ignore"):
+        with warnings.catch_warnings(), np.errstate(all="ignore"):
+            warnings.simplefilter("ignore", RuntimeWarning)  # a row with no reference left
             mean = np.nanmean(top, axis=1)
         scores[:, column] = np.where(np.isnan(mean), -np.inf, mean)
     return people, scores, best
 
 
+# Why a face goes, or does not go, to a person (the eval counts them).
+OFFERED, JUNK, OTHER_PERSON, FEW_REFERENCES, THRESHOLD, MARGIN = (
+    "offered",
+    "junk",
+    "other_person",
+    "few_references",
+    "threshold",
+    "margin",
+)
+
+
+def verdict(row_scores, people, order, params, eligible, wanted=None):
+    """(reason, person id, score) for one face: `wanted` the person to judge it for (the
+    eval: its own person), else its best person."""
+    if params.junk_people and (row_scores >= params.junk_threshold).sum() >= params.junk_people:
+        return JUNK, None, None
+    first = order[0]
+    person_id = people[first]
+    if wanted is not None and person_id != wanted:
+        return OTHER_PERSON, person_id, float(row_scores[first])
+    score = float(row_scores[first])
+    second = float(row_scores[order[1]]) if len(people) > 1 else -np.inf
+    if person_id not in eligible:
+        return FEW_REFERENCES, person_id, score
+    if score < params.threshold:
+        return THRESHOLD, person_id, score
+    if score - second < params.margin:
+        return MARGIN, person_id, score
+    return OFFERED, person_id, score
+
+
 def assign(scores, people, params, eligible):
     """{row: (person id, score)}: each face to its best person, if that person is
     `eligible`, the score reaches the threshold and beats the second best by the margin;
-    and the rows dropped as junk (above the match threshold for JUNK_PEOPLE people)."""
+    and the rows dropped as junk (`params.junk_*`)."""
     found, junk = {}, set()
     if not people:
         return found, junk
     order = np.argsort(-scores, axis=1)
-    matches = (scores >= settings.FACE_MATCH_THRESHOLD).sum(axis=1)
     for row in range(scores.shape[0]):
-        if matches[row] >= JUNK_PEOPLE:
+        reason, person_id, score = verdict(scores[row], people, order[row], params, eligible)
+        if reason == JUNK:
             junk.add(row)
-            continue
-        first = order[row, 0]
-        score = float(scores[row, first])
-        second = float(scores[row, order[row, 1]]) if len(people) > 1 else -np.inf
-        person_id = people[first]
-        if score >= params.threshold and score - second >= params.margin and person_id in eligible:
+        elif reason == OFFERED:
             found[row] = (person_id, score)
     return found, junk
 
