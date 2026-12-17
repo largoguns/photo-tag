@@ -371,7 +371,7 @@ def test_decades_have_four_digits(client, four, alice):
     client.force_login(alice)
     content, panel = panel_of(client, "decade=1980")
     assert ">1980</a>" in panel and "1980s" not in content
-    assert "<p>4 fotos · 1980</p>" in content
+    assert '<p title="4 fotos · 1980">4 fotos · 1980</p>' in content
 
 
 def test_coloured_or_restored_shows_the_engines(client, four, alice):

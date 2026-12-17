@@ -57,7 +57,7 @@ def test_gallery_has_the_filter_panel_with_counts_and_a_summary(client, alice, p
     assert "Boda" in panel and '<span class="option-count">2</span>' in panel
     assert f'value="{boda.pk}" checked' in panel
     assert "data-autosubmit" in panel and "Limpiar" in panel
-    assert "<p>2 fotos · Boda</p>" in content
+    assert '<p title="2 fotos · Boda">2 fotos · Boda</p>' in content
 
 
 def test_qs_with_adds_one_more_value():
@@ -159,3 +159,33 @@ def test_tree_side_panel_starts_on_the_user_and_loads_a_selected_person(client, 
     assert reverse("person_detail", args=[rosa.pk]) + "?sheet=family" in html
     vetoes.veto(alice, rosa)
     assert client.get(reverse("tree_person_panel", args=[rosa.pk])).status_code == 404
+
+
+def test_the_gallery_summary_stays_and_the_filter_panel_does_not_jump(client, photos, alice):  # noqa: F811
+    """Desktop gallery: the page starts where the filter panel stays when scrolling (no gap
+    above it that disappears on the first scroll), and the summary (count, size,
+    «Seleccionar») stays under the top bar, with the year titles right under it."""
+    import re
+
+    from django.conf import settings
+
+    css = (settings.BASE_DIR / "static" / "css" / "app.css").read_text()
+    desktop = css.split("/* ---- Gallery (≥ 1200", 1)[1].split("/* ---- Photo (≥ 1200", 1)[0]
+
+    def rule(selector):
+        found = re.search(rf"(?m)^\s*{re.escape(selector)} \{{([^}}]*)\}}", desktop)
+        assert found, selector
+        return found.group(1)
+
+    assert "padding-top: 0" in rule("body.has-nav main:has(.gallery-layout)")
+    panel = rule(".gallery-filters")
+    assert "top: calc(var(--top-bar-h) + .5rem)" in panel and "margin-top: .5rem" in panel
+    summary = rule(".gallery-summary")
+    assert "position: sticky" in summary and "top: var(--top-bar-h)" in summary
+    assert "padding-top: .5rem" in summary and "background: var(--md-surface)" in summary
+    titles = rule(".gallery-main .gallery-section-title")
+    assert "top: calc(var(--top-bar-h) + var(--gallery-summary-h))" in titles
+    # A long summary is cut with an ellipsis and reads in full on hover.
+    client.force_login(alice)
+    content = client.get(reverse("gallery")).content.decode()
+    assert re.search(r'<div class="gallery-summary">\s*<p title="4 fotos">4 fotos</p>', content)
