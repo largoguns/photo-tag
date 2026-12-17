@@ -165,7 +165,6 @@ def _unknown_faces():
 # --- «Puede que aparezca en» (fix-face-candidates-quality.md) --------------------------------
 
 CHUNK = 1000  # unknown faces compared at a time: bounds the memory of the similarity matrix
-JUNK_PEOPLE = 3  # a «face» that matches this many people is hair, a texture or a pet
 
 
 @dataclass
@@ -178,11 +177,13 @@ class Params:
     # The junk rule: a «face» above `junk_threshold` for `junk_people` people or more is
     # dropped (0 people: no junk rule).
     junk_threshold: float = None
-    junk_people: int = JUNK_PEOPLE
+    junk_people: int = None
 
     def __post_init__(self):
         if self.junk_threshold is None:
             self.junk_threshold = settings.FACE_MATCH_THRESHOLD
+        if self.junk_people is None:
+            self.junk_people = settings.FACE_CANDIDATE_JUNK_PEOPLE
         if self.threshold is None:
             self.threshold = settings.FACE_CANDIDATE_THRESHOLD
         if self.margin is None:

@@ -117,9 +117,17 @@ def test_the_margin_between_the_best_two_people():
     assert found == {0: (1, pytest.approx(0.60))}
 
 
-def test_a_face_like_three_people_is_junk(settings):
+def test_the_junk_rule_is_off_by_default():
+    # It dropped 46 % of the real faces on the family's photos (everyone looks a bit alike).
+    assert similarity.Params().junk_people == 0
+    scores = np.array([[0.70, 0.40, 0.39, 0.10]], dtype=np.float32)
+    found, junk = similarity.assign(scores, [1, 2, 3, 4], similarity.Params(margin=0.0), {1})
+    assert junk == set() and found == {0: (1, pytest.approx(0.70))}
+
+
+def test_a_face_like_three_people_is_junk_when_the_rule_is_on(settings):
     settings.FACE_MATCH_THRESHOLD = 0.363
-    params = similarity.Params(threshold=0.45, margin=0.0, top_k=3)
+    params = similarity.Params(threshold=0.45, margin=0.0, top_k=3, junk_people=3)
     scores = np.array([[0.70, 0.40, 0.39, 0.10], [0.70, 0.20, 0.10, 0.10]], dtype=np.float32)
 
     found, junk = similarity.assign(scores, [1, 2, 3, 4], params, {1, 2, 3, 4})
