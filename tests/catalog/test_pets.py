@@ -168,7 +168,7 @@ def test_persons_list_has_a_pets_tab(client, curro, adrian, alice):
     assert "Mascotas" not in client.get(reverse("persons")).content.decode()  # none yet
     person_details.set_pet(alice, curro, True)
     people = client.get(reverse("persons"))
-    assert "🐾 Mascotas" in people.content.decode()
+    assert "<span>Mascotas</span>" in people.content.decode()
     assert [p.display_name for p in people.context["page"]] == ["Adrián"]
     pets = client.get(reverse("persons"), {"type": "pets"}).context["page"]
     assert [p.display_name for p in pets] == ["Curro"]

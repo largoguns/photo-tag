@@ -1240,6 +1240,8 @@ body.editor-page.has-nav { padding-bottom: 0; }
                        min-height: 40px; padding: .35rem .75rem; line-height: 1.2; text-align: center; }
 .audit-tabs a > span > span { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 420px) { .audit-tabs a > span { padding-inline: .4rem; font-size: .875rem; } } /* «🎂 Cumpleaños» on one line at 360 px */
+.persons-tabs .icon { width: 18px; height: 18px; flex: none; }
+@media (max-width: 599px) { .persons-tabs .icon { display: none; } } /* plain text: «Cumpleaños» on one line */
 .audit-tabs a + a > span { border-left: 1px solid var(--md-outline); }
 .audit-tabs a[aria-current="page"] > span { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 .cleanup-tabs { max-width: 640px; }
@@ -4094,7 +4096,7 @@ dialog.celebration::backdrop { background: #111318; }
      card at the foot of the drawer stays. */
   body.has-nav:not(.nav-compact) .selection-bar { left: var(--drawer-w); }
   body.has-nav.nav-compact .selection-bar { left: var(--rail-w); }
-  body.selecting.has-nav main .page-title, body.selecting.has-nav main .gallery-tabs { visibility: hidden; }
+  body.selecting.has-nav main .page-title, body.selecting.has-nav main .section-tabs { visibility: hidden; }
   body.selecting.has-nav .top-app-bar > .user-menu { visibility: visible; }
   .selection-bar { padding: 0 1.5rem 0 .75rem; gap: .5rem; }
   .selection-bar .button.icon-only:not([data-selection="cancel"]) { width: auto; padding: 0 1rem; gap: .5rem; border-radius: 20px; }
@@ -4110,11 +4112,14 @@ dialog.celebration::backdrop { background: #111318; }
   main.container:has(.gallery-layout) { max-width: none; padding-inline: 1.5rem 3.5rem; }
   .gallery-layout { display: grid; grid-template-columns: 272px minmax(0, 1fr); gap: 1.5rem; align-items: start; }
   #gallery-body .filter-bar, #gallery-body .gallery-count { display: none; }
-  /* Tabs Fotos | Eventos | Anécdotas in the top bar (events and anecdotes too). */
-  body.has-nav main .gallery-tabs {
-    position: fixed; z-index: var(--z-top-bar-items); top: .75rem; left: calc(var(--drawer-w) + 1.5rem); width: 22rem; margin: 0;
+  /* A section's view tabs (Galería, Personas, Árbol…) in the top bar, on the left, never
+     reaching the search box (section-header-consistency.md). */
+  body.has-nav main .section-tabs {
+    position: fixed; z-index: var(--z-top-bar-items); top: .75rem; left: calc(var(--drawer-w) + 1.5rem); margin: 0;
+    width: max-content; max-width: calc(100vw - var(--drawer-w) - 420px - 13rem);
   }
-  body.has-nav main:has(.gallery-tabs) { padding-top: 1.5rem; }
+  body.has-nav main .section-tabs a { flex: none; }
+  body.has-nav main:has(.section-tabs) { padding-top: 1.5rem; }
   /* The photos' page starts where its filter panel and summary stay when scrolling: no
      jump of the panel on the first scroll. */
   body.has-nav main:has(.gallery-layout) { padding-top: 0; }
@@ -4401,7 +4406,6 @@ dialog.celebration::backdrop { background: #111318; }
 /* ---- Tree (≥ 1200, desktop-layout.md 3.3): header, full-width canvas and a side panel ---- */
 @media (min-width: 1200px) {
   .tree-desk-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; }
-  .tree-desk-title { flex: 1; font-size: 1.5rem; font-weight: 500; }
   .tree-zoom { display: flex; align-items: center; gap: .125rem; padding: 0 .25rem; border-radius: 999px; background: var(--md-surface-container); }
   .tree-zoom output { min-width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; font-size: .875rem; }
   .tree-controls { display: none; }
@@ -4874,18 +4878,22 @@ a.stats-card-value:hover { text-decoration: underline; }
   body.has-nav.nav-collapsed .top-app-bar { left: var(--rail-w); padding-left: 1.5rem; }
   body.has-nav.nav-collapsed .top-app-bar .brand { display: none; }
   body.has-nav.nav-collapsed main .page-title { left: calc(var(--rail-w) + .75rem); }
-  body.has-nav.nav-compact main .gallery-tabs { left: calc(var(--rail-w) + 10rem); }
-  body.has-nav.nav-collapsed main .gallery-tabs { left: calc(var(--rail-w) + 1.5rem); }
+  body.has-nav.nav-compact main .section-tabs {
+    left: calc(var(--rail-w) + 10rem); max-width: calc(100vw - var(--rail-w) - 10rem - 420px - 13rem);
+  }
+  body.has-nav.nav-collapsed main .section-tabs {
+    left: calc(var(--rail-w) + 1.5rem); max-width: calc(100vw - var(--rail-w) - 420px - 13rem);
+  }
 
   /* Folding and unfolding (never on load: nav-animate comes with the first toggle). */
   body.nav-animate.has-nav { transition: padding-left .2s ease; }
   body.nav-animate .nav-bar { transition: width .2s ease, transform .25s ease; }
   body.nav-animate .top-app-bar { transition: left .2s ease, background-color .2s, box-shadow .2s; }
-  body.nav-animate main .page-title, body.nav-animate main .gallery-tabs { transition: left .2s ease; }
+  body.nav-animate main .page-title, body.nav-animate main .section-tabs { transition: left .2s ease; }
 }
 @media (min-width: 1200px) and (prefers-reduced-motion: reduce) {
   body.nav-animate.has-nav, body.nav-animate .nav-bar, body.nav-animate .top-app-bar,
-  body.nav-animate main .page-title, body.nav-animate main .gallery-tabs { transition: none; }
+  body.nav-animate main .page-title, body.nav-animate main .section-tabs { transition: none; }
 }
 
 /* ---- What is left to catalogue on each gallery tile -------------------------------------
@@ -4954,4 +4962,18 @@ a.stats-card-value:hover { text-decoration: underline; }
   white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
 }
 @media (min-width: 600px) { .person-grid.kin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1200px) { .person-grid.kin-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .person-grid.kin-grid { grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); } }
+
+/* ---- Sections on desktop: the toolbar row and the full width (section-header-consistency.md) ----
+   What describes or narrows the view on the left, view switches and actions on the right.
+   Low specificity: a section's own row (the gallery's sticky summary) keeps its look. */
+@media (min-width: 1200px) {
+  :where(.section-toolbar) { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; min-height: 56px; }
+  :where(.section-toolbar-start) { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+  :where(.section-toolbar-end) { margin-left: auto; }
+  main.persons-page, main.container.wide.tree-main { max-width: none; padding-inline: 1.5rem 3.5rem; }
+  .persons-page .persons-toolbar .search { flex: 0 1 28rem; }
+  .persons-page .persons-view { margin-left: auto; } /* .segmented resets the margin */
+  .persons-page .person-grid:not(.kin-grid) { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+  .persons-page .birthday-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); gap: 0 1.5rem; }
+}

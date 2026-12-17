@@ -9,9 +9,9 @@
   {% include "catalog/_gallery_filters.html" %}
   <div class="gallery-main">
   {# Desktop: what is shown, the size of the thumbnails and «Seleccionar» (desktop-layout.md, 2.1). #}
-  <div class="gallery-summary">
+  <div class="gallery-summary section-toolbar">
     <p title="{{ gallery_summary }}">{{ gallery_summary }}</p>
-    <label class="gallery-size"><span class="visually-hidden">{% translate "Tamaño de las fotos" %}</span>{% icon "photo_size_select_large" %}
+    <label class="gallery-size section-toolbar-end"><span class="visually-hidden">{% translate "Tamaño de las fotos" %}</span>{% icon "photo_size_select_large" %}
       <input type="range" min="0" max="4" step="1" value="2" data-row-size aria-label="{% translate 'Tamaño de las fotos' %}"></label>
     <button type="button" class="button tonal small" data-selection="start">{% icon "checklist" %}{% translate "Seleccionar" %}</button>
   </div>

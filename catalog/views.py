@@ -404,6 +404,12 @@ def persons(request):
             "family_unavailable": family_unavailable,
             "kin_groups": groups,
             "none_total": total,
+            # How many people the view lists (all pages; in groups, the whole «none» too).
+            "people_total": (
+                sum(group.count for group in groups if group.key != "none") + total
+                if family
+                else page.paginator.count
+            ),
         },
     )
 

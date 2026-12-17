@@ -2,12 +2,14 @@
 {% block title %}{% translate "Árbol genealógico" %}{% endblock %}
 {% block main_class %}container wide tree-main{% endblock %}
 {% block content %}
-<div id="tree-body" class="tree-body" hx-boost="true" hx-target="#tree-body" hx-select="#tree-body" hx-swap="outerHTML">
-  <h1 class="visually-hidden">{% translate "Árbol genealógico" %}</h1>
-  <nav class="segmented audit-tabs tree-tabs" aria-label="{% translate 'Tipo de árbol' %}">
-    <a href="{% qs params 'mode' %}" {% if mode == "family" %}aria-current="page"{% endif %}><span><span>{% translate "Familiar" %}</span></span></a>
-    <a href="{% qs params 'mode' 'social' %}" {% if mode == "social" %}aria-current="page"{% endif %}><span><span>{% translate "Relaciones" %}</span></span></a>
-  </nav>
+<h1 class="visually-hidden">{% translate "Árbol genealógico" %}</h1>
+{# The tabs, outside the swapped body (in the top bar on desktop, section-header-consistency.md): #}
+{# each swap of #tree-body brings them up to date out of band, as their links carry the person. #}
+<nav class="segmented audit-tabs tree-tabs section-tabs" id="tree-tabs" aria-label="{% translate 'Tipo de árbol' %}">
+  <a href="{% qs params 'mode' %}" {% if mode == "family" %}aria-current="page"{% endif %}><span><span>{% translate "Familiar" %}</span></span></a>
+  <a href="{% qs params 'mode' 'social' %}" {% if mode == "social" %}aria-current="page"{% endif %}><span><span>{% translate "Relaciones" %}</span></span></a>
+</nav>
+<div id="tree-body" class="tree-body" hx-boost="true" hx-target="#tree-body" hx-select="#tree-body" hx-select-oob="#tree-tabs" hx-swap="outerHTML">
 
   {% if not focus %}
   <section class="card stack tree-chooser" data-search-scope>
@@ -28,12 +30,14 @@
     </ul>
   </section>
   {% else %}
-  <div class="tree-desk-head desk-only">
-    <span class="tree-desk-title" aria-hidden="true">{% translate "Árbol genealógico" %}</span>
-    <button type="button" class="button tonal" data-open-sheet="sheet-person" aria-haspopup="dialog">{% icon "search" %}<span>{% translate "Ir a una persona" %}</span></button>
-    {% if me and me.pk != focus.pk %}<a class="button text" href="{% qs params 'person' me.pk %}">{% icon "person" %}<span>{% translate "Centrar en mí" %}</span></a>{% endif %}
+  {# Desktop toolbar row (section-header-consistency.md): go to someone, then the zoom. #}
+  <div class="tree-desk-head section-toolbar desk-only">
+    <div class="section-toolbar-start">
+      <button type="button" class="button tonal" data-open-sheet="sheet-person" aria-haspopup="dialog">{% icon "search" %}<span>{% translate "Ir a una persona" %}</span></button>
+      {% if me and me.pk != focus.pk %}<a class="button text" href="{% qs params 'person' me.pk %}">{% icon "person" %}<span>{% translate "Centrar en mí" %}</span></a>{% endif %}
+    </div>
     {% if not list_view %}
-    <div class="tree-zoom" role="group" aria-label="{% translate 'Zoom' %}">
+    <div class="tree-zoom section-toolbar-end" role="group" aria-label="{% translate 'Zoom' %}">
       <button type="button" class="button text icon-only" data-pan-zoom-action="out" aria-label="{% translate 'Alejar' %}">{% icon "zoom_out" %}</button>
       <output data-pan-zoom-level aria-live="polite">100 %</output>
       <button type="button" class="button text icon-only" data-pan-zoom-action="in" aria-label="{% translate 'Acercar' %}">{% icon "zoom_in" %}</button>

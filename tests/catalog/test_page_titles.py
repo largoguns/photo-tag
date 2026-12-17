@@ -48,9 +48,9 @@ def test_a_person_page_keeps_its_title_visible(client, alice):
 def test_birthdays_tab_is_short_with_the_full_name_as_label(client, alice):
     client.force_login(alice)
     html = client.get(reverse("persons")).content.decode()
-    tabs = html.split('class="segmented audit-tabs persons-tabs"', 1)[1].split("</nav>", 1)[0]
+    tabs = html.split('class="segmented audit-tabs persons-tabs', 1)[1].split("</nav>", 1)[0]
     assert 'aria-label="Próximos cumpleaños"' in tabs and 'title="Próximos cumpleaños"' in tabs
-    assert "🎂 Cumpleaños</span>" in tabs
+    assert "#i-cake" in tabs and "<span>Cumpleaños</span>" in tabs  # an icon, not 🎂
 
 
 def test_link_segments_fill_the_bar_height():

@@ -1,27 +1,33 @@
 {% extends "base.html" %}{% load i18n catalog_tags %}
 {% block title %}{% translate "Personas" %}{% endblock %}
+{% block main_class %}container persons-page{% endblock %}
 {% block content %}
 <h1 class="visually-hidden">{% translate "Personas" %}</h1>
 {% include "catalog/_persons_tabs.html" with current=show_pets|yesno:"pets,persons" %}
-<div class="persons-toolbar">
-<form method="get" class="search" role="search">
-  {% if show_pets %}<input type="hidden" name="type" value="pets">{% endif %}
-  <label for="q" class="visually-hidden">{% translate "Buscar personas" %}</label>
-  <input type="search" id="q" name="q" value="{{ query }}" placeholder="{% translate 'Buscar por nombre o apodo' %}">
-  <button type="submit" class="button">{% translate "Buscar" %}</button>
-</form>
-{% if not show_pets %}
-{# A–Z or «Por familia» (persons-by-kinship.md); the choice is remembered. #}
-<div class="segmented persons-view" role="radiogroup" aria-label="{% translate 'Orden' %}">
-  <a role="radio" href="?view=alpha{% if query %}&amp;q={{ query|urlencode }}{% endif %}" aria-checked="{% if persons_view == 'alpha' %}true{% else %}false{% endif %}"><span>{% icon "sort_by_alpha" %}<span>{% translate "A–Z" %}</span></span></a>
-  {% if family_unavailable %}
-  <a role="radio" aria-checked="false" aria-disabled="true" title="{% translate 'Indica quién eres en tu perfil para ver tu familia' %}"><span>{% icon "family_history" %}<span>{% translate "Por familia" %}</span></span></a>
-  {% else %}
-  <a role="radio" href="?view=family{% if query %}&amp;q={{ query|urlencode }}{% endif %}" aria-checked="{% if persons_view == 'family' %}true{% else %}false{% endif %}" data-persons-view="family"><span>{% icon "family_history" %}<span>{% translate "Por familia" %}</span></span></a>
+{# The toolbar row (section-header-consistency.md): the search, live, and how many; the view on the right. #}
+<div class="section-toolbar persons-toolbar">
+  <form method="get" class="search section-toolbar-start" role="search" action="{% url 'persons' %}">
+    {% if show_pets %}<input type="hidden" name="type" value="pets">{% endif %}
+    <label for="q" class="visually-hidden">{% translate "Buscar personas" %}</label>
+    <input type="search" id="q" name="q" value="{{ query }}" placeholder="{% translate 'Buscar por nombre o apodo' %}"
+           hx-get="{% url 'persons' %}" hx-trigger="input changed delay:250ms, search" hx-target="#persons-results"
+           hx-select="#persons-results" hx-select-oob="#persons-count,#persons-view" hx-swap="outerHTML" hx-push-url="true">
+    <noscript><button type="submit" class="button">{% translate "Buscar" %}</button></noscript>
+  </form>
+  <span class="muted persons-count" id="persons-count">{% blocktranslate count counter=people_total %}{{ counter }} persona{% plural %}{{ counter }} personas{% endblocktranslate %}</span>
+  {% if not show_pets %}
+  {# A–Z or «Por familia» (persons-by-kinship.md); the choice is remembered. #}
+  <div class="segmented persons-view section-toolbar-end" id="persons-view" role="radiogroup" aria-label="{% translate 'Orden' %}">
+    <a role="radio" href="?view=alpha{% if query %}&amp;q={{ query|urlencode }}{% endif %}" aria-checked="{% if persons_view == 'alpha' %}true{% else %}false{% endif %}"><span>{% icon "sort_by_alpha" %}<span>{% translate "A–Z" %}</span></span></a>
+    {% if family_unavailable %}
+    <a role="radio" aria-checked="false" aria-disabled="true" title="{% translate 'Indica quién eres en tu perfil para ver tu familia' %}"><span>{% icon "family_history" %}<span>{% translate "Por familia" %}</span></span></a>
+    {% else %}
+    <a role="radio" href="?view=family{% if query %}&amp;q={{ query|urlencode }}{% endif %}" aria-checked="{% if persons_view == 'family' %}true{% else %}false{% endif %}" data-persons-view="family"><span>{% icon "family_history" %}<span>{% translate "Por familia" %}</span></span></a>
+    {% endif %}
+  </div>
   {% endif %}
 </div>
-{% endif %}
-</div>
+<div id="persons-results">
 {% if family_unavailable and user.persons_view == "family" and not show_pets %}
 <p class="message message-info persons-view-note">{% translate "Para ordenar por familia, indica en tu perfil quién eres" %} · <a href="{% url 'profile' %}">{% translate "Mi perfil" %}</a></p>
 {% endif %}
@@ -59,4 +65,5 @@
 </ul>
 {% include "_pagination.html" %}
 {% endif %}
+</div>
 {% endblock %}

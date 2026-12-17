@@ -238,6 +238,6 @@ def test_the_other_tabs_do_not_change(client, tree, me):
     client.force_login(me)
 
     pets = page(client, type="pets")
-    assert "kin-group" not in pets and "Toby" in pets and "persons-view" not in pets
+    assert "kin-group" not in pets and "Toby" in pets and 'id="persons-view"' not in pets
     birthdays = client.get(reverse("persons"), {"filter": "birthdays"})
     assert birthdays.status_code == 200 and "kin-group" not in birthdays.content.decode()

@@ -188,4 +188,5 @@ def test_the_gallery_summary_stays_and_the_filter_panel_does_not_jump(client, ph
     # A long summary is cut with an ellipsis and reads in full on hover.
     client.force_login(alice)
     content = client.get(reverse("gallery")).content.decode()
-    assert re.search(r'<div class="gallery-summary">\s*<p title="4 fotos">4 fotos</p>', content)
+    summary = r'<div class="gallery-summary section-toolbar">\s*<p title="4 fotos">4 fotos</p>'
+    assert re.search(summary, content)

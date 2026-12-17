@@ -1,5 +1,6 @@
 {% extends "base.html" %}{% load i18n catalog_tags %}
 {% block title %}{% translate "Próximos cumpleaños" %}{% endblock %}
+{% block main_class %}container persons-page{% endblock %}
 {% block content %}
 <h1 class="visually-hidden">{% translate "Personas" %}</h1>
 {% include "catalog/_persons_tabs.html" with current="birthdays" %}
