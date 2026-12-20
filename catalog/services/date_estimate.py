@@ -35,6 +35,7 @@ PRINT_REFS = 10  # closest prints used, and the fewest dated prints to use them
 SHOWN = 3  # «Más parecidas» per person
 MASS = 0.7  # the range holds this share of the mixture
 TAIL, TAIL_YEARS = 0.02, 4  # each bump's thin tail outside its range
+MIN_HALF_WIDTH = 2  # every bump spans at least ±2 years: a narrow one must not win by width
 GATE = 0.7  # alta's ±1-year hit rate in the eval for «Proponer <año>» to be primary
 COLOURS = 6  # person colours of the sheet (CSS: .date-c0 … .date-c5)
 CACHE_SECONDS = 600
@@ -454,6 +455,15 @@ def look_estimate(refs, top_k):
     return year, low, high, confidence
 
 
+def _look(item, top_k):
+    """look_estimate of a person, kept per TOP_K: the evaluation's grid tries many weights
+    with the same inputs."""
+    cached = item.__dict__.setdefault("_looks", {})
+    if top_k not in cached:
+        cached[top_k] = look_estimate(item.references, top_k)
+    return cached[top_k]
+
+
 def _person(item, settings_, sources):
     """The person's PersonResult and their Source for the mixture (or None)."""
     alike = sorted(
@@ -467,7 +477,7 @@ def _person(item, settings_, sources):
         top=alike[:SHOWN],
         first_seen=item.first_seen,
     )
-    look = look_estimate(item.references, settings_["top_k"]) if "look" in sources else None
+    look = _look(item, settings_["top_k"]) if "look" in sources else None
     age = item.age if "age" in sources else None
     weight = 0.0
     if look and age:
@@ -500,9 +510,12 @@ def _person(item, settings_, sources):
 
 
 def _bump(years, low, high, peak):
-    """A triangular bump over [low, high] with its top at `peak`, of mass 1, plus a thin
-    tail outside it: when the hard limits cut the whole range off, the years next to the
-    limit are still the most likely."""
+    """A triangular bump over [low, high] (at least ±MIN_HALF_WIDTH around `peak`) with
+    its top at `peak`, of mass 1, plus a thin tail outside it: when the hard limits cut the
+    whole range off, the years next to the limit are still the most likely. The minimum
+    width keeps a one-year source from piling all its mass on one year and winning the
+    mode with a small weight."""
+    low, high = min(low, peak - MIN_HALF_WIDTH), max(high, peak + MIN_HALF_WIDTH)
     left, right = peak - low + 1, high - peak + 1
     values = np.where(years <= peak, 1 - (peak - years) / left, 1 - (years - peak) / right)
     values = np.clip(values, 0, None)
@@ -538,8 +551,9 @@ def _level(width, agreement, sources=2):
     return (HIGH, MEDIUM, LOW)[level]
 
 
-def combine(inputs, settings_=None, sources=SOURCES):
-    """The Estimate from `inputs` with these weights, using only `sources`."""
+def combine(inputs, settings_=None, sources=SOURCES, texts=True):
+    """The Estimate from `inputs` with these weights, using only `sources`. `texts`: the
+    clues and the summary (the evaluation's grid leaves them out, for speed)."""
     settings_ = settings_ or params()
     people, mixture = [], []
     for item in inputs.people:
@@ -549,11 +563,12 @@ def combine(inputs, settings_=None, sources=SOURCES):
             mixture.append(source)
     clues = []
     scan = inputs.scan if "scan" in sources else None
-    if scan:
-        strength = 1.0 if scan["strong"] else 0.5
-        mixture.append(
-            Source("scan", scan["low"], scan["high"], scan["year"], strength * settings_["scan"])
-        )
+    # Photos next to each other in an album are often from other moments (the eval: 43 %
+    # within ±1 year): the neighbour only weighs in when it looks like the same moment;
+    # otherwise it is just a clue.
+    if scan and scan["strong"]:
+        mixture.append(Source("scan", scan["low"], scan["high"], scan["year"], settings_["scan"]))
+    if scan and texts:
         text = (
             _("La foto de al lado es de %(year)s y comparte carrete")
             if scan["strong"]
@@ -566,6 +581,7 @@ def combine(inputs, settings_=None, sources=SOURCES):
         for item in people:
             if item.first_seen is not None:
                 seen.append(item.first_seen)
+            if item.first_seen is not None and texts:
                 clues.append(
                     Clue(
                         "first_seen",
@@ -586,6 +602,7 @@ def combine(inputs, settings_=None, sources=SOURCES):
                 confidence * settings_["print"],
             )
         )
+    if prints and texts:
         clues.append(
             Clue(
                 "print",
@@ -628,7 +645,7 @@ def combine(inputs, settings_=None, sources=SOURCES):
     agreeing = [s for s in mixture if s.low <= estimate.year <= s.high]
     estimate.agreement = len(agreeing) / len(mixture)
     estimate.confidence = _level(estimate.high - estimate.low, estimate.agreement, len(mixture))
-    estimate.summary = _summary(agreeing, mixture)
+    estimate.summary = _summary(agreeing, mixture) if texts else ""
     return estimate
 
 

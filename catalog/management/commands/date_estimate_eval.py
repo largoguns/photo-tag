@@ -25,7 +25,15 @@ ONLY = {
     "all": date_estimate.SOURCES,
 }
 GRID_TOP_K = (3, 5, 8)
-GRID_WEIGHTS = (0.25, 0.5, 1.0, 2.0)
+# Relative to W_LOOK = 1. AGE and FIRST_SEEN are only tried when some photo has them
+# (otherwise they change nothing and only multiply the time); FIRST_SEEN caps at 0.9.
+GRID = {
+    "scan": (0.0, 0.25, 0.5, 1.0),
+    "print": (1.0, 2.0, 3.0, 4.0),
+    "age": (0.25, 0.5, 1.0),
+    "first_seen": (0.25, 0.5, 0.9),
+}
+PROGRESS_STEPS = 10  # a line every 10 %
 
 
 def cases(limit=None):
@@ -70,8 +78,26 @@ def score(rows):
     }
 
 
-def run(found, settings_, sources):
-    return [(date_estimate.combine(inputs, settings_, sources), real) for _p, real, inputs in found]
+def run(found, settings_, sources, texts=True):
+    return [
+        (date_estimate.combine(inputs, settings_, sources, texts=texts), real)
+        for _p, real, inputs in found
+    ]
+
+
+def grid_axes(found):
+    """{weight: values to try}: AGE and FIRST_SEEN only when some photo has them."""
+    people = [item for _p, _real, inputs in found for item in inputs.people]
+    axes = {"scan": GRID["scan"], "print": GRID["print"]}
+    if any(item.age for item in people):
+        axes["age"] = GRID["age"]
+    if any(item.first_seen is not None for item in people):
+        axes["first_seen"] = GRID["first_seen"]
+    return axes
+
+
+def _mae(row):
+    return f"{row['mae']:.2f}" if row["mae"] is not None else "—"
 
 
 class Command(BaseCommand):
@@ -132,27 +158,43 @@ class Command(BaseCommand):
             )
 
     def grid(self, found):
-        self.stdout.write(f"\nGrid over {len(found)} photos (W_LOOK = 1, the others relative)")
+        axes = grid_axes(found)
+        fixed = sorted({"age", "first_seen"} - set(axes))
+        combos = [
+            (top_k, dict(zip(axes, values, strict=True)))
+            for top_k in GRID_TOP_K
+            for values in itertools.product(*axes.values())
+        ]
+        self.stdout.write(
+            f"\nGrid over {len(found)} photos, {len(combos)} settings (W_LOOK = 1, the others "
+            "relative" + (f"; not tried, no data: {', '.join(fixed)}" if fixed else "") + ")"
+        )
+        started = time.monotonic()
         results = []
-        for top_k, age, scan, printed, first in itertools.product(
-            GRID_TOP_K, GRID_WEIGHTS, GRID_WEIGHTS, GRID_WEIGHTS, GRID_WEIGHTS
-        ):
-            settings_ = date_estimate.params(
-                top_k=top_k, look=1.0, age=age, scan=scan, print=printed, first_seen=first
-            )
-            row = score(run(found, settings_, date_estimate.SOURCES))
+        step = max(1, len(combos) // PROGRESS_STEPS)
+        for done, (top_k, weights) in enumerate(combos, start=1):
+            settings_ = date_estimate.params(top_k=top_k, look=1.0, **weights)
+            row = score(run(found, settings_, date_estimate.SOURCES, texts=False))
             key = (row["hit2"] * row["covered"], -(row["mae"] or 99))
             results.append((key, settings_, row))
+            if done % step == 0 or done == len(combos):
+                elapsed = time.monotonic() - started
+                left = elapsed / done * (len(combos) - done)
+                best = max(results, key=lambda r: r[0])[2]
+                self.stdout.write(
+                    f"  {done * 100 // len(combos):>3}%  {elapsed:.0f} s, ~{left:.0f} s left · "
+                    f"best so far ±2 {best['hit2']:.0%}, MAE {_mae(best)}"
+                )
+                self.stdout.flush()
         results.sort(key=lambda r: r[0], reverse=True)
         self.stdout.write(
-            f"{'TOP_K':>5} {'AGE':>5} {'SCAN':>5} {'PRINT':>5} {'FIRST':>5} "
+            f"\n{'TOP_K':>5} {'AGE':>5} {'SCAN':>5} {'PRINT':>5} {'FIRST':>5} "
             f"{'with':>6} {'MAE':>6} {'±1':>6} {'±2':>6} {'range':>6}"
         )
         for _key, s, row in results[:10]:
-            mae = f"{row['mae']:.2f}" if row["mae"] is not None else "—"
             self.stdout.write(
                 f"{s['top_k']:>5} {s['age']:>5} {s['scan']:>5} {s['print']:>5} "
-                f"{s['first_seen']:>5} {row['covered']:>6.0%} {mae:>6} {row['hit1']:>6.0%} "
+                f"{s['first_seen']:>5} {row['covered']:>6.0%} {_mae(row):>6} {row['hit1']:>6.0%} "
                 f"{row['hit2']:>6.0%} {row['inside']:>6.0%}"
             )
         best = results[0][1]

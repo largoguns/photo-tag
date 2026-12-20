@@ -193,18 +193,53 @@ def test_the_hard_limits_clip_the_range(target):
     assert "Sonia falleció en 1975" in [clue.text for clue in found.clues]
 
 
-def test_a_photo_next_to_it_in_the_scan_weighs_in():
+def same_moment(*photos):
+    """The same scene fingerprint: photos next to each other look like the same moment."""
+    scene = np.ones(16, dtype=np.float32) / 4
+    Photo.objects.filter(pk__in=[p.pk for p in photos]).update(
+        scene_embedding=scene.astype(np.float16).tobytes()
+    )
+
+
+def test_a_photo_of_the_same_moment_next_to_it_weighs_in():
     scan = Scan.objects.create(reviewed=True, sha256="s" * 64, file_name="s.jpg")
     photo = make_photo("a", scan=scan, index=0)
-    make_photo("b", 1981, scan=scan, index=2)
+    neighbour = make_photo("b", 1981, scan=scan, index=2)
     make_photo("c", 1960, scan=scan, index=6)  # too far
+    same_moment(photo, neighbour)
 
     found = date_estimate.combine(date_estimate.gather(photo, None))
 
     assert found.year == 1981
     assert found.clues[0].label == "Mismo escaneo"
-    assert "1981" in found.clues[0].text
+    assert "1981" in found.clues[0].text and "comparte carrete" in found.clues[0].text
     assert found.summary == "Por la foto de al lado en el escaneo"
+
+
+def test_a_neighbour_of_another_moment_is_only_a_clue():
+    scan = Scan.objects.create(reviewed=True, sha256="s" * 64, file_name="s.jpg")
+    photo = make_photo("a", scan=scan, index=0)
+    make_photo("b", 1981, scan=scan, index=1)
+
+    found = date_estimate.combine(date_estimate.gather(photo, None))
+
+    assert not found.found
+    assert found.clues[0].text == "La foto de al lado en el escaneo es de 1981"
+
+
+def test_a_narrow_source_with_little_weight_does_not_win():
+    inputs = date_estimate.Inputs(
+        photo=None,
+        people=[],
+        limits=(None, None),
+        limit_clues=[],
+        scan={"year": 1990, "low": 1990, "high": 1990, "strong": True, "photo_id": 1},
+        prints={"low": 1975, "high": 1981, "peak": 1978, "spread": 6},
+    )
+
+    found = date_estimate.combine(inputs, date_estimate.params(scan=0.25, print=2.0))
+
+    assert 1976 <= found.year <= 1980
 
 
 def _prints(count, start=0):
@@ -287,15 +322,20 @@ def test_the_evaluation_prints_overall_per_source_and_per_confidence(target, mam
     assert "Gate:" in text
 
 
-def test_the_grid_prints_the_best_settings(target, monkeypatch):
+def test_the_grid_shows_its_progress_and_the_best_settings(target, monkeypatch):
     from catalog.management.commands import date_estimate_eval
 
-    monkeypatch.setattr(date_estimate_eval, "GRID_WEIGHTS", (0.5, 1.0))
+    monkeypatch.setitem(date_estimate_eval.GRID, "scan", (0.0, 1.0))
+    monkeypatch.setitem(date_estimate_eval.GRID, "print", (1.0, 2.0))
     out = StringIO()
 
     call_command("date_estimate_eval", "--grid", stdout=out)
 
-    assert "Best: DATE_EST_TOP_K=" in out.getvalue()
+    text = out.getvalue()
+    assert "12 settings" in text  # 3 TOP_K × 2 × 2: no age nor first-seen data to try
+    assert "not tried, no data: age, first_seen" in text
+    assert "100%" in text and "best so far" in text
+    assert "Best: DATE_EST_TOP_K=" in text
 
 
 # --- 5. The sheet ------------------------------------------------------------------------
@@ -336,7 +376,7 @@ def test_both_sides_box_the_face_in_the_persons_colour(client, target, alice):
 
 
 def test_the_propose_buttons_and_the_gate(client, target, alice):
-    make_photo("next", 1978, scan=target.scan, index=1)  # a second source that agrees
+    same_moment(target, make_photo("next", 1978, scan=target.scan, index=1))  # agrees
     client.force_login(alice)
 
     content = sheet(client, target)
