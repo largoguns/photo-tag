@@ -22,7 +22,7 @@ from catalog.models import (
     Proposal,
     Vote,
 )
-from catalog.services import event_people, photo_events
+from catalog.services import date_estimate, event_people, photo_events
 from catalog.services.names import name_key, normalize_label, normalize_name, split_honorific
 
 Kind = Proposal.Kind
@@ -475,6 +475,7 @@ def _accept_about_person(proposal):
 
     life_dates.apply(proposal)
     _close(proposal, Status.ACCEPTED)
+    date_estimate.bump()  # births and deaths limit the date estimates
     others = _same_field(proposal).exclude(pk=proposal.pk)
     for other in others.filter(status__in=[Status.OPEN, Status.ACCEPTED]):
         _close(other, Status.SUPERSEDED)
@@ -497,6 +498,9 @@ def _supersede_catch_all(photo, proposal):
         previous=previous,
         label=proposal.label(),
     )
+
+
+DATE_ESTIMATE_KINDS = (Kind.FACE_IDENTITY, Kind.DATE, Kind.ADD_FACE, Kind.REMOVE_FACE)
 
 
 def _accept(proposal):
@@ -576,6 +580,8 @@ def _accept(proposal):
         cleanup_provisional_location(other.location)
 
     _mark_changed(photo)
+    if proposal.kind in DATE_ESTIMATE_KINDS:
+        date_estimate.bump()  # «¿De cuándo es esta foto?» compares dates and faces
 
 
 def _reject(proposal):

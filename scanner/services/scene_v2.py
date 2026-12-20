@@ -237,9 +237,12 @@ def nightly():
 
 
 def reset_for(photo_ids):
-    """Recropped or rotated photos: their fingerprints are made again."""
+    """Recropped or rotated photos: their fingerprints (and their faces' looks,
+    photo-date-estimate.md) are made again."""
     Photo.objects.filter(pk__in=photo_ids).update(scene_v2=None, background_v2=None)
-    Face.objects.filter(photo_id__in=photo_ids).update(clothing_embedding=None, clothing_color=None)
+    Face.objects.filter(photo_id__in=photo_ids).update(
+        clothing_embedding=None, clothing_color=None, look_embedding=None, look_version=""
+    )
 
 
 def stale_faces():

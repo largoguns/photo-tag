@@ -650,6 +650,9 @@
     const body = document.getElementById("compare-body");
     if (opener && body) {
       body.replaceChildren(Object.assign(document.createElement("p"), { className: "muted compare-loading", textContent: body.dataset.loading }));
+      // «¿De cuándo es esta foto?» (photo-date-estimate.md) brings its own title.
+      const title = document.getElementById("compare-sheet-title");
+      if (title) title.textContent = opener.dataset.compareTitle || title.dataset.defaultTitle || title.textContent;
       return;
     }
     const zoom = event.target.closest("[data-compare-zoom]");
@@ -674,6 +677,41 @@
     compareAcceptLabel(sheet);
     const index = pager.querySelector("[data-compare-index]");
     if (index) index.textContent = String(next + 1);
+  });
+
+  // «¿De cuándo es esta foto?» (photo-date-estimate.md, 5): the pager and the faces of each
+  // person's row show a dated photo on the right; the ring on the timeline and the boxes on
+  // the left follow it.
+  function showDateItem(sheet, index) {
+    const items = [...sheet.querySelectorAll("[data-date-item]")];
+    if (!items.length) return;
+    const next = (index + items.length) % items.length;
+    items.forEach((item, i) => { item.hidden = i !== next; });
+    sheet.querySelectorAll("[data-date-head]").forEach((head, i) => { head.hidden = i !== next; });
+    sheet.querySelectorAll("[data-date-dot]").forEach((dot) => { dot.classList.toggle("is-shown", Number(dot.dataset.dateDot) === next); });
+    sheet.querySelectorAll("[data-date-show]").forEach((button) => { button.setAttribute("aria-pressed", String(Number(button.dataset.dateShow) === next)); });
+    const row = items[next].dataset.row;
+    sheet.querySelectorAll("[data-date-box]").forEach((box) => {
+      box.classList.toggle("is-current", box.dataset.dateBox === row);
+      box.classList.toggle("is-dim", box.dataset.dateBox !== row);
+    });
+    const count = sheet.querySelector("[data-date-index]");
+    if (count) count.textContent = String(next + 1);
+  }
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest) return;
+    const sheet = event.target.closest("[data-date-est]");
+    if (!sheet) return;
+    const show = event.target.closest("[data-date-show]");
+    if (show) {
+      showDateItem(sheet, Number(show.dataset.dateShow));
+      return;
+    }
+    const step = event.target.closest("[data-date-step]");
+    if (!step) return;
+    const items = [...sheet.querySelectorAll("[data-date-item]")];
+    const current = items.findIndex((item) => !item.hidden);
+    showDateItem(sheet, current + Number(step.dataset.dateStep));
   });
 
   // «Sí, es este evento» says what goes with it: «Sí, con la fecha», «Sí, con fecha y lugar»…

@@ -668,5 +668,16 @@
       "en": "In People, next to the search box, choose «By family» to see your parents and children first, then grandparents and siblings, aunts and uncles, cousins… and after them your in-laws, friends and whoever is not in the tree yet. Each one shows how they are related to you. It stays the way you choose. To see it, say who you are in your profile."
     },
     "link": {"url": "/persons/?view=family", "label": {"es": "Abrir Personas", "en": "Open People"}}
+  },
+  {
+    "seq": 49,
+    "id": "photo-date-estimate",
+    "date": "2026-12-20",
+    "icon": "history",
+    "title": {"es": "¿De cuándo es esta foto?", "en": "When is this photo from?"},
+    "body": {
+      "es": "En una foto, al editarla, abre «Fecha» y pulsa «¿De cuándo es? Comparar por las personas». Verás tu foto al lado de las fotos con fecha más parecidas de cada persona que sale, cuándo se hizo cada una y qué año parece la tuya. Con un toque propones ese año o esa década.",
+      "en": "On a photo, while editing it, open «Date» and tap «When is it from? Compare by the people». You will see your photo beside the most alike dated photos of each person in it, when each one was taken and which year yours looks like. One tap proposes that year or that decade."
+    }
   }
 ]

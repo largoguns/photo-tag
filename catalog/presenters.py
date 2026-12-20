@@ -100,7 +100,7 @@ def photo_context(photo, user, selected_face=None, nav_query="", editing=False):
         ]
     suggestion_faces([s for face in faces for s in face.suggestions], user)
     # Age of each person in the photo, when both dates are known (life-dates.md).
-    from catalog.services import life_dates
+    from catalog.services import date_estimate, life_dates
 
     when = life_dates.photo_period(photo)
     for face in faces:
@@ -159,6 +159,8 @@ def photo_context(photo, user, selected_face=None, nav_query="", editing=False):
         "date_proposals": [p for p in open_proposals if p.kind == Proposal.Kind.DATE],
         # When it can be, by who is in it (docs/spec/life-dates.md).
         "life_suggestion": life_dates.suggestion(photo),
+        # «¿De cuándo es esta foto?» (photo-date-estimate.md, 1): something to compare.
+        "date_estimate_available": date_estimate.available(photo, user),
         "location_proposals": [p for p in open_proposals if p.kind == Proposal.Kind.LOCATION],
         "event_suggestions": scene[photo_suggestions.EVENT],
         "moment": moment,

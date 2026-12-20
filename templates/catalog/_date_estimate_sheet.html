@@ -1,0 +1,117 @@
+{% load i18n catalog_tags %}
+{# «¿De cuándo es esta foto?» (photo-date-estimate.md, 5): the content of #compare-sheet. #}
+{# The photo and the most alike dated photo side by side, a row per person with a timeline, #}
+{# other clues and the estimate with its propose buttons. The script is in app.js (date-). #}
+<div class="date-est" data-date-est{% if current_row is not None %} data-current-row="{{ current_row }}"{% endif %}>
+  <div class="date-sides">
+    <section class="date-side" aria-labelledby="date-mine">
+      <h3 id="date-mine" class="date-side-title">{% translate "Tu foto" %} <span class="muted">· {% if photo.date_value %}{% blocktranslate with date=photo.date_label %}aceptada {{ date }}{% endblocktranslate %}{% else %}{% translate "sin fecha" %}{% endif %}</span></h3>
+      <div class="date-frame">
+        <div class="date-fig" style="--ratio: {{ ratio }}">
+          {% photo_img photo 800 %}
+          {% for box in boxes %}
+          <span class="date-box date-c{{ box.colour }}{% if box.row == current_row %} is-current{% elif current_row is not None %} is-dim{% endif %}" data-date-box="{{ box.row }}"
+                style="left: {{ box.box.left }}; top: {{ box.box.top }}; width: {{ box.box.width }}; height: {{ box.box.height }}" aria-hidden="true"></span>
+          {% endfor %}
+        </div>
+      </div>
+      <p class="date-caption muted">{% if mine.people %}{{ mine.people|join:", " }}{% else %}{% translate "Nadie identificado" %}{% endif %}{% if mine.events %} · {{ mine.events|join:" · " }}{% endif %}{% if mine.location %} · {{ mine.location }}{% endif %}</p>
+    </section>
+    <section class="date-side" aria-labelledby="date-other">
+      <h3 id="date-other" class="date-side-title">{% translate "Foto fechada" %}{% for item in items %} <span class="muted" data-date-head{% if not forloop.first %} hidden{% endif %}>· {{ item.date }}</span>{% endfor %}</h3>
+      {% for item in items %}
+      <div class="date-item" data-date-item="{{ item.index }}" data-row="{{ item.row }}"{% if not forloop.first %} hidden{% endif %}>
+        <div class="date-frame">
+          <div class="date-fig" style="--ratio: {{ item.ratio }}">
+            {% photo_img item.photo 800 %}
+            <span class="date-box is-current date-c{{ item.colour }}" style="left: {{ item.box.left }}; top: {{ item.box.top }}; width: {{ item.box.width }}; height: {{ item.box.height }}" aria-hidden="true"></span>
+          </div>
+        </div>
+        <p class="date-caption">{% if item.age %}<span>{{ item.age }}</span> · {% endif %}{% if item.event %}<span class="muted">{{ item.event }}</span> · {% endif %}<a href="{% url 'photo_detail' item.photo.pk %}">{% translate "Abrir esta foto" %}</a></p>
+      </div>
+      {% empty %}
+      <div class="date-frame date-frame-empty"><p class="muted">{% if has_references %}{% translate "Las caras aún se están preparando para comparar" %}{% else %}{% translate "Aún no hay fotos fechadas de estas personas para comparar" %}{% endif %}</p></div>
+      {% endfor %}
+      {% if items|length > 1 %}
+      <div class="compare-pager date-pager">
+        <button type="button" class="button text icon-only" data-date-step="-1" aria-label="{% translate 'Anterior' %}" title="{% translate 'Anterior' %}">{% icon "chevron_left" %}</button>
+        <span class="compare-count" aria-live="polite">{% blocktranslate with total=items|length %}<span data-date-index>1</span> de {{ total }}{% endblocktranslate %}</span>
+        <button type="button" class="button text icon-only" data-date-step="1" aria-label="{% translate 'Siguiente' %}" title="{% translate 'Siguiente' %}">{% icon "chevron_right" %}</button>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+
+  {% if rows %}
+  <section class="date-people" aria-labelledby="date-people-title">
+    <h3 id="date-people-title" class="small-title">{% translate "Por las personas que salen" %}</h3>
+    <ul class="date-rows">
+      {% for row in rows %}
+      <li class="date-row date-c{{ row.result.colour }}" data-date-row="{{ row.index }}">
+        <div class="date-who">
+          <span class="date-dot" aria-hidden="true"></span>
+          <strong>{{ row.result.person.shown_name }}</strong>
+          {% if row.result.label %}<span class="date-guess">{{ row.result.label }}</span>{% endif %}
+          {% if row.result.disparate %}<span class="muted">· {% translate "edades dispares" %}</span>{% endif %}
+          <span class="date-meta muted">{{ row.meta }}</span>
+        </div>
+        <div class="date-line" aria-hidden="true">
+          <div class="date-axis">
+            {% if row.band %}<span class="date-band" style="left: {{ row.band.left }}; width: {{ row.band.width }}"></span>{% endif %}
+            {% for dot in row.dots %}<span class="date-point{% if dot.item is not None %} is-top{% if dot.item == 0 %} is-shown{% endif %}{% endif %}"{% if dot.item is not None %} data-date-dot="{{ dot.item }}"{% endif %} style="left: {{ dot.left }}" title="{{ dot.year }}"></span>{% endfor %}
+          </div>
+          <div class="date-ticks">{% for tick in ticks %}<span style="left: {{ tick.left }}">{{ tick.year }}</span>{% endfor %}</div>
+        </div>
+        <div class="date-faces" role="group" aria-label="{% translate 'Más parecidas' %}">
+          {% for face in row.faces %}
+          <button type="button" class="date-face" data-date-show="{{ face.item }}" aria-pressed="{% if face.item == 0 %}true{% else %}false{% endif %}"
+                  aria-label="{% blocktranslate with name=row.result.person.shown_name year=face.year %}Ver al lado: {{ name }} en {{ year }}{% endblocktranslate %}">
+            <img src="{% face_url face.face_id %}" alt="" width="40" height="40" loading="lazy"><span>{{ face.year }}</span>
+          </button>
+          {% endfor %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if clues %}
+  <section class="date-clues" aria-labelledby="date-clues-title">
+    <h3 id="date-clues-title" class="small-title">{% translate "Otras pistas" %}</h3>
+    <ul>
+      {% for clue in clues %}<li><span class="date-clue-label">{{ clue.label }}</span><span>{{ clue.text }}</span></li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if found.found or not has_references %}
+  <footer class="date-footer">
+    {% if found.found %}
+    <div class="date-result">
+      <p><span class="muted">{% translate "Estimación" %} ·</span> <strong>{% blocktranslate with year=found.year %}Hacia {{ year }}{% endblocktranslate %}</strong>{% if found.low != found.high %} · {% blocktranslate with a=found.low b=found.high %}entre {{ a }} y {{ b }}{% endblocktranslate %}{% endif %} · <span class="date-confidence date-confidence-{{ found.confidence }}">{{ confidence_text }}</span></p>
+      {% if found.summary %}<p class="muted">{{ found.summary }}</p>{% endif %}
+    </div>
+    <div class="date-buttons">
+      {% url 'propose_date' photo.pk as propose_url %}
+      {% if has_decade %}<span class="muted">{% translate "Ya tiene esta fecha" %}</span>{% else %}
+      <form method="post" action="{{ propose_url }}" hx-post="{{ propose_url }}">
+        {% csrf_token %}<input type="hidden" name="panel" value="date"><input type="hidden" name="suggested" value="1">
+        <input type="hidden" name="precision" value="decade"><input type="hidden" name="year" value="{{ decade }}">
+        <button type="submit" class="button{% if not year_primary %} primary{% endif %}" data-date-propose="decade">{% blocktranslate %}Proponer década de {{ decade }}{% endblocktranslate %}</button>
+      </form>
+      {% endif %}
+      {% if has_year %}<span class="muted">{% translate "Ya tiene esta fecha" %}</span>{% else %}
+      <form method="post" action="{{ propose_url }}" hx-post="{{ propose_url }}">
+        {% csrf_token %}<input type="hidden" name="panel" value="date"><input type="hidden" name="suggested" value="1">
+        <input type="hidden" name="precision" value="year"><input type="hidden" name="year" value="{{ found.year }}">
+        <button type="submit" class="button{% if year_primary %} primary{% endif %}" data-date-propose="year">{% blocktranslate with year=found.year %}Proponer {{ year }}{% endblocktranslate %}</button>
+      </form>
+      {% endif %}
+    </div>
+    {% elif not has_references %}
+    <p class="muted">{% translate "Aún no hay fotos fechadas de estas personas para comparar" %}</p>
+    {% endif %}
+  </footer>
+  {% endif %}
+</div>

@@ -790,6 +790,90 @@ async function sameMomentFlows(page, variant, problems) {
   }
 }
 
+// «¿De cuándo es esta foto?» (photo-date-estimate.md, 8): two photos at the same height,
+// rows with aligned timelines, a face of a row and the pager switching the right photo and
+// the ring, «Proponer» closing the sheet; on a phone 50/50 photos, stacked rows, the footer.
+async function dateEstimateFlows(page, variant, problems) {
+  const found = await page.evaluate(async () => {
+    for (let pk = 1; pk <= 200; pk++) {
+      const response = await fetch(`/photos/${pk}/?edit=1`);
+      if (!response.ok) continue;
+      if (!(await response.text()).includes("date-estimate-open")) continue;
+      const sheet = await (await fetch(`/photos/${pk}/date-estimate/`)).text();
+      if (sheet.includes("Sonia Ruiz") && sheet.includes("data-date-show")) return `/photos/${pk}/`;
+    }
+    return null;
+  });
+  if (!found) {
+    problems.push({ variant: variant.name, url: "date-estimate", issues: ["no photo with «¿De cuándo es?» in the demo data"] });
+    return;
+  }
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (issue) => problems.push({ variant: variant.name, width, url: "date-estimate", issues: [issue] });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-date-estimate-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `date-estimate-${name}`, issues });
+    };
+    await page.goto(`${base}${found}?edit=1&panel=date`, { waitUntil: "networkidle" });
+    const open = page.locator(".date-estimate-open");
+    await open.scrollIntoViewIfNeeded();
+    const button = await open.boundingBox();
+    if (button && button.height < 44) fail(`open button ${button.width}x${button.height}`);
+    await open.click();
+    await page.locator("#compare-body [data-date-est]").waitFor();
+    await page.waitForTimeout(500);
+    const sheet = page.locator("#compare-body");
+    const frames = await sheet.locator(".date-side .date-frame:visible").evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ x: r.x, w: r.width, h: r.height })));
+    if (frames.length !== 2) fail(`${frames.length} photos side by side`);
+    else {
+      if (Math.abs(frames[0].h - frames[1].h) > 1) fail(`photos of different heights ${frames[0].h} / ${frames[1].h}`);
+      if (Math.abs(frames[0].w - frames[1].w) > 2) fail(`photos not 50/50: ${frames[0].w} / ${frames[1].w}`);
+    }
+    const rows = await sheet.locator(".date-row").count();
+    if (rows !== 3) fail(`${rows} person rows`);
+    const lines = await sheet.locator(".date-line").evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), w: Math.round(r.width) }; }));
+    if (new Set(lines.map((l) => `${l.x}:${l.w}`)).size > 1) fail(`timelines not aligned ${JSON.stringify(lines)}`);
+    if (width < 600) {
+      const who = await sheet.locator(".date-row .date-who").first().boundingBox();
+      const line = await sheet.locator(".date-row .date-line").first().boundingBox();
+      if (who && line && line.y < who.y + who.height - 1) fail("rows not stacked on the phone");
+    }
+    await check("open");
+    const shown = async () => sheet.locator("[data-date-item]:not([hidden])").getAttribute("data-date-item");
+    const sonia = sheet.locator(".date-row", { hasText: "Sonia Ruiz" }).locator("[data-date-show]").first();
+    const target = await sonia.getAttribute("data-date-show");
+    const other = target === "0" ? sheet.locator(".date-row").first().locator("[data-date-show]").nth(1) : sheet.locator("[data-date-show]").first();
+    await other.click();
+    await sonia.click();
+    if ((await shown()) !== target) fail("the face of Sonia's row did not show its photo");
+    const ring = await sheet.locator(".date-point.is-shown").getAttribute("data-date-dot");
+    if (ring !== target) fail(`the ring is on ${ring}, not ${target}`);
+    if ((await sonia.getAttribute("aria-pressed")) !== "true") fail("aria-pressed not set");
+    const total = await sheet.locator("[data-date-item]").count();
+    const seen = new Set();
+    for (let i = 0; i < total; i++) {
+      seen.add(await shown());
+      await sheet.locator('[data-date-step="1"]').click();
+    }
+    if (seen.size !== total) fail(`the pager showed ${seen.size} of ${total}`);
+    const footer = await sheet.locator(".date-footer").boundingBox();
+    if (!footer || footer.y + footer.height > (width < 600 ? 844 : 900) + 1) fail("footer not visible");
+    await check("pager");
+    if (width === 1440 && (await sheet.locator('[data-date-propose="year"]').count())) {
+      const propose = sheet.locator('[data-date-propose="year"]');
+      await Promise.all([page.waitForResponse((r) => r.url().includes("/date/") || r.request().method() === "POST"), propose.click()]);
+      await page.waitForTimeout(600);
+      if (await page.locator("#compare-sheet").evaluate((d) => d.open)) fail("the sheet stayed open after proposing");
+      // A collaborator's proposal is listed; an administrator's is accepted at once.
+      const panel = await page.locator("#date-panel").innerText();
+      if (!/19\d\d/.test(panel)) fail("the Fecha panel does not show the proposed year");
+      await check("proposed");
+    }
+  }
+}
+
 // «Comparar con tu foto» of an event (compare-accept-date-location.md): «También» with the
 // similar photo's date and place, the pager switching them, and accepting without the place.
 async function compareAlsoFlows(page, variant, problems) {
@@ -2970,7 +3054,7 @@ for (const variant of variants) {
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, galleryFilters: galleryFiltersFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
     thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows, galleryWeight: galleryWeightFlows, galleryReturn: galleryReturnFlows, facesCleanup: facesCleanupFlows,
     photoView: photoViewFlows, eyes: eyeFlows, eventDetail: eventDetailFlows, reviewQueue: reviewQueueFlows,
-    segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows, selectionBar: selectionBarFlows, eventFromSelection: eventFromSelectionFlows, sameMoment: sameMomentFlows, compareAlso: compareAlsoFlows,
+    segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows, selectionBar: selectionBarFlows, eventFromSelection: eventFromSelectionFlows, sameMoment: sameMomentFlows, compareAlso: compareAlsoFlows, dateEstimate: dateEstimateFlows,
   };
   if (onlyPages.length) {
     // Only these pages (and the flows in UI_FLOWS, if any): a change that touches a few screens.

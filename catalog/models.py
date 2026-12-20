@@ -614,6 +614,11 @@ class Face(models.Model):
     # the chin (384 float16) and its mean Lab colour; only faces wider than 40 px.
     clothing_embedding = models.BinaryField(null=True, blank=True, editable=False)
     clothing_color = models.JSONField(null=True, blank=True, editable=False)
+    # The face's «look» (photo-date-estimate.md, 2): DINOv2 CLS of the face with a 60 %
+    # margin (hair, neck), 384 float16, L2-normalised; keeps age, hairstyle and glasses.
+    # look_version: the model it came from ("skip:…" when the face is not usable).
+    look_embedding = models.BinaryField(null=True, blank=True, editable=False)
+    look_version = models.CharField(max_length=60, blank=True, default="", editable=False)
     # YuNet's 5 points (eyes, nose tip, mouth corners) as [[x, y], ...] in photo pixels,
     # computed with the embedding: null = not computed yet, [] = not found. Memory videos.
     landmarks = models.JSONField(null=True, blank=True, editable=False)
@@ -1075,6 +1080,9 @@ class CatalogSettings(models.Model):
     # percentile of accepted faces, measured by `face_candidates_eval --write-sharpness`;
     # the FACE_CANDIDATE_MIN_SHARPNESS setting wins over it). None: not measured yet.
     face_candidate_min_sharpness = models.FloatField(null=True, blank=True)
+    # Share of «alta» date estimates within ±1 year in `date_estimate_eval --write`
+    # (photo-date-estimate.md, 4): «Proponer <año>» is primary only from 0.7. None: not run.
+    date_estimate_high_hits = models.FloatField(null=True, blank=True)
 
     class Meta:
         verbose_name = _("ajustes")

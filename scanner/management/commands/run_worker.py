@@ -19,6 +19,7 @@ from catalog.services import (
     event_type_ai,
     external_versions,
     eye_fix_jobs,
+    face_look,
     family_sites,
     feature_usage,
     home,
@@ -337,6 +338,23 @@ def build_scheduler():
         "interval",
         seconds=settings.EMBEDDING_POLL_SECONDS,
         id="apparent_ages",
+        **common,
+    )
+    # Faces' «look» to date photos by who is in them (photo-date-estimate.md, 2): new faces
+    # every pass, after detection, and the rest at night, at the end of the queue.
+    scheduler.add_job(
+        job(face_look.compute_new, needs_archive=True),
+        "interval",
+        seconds=settings.EMBEDDING_POLL_SECONDS,
+        id="face_look_new",
+        **common,
+    )
+    scheduler.add_job(
+        job(face_look.nightly, needs_archive=True),
+        "cron",
+        hour=5,
+        minute=10,
+        id="face_look_nightly",
         **common,
     )
     scheduler.add_job(

@@ -372,6 +372,14 @@ FACE_CANDIDATE_TOP_K = int(env("FACE_CANDIDATE_TOP_K", "5"))
 # default: in a family everyone looks a little alike, and it dropped 46 % of the real
 # faces on the NAS data (face_candidates_eval, 2026-12-17).
 FACE_CANDIDATE_JUNK_PEOPLE = int(env("FACE_CANDIDATE_JUNK_PEOPLE", "0"))
+# «¿De cuándo es esta foto?» (photo-date-estimate.md): the most alike dated faces of each
+# person and the weight of each source in the mixture. Tune with `date_estimate_eval --grid`.
+DATE_EST_TOP_K = int(env("DATE_EST_TOP_K", "5"))
+DATE_EST_W_LOOK = float(env("DATE_EST_W_LOOK", "1.0"))
+DATE_EST_W_AGE = float(env("DATE_EST_W_AGE", "0.5"))
+DATE_EST_W_SCAN = float(env("DATE_EST_W_SCAN", "1.0"))
+DATE_EST_W_PRINT = float(env("DATE_EST_W_PRINT", "0.3"))
+DATE_EST_W_FIRST_SEEN = float(env("DATE_EST_W_FIRST_SEEN", "0.5"))
 EMBEDDING_POLL_SECONDS = int(env("EMBEDDING_POLL_SECONDS", "60"))
 
 # Event, year and location suggestions from similar photos (MobileNetV2 scene fingerprints,

@@ -152,7 +152,7 @@
     <dialog class="sheet sheet-wide compare-sheet" id="compare-sheet" aria-labelledby="compare-sheet-title">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="sheet-header">
-        <h2 id="compare-sheet-title">{% translate "Comparar con tu foto" %}</h2>
+        <h2 id="compare-sheet-title" data-default-title="{% translate 'Comparar con tu foto' %}">{% translate "Comparar con tu foto" %}</h2>
         <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}" title="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
       </div>
       <div class="sheet-body compare-body" id="compare-body" data-loading="{% translate 'Cargando…' %}"></div>
@@ -380,7 +380,8 @@
         {% if life_suggestion %}
         {# By who is in it (docs/spec/life-dates.md): a tap proposes the year or the decade. #}
         <div class="life-suggestion">
-          <p>{% icon "cake" %}<span>{{ life_suggestion.text }}</span></p>
+          <p>{% icon "cake" %}<span>{{ life_suggestion.text }}{% if date_estimate_available %} <button type="button" class="link-button" data-open-sheet="compare-sheet" data-compare-open data-compare-title="{% translate '¿De cuándo es esta foto?' %}"
+             hx-get="{% url 'photo_date_estimate' photo.pk %}" hx-target="#compare-body" hx-swap="innerHTML" aria-haspopup="dialog">{% translate "Ver por qué" %}</button>{% endif %}</span></p>
           {% if life_suggestion.value %}
           <form method="post" action="{{ propose_date_url }}" hx-post="{{ propose_date_url }}">
             {% csrf_token %}<input type="hidden" name="panel" value="date">
@@ -389,6 +390,11 @@
           </form>
           {% endif %}
         </div>
+        {% endif %}
+        {% if date_estimate_available %}
+        {# «¿De cuándo es esta foto?» (photo-date-estimate.md, 1): the people side by side with their dated photos. #}
+        <button type="button" class="button small tonal date-estimate-open" data-open-sheet="compare-sheet" data-compare-open data-compare-title="{% translate '¿De cuándo es esta foto?' %}"
+                hx-get="{% url 'photo_date_estimate' photo.pk %}" hx-target="#compare-body" hx-swap="innerHTML" aria-haspopup="dialog">{% icon "history" %}<span>{% translate "¿De cuándo es? Comparar por las personas" %}</span></button>
         {% endif %}
         {% include "catalog/_field_suggestions.html" with suggestions=date_suggestions field="date" action=propose_date_url %}
         <form method="post" class="stack date-form" action="{% url 'propose_date' photo.pk %}" hx-post="{% url 'propose_date' photo.pk %}">

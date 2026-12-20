@@ -51,6 +51,7 @@ from catalog.services import (
     avatars,
     batch_tagging,
     compare,
+    date_estimate,
     event_people,
     focal,
     image_cache,
@@ -874,6 +875,21 @@ def photo_compare(request, pk):
             action=reverse(COMPARE_ACTIONS[field], args=[photo.pk]),
         )
     return render(request, "catalog/_photo_compare.html", context)
+
+
+def photo_date_estimate(request, pk):
+    """«¿De cuándo es esta foto?» (photo-date-estimate.md, 5): the content of the comparison
+    sheet, comparing the people in the photo with their dated photos."""
+    photo = get_object_or_404(Photo.objects.select_related("scan", "location"), pk=pk)
+    if not photo.scan.reviewed and not request.user.is_catalog_admin:
+        raise Http404
+    context = date_estimate.sheet(photo, request.user)
+    context.update(
+        photo=photo,
+        image_key=vetoes.image_key(request.user),
+        mine=compare.describe([photo], request.user)[0],
+    )
+    return render(request, "catalog/_date_estimate_sheet.html", context)
 
 
 def _digits(value):

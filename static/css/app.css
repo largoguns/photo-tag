@@ -849,6 +849,68 @@ button.suggestion-face:hover img, button.suggestion-face:focus-visible img { out
 .compare-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
 .compare-buttons form { margin: 0; }
 .compare-buttons .button { min-height: 44px; }
+/* «¿De cuándo es esta foto?» (photo-date-estimate.md, 5): two photos at the same height, a */
+/* row per person with a timeline (fixed columns so the timelines line up), clues and a */
+/* sticky footer. A colour per person: its face boxes, dot, band and the most alike. */
+.date-c0 { --date-c: #1f6feb; } .date-c1 { --date-c: #d9480f; } .date-c2 { --date-c: #2b8a3e; }
+.date-c3 { --date-c: #9c36b5; } .date-c4 { --date-c: #c2255c; } .date-c5 { --date-c: #0b7285; }
+.date-est { display: flex; flex-direction: column; gap: 1rem; --date-fh: 24vh; }
+.date-sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .75rem; }
+.date-side { display: flex; flex-direction: column; gap: .375rem; min-width: 0; }
+.date-side-title { font-size: .9rem; line-height: 1.3; margin: 0; min-height: 2.6em; overflow-wrap: anywhere; }
+.date-frame { display: flex; align-items: center; justify-content: center; height: var(--date-fh); border-radius: 12px; background: #111; overflow: hidden; }
+.date-frame-empty { background: var(--md-surface-container); padding: 1rem; text-align: center; }
+.date-fig { position: relative; width: min(100%, calc(var(--date-fh) * var(--ratio))); aspect-ratio: var(--ratio); }
+.date-fig .ph { width: 100%; height: 100%; border-radius: 0; }
+.date-box { position: absolute; z-index: 2; border: 2px solid var(--date-c); border-radius: 4px; box-shadow: 0 0 0 1px rgb(0 0 0 / .35); transition: opacity .15s, border-width .15s; pointer-events: none; }
+.date-box.is-current { border-width: 3px; }
+.date-box.is-dim { opacity: .45; }
+.date-caption { margin: 0; font-size: .85rem; overflow-wrap: anywhere; }
+.date-caption a { display: inline-flex; align-items: center; min-height: 44px; }
+.date-pager { justify-content: flex-end; }
+.date-people, .date-clues { display: flex; flex-direction: column; gap: .5rem; }
+.date-people .small-title, .date-clues .small-title { margin: 0; }
+.date-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .75rem; }
+.date-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: .375rem; padding-bottom: .75rem; border-bottom: 1px solid var(--md-outline-variant); }
+.date-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.date-who { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .375rem; min-width: 0; }
+.date-dot { width: .75rem; height: .75rem; border-radius: 50%; background: var(--date-c); flex: none; align-self: center; }
+.date-guess { font-weight: 600; color: var(--date-c); font-variant-numeric: tabular-nums; }
+.date-meta { flex-basis: 100%; font-size: .8rem; }
+.date-line { min-width: 0; padding: .25rem .5rem 0; }
+.date-axis { position: relative; height: 1.5rem; }
+.date-axis::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--md-outline-variant); }
+.date-band { position: absolute; top: .125rem; bottom: .125rem; border-radius: 6px; background: color-mix(in srgb, var(--date-c) 22%, transparent); }
+.date-point { position: absolute; top: 50%; width: .4rem; height: .4rem; margin: -.2rem 0 0 -.2rem; border-radius: 50%; background: var(--md-outline); }
+.date-point.is-top { width: .7rem; height: .7rem; margin: -.35rem 0 0 -.35rem; background: var(--date-c); z-index: 1; }
+.date-point.is-shown { box-shadow: 0 0 0 2px var(--md-surface-container-low), 0 0 0 4px var(--date-c); z-index: 2; }
+.date-ticks { position: relative; height: 1rem; font-size: .7rem; color: var(--md-on-surface-variant); font-variant-numeric: tabular-nums; }
+.date-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.date-faces { display: flex; gap: .375rem; }
+.date-face { flex: none; white-space: nowrap; display: flex; align-items: center; gap: .25rem; min-height: 44px; padding: .125rem .5rem .125rem .125rem; border: 1px solid var(--md-outline-variant); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: .8rem; font-variant-numeric: tabular-nums; cursor: pointer; }
+.date-face img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+.date-face[aria-pressed="true"] { border-color: var(--date-c); box-shadow: inset 0 0 0 1px var(--date-c); background: color-mix(in srgb, var(--date-c) 10%, transparent); }
+.date-clues ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .375rem; font-size: .9rem; }
+.date-clues li { display: flex; flex-wrap: wrap; gap: .25rem .5rem; align-items: baseline; }
+.date-clue-label { font-size: .75rem; padding: .125rem .5rem; border-radius: 6px; background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.date-footer {
+  position: sticky; bottom: 0; z-index: 3; display: flex; flex-direction: column; gap: .5rem;
+  padding: .75rem 0 calc(.25rem + env(safe-area-inset-bottom)); background: var(--md-surface-container-low); border-top: 1px solid var(--md-outline-variant);
+}
+.date-result p { margin: 0; }
+.date-confidence-alta { color: var(--md-primary); font-weight: 600; }
+.date-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .5rem; }
+.date-buttons form { margin: 0; }
+.date-buttons .button { min-height: 44px; }
+.date-estimate-open { align-self: flex-start; }
+@media (min-width: 840px) {
+  .date-est { --date-fh: 40vh; }
+  .date-side-title { font-size: 1rem; min-height: 1.3em; }
+  .date-row { grid-template-columns: 13rem minmax(0, 1fr) 18.5rem; align-items: center; column-gap: 1rem; }
+  .date-faces { justify-content: flex-end; }
+  .date-footer { flex-direction: row; align-items: center; justify-content: space-between; }
+}
+@media (prefers-reduced-motion: reduce) { .date-box { transition: none; } }
 /* «También» of «Sí, es este evento» (compare-accept-date-location.md): filter chips with the */
 /* shown photo's date and place, ticked = proposed too. */
 .compare-also { min-width: 0; }

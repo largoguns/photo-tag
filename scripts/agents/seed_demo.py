@@ -312,6 +312,7 @@ def main():
     seed_anecdotes(maria)
     seed_anecdote_video()
     seed_same_moment()
+    seed_date_estimate()
     seed_home()
     print(
         f"Seeded {Photo.objects.count()} photos. Users: demo / maria / pablo / lucia, "
@@ -741,6 +742,91 @@ def seed_same_moment():
             date_precision="year" if dated else "",
         )
     PhotoEvent.objects.create(photo=group[3], event_type=misc)
+
+
+def seed_date_estimate():
+    """«¿De cuándo es esta foto?» (photo-date-estimate.md): an undated photo with Mamá (born
+    1952), Papá (no birth date) and Sonia Ruiz (born 1976), each in several dated photos
+    with fake «looks» (the most alike around 1978), and a dated photo next to it in its scan."""
+    from catalog.models import Scan
+    from catalog.services import face_look
+
+    sources = list(Photo.objects.order_by("pk")[:6])
+    if not sources:
+        return
+    dim = 384
+
+    def axis(i):
+        vector = np.zeros(dim, dtype=np.float32)
+        vector[i % dim] = 1
+        return vector
+
+    def look(base, similarity, other):
+        vector = similarity * axis(base) + np.sqrt(max(0.0, 1 - similarity**2)) * axis(other)
+        return face_look.to_bytes(vector)
+
+    people = []
+    for name, born in (("Mamá", 1952), ("Papá", None), ("Sonia Ruiz", 1976)):
+        person = Person.objects.create(display_name=name)
+        if born:
+            person.birth_date, person.birth_precision = datetime.date(born, 1, 1), "year"
+            person.save()
+        people.append(person)
+    scan = Scan.objects.create(reviewed=True, sha256=f"{9400:064d}", file_name="date-est.png")
+    counter = [0]
+
+    def photo(year=None):
+        source = sources[counter[0] % len(sources)]
+        made = Photo.objects.create(
+            scan=scan,
+            file_name=source.file_name,
+            index=counter[0] * 10,  # far apart: only the target's neighbour is «al lado»
+            width=source.width,
+            height=source.height,
+        )
+        if year:
+            Photo.objects.filter(pk=made.pk).update(
+                date_value=datetime.date(year, 6, 1), date_precision="year"
+            )
+        counter[0] += 1
+        return made
+
+    def face(where, person, slot, data):
+        width, height = where.width, where.height
+        Face.objects.create(
+            photo=where,
+            person=person,
+            x=int(width * (0.12 + 0.3 * slot)),
+            y=int(height * 0.25),
+            w=int(width * 0.16),
+            h=int(height * 0.2),
+            score=0.95,
+            look_embedding=data,
+        )
+
+    target = photo()
+    for slot, person in enumerate(people):
+        face(target, person, slot, look(slot * 100, 1.0, 0))
+    refs = {
+        0: [(1978, 0.9), (1979, 0.82), (1977, 0.75), (1990, 0.4), (1965, 0.35), (1984, 0.38)],
+        1: [(1978, 0.86), (1980, 0.7), (1974, 0.5), (1995, 0.33)],
+        2: [(1978, 0.92), (1979, 0.8), (1985, 0.45), (1996, 0.32)],
+    }
+    other = 1
+    for slot, rows in refs.items():
+        for year, similarity in rows:
+            face(photo(year), people[slot], 1, look(slot * 100, similarity, slot * 100 + other))
+            other += 1
+    neighbour = Photo.objects.create(
+        scan=scan,
+        file_name=sources[1].file_name,
+        index=target.index + 1,
+        width=sources[1].width,
+        height=sources[1].height,
+    )
+    Photo.objects.filter(pk=neighbour.pk).update(
+        date_value=datetime.date(1978, 8, 1), date_precision="year"
+    )
 
 
 def seed_home():
