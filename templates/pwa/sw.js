@@ -4,7 +4,9 @@
  * fragments always go to the network. Images with a version in their URL (?v=) never
  * change, so they are kept while there is a session, in the browser's HTTP cache and in
  * the IMAGE_CACHE below; signing out empties both (Clear-Site-Data and the
- * "clear-images" message), so nothing private stays on the device.
+ * "clear-images" message), so nothing private stays on the device. The visits prepared
+ * for the phone are kept too, to work without connection, until they are uploaded or the
+ * session ends.
  */
 const CACHE = "phototag-{{ cache_version }}";
 const OFFLINE_URL = "{{ offline_url }}";
@@ -15,6 +17,11 @@ const SHELL = [
 const STATIC_PREFIX = "{{ static_prefix|escapejs }}";
 const IMAGE_CACHE = "phototag-images";
 const IMAGE_CACHE_ENTRIES = {{ image_cache_entries }};
+// A visit prepared for the phone (docs/spec/visits.md, 3): its page, images, CSS and JS, in
+// a cache of its own that visit.js deletes once the recording is uploaded.
+const VISIT_CACHE = /^visit-\d+$/;
+const VISIT_PAGE = new RegExp("{{ visit_pattern|escapejs }}");
+const VISIT_TIMEOUT = 4000;
 const IMAGE_PATHS = [
 {% for pattern in image_patterns %}  new RegExp("{{ pattern|escapejs }}"),
 {% endfor %}];
@@ -28,7 +35,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys
-        .filter((key) => key !== CACHE && key !== IMAGE_CACHE)
+        .filter((key) => key !== CACHE && key !== IMAGE_CACHE && !VISIT_CACHE.test(key))
         .map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   );
@@ -65,6 +72,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // The page of a visit works without connection, or with a bad one, once it is kept.
+  if (request.mode === "navigate" && VISIT_PAGE.test(url.pathname)) {
+    event.respondWith(visitPage(request));
+    return;
+  }
+
   // Page navigations: always the network; the offline page only when it fails.
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).catch(() => caches.match(OFFLINE_URL)));
@@ -76,6 +89,8 @@ async function cachedImage(request) {
   const cache = await caches.open(IMAGE_CACHE);
   const cached = await cache.match(request);
   if (cached) return cached;
+  const kept = await caches.match(request, { ignoreVary: true }); // of a visit
+  if (kept) return kept;
   const response = await fetch(request);
   // Only complete images (not 206 ranges) that the server marked as immutable.
   if (response.status === 200 && (response.headers.get("Cache-Control") || "").includes("immutable")) {
@@ -91,10 +106,52 @@ async function trimImages(cache) {
   for (let index = 0; index < extra; index += 1) await cache.delete(keys[index]);
 }
 
+async function visitPage(request) {
+  const url = new URL(request.url);
+  const kept = await caches.match(url.origin + url.pathname, { ignoreVary: true });
+  const network = fetch(request);
+  if (!kept) return network.catch(() => caches.match(OFFLINE_URL));
+  network.catch(() => {});
+  const late = new Promise((resolve) => { setTimeout(() => resolve(kept), VISIT_TIMEOUT); });
+  return Promise.race([network.catch(() => kept), late]);
+}
+
+// Downloads what a visit needs, telling the page how it goes. What is already kept is
+// asked again only if its URL has no version (the page itself).
+async function keepVisit(name, urls, port) {
+  if (!VISIT_CACHE.test(name)) return;
+  const cache = await caches.open(name);
+  let done = 0;
+  let failed = 0;
+  const queue = [...urls];
+  const work = async () => {
+    for (let url = queue.shift(); url; url = queue.shift()) {
+      try {
+        const page = VISIT_PAGE.test(new URL(url).pathname);
+        if (new URL(url).origin === self.location.origin && (page || !(await cache.match(url, { ignoreVary: true })))) {
+          const response = await fetch(url, { credentials: "same-origin" });
+          if (!response.ok || response.redirected) throw new Error("not available");
+          await cache.put(url, response);
+        }
+      } catch (error) {
+        if (!(await cache.match(url, { ignoreVary: true }))) failed += 1;
+      }
+      done += 1;
+      port.postMessage({ done, total: urls.length });
+    }
+  };
+  await Promise.all([work(), work(), work()]);
+  port.postMessage({ finished: true, failed });
+}
+
 // Signing out (app.js): forget every image kept while there was a session.
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "clear-images") {
-    event.waitUntil(caches.delete(IMAGE_CACHE));
+    event.waitUntil(caches.keys().then((keys) => Promise.all(keys
+      .filter((key) => key === IMAGE_CACHE || VISIT_CACHE.test(key))
+      .map((key) => caches.delete(key)))));
+  } else if (event.data && event.data.type === "visit-cache" && event.ports[0]) {
+    event.waitUntil(keepVisit(event.data.name, event.data.urls, event.ports[0]));
   }
 });
 

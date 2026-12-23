@@ -221,8 +221,8 @@ def _decode_image(path):
 
 def files_to_check():
     """(what, path, is_image) of every file the database points to."""
-    from catalog.models import NowPhoto, Photo, PhotoStory, PhotoVariant, Scan
-    from catalog.services import story_storage, then_now, variant_storage
+    from catalog.models import NowPhoto, Photo, PhotoStory, PhotoVariant, Scan, Visit
+    from catalog.services import story_storage, then_now, variant_storage, visit_storage
     from scanner.services import images
     from videos.models import VideoJob
     from videos.services import storage as video_storage
@@ -235,6 +235,8 @@ def files_to_check():
         yield f"version {variant.pk}", variant_storage.path(variant.image_key), True
     for story in PhotoStory.objects.exclude(audio_key="").only("pk", "audio_key"):
         yield f"story {story.pk}", story_storage.path(story.audio_key), False
+    for visit in Visit.objects.exclude(audio_key="").only("pk", "audio_key"):
+        yield f"visit {visit.pk}", visit_storage.path(visit.audio_key), False
     for now in NowPhoto.objects.all():
         for key in (now.original_key, now.aligned_key, now.share_key, now.video_key):
             if key:

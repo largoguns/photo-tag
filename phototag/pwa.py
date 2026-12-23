@@ -101,6 +101,15 @@ def image_patterns():
     return patterns
 
 
+def visit_pattern():
+    """The page of a visit, which the phone keeps (docs/spec/visits.md)."""
+    import re
+
+    from django.urls import reverse
+
+    return "^" + re.escape(reverse("visit_detail", args=[0])).replace("/0/", r"/\d+/") + "$"
+
+
 @login_not_required
 @require_GET
 @cache_control(no_cache=True)
@@ -120,6 +129,7 @@ def service_worker(request):
             "icon_url": static("img/icons/icon-192.png"),
             "badge_url": static("img/icons/badge-96.png"),
             "image_patterns": image_patterns(),
+            "visit_pattern": visit_pattern(),
             # Icon, badge, vibration and «renotify» of each kind (rich-notifications.md).
             # Static URLs, booleans and numbers only: safe as a JS literal.
             "notification_kinds": json.dumps(payloads.service_worker_kinds()),

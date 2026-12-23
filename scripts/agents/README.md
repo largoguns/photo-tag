@@ -14,6 +14,7 @@ Utilidades de desarrollo que usan los agentes (y cualquiera) para tareas repetit
 | `add_icons.py` | Añade iconos de Material Symbols (Rounded 400) al sprite `static/img/icons.svg` que usa `{% icon %}` (ver su cabecera). |
 | `setup_ui.sh` | Prepara una vez Playwright (paquete fijado en `package.json`, navegador en `.cache/ms-playwright`) para `ui_check.mjs` y `notification_icons.mjs`. No hace nada si ya está. |
 | `ui_check.mjs` | Recorre las pantallas con Playwright a 320–1440 px, en claro/oscuro y es/en: hace capturas y detecta scroll horizontal y textos cortados. `UI_PAGES`, `UI_FLOWS`, `UI_WIDTHS` y `UI_VARIANTS` lo limitan a lo tocado. |
+| `demo_visit.py` | La parte del worker de una visita, para el flujo `visits` de `ui_check.mjs`: une y corta la grabación de verdad, con una transcripción y una respuesta de la IA inventadas. Necesita `ffmpeg`; `UI_MANAGE` dice con qué `manage.py` ejecutarlo (por ejemplo, dentro de Docker). |
 | `screen_urls.py` | Lista todas las páginas completas de la aplicación (cada ruta, con el primer id que responda, y la foto también en «Editar») sobre la base de demo. |
 | `shell_audit.mjs` | Con esa lista, comprueba en todas las pantallas el marco de escritorio (≥ 1200 px): barra lateral a la izquierda, avatar visible al pie, título sin pisar el buscador y sin scroll horizontal. Hace una captura de cada una. |
 | `test_plan.py` | Dice qué niveles de tests ejecutar según los ficheros cambiados (`--run` los ejecuta). Ver «Tests» en `AGENTS.md`. |

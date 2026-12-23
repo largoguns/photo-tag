@@ -59,6 +59,7 @@
         </div>
         <a class="menu-item" href="{% url 'profile' %}">{% icon "person" %}<span>{% translate "Mi perfil" %}</span></a>
         <a class="menu-item" href="{% url 'questions' %}">{% icon "help" %}<span>{% translate "Preguntas" %}</span>{% if nav_questions %}<span class="menu-count">{{ nav_questions }}</span>{% endif %}</a>
+        <a class="menu-item" href="{% url 'visit_list' %}">{% icon "mic" %}<span>{% translate "Visitas" %}</span></a>
         <a class="menu-item" href="{% url 'ranking' %}">{% icon "how_to_vote" %}<span>{% translate "Ranking" %}</span></a>
         <a class="menu-item" href="{% url 'video_list' %}">{% icon "movie" %}<span>{% translate "Vídeos" %}</span></a>
         <a class="menu-item" href="{% url 'whats_new' %}">{% icon "info" %}<span>{% translate "Novedades" %}</span>{% if whats_new_dot %}<span class="menu-dot" title="{% translate 'Novedades sin ver' %}"></span>{% endif %}</a>
@@ -122,6 +123,9 @@
     <a class="nav-item nav-extra" href="{% url 'questions' %}" {% if name == 'questions' %}aria-current="page"{% endif %} title="{% translate 'Preguntas' %}">
       <span class="nav-indicator">{% icon "help" %}</span><span class="nav-label">{% translate "Preguntas" %}</span>
       {% if nav_questions %}<span class="nav-badge">{{ nav_questions }}</span>{% endif %}
+    </a>
+    <a class="nav-item nav-extra" href="{% url 'visit_list' %}" {% if name == 'visit_list' or name == 'visit_new' or name == 'visit_prepare' or name == 'visit_detail' or name == 'visit_review' %}aria-current="page"{% endif %} title="{% translate 'Visitas' %}">
+      <span class="nav-indicator">{% icon "mic" %}</span><span class="nav-label">{% translate "Visitas" %}</span>
     </a>
     <a class="nav-item nav-extra" href="{% url 'whats_new' %}" {% if name == 'whats_new' %}aria-current="page"{% endif %} title="{% translate 'Novedades' %}">
       <span class="nav-indicator">{% icon "info" %}</span><span class="nav-label">{% translate "Novedades" %}</span>

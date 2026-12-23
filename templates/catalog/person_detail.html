@@ -55,7 +55,7 @@
   <button type="button" role="tab" class="mobile-only" data-person-tab-button="family" aria-selected="false" tabindex="-1">{% translate "Familia" %}</button>
   {% if not person.is_pet or videos %}<button type="button" role="tab" data-person-tab-button="videos" aria-selected="false" tabindex="-1">{% translate "Vídeos" %}</button>{% endif %}
   <button type="button" role="tab" data-person-tab-button="anecdotes" aria-selected="false" tabindex="-1">{% translate "Anécdotas" %}</button>
-  {% if person_events or person_stories %}<button type="button" role="tab" data-person-tab-button="timeline" aria-selected="false" tabindex="-1">{% translate "Línea de tiempo" %}</button>{% endif %}
+  {% if person_events or person_stories or person_voices %}<button type="button" role="tab" data-person-tab-button="timeline" aria-selected="false" tabindex="-1">{% translate "Línea de tiempo" %}</button>{% endif %}
 </div>
 {% if candidates %}
 <section class="stack candidates" data-person-tab="photos" aria-labelledby="candidates-title">
@@ -97,6 +97,12 @@
   <ul class="chips">
     {% for event_type, description in person_events %}<li><a class="chip" href="{% url 'event_detail' event_type.pk %}?d={{ description|urlencode }}">{% icon "event" %}<span>{{ description }}</span></a></li>{% endfor %}
   </ul>
+</section>
+{% endif %}
+{% if person_voices %}
+<section class="stack person-stories" data-person-tab="timeline" aria-labelledby="person-voices-title">
+  <h2 id="person-voices-title">{% translate "Voces" %}</h2>
+  {% for story in person_voices %}{% include "catalog/_story_card.html" with with_photo=True %}{% endfor %}
 </section>
 {% endif %}
 {% if person_stories %}

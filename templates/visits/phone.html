@@ -1,0 +1,100 @@
+{% extends "base.html" %}{% load i18n static catalog_tags %}
+{# «Antes de salir» and the visit itself (docs/spec/visits.md, 3 and 4). The phone keeps this #}
+{# page: visit.js does the rest without connection. #}
+{% block title %}{% blocktranslate %}Visita a {{ name }}{% endblocktranslate %}{% endblock %}
+{% block head %}<script src="{% static 'js/visit.js' %}" defer></script>{% endblock %}
+{% block content %}
+{{ data|json_script:"visit-data" }}
+<div class="visit-phone" data-visit>
+  <div class="visit-before" data-visit-before>
+    <div class="page-header"><h1>{% blocktranslate %}Visita a {{ name }}{% endblocktranslate %}</h1>
+      {% if manages %}<a class="button" href="{% url 'visit_prepare' visit.pk %}" data-visit-online>{% icon "edit" %}<span>{% translate "Editar" %}</span></a>{% endif %}</div>
+    <div class="visit-columns">
+      <section class="stack" aria-labelledby="visit-before-title">
+        <h2 id="visit-before-title">{% translate "Antes de salir" %}</h2>
+        <ul class="visit-thumbs">
+          {% for row in rows %}<li><img src="{% url 'photo_image' row.photo_id 400 %}?v={{ row.photo.image_version }}{{ image_key }}" alt="{% blocktranslate with id=row.photo_id %}Foto {{ id }}{% endblocktranslate %}" width="{{ row.photo.width }}" height="{{ row.photo.height }}"></li>{% endfor %}
+        </ul>
+        {% if not rows %}<p class="message message-warning">{% translate "Esta visita no tiene fotos que puedas ver." %}</p>{% endif %}
+        <ul class="visit-checks" aria-live="polite">
+          <li data-visit-check="photos">{% icon "check_circle-fill" %}{% icon "pending" %}{% icon "warning" %}<span>{% translate "Descargando las fotos…" %}</span></li>
+          <li data-visit-check="offline">{% icon "check_circle-fill" %}{% icon "pending" %}{% icon "warning" %}<span>{% translate "Preparando la visita para usarla sin conexión…" %}</span></li>
+          <li data-visit-check="mic">{% icon "check_circle-fill" %}{% icon "pending" %}{% icon "warning" %}<span>{% translate "Falta permitir el micrófono" %}</span>
+            <button type="button" class="button small" data-visit-mic>{% translate "Permitir" %}</button></li>
+        </ul>
+      </section>
+      <section class="stack">
+        <div class="card visit-notes">
+          <p>{% icon "record_voice_over" %}<span><strong>{% blocktranslate %}Avisa a {{ name }} de que vas a grabar.{% endblocktranslate %}</strong></span></p>
+          <p>{% icon "mic" %}<span>{% translate "Durante la visita la pantalla no se apaga y se graba todo. El audio se queda en el móvil y se sube cuando vuelvas a tener buena conexión." %}</span></p>
+          <p>{% icon "swipe" %}<span>{% translate "Desliza para cambiar de foto. Toca una cara para acercarla." %}</span></p>
+          <p>{% icon "contrast" %}<span>{% translate "Sube el brillo de la pantalla al máximo." %}</span></p>
+        </div>
+        <div class="card visit-qr" data-visit-qr>
+          {{ qr }}
+          <div class="stack"><strong>{% translate "Ábrela en tu móvil" %}</strong>
+            <p class="muted">{% translate "Apunta con la cámara del móvil al código, o abre esta dirección en él." %}</p>
+            <a href="{{ url }}">{{ url }}</a></div>
+        </div>
+      </section>
+    </div>
+    <div class="visit-start">
+      <p class="message message-warning" data-visit-halfway hidden></p>
+      <button type="button" class="button primary big" data-visit-start{% if not rows %} disabled{% endif %}><span data-visit-start-new>{% translate "Empezar la visita" %}</span><span data-visit-start-again hidden>{% translate "Seguir con la visita" %}</span></button>
+      <button type="button" class="button big" data-visit-finish-half hidden>{% translate "Terminar y subir" %}</button>
+    </div>
+    {% if manages %}<div class="visit-foot" data-visit-online>{% include "visits/_delete.html" %}</div>{% endif %}
+  </div>
+
+  <section class="visit-upload card stack" data-visit-upload hidden aria-live="polite">
+    <h1 data-visit-upload-title>{% translate "Subiendo la grabación" %}</h1>
+    <progress data-visit-progress max="1" value="0" aria-label="{% translate 'Subiendo la grabación' %}"></progress>
+    <p data-visit-upload-text></p>
+    <div class="actions">
+      <a class="button primary" href="{% url 'login' %}?next={% url 'visit_detail' visit.pk %}" data-visit-login hidden>{% translate "Iniciar sesión" %}</a>
+      <button type="button" class="button" data-visit-save hidden>{% icon "download" %}<span>{% translate "Guardar el audio en el móvil" %}</span></button>
+      <button type="button" class="button danger" data-visit-discard data-question="{% translate '¿Borrar de este móvil la grabación sin subirla?' %}" hidden>{% translate "Descartar la grabación" %}</button>
+      <a class="button" href="{% url 'visit_list' %}" data-visit-done hidden>{% translate "Ver mis visitas" %}</a>
+    </div>
+  </section>
+
+  <div class="visit-mode" data-visit-mode hidden>
+    <div class="visit-stage" data-visit-stage>
+      <img data-visit-image alt="" draggable="false">
+      <button type="button" class="visit-zone visit-zone-prev" data-visit-prev aria-label="{% translate 'Foto anterior' %}"></button>
+      <button type="button" class="visit-zone visit-zone-next" data-visit-next aria-label="{% translate 'Foto siguiente' %}"></button>
+    </div>
+    <button type="button" class="visit-pill" data-visit-menu-open aria-haspopup="dialog" aria-label="{% translate 'Opciones de la visita' %}"><span class="visit-dot" aria-hidden="true"></span><span data-visit-counter></span><span data-visit-clock>0:00</span>{% icon "more_vert" %}</button>
+    <p class="visit-toast" data-visit-toast role="status" hidden></p>
+    <p class="visit-banner" data-visit-banner role="alert" hidden></p>
+    <button type="button" class="visit-hint" data-visit-hint aria-expanded="false" aria-controls="visit-questions" aria-label="{% translate 'Si te quedas en blanco' %}">?</button>
+    <aside class="visit-panel" id="visit-questions" data-visit-panel hidden>
+      <h2>{% translate "Si te quedas en blanco" %}</h2>
+      <ul data-visit-questions></ul>
+      <button type="button" class="button" data-visit-panel-close>{% translate "Cerrar" %}</button>
+    </aside>
+    <div class="visit-faces">
+      <p>{% translate "Toca una cara para acercarla" %}</p>
+      <div data-visit-faces role="group" aria-label="{% translate 'Toca una cara para acercarla' %}"></div>
+    </div>
+    <dialog class="sheet visit-menu" data-visit-menu aria-label="{% translate 'Opciones de la visita' %}">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-body stack">
+        <button type="button" class="button big" data-visit-pause>{% icon "pause" %}<span></span></button>
+        <button type="button" class="button big danger" data-visit-end>{% icon "check" %}<span>{% translate "Terminar" %}</span></button>
+        <form method="dialog"><button class="button text big">{% translate "Volver a la foto" %}</button></form>
+      </div>
+    </dialog>
+    <dialog class="modal" data-visit-confirm aria-labelledby="visit-confirm-title">
+      <form method="dialog" class="modal-body">
+        <h2 id="visit-confirm-title" class="modal-title">{% translate "¿Terminar la visita?" %}</h2>
+        <p class="modal-message">{% translate "La grabación se guarda en el móvil y se sube en cuanto haya conexión." %}</p>
+        <div class="modal-actions">
+          <button type="submit" value="cancel" class="button text">{% translate "Seguir" %}</button>
+          <button type="submit" value="ok" class="button primary">{% translate "Terminar" %}</button>
+        </div>
+      </form>
+    </dialog>
+  </div>
+</div>
+{% endblock %}

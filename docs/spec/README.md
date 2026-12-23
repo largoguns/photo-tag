@@ -47,6 +47,7 @@ La especificación está dividida por capacidad: este índice recoge lo común a
 | [then-and-now.md](then-and-now.md) | `catalog` | Antes y ahora: foto de hoy desde el mismo sitio (cámara con la antigua superpuesta o subida), alineación automática o a mano, comparador, compartir, mapa y galería |
 | [life-dates.md](life-dates.md) | `catalog`, `videos`, `notifications` | Fechas de nacimiento y fallecimiento votadas, datación de fotos por quién sale (y edad aparente opcional), fechas incoherentes, cumpleaños (avisos, Inicio y vídeo), edades en vídeos y quiz |
 | [voice-stories.md](voice-stories.md) | `catalog` | Historias contadas: grabar (o escribir) la historia de una foto, procesado con ffmpeg, reproductor, ficha de persona, galería, avisos y puntos |
+| [visits.md](visits.md) | `catalog` | Visitas: entrevistas con el móvil, sin conexión, foto por foto; subida, un corte de voz por foto, transcripción local, nombres enmascarados antes de la IA de texto y revisión que acaba en propuestas |
 | [music-tags.md](music-tags.md) | `videos` | Música etiquetada para los vídeos: etiquetas como playlists de Navidrome, importador de Jamendo, carpetas de etiqueta, selector con chips y Administración → Música |
 | [videos.md](videos.md) | `videos` | Vídeos de recuerdos: selección, estilos, generación, música de Navidrome e interfaz (numeración propia) |
 | [security.md](security.md) | — | Exposición pública con Tailscale Funnel, redes, login y secretos |

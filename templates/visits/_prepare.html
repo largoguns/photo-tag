@@ -1,0 +1,91 @@
+{% load i18n catalog_tags %}
+{# «Preparar una visita» (docs/spec/visits.md, 2). Every change answers this whole block. #}
+<div id="visit-prepare" class="visit-prepare" hx-target="#visit-prepare" hx-swap="outerHTML">
+  <div class="page-header visit-head">
+    <div>
+      <h1>{% translate "Preparar una visita" %}</h1>
+      <p class="muted">{% translate "Elige a quién vas a ver. Te proponemos las fotos donde más puede aportar; mejor pocas y bien." %}</p>
+    </div>
+    {% if visit and rows %}
+    <form method="post" action="{% url 'visit_ready' visit.pk %}" class="visit-ready">
+      {% csrf_token %}
+      <span class="muted">{{ estimate }}</span>
+      <button type="submit" class="button primary big">{% icon "mobile" %}<span>{% translate "Llevar al móvil" %}</span></button>
+    </form>
+    {% endif %}
+  </div>
+  {% if error %}<p class="message message-error" role="alert">{{ error }}</p>{% endif %}
+
+  {% if people or others %}
+  <form method="post" action="{% url 'visit_new' %}" hx-post="{% url 'visit_new' %}" hx-trigger="change, submit" class="visit-form card">
+    {% csrf_token %}
+    <fieldset class="visit-choices">
+      <legend>{% translate "Visitar a" %}</legend>
+      <div class="visit-options">
+        {% for person in people %}
+        <label class="visit-choice"><input type="radio" name="person" value="{{ person.pk }}"{% if person.pk == chosen %} checked{% endif %}><span>{% if person.face_id %}<img src="{% face_url person.face_id %}" alt="" width="32" height="32">{% else %}{% icon "person" %}{% endif %}{{ person.shown_name }}</span></label>
+        {% endfor %}
+        {% if others %}
+        <label class="visit-other"><span class="visually-hidden">{% translate "Otra persona" %}</span>
+          <select name="person"{% if not chosen %} data-empty{% endif %}>
+            <option value="">{% translate "Otra persona…" %}</option>
+            {% for person in others %}<option value="{{ person.pk }}">{{ person.shown_name }}</option>{% endfor %}
+          </select>
+        </label>
+        {% endif %}
+      </div>
+    </fieldset>
+    <fieldset class="visit-choices">
+      <legend>{% translate "Priorizar" %}</legend>
+      <div class="visit-options">
+        {% for item in priorities %}
+        <label class="visit-choice"><input type="checkbox" name="priorities" value="{{ item.key }}"{% if item.on %} checked{% endif %}><span>{% icon "check" %}{{ item.label }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <noscript><button type="submit" class="button">{% translate "Proponer fotos" %}</button></noscript>
+  </form>
+  {% else %}
+  <p class="empty">{% translate "Para preparar una visita hace falta alguien con sitio en el árbol." %} <a href="{% url 'tree' %}">{% translate "Ir al árbol" %}</a></p>
+  {% endif %}
+
+  {% if visit %}
+  <div class="section-header">
+    <h2>{{ estimate }}</h2>
+    <button type="button" class="button" data-open-sheet="visit-picker" aria-haspopup="dialog" hx-get="{% url 'visit_picker' visit.pk %}" hx-target="#visit-picker-body" hx-swap="innerHTML">{% icon "add_photo_alternate" %}<span>{% translate "Añadir foto" %}</span></button>
+  </div>
+  <ol class="visit-photos">
+    {% for row in rows %}
+    <li class="card visit-photo" id="visit-photo-{{ row.pk }}">
+      <div class="visit-photo-image">
+        <a href="{% url 'photo_detail' row.photo_id %}" target="_blank" rel="noopener"><img src="{% url 'photo_image' row.photo_id 400 %}?v={{ row.photo.image_version }}{{ image_key }}" alt="{% blocktranslate with id=row.photo_id %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" width="{{ row.photo.width }}" height="{{ row.photo.height }}"></a>
+        <span class="visit-number" aria-hidden="true">{{ forloop.counter }}</span>
+      </div>
+      <div class="visit-photo-main">
+        {% if row.chips %}<ul class="visit-gaps">{% for chip in row.chips %}<li class="badge warn">{{ chip }}</li>{% endfor %}</ul>{% endif %}
+        <ul class="visit-questions">{% for question in row.questions %}<li>{{ question }}</li>{% endfor %}</ul>
+        <details class="visit-edit">
+          <summary class="button text">{% icon "edit" %}{% translate "Editar preguntas" %}</summary>
+          <form method="post" action="{% url 'visit_photos' visit.pk %}" hx-post="{% url 'visit_photos' visit.pk %}" class="stack">
+            {% csrf_token %}<input type="hidden" name="action" value="questions"><input type="hidden" name="row" value="{{ row.pk }}">
+            <label for="questions-{{ row.pk }}" class="muted">{% translate "Una por línea" %}</label>
+            <textarea id="questions-{{ row.pk }}" name="questions" rows="4">{% for question in row.questions %}{{ question }}{% if not forloop.last %}
+{% endif %}{% endfor %}</textarea>
+            <div class="actions"><button type="submit" class="button primary">{% translate "Guardar" %}</button></div>
+          </form>
+        </details>
+        <form method="post" action="{% url 'visit_photos' visit.pk %}" hx-post="{% url 'visit_photos' visit.pk %}" class="visit-photo-actions">
+          {% csrf_token %}<input type="hidden" name="row" value="{{ row.pk }}">
+          <button type="submit" class="button text icon-only" name="action" value="up"{% if forloop.first %} disabled{% endif %} aria-label="{% translate 'Antes' %}" title="{% translate 'Antes' %}">{% icon "arrow_upward" %}</button>
+          <button type="submit" class="button text icon-only" name="action" value="down"{% if forloop.last %} disabled{% endif %} aria-label="{% translate 'Después' %}" title="{% translate 'Después' %}">{% icon "arrow_downward" %}</button>
+          <button type="submit" class="button text" name="action" value="remove">{% icon "close" %}{% translate "Quitar" %}</button>
+        </form>
+      </div>
+    </li>
+    {% empty %}
+    <li class="empty">{% translate "No hay fotos que proponer con esto. Prueba otras prioridades o añade tú las fotos." %}</li>
+    {% endfor %}
+  </ol>
+  <p class="muted visit-foot">{% translate "Las preguntas se preparan a partir de lo que falta en cada foto. Todo pasa en tu móvil: las fotos se descargan antes de salir y el audio se graba en el propio móvil." %}</p>
+  {% endif %}
+</div>

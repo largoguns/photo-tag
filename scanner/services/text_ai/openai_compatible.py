@@ -34,7 +34,16 @@ class OpenAICompatible:
     name = "openai"
     paid = False
 
-    def __init__(self, base_url=None, api_key=None, model=None, effort=None, timeout=None):
+    def __init__(
+        self,
+        base_url=None,
+        api_key=None,
+        model=None,
+        effort=None,
+        timeout=None,
+        max_tokens=MAX_TOKENS,
+    ):
+        self.max_tokens = max_tokens
         self.base_url = (base_url if base_url is not None else settings.TEXT_AI_BASE_URL).rstrip(
             "/"
         )
@@ -63,7 +72,7 @@ class OpenAICompatible:
                 {"role": "user", "content": user},
             ],
             "temperature": TEMPERATURE,
-            "max_tokens": MAX_TOKENS,
+            "max_tokens": self.max_tokens,
         }
         if effort:
             body["reasoning_effort"] = effort

@@ -310,7 +310,7 @@ class Gemini(base.Provider):
         ) / 1_000_000
         return round(total, 6)
 
-    def text(self, system, user, model=None):
+    def text(self, system, user, model=None, max_tokens=TEXT_MAX_TOKENS):
         """A short text answer (the text engine with TEXT_AI_ENGINE=gemini): `system` as the
         system instruction, the least thinking the model allows and a short output.
         → (text, input tokens, output tokens, info)."""
@@ -319,7 +319,7 @@ class Gemini(base.Provider):
         model = model or settings.GEMINI_TEXT_MODEL
         config = types.GenerateContentConfig(
             system_instruction=system,
-            max_output_tokens=TEXT_MAX_TOKENS,
+            max_output_tokens=max_tokens,
             thinking_config=types.ThinkingConfig(thinking_level="minimal"),
         )
         try:

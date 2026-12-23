@@ -49,6 +49,11 @@ EVENTS = {
     "photo.dates_reviewed": ("catalog", _("Fecha incoherente revisada")),
     "story.edit": ("catalog", _("Historia editada")),
     "story.delete": ("catalog", _("Historia borrada")),
+    # Visits (docs/spec/visits.md).
+    "visit.create": ("catalog", _("Visita preparada")),
+    "visit.send": ("catalog", _("Visita enviada a votación")),
+    "visit.delete": ("catalog", _("Visita borrada")),
+    "visit.delete_recording": ("catalog", _("Grabación de una visita borrada")),
     "question.answer": ("catalog", _("Pregunta respondida")),
     "question.resolve": ("catalog", _("Pregunta resuelta")),
     "question.reopen": ("catalog", _("Pregunta reabierta")),
@@ -192,6 +197,7 @@ TARGET_NAMES = {
     "catalog.eventtype": _("Tipo de evento"),
     "catalog.location": _("Ubicación"),
     "catalog.anecdote": _("Anécdota"),
+    "catalog.visit": _("Visita"),
     "accounts.user": _("Usuario"),
     "videos.videojob": _("Vídeo"),
     "catalog.colorizebatch": _("Lote de coloreado"),
@@ -343,6 +349,8 @@ def _target_text_and_url(entry, targets):
             return obj.title, reverse("video_detail", args=[obj.pk])
         if kind == "catalog.colorizebatch":
             return obj.label, reverse("admin_colorize")
+        if kind == "catalog.visit":  # no link: only who recorded it can open it
+            return f"{TARGET_NAMES[kind]} {obj.pk}", ""
         if kind == "catalog.anecdote":
             text = _("Anécdota %(id)s") % {"id": obj.pk}
             return str(text), reverse("anecdote_detail", args=[obj.pk])

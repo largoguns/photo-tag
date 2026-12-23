@@ -10,7 +10,7 @@
       <span class="story-icon" aria-hidden="true">{% icon "record_voice_over" %}</span>
       <div class="story-who">
         <strong>{% if story.told_by_id %}{% blocktranslate with name=story.teller %}Contada por {{ name }}{% endblocktranslate %}{% else %}{{ story.teller }}{% endif %}</strong>
-        <span class="muted">{% if story.recorded_by %}{% blocktranslate with name=story.recorded_by %}grabada por {{ name }}{% endblocktranslate %} · {% endif %}{{ story.created_at|date:"SHORT_DATE_FORMAT" }}{% if story.duration_seconds %} · {{ story.duration_seconds|mmss }}{% endif %}</span>
+        <span class="muted">{% if story.recorded_by %}{% blocktranslate with name=story.recorded_by %}grabada por {{ name }}{% endblocktranslate %} · {% endif %}{% if story.visit_when %}{% blocktranslate with date=story.visit_when %}Visita del {{ date }}{% endblocktranslate %}{% else %}{{ story.created_at|date:"SHORT_DATE_FORMAT" }}{% endif %}{% if story.duration_seconds %} · {{ story.duration_seconds|mmss }}{% endif %}</span>
       </div>
     </header>
     {% if story.status == "processing" %}
@@ -45,7 +45,7 @@
           {% csrf_token %}
           <div class="field">
             <label for="story-edit-{{ story.pk }}">{% if story.audio_key or story.incoming_name %}{% translate "De qué va" %}{% else %}{% translate "La historia" %}{% endif %}</label>
-            <textarea id="story-edit-{{ story.pk }}" name="text" rows="{% if story.audio_key %}2{% else %}6{% endif %}" maxlength="{% if story.audio_key or story.incoming_name %}500{% else %}5000{% endif %}">{{ story.text }}</textarea>
+            <textarea id="story-edit-{{ story.pk }}" name="text" rows="{% if story.audio_key %}2{% else %}6{% endif %}" maxlength="{{ story.text_max }}">{{ story.text }}</textarea>
           </div>
           {% include "catalog/_story_persons_field.html" with persons=story.persons.all id=story.pk %}
           <div class="actions"><button type="submit" class="button primary">{% translate "Guardar" %}</button></div>

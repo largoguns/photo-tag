@@ -62,14 +62,27 @@ def test_service_worker_is_served_from_root(client):
 def test_service_worker_never_caches_private_pages(client):
     body = client.get("/sw.js").content.decode()
     # Static files, and images only when versioned and immutable (fix-image-cache, 8);
-    # pages and fragments always go to the network.
-    assert body.count("cache.put(") == 2
+    # pages and fragments always go to the network. The third one is the visit prepared
+    # for the phone (visits.md), in a cache of its own that signing out deletes.
+    assert body.count("cache.put(") == 3
+    assert "VISIT_CACHE.test(name)" in body
+    assert "key === IMAGE_CACHE || VISIT_CACHE.test(key)" in body
     assert "url.pathname.startsWith(STATIC_PREFIX)" in body
     assert 'url.searchParams.has("v")' in body and '.includes("immutable")' in body
 
 
 def test_service_worker_version_is_stable_between_requests(client):
     assert client.get("/sw.js").content == client.get("/sw.js").content
+
+
+def test_only_the_page_of_a_visit_works_without_connection(client):
+    body = client.get("/sw.js").content.decode()
+    assert "VISIT_PAGE.test(url.pathname)" in body
+    from phototag import pwa
+
+    pattern = re.compile(pwa.visit_pattern())
+    assert pattern.match("/visits/12/")
+    assert not pattern.match("/visits/12/review/") and not pattern.match("/visits/")
 
 
 def test_offline_page_is_public_and_standalone(client):

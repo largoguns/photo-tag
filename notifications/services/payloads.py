@@ -39,6 +39,7 @@ KINDS = {
     "new_photos": Kind("📷", _("Fotos nuevas"), "photo_camera"),
     "pending_votes": Kind("🗳️", _("Pendientes de tu voto"), "how_to_vote"),
     "whats_new": Kind("✨", _("Novedades"), "wand_stars", renotify=True),
+    "visit": Kind("🎙️", _("Visitas"), "mic", renotify=True),
     "scan": Kind("🖨️", _("Escaneo"), "scanner"),
     "reviews": Kind("🛠️", _("Para revisar"), "build"),
     "resolved": Kind("✅", _("Tus propuestas"), "check_circle"),

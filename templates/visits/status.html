@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% blocktranslate %}Visita a {{ name }}{% endblocktranslate %}{% endblock %}
+{% block content %}
+<div class="page-header"><h1>{% blocktranslate %}Visita a {{ name }}{% endblocktranslate %}</h1></div>
+{% include "visits/_leftover.html" %}
+<div class="card stack narrow visit-status"{% if visit.status == "uploaded" or visit.status == "processing" %} hx-get="{% url 'visit_detail' visit.pk %}" hx-trigger="every 20s" hx-select=".visit-status" hx-swap="outerHTML"{% endif %}>
+  <p class="muted">{{ day }}</p>
+  {% if visit.status == "failed" %}
+  <p class="message message-error" role="alert">{{ visit.error }}</p>
+  <p>{% translate "La grabación está a salvo: no se borra aunque algo falle." %}</p>
+  {% if user.is_catalog_admin %}
+  <form method="post" action="{% url 'visit_retry' visit.pk %}">{% csrf_token %}<button type="submit" class="button primary">{% icon "replay" %}{% translate "Reintentar" %}</button></form>
+  {% else %}<p class="muted">{% translate "Un administrador puede volver a intentarlo." %}</p>{% endif %}
+  {% elif visit.status == "review" or visit.status == "done" %}
+  <p>{% if visit.status == "done" %}{% translate "La visita está terminada: lo que contó ya está en cada foto." %}{% else %}{% blocktranslate with who=visit.created_by.get_display_name %}{{ who }} tiene que revisar lo que se contó antes de que se vea.{% endblocktranslate %}{% endif %}</p>
+  {% else %}
+  <p role="status">{% icon "mic" %} {% if visit.retry_at %}{% translate "En espera: seguirá sola en cuanto pueda, esta noche como tarde." %}{% else %}{% translate "Preparando las anécdotas y las propuestas. Tarda más o menos lo que duró la visita." %}{% endif %}</p>
+  <p class="muted">{% translate "Te avisaremos cuando esté lista para revisar. Puedes cerrar esta página." %}</p>
+  {% endif %}
+  <div class="actions">
+    <a class="button" href="{% url 'visit_list' %}">{% translate "Todas las visitas" %}</a>
+    {% if manages %}{% include "visits/_delete.html" %}{% endif %}
+  </div>
+</div>
+{% endblock %}

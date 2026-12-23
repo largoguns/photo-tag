@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "Preparar una visita" %}{% endblock %}
+{% block content %}
+{% include "visits/_prepare.html" %}
+<dialog class="sheet sheet-wide" id="visit-picker" aria-labelledby="visit-picker-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-header">
+    <h2 id="visit-picker-title">{% translate "Añadir foto" %}</h2>
+    <form method="dialog"><button class="button text icon-only" aria-label="{% translate 'Cerrar' %}">{% icon "close" %}</button></form>
+  </div>
+  <div class="sheet-body" id="visit-picker-body"></div>
+</dialog>
+{% endblock %}

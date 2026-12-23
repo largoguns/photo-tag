@@ -1,0 +1,125 @@
+{% load i18n catalog_tags %}
+{# The review (docs/spec/visits.md, 7). HTMX takes from it only the part that changed, so #}
+{# a clip that is playing goes on. #}
+<div id="visit-review" class="visit-review" hx-select-oob="#visit-review-head">
+  <div class="page-header visit-head" id="visit-review-head">
+    <div>
+      <h1>{% blocktranslate %}Visita a {{ name }}{% endblocktranslate %}</h1>
+      <p class="muted">{{ day }}{% if visit.duration_seconds %} · {{ minutes }}{% endif %} · {% blocktranslate count counter=photo_total %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}{% if editable %} · {% blocktranslate count counter=pending %}{{ counter }} propuesta por revisar{% plural %}{{ counter }} propuestas por revisar{% endblocktranslate %}{% endif %}</p>
+    </div>
+    {% if editable %}
+    <div class="visit-review-actions">
+      {% if pending %}<form method="post" action="{% url 'visit_accept_all' visit.pk %}">{% csrf_token %}<button type="submit" class="button">{% icon "checklist" %}<span>{% translate "Aceptar todas" %}</span></button></form>{% endif %}
+      <form method="post" action="{% url 'visit_send' visit.pk %}">{% csrf_token %}<button type="submit" class="button primary">{% icon "how_to_vote" %}<span>{% translate "Enviar a votación" %}</span></button></form>
+    </div>
+    {% endif %}
+  </div>
+  {% for block in blocks %}{% with row=block.row story=block.row.story %}
+  <article class="card visit-block" id="photo-{{ row.pk }}">
+    <div class="visit-block-photo">
+      <a href="{% url 'photo_detail' row.photo_id %}"><img src="{% url 'photo_image' row.photo_id 400 %}?v={{ row.photo.image_version }}{{ image_key }}" alt="" loading="lazy" width="{{ row.photo.width }}" height="{{ row.photo.height }}"></a>
+      <h2>{% blocktranslate with number=block.number %}Foto {{ number }}{% endblocktranslate %}{% if block.title %} · {{ block.title }}{% endif %}</h2>
+    </div>
+    <div class="visit-block-clip stack">
+      {% if story and story.audio_key %}
+      <div class="story-player" data-story-player data-duration="{{ story.duration_seconds|default:0|stringformat:'s' }}">
+        <audio preload="none" src="{% url 'visit_clip' visit.pk row.pk %}"></audio>
+        <button type="button" class="story-play" data-story-play aria-label="{% translate 'Reproducir' %}" data-label-play="{% translate 'Reproducir' %}" data-label-pause="{% translate 'Pausa' %}">{% icon "play_arrow-fill" %}{% icon "pause-fill" %}</button>
+        <input type="range" class="story-seek" min="0" max="{{ story.duration_seconds|default:0|stringformat:'s' }}" step="0.1" value="0" data-story-seek aria-label="{% translate 'Posición' %}">
+        <span class="story-time" data-story-time>0:00 / {{ story.duration_seconds|mmss }}</span>
+        <button type="button" class="story-speed" data-story-speed aria-label="{% translate 'Velocidad' %}" title="{% translate 'Velocidad' %}">1×</button>
+      </div>
+      {% elif not story %}<p class="muted">{% translate "Con esta foto no se oye nada." %}</p>{% endif %}
+      {% if story %}
+      <div id="clip-{{ row.pk }}" class="stack">
+        {% if row.transcript %}<blockquote class="visit-quote">{{ row.transcript|linebreaksbr }}</blockquote>{% else %}<p class="muted">{% translate "Sin texto: escúchalo." %}</p>{% endif %}
+        {% if editable %}
+        <details class="visit-edit">
+          <summary class="button text">{% icon "edit" %}{% translate "Corregir el texto" %}</summary>
+          <form method="post" action="{% url 'visit_story' visit.pk row.pk %}" hx-post="{% url 'visit_story' visit.pk row.pk %}" hx-target="#clip-{{ row.pk }}" hx-select="#clip-{{ row.pk }}" hx-swap="outerHTML" class="stack">
+            {% csrf_token %}
+            <textarea name="text" rows="6" aria-label="{% translate 'Texto' %}">{{ row.transcript }}</textarea>
+            <div class="actions"><button type="submit" class="button primary">{% translate "Guardar" %}</button></div>
+          </form>
+        </details>
+        <form method="post" action="{% url 'visit_story' visit.pk row.pk %}" hx-post="{% url 'visit_story' visit.pk row.pk %}" hx-trigger="change" hx-target="#clip-{{ row.pk }}" hx-select="#clip-{{ row.pk }}" hx-swap="outerHTML" class="visit-keep">
+          {% csrf_token %}
+          <span id="keep-{{ row.pk }}">{% blocktranslate %}Guardar como anécdota «contada por {{ name }}»{% endblocktranslate %}</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="keep-{{ row.pk }}">
+            <label><input type="radio" name="keep" value="yes"{% if row.save_story %} checked{% endif %}><span><span>{% translate "Sí" %}</span></span></label>
+            <label><input type="radio" name="keep" value="no"{% if not row.save_story %} checked{% endif %}><span><span>{% translate "No" %}</span></span></label>
+          </div>
+          <noscript><button type="submit" class="button small">{% translate "Guardar" %}</button></noscript>
+        </form>
+        {% elif row.save_story %}<p class="muted">{% icon "check" %} {% blocktranslate %}Guardada como anécdota «contada por {{ name }}»{% endblocktranslate %}</p>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+    <div class="visit-suggestions" id="suggestions-{{ row.pk }}">
+      {% if error %}<p class="message message-error" role="alert">{{ error }}</p>{% endif %}
+      {% if block.suggestions %}
+      <ul>
+        {% for s in block.suggestions %}
+        <li class="visit-suggestion is-{{ s.status }}">
+          <div class="visit-suggestion-main">
+            <span class="badge info">{{ s.get_kind_display }}</span>
+            <strong>{{ s.label }}</strong>
+            {% if s.kind == Kind.NEW_PERSON %}<span class="muted">{% if s.chosen %}{% blocktranslate with who=s.chosen.shown_name %}Es {{ who }}, del álbum{% endblocktranslate %}{% elif s.undecided %}{% translate "¿Quién es?" %}{% else %}{% translate "Persona nueva" %}{% endif %}</span>{% endif %}
+            {% if s.quote and s.quote != row.transcript %}<q class="muted">{{ s.quote }}</q>{% endif %}
+            {% if s.error %}<span class="visit-suggestion-error" role="alert">{% icon "warning" %} {{ s.error }}</span>{% endif %}
+          </div>
+          {% if editable and s.status != "sent" %}
+          <form method="post" action="{% url 'visit_suggestion' visit.pk s.pk %}" hx-post="{% url 'visit_suggestion' visit.pk s.pk %}" hx-target="#suggestions-{{ row.pk }}" hx-select="#suggestions-{{ row.pk }}" hx-swap="outerHTML" class="visit-suggestion-actions">
+            {% csrf_token %}
+            <button type="submit" name="action" value="accept" class="visit-yes" aria-pressed="{% if s.status == 'accepted' %}true{% else %}false{% endif %}" aria-label="{% blocktranslate with what=s.label %}Aceptar: {{ what }}{% endblocktranslate %}">{% icon "check" %}</button>
+            <button type="submit" name="action" value="reject" class="visit-no" aria-pressed="{% if s.status == 'rejected' %}true{% else %}false{% endif %}" aria-label="{% blocktranslate with what=s.label %}Descartar: {{ what }}{% endblocktranslate %}">{% icon "close" %}</button>
+          </form>
+          {% if s.kind == Kind.NEW_PERSON and s.status != "rejected" %}
+          <details class="visit-who"{% if s.undecided %} open{% endif %}>
+            <summary class="button text">{% icon "person_search" %}{% translate "Decir quién es" %}</summary>
+            <form method="post" action="{% url 'visit_suggestion' visit.pk s.pk %}" hx-post="{% url 'visit_suggestion' visit.pk s.pk %}" hx-target="#suggestions-{{ row.pk }}" hx-select="#suggestions-{{ row.pk }}" hx-swap="outerHTML" class="chips">
+              {% csrf_token %}<button type="submit" class="chip" name="action" value="new">{% icon "add" %}{% translate "Persona nueva" %}</button>
+            </form>
+            {% for person in s.candidates %}
+            <form method="post" action="{% url 'visit_suggestion' visit.pk s.pk %}" hx-post="{% url 'visit_suggestion' visit.pk s.pk %}" hx-target="#suggestions-{{ row.pk }}" hx-select="#suggestions-{{ row.pk }}" hx-swap="outerHTML" class="chips">
+              {% csrf_token %}<input type="hidden" name="person_id" value="{{ person.pk }}"><button type="submit" class="chip" name="action" value="existing">{{ person.shown_name }}</button>
+            </form>
+            {% endfor %}
+            <form method="post" action="{% url 'visit_suggestion' visit.pk s.pk %}" hx-post="{% url 'visit_suggestion' visit.pk s.pk %}" hx-target="#suggestions-{{ row.pk }}" hx-select="#suggestions-{{ row.pk }}" hx-swap="outerHTML" class="visit-who-search">
+              {% csrf_token %}<input type="hidden" name="action" value="existing">
+              <div class="combobox">
+                <input type="text" name="person" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="who-{{ s.pk }}-list" data-person-combobox data-person-existing data-person-field="person" aria-label="{% translate 'Es una persona que ya existe' %}" placeholder="{% translate 'Es una persona que ya existe' %}">
+                <ul class="combobox-list" id="who-{{ s.pk }}-list" role="listbox" hidden></ul>
+              </div>
+              <button type="submit" class="button">{% translate "Es esta" %}</button>
+            </form>
+          </details>
+          {% endif %}
+          {% elif s.status == "sent" %}<span class="badge ok">{% translate "Enviada" %}</span>
+          {% elif s.status == "rejected" %}<span class="badge">{% translate "Descartada" %}</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">{% if row.extraction == "blocked" %}{% translate "Sin sugerencias: no se ha podido ocultar algún nombre y no se ha enviado nada fuera." %}{% elif row.extraction == "failed" %}{% translate "Sin sugerencias: la IA no ha dado una respuesta válida." %}{% else %}{% translate "Sin sugerencias para esta foto." %}{% endif %}</p>
+      {% endif %}
+    </div>
+  </article>
+  {% endwith %}{% empty %}
+  <p class="empty">{% translate "En esta visita no se llegó a hablar de ninguna foto." %}</p>
+  {% endfor %}
+  <footer class="visit-foot stack">
+    <p class="muted">{% translate "Lo aceptado aquí entra como propuesta con tu voto; tu familia lo ve y vota como siempre." %}{% if visit.audio_key %} {% translate "El audio completo de la visita queda guardado." %}{% endif %}</p>
+    {% if visit.audio_key %}
+    <details class="visit-edit"><summary class="button text">{% icon "mic" %}{% translate "Escuchar la visita entera" %}</summary>
+      <audio controls preload="none" src="{% url 'visit_recording' visit.pk %}"></audio>
+    </details>
+    {% endif %}
+    <div class="actions">
+      {% if visit.audio_key and not editable %}
+      <form method="post" action="{% url 'visit_delete_recording' visit.pk %}" data-confirm="{% translate '¿Borrar la grabación completa? Solo se quedan las anécdotas que has aceptado.' %}" data-confirm-ok="{% translate 'Borrar' %}" data-confirm-variant="danger">{% csrf_token %}<button type="submit" class="button danger">{% icon "delete" %}{% translate "Borrar la grabación completa" %}</button></form>
+      {% endif %}
+      {% include "visits/_delete.html" %}
+    </div>
+  </footer>
+</div>

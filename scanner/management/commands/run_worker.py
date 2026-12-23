@@ -32,6 +32,7 @@ from catalog.services import (
     text_ai,
     then_now,
     thumbnails,
+    visit_processing,
 )
 from exporter.services import (
     backup,
@@ -42,6 +43,7 @@ from exporter.services import (
     storage_checks,
 )
 from notifications.services import digest, whats_new
+from notifications.services import visits as visit_notices
 from scanner.management.commands.process_scans import watch_inbox
 from scanner.models import WorkerHeartbeat
 from scanner.services import (
@@ -164,6 +166,21 @@ def build_scheduler():
         "interval",
         seconds=settings.ROTATION_POLL_SECONDS,
         id="voice_stories",
+        **common,
+    )
+    # The recordings of the visits (docs/spec/visits.md): long, one at a time.
+    scheduler.add_job(
+        job(visit_processing.process_pending, needs_archive=True),
+        "interval",
+        seconds=60,
+        id="visits",
+        **common,
+    )
+    scheduler.add_job(
+        job(visit_notices.notify_ready),
+        "interval",
+        minutes=settings.NOTIFY_POLL_MINUTES,
+        id="visit_notices",
         **common,
     )
     # Narrated anecdotes (docs/spec/anecdote-videos.md, 1.2): processed like voice stories;

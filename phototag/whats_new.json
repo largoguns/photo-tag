@@ -690,5 +690,17 @@
       "es": "En una foto, al editarla, abre «Evento», elige el tipo y toca la descripción: salen los eventos que ya hay de ese tipo, con sus años y cuántas fotos tienen, y primero los que más se parecen a tu foto. Escribe unas letras para buscar y toca el tuyo; si no está, crea uno nuevo. Si el evento es de otro año que la foto, te avisa. Además, en la página de cada evento, «Puede que también sean de este evento» ya no propone fotos de otros años.",
       "en": "On a photo, while editing it, open «Event», choose the type and tap the description: you will see the events of that type that already exist, with their years and how many photos they have, and first the ones most like your photo. Type a few letters to search and tap yours; if it is not there, create a new one. If the event is from a different year than the photo, it tells you. Also, on each event's page, «These may be from this event too» no longer offers photos from other years."
     }
+  },
+  {
+    "seq": 51,
+    "id": "visits",
+    "date": "2026-12-23",
+    "icon": "mic",
+    "title": {"es": "Visitas: graba lo que cuentan al ver las fotos", "en": "Visits: record what they tell when looking at the photos"},
+    "body": {
+      "es": "En «Visitas» (en tu menú) elige a quién vas a ver y te proponemos unas pocas fotos con preguntas para cada una. Llévalas en el móvil: funcionan sin conexión, tocas una cara para verla de cerca y se graba lo que os cuente. En casa se sube solo; después repasas foto por foto lo que contó, con su voz, y lo que aceptes llega a la familia para votarlo. En la ficha de cada persona, «Voces» reúne todo lo que ha contado.",
+      "en": "In «Visits» (in your menu) choose who you are going to see and we suggest a few photos with questions for each one. Take them on your phone: they work without a connection, you tap a face to see it up close, and what they tell you is recorded. At home it uploads by itself; then you go through what they told photo by photo, in their own voice, and what you accept reaches the family to vote on. On each person's page, «Voices» gathers everything they have told."
+    },
+    "link": {"url": "/visits/", "label": {"es": "Abrir Visitas", "en": "Open Visits"}}
   }
 ]

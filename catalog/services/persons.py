@@ -11,9 +11,10 @@ from catalog.services import event_people, person_details, relationships, vetoes
 @transaction.atomic
 def _move_stories(source, target):
     """Stories told by or mentioning `source` now are `target`'s (voice-stories.md)."""
-    from catalog.models import PhotoStory
+    from catalog.models import PhotoStory, Visit
 
     PhotoStory.objects.filter(told_by=source).update(told_by=target)
+    Visit.objects.filter(interviewee=source).update(interviewee=target)
     for story in PhotoStory.objects.filter(persons=source):
         story.persons.remove(source)
         story.persons.add(target)

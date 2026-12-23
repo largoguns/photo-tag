@@ -341,6 +341,9 @@ class PhotoStory(models.Model):
         PROCESSING = "processing", _("Procesando")
         READY = "ready", _("Lista")
         FAILED = "failed", _("Con error")
+        # Cut from a visit (docs/spec/visits.md) and not accepted in its review yet: in no
+        # list, for anyone, until then.
+        DRAFT = "draft", _("Por revisar")
 
     photo = models.ForeignKey(Photo, on_delete=models.CASCADE, related_name="stories")
     author = models.ForeignKey(
@@ -1166,6 +1169,7 @@ class FileCleanup(models.Model):
         VIDEO = "video", "video"  # memory video or thumbnail, by storage key
         STORY = "story", "story"  # audio of a voice story, by storage key
         NOW = "now", "now"  # file of a «then and now» photo (and its thumbnails), by key
+        VISIT = "visit", "visit"  # full recording of a visit, by storage key
 
     kind = models.CharField(max_length=10, choices=Kind.choices)
     name = models.CharField(max_length=500)
@@ -2627,3 +2631,145 @@ class CornerRecovery(models.Model):
 
     def __str__(self):
         return f"corner recovery {self.pk} of photo {self.photo_id}"
+
+
+# ---------------------------------------------------------------------------
+# Visits: guided interviews with the phone (docs/spec/visits.md)
+# ---------------------------------------------------------------------------
+
+
+class Visit(models.Model):
+    """A visit to someone of the family to look at photos on the phone while it records.
+    The audio is kept on purpose: it is the point of the feature."""
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", _("Borrador")
+        READY = "ready", _("Preparada")
+        RECORDING = "recording", _("Subiendo la grabación")
+        UPLOADED = "uploaded", _("Subida")
+        PROCESSING = "processing", _("Procesando")
+        REVIEW = "review", _("Por revisar")
+        DONE = "done", _("Terminada")
+        FAILED = "failed", _("Con error")
+
+    # Only empty if the person was deleted later: the recording outlives them.
+    interviewee = models.ForeignKey(
+        Person, null=True, blank=True, on_delete=models.SET_NULL, related_name="visits"
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="visits"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(
+        max_length=12, choices=Status.choices, default=Status.DRAFT, db_index=True
+    )
+    priorities = models.JSONField(default=list, blank=True)  # chips of «Priorizar»
+    started_at = models.DateTimeField(null=True, blank=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    audio_key = models.CharField(max_length=200, blank=True)  # visits/<uuid>.m4a
+    duration_seconds = models.FloatField(null=True, blank=True)
+    error = models.CharField(max_length=300, blank=True)
+    # What the phone sent with «finish»: number of chunks and the takes (a recording is cut
+    # in several when it is paused or the app goes to the background).
+    upload_info = models.JSONField(default=dict, blank=True)
+    # Waiting for the transcription or the text engine: not before this.
+    retry_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    notified_at = models.DateTimeField(null=True, blank=True)  # «lista para revisar»
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"visit {self.pk} ({self.status})"
+
+    @property
+    def when(self):
+        return self.started_at or self.created_at
+
+
+class VisitPhoto(models.Model):
+    class Extraction(models.TextChoices):
+        PENDING = "pending", "pending"
+        DONE = "done", "done"
+        OFF = "off", "off"  # no engine, or nothing was said
+        BLOCKED = "blocked", "blocked"  # a name would have left: nothing was sent
+        FAILED = "failed", "failed"  # the engine's answer could not be used
+
+    visit = models.ForeignKey(Visit, on_delete=models.CASCADE, related_name="photos")
+    photo = models.ForeignKey(Photo, on_delete=models.CASCADE, related_name="visit_photos")
+    order = models.PositiveSmallIntegerField(default=0)
+    questions = models.JSONField(default=list, blank=True)
+    gaps = models.JSONField(default=dict, blank=True)  # what was missing when prepared
+    # [[start_s, end_s], …] in recorded seconds: several if they went back to the photo.
+    segments = models.JSONField(default=list, blank=True)
+    transcript = models.TextField(blank=True)
+    transcribed = models.BooleanField(default=False)
+    speech_seconds = models.FloatField(default=0)
+    story = models.ForeignKey(
+        PhotoStory, null=True, blank=True, on_delete=models.SET_NULL, related_name="visit_photos"
+    )
+    save_story = models.BooleanField(default=False)  # «Guardar como anécdota»
+    extraction = models.CharField(
+        max_length=8, choices=Extraction.choices, default=Extraction.PENDING
+    )
+    # {token: original}: never in a prompt, a log or an error (catalog/services/name_mask.py).
+    mask_map = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["order", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["visit", "photo"], name="unique_visit_photo")
+        ]
+
+    def __str__(self):
+        return f"visit {self.visit_id} photo {self.photo_id}"
+
+
+class VisitMark(models.Model):
+    """«Momento importante», or a face they zoomed into: whom they were talking about."""
+
+    visit = models.ForeignKey(Visit, on_delete=models.CASCADE, related_name="marks")
+    at_seconds = models.FloatField()
+    photo = models.ForeignKey(Photo, null=True, blank=True, on_delete=models.CASCADE)
+    face = models.ForeignKey(Face, null=True, blank=True, on_delete=models.SET_NULL)
+
+    class Meta:
+        ordering = ["at_seconds", "pk"]
+
+    def __str__(self):
+        return f"visit {self.visit_id} @ {self.at_seconds}"
+
+
+class VisitSuggestion(models.Model):
+    class Kind(models.TextChoices):
+        FACE_NAME = "face_name", _("Cara")
+        RELATIONSHIP = "relationship", _("Parentesco")
+        DATE = "date", _("Fecha")
+        PLACE = "place", _("Lugar")
+        EVENT = "event", _("Evento")
+        NEW_PERSON = "new_person", _("Persona")
+
+    class Status(models.TextChoices):
+        PENDING = "pending", _("Pendiente")
+        ACCEPTED = "accepted", _("Aceptada")
+        REJECTED = "rejected", _("Descartada")
+        SENT = "sent", _("Enviada")
+
+    visit_photo = models.ForeignKey(
+        VisitPhoto, on_delete=models.CASCADE, related_name="suggestions"
+    )
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    payload = models.JSONField(default=dict, blank=True)
+    quote = models.TextField(blank=True)  # the sentence it came from
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    proposal = models.ForeignKey(
+        Proposal, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    error = models.CharField(max_length=300, blank=True)  # why it could not be sent
+
+    class Meta:
+        ordering = ["pk"]
+
+    def __str__(self):
+        return f"{self.kind} ({self.status}) of {self.visit_photo_id}"

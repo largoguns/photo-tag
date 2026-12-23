@@ -19,14 +19,17 @@ class GeminiText:
     name = "gemini"
     paid = True
 
-    def __init__(self, provider=None):
+    def __init__(self, provider=None, max_tokens=None):
         from scanner.services import ai_edit
+
+        self.max_tokens = max_tokens
 
         self.provider = provider or ai_edit.get_provider()
         self.model = settings.GEMINI_TEXT_MODEL
 
     def text(self, system, user):
-        return self.provider.text(system, user, model=self.model)
+        extra = {"max_tokens": self.max_tokens} if self.max_tokens else {}
+        return self.provider.text(system, user, model=self.model, **extra)
 
     def cost(self, tokens_in, tokens_out):
         return self.provider.text_cost(self.model, tokens_in, tokens_out)

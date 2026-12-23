@@ -505,8 +505,9 @@ def person_detail(request, pk):
                 (number, formats.date_format(datetime.date(2000, number, 1), "F"))
                 for number in range(1, 13)
             ],
-            # Voice stories that mention them or that they tell (voice-stories.md).
-            "person_stories": stories.about_person(person, request.user),
+            # Voice stories: «Voces», told by them (visits.md), and the ones that mention
+            # them (voice-stories.md).
+            **stories.for_person_page(person, request.user),
             "person_anecdotes": _person_anecdotes(request.user, person),
             **sheet,
             # Eye colour (docs/spec/eye-color.md, 2): administrators only.

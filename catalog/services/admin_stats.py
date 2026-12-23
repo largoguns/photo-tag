@@ -264,17 +264,17 @@ def _people_block(start):
         )
     }
 
-    def by_author(model):
+    def by_author(rows):
         return {
             row["author"]: row
-            for row in _in_period(model.objects.order_by(), start)
+            for row in _in_period(rows.order_by(), start)
             .values("author")
             .annotate(n=Count("pk"), last=Max("created_at"))
         }
 
-    stories = by_author(PhotoStory)
-    anecdotes = by_author(Anecdote)
-    answers = by_author(Answer)
+    stories = by_author(PhotoStory.objects.exclude(status=PhotoStory.Status.DRAFT))
+    anecdotes = by_author(Anecdote.objects)
+    answers = by_author(Answer.objects)
     points = {
         row["user"]: row
         for row in _in_period(ScoreEvent.objects.order_by(), start)

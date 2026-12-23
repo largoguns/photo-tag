@@ -125,6 +125,10 @@ def _run(task):
         from catalog.services import story_storage
 
         story_storage.delete(task.name)
+    elif task.kind == FileCleanup.Kind.VISIT:
+        from catalog.services import visit_storage
+
+        visit_storage.delete(task.name)
     elif task.kind == FileCleanup.Kind.NOW:
         from catalog.services import then_now
 

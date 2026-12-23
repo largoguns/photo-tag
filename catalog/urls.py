@@ -25,6 +25,7 @@ from catalog import (
     tree_views,
     usage_views,
     views,
+    visit_views,
 )
 
 urlpatterns = [
@@ -76,6 +77,35 @@ urlpatterns = [
     ),
     path("photos/<int:pk>/color-mode/", views.set_color_mode, name="set_color_mode"),
     path("photos/<int:pk>/colorize/", colorize_views.colorize_box, name="colorize_box"),
+    # Visits: interviews with the phone (docs/spec/visits.md).
+    path("visits/", visit_views.visit_list, name="visit_list"),
+    path("visits/new/", visit_views.visit_new, name="visit_new"),
+    path("visits/<int:pk>/", visit_views.visit_detail, name="visit_detail"),
+    path("visits/<int:pk>/prepare/", visit_views.visit_prepare, name="visit_prepare"),
+    path("visits/<int:pk>/photos/", visit_views.visit_photos, name="visit_photos"),
+    path("visits/<int:pk>/picker/", visit_views.visit_picker, name="visit_picker"),
+    path("visits/<int:pk>/ready/", visit_views.visit_ready, name="visit_ready"),
+    path("visits/<int:pk>/state/", visit_views.visit_state, name="visit_state"),
+    path("visits/<int:pk>/audio/<int:index>/", visit_views.visit_chunk, name="visit_chunk"),
+    path("visits/<int:pk>/finish/", visit_views.visit_finish, name="visit_finish"),
+    path("visits/<int:pk>/review/", visit_views.visit_review_page, name="visit_review"),
+    path(
+        "visits/<int:pk>/suggestions/<int:suggestion_pk>/",
+        visit_views.visit_suggestion,
+        name="visit_suggestion",
+    ),
+    path("visits/<int:pk>/stories/<int:row_pk>/", visit_views.visit_story, name="visit_story"),
+    path("visits/<int:pk>/clips/<int:row_pk>/", visit_views.visit_clip, name="visit_clip"),
+    path("visits/<int:pk>/accept-all/", visit_views.visit_accept_all, name="visit_accept_all"),
+    path("visits/<int:pk>/send/", visit_views.visit_send, name="visit_send"),
+    path("visits/<int:pk>/recording/", visit_views.visit_recording, name="visit_recording"),
+    path(
+        "visits/<int:pk>/recording/delete/",
+        visit_views.visit_delete_recording,
+        name="visit_delete_recording",
+    ),
+    path("visits/<int:pk>/delete/", visit_views.visit_delete, name="visit_delete"),
+    path("visits/<int:pk>/retry/", visit_views.visit_retry, name="visit_retry"),
     # Voice stories (docs/spec/voice-stories.md).
     path("photos/<int:pk>/stories/", story_views.story_section, name="story_section"),
     path("photos/<int:pk>/stories/new/", story_views.story_create, name="story_create"),

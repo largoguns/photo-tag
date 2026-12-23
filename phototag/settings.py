@@ -257,6 +257,20 @@ INCOMING_DIR = DATA_DIR / "scans" / "incoming"
 STORIES_INCOMING_DIR = INCOMING_DIR / "stories"
 STORY_MAX_SECONDS = int(env("STORY_MAX_SECONDS", "600"))
 STORY_MAX_UPLOAD_MB = int(env("STORY_MAX_UPLOAD_MB", "30"))
+# Visits (docs/spec/visits.md): interviews recorded with the phone, photo by photo. The web
+# receives the chunks in INCOMING_DIR/visits; the worker joins, cuts and transcribes them.
+VISITS_INCOMING_DIR = INCOMING_DIR / "visits"
+VISIT_DEFAULT_PHOTOS = int(env("VISIT_DEFAULT_PHOTOS", "8"))
+VISIT_MINUTES_PER_PHOTO = int(env("VISIT_MINUTES_PER_PHOTO", "3"))
+# kbps the phone records at, and kbps of the recording kept.
+VISIT_AUDIO_BITRATE = int(env("VISIT_AUDIO_BITRATE", "32"))
+VISIT_STORED_BITRATE = int(env("VISIT_STORED_BITRATE", "48"))
+VISIT_STORY_MIN_SECONDS = int(env("VISIT_STORY_MIN_SECONDS", "20"))
+# Who reads the transcripts (names always masked): free (the OpenAI-compatible engine of
+# TEXT_AI_*), gemini (paid) or off. It never falls back to another one.
+VISIT_EXTRACTION_ENGINE = env("VISIT_EXTRACTION_ENGINE", "free").strip().lower()
+# The local recogniser of unknown names (spaCy), in the image.
+VISIT_NER_MODEL = env("VISIT_NER_MODEL", "es_core_news_md")
 # Dictating anecdotes with the local `stt` service (docs/spec/anecdote-voice-and-question.md):
 # empty STT_URL, no «Dictar» button.
 STT_URL = env("STT_URL", "http://stt:8000")

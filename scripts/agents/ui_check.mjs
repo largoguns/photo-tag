@@ -37,7 +37,7 @@ async function findIssues(page) {
     if (document.documentElement.scrollWidth > vw + 1) found.push(`horizontal scroll (${document.documentElement.scrollWidth}px > ${vw}px)`);
     for (const el of document.querySelectorAll("body *")) {
       const style = getComputedStyle(el);
-      if (style.display === "none" || style.visibility === "hidden" || el.closest("dialog:not([open]), details:not([open]) > :not(summary), [hidden], .filter-bar, .event-type-strip, .video-row, .anecdote-prep-strip, .visually-hidden, .skip-link, .tree-stage, [data-tree], .leaflet-container, [data-viewer-stage]")) continue;
+      if (style.display === "none" || style.visibility === "hidden" || el.closest("dialog:not([open]), details:not([open]) > :not(summary), [hidden], .filter-bar, .event-type-strip, .video-row, .anecdote-prep-strip, .visually-hidden, .skip-link, .tree-stage, [data-tree], .leaflet-container, [data-viewer-stage], [data-visit-stage]")) continue;
       // Visually hidden on purpose (an accessible label clipped to nothing).
       if (style.clip === "rect(0px, 0px, 0px, 0px)") continue;
       const r = el.getBoundingClientRect();
@@ -3025,6 +3025,178 @@ async function photoViewFlows(page, variant, problems) {
   }
 }
 
+// A visit from beginning to end (docs/spec/visits.md): prepared, kept on the phone, done
+// without connection, uploaded and reviewed. The worker's part is run here, with the
+// demo's database (UI_MANAGE, by default «python manage.py») and a canned answer of the AI.
+async function visitsFlows(page, variant, problems) {
+  const context = page.context();
+  await context.grantPermissions(["microphone"], { origin: base });
+  const phone = { width: 390, height: 844 };
+  const fail = (name, issue, width = 390) => problems.push({ variant: variant.name, width, url: `visits-${name}`, issues: [issue] });
+  const check = async (name, width = 390) => {
+    await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-visits-${name}.png`) });
+    const issues = await findIssues(page);
+    if (issues.length) problems.push({ variant: variant.name, width, url: `visits-${name}`, issues });
+  };
+  const both = async (name) => {
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+      await page.waitForTimeout(250);
+      await check(name, width);
+    }
+  };
+  const big = async (selector, name, min = 44) => {
+    const box = await page.locator(selector).first().boundingBox();
+    if (!box) fail(name, `missing ${selector}`);
+    else if (box.height < min || box.width < min) fail(name, `${selector} ${Math.round(box.width)}x${Math.round(box.height)}`);
+  };
+
+  // 1. Prepare it, with three photos.
+  await page.setViewportSize(phone);
+  await page.goto(`${base}/visits/new/`, { waitUntil: "networkidle" });
+  await page.locator('.visit-choice:has([name="person"])').first().click();
+  await page.locator(".visit-ready").waitFor({ timeout: 15000 });
+  await page.waitForTimeout(400);
+  while (await page.locator(".visit-photo").count() > 3) {
+    const before = await page.locator(".visit-photo").count();
+    await page.locator('.visit-photo [value="remove"]').last().click();
+    await page.waitForFunction((count) => document.querySelectorAll(".visit-photo").length < count, before);
+  }
+  if (await page.locator(".visit-photo").count() < 3) {
+    await page.click('[data-open-sheet="visit-picker"]');
+    await page.locator('[hx-get*="who=all"]').click();
+    await page.waitForTimeout(600);
+    await check("picker");
+    const missing = 3 - await page.locator(".visit-photo").count();
+    for (let index = 0; index < missing; index += 1) await page.locator(".visit-pick").nth(index).click();
+    await page.click('.visit-picker-bar [type="submit"]');
+    await page.waitForFunction(() => document.querySelectorAll(".visit-photo").length === 3);
+  }
+  await page.waitForTimeout(400);
+  if (await page.locator("dialog[open]").count()) fail("picker", "the sheet stayed open after adding the photos");
+  await big('.visit-photo [value="up"]', "prepare");
+  await both("prepare");
+  await page.click(".visit-ready button");
+  await page.waitForURL(/\/visits\/\d+\/$/);
+  const url = page.url();
+  const id = url.match(/visits\/(\d+)/)[1];
+
+  // «Antes de salir»: the three checks.
+  // The test browser may have the microphone granted already: then the button goes away by itself.
+  await page.waitForTimeout(800);
+  if (await page.locator("[data-visit-mic]").isVisible()) await page.click("[data-visit-mic]");
+  try {
+    await page.waitForFunction(() => document.querySelectorAll('[data-visit-check][data-state="ok"]').length === 3, null, { timeout: 30000 });
+  } catch (error) {
+    fail("before", `checks: ${await page.locator(".visit-checks").innerText()}`);
+    return;
+  }
+  await both("before");
+
+  // 2. Without connection: the page itself opens, and the whole visit works.
+  await context.setOffline(true);
+  await page.reload();
+  await page.locator("[data-visit-start]").click();
+  await page.locator("[data-visit-mode]").waitFor();
+  await page.waitForTimeout(1200);
+  const painted = () => page.evaluate(() => { const image = document.querySelector("[data-visit-image]"); return image.complete && image.naturalWidth > 0; });
+  if (!await painted()) fail("offline", "the photo is not shown without connection");
+  await check("mode");
+  const scale = () => page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector("[data-visit-image]")).transform).a);
+  const counter = () => page.locator("[data-visit-counter]").innerText();
+  await big("[data-visit-faces] button", "mode", 56);
+  await big("[data-visit-menu-open]", "mode");
+  const face = page.locator("[data-visit-faces] button[data-face]").first();
+  if (await face.count()) {
+    await face.click();
+    await page.waitForTimeout(600);
+    if (await scale() <= 1.05) fail("zoom", "tapping a face does not zoom");
+    await check("face");
+    await page.click(".visit-whole");
+    await page.waitForTimeout(600);
+    if (await scale() !== 1) fail("zoom", "the whole photo does not come back");
+  } else fail("zoom", "no faces in the first photo of the demo");
+  const swipe = async () => {
+    await page.mouse.move(280, 400);
+    await page.mouse.down();
+    await page.mouse.move(180, 402, { steps: 4 });
+    await page.mouse.move(80, 404, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+  };
+  const first = await counter();
+  await swipe();
+  if (await counter() === first) fail("swipe", "the photo does not change");
+  await swipe();
+  if (!/^3/.test(await counter())) fail("swipe", `after two swipes: ${await counter()}`);
+  if (!await painted()) fail("offline", "the third photo is not shown without connection");
+  await page.mouse.move(195, 300);
+  await page.mouse.down();
+  await page.waitForTimeout(750);
+  if (!await page.locator("[data-visit-toast]").isVisible()) fail("mark", "a long press marks nothing");
+  await page.mouse.up();
+  await page.click("[data-visit-hint]");
+  await page.waitForTimeout(200);
+  if (await page.locator("[data-visit-questions] li").count() < 2) fail("questions", "less than two questions");
+  await check("questions");
+  await page.click("[data-visit-panel-close]");
+  // Past the first ten seconds, there is more than one piece.
+  await page.waitForTimeout(9000);
+  await page.click("[data-visit-menu-open]");
+  await page.waitForTimeout(400);
+  await check("menu");
+  await page.click("[data-visit-end]");
+  await page.click('[data-visit-confirm] [value="ok"]');
+  await page.locator("[data-visit-upload]").waitFor();
+  await page.waitForTimeout(600);
+  await check("waiting");
+
+  // 3. Back home: it uploads by itself, and the worker leaves it for the review.
+  await context.setOffline(false);
+  try {
+    await page.locator("[data-visit-done]").waitFor({ timeout: 30000 });
+  } catch (error) {
+    fail("upload", `not uploaded: ${await page.locator("[data-visit-upload-text]").innerText()}`);
+    return;
+  }
+  await check("uploaded");
+  const left = await page.evaluate(async (visit) => ({
+    caches: (await caches.keys()).filter((key) => key === `visit-${visit}`),
+    databases: (await indexedDB.databases()).filter((item) => item.name === `visit-${visit}-audio`),
+  }), id);
+  if (left.caches.length || left.databases.length) fail("upload", "something was left on the phone");
+  const { execFileSync } = await import("node:child_process");
+  const manage = (process.env.UI_MANAGE || "python manage.py").split(" ");
+  try {
+    execFileSync(manage[0], [...manage.slice(1), "shell", "-c", `exec(open("scripts/agents/demo_visit.py").read())`], { env: { ...process.env, DEMO_VISIT: id }, stdio: "pipe" });
+  } catch (error) {
+    fail("worker", String(error.stderr || error).slice(-400));
+    return;
+  }
+  await page.goto(`${base}/visits/${id}/`, { waitUntil: "networkidle" });
+  if (!page.url().endsWith("/review/")) { fail("review", `the visit is not ready: ${page.url()}`); return; }
+  if (await page.locator(".visit-block").count() !== 3) fail("review", `${await page.locator(".visit-block").count()} blocks`);
+  await both("review");
+
+  // 4. Accept one suggestion, send, and there it is.
+  await big(".visit-yes", "review");
+  await page.locator(".visit-yes").first().click();
+  await page.locator('.visit-suggestion.is-accepted').first().waitFor();
+  await check("accepted");
+  // The fake microphone is silent for a while: the first photo with a voice, not the first one.
+  const spoken = page.locator(".visit-block").filter({ has: page.locator(".visit-keep") }).first();
+  const photo = await spoken.locator(".visit-block-photo a").getAttribute("href");
+  await spoken.locator(".visit-keep label").first().click();
+  await page.waitForTimeout(500);
+  await page.click('form[action$="/send/"] button');
+  await page.waitForLoadState("networkidle");
+  await both("done");
+  const told = await page.evaluate(async (href) => (await (await fetch(`${href}stories/`)).text()), photo);
+  if (!/Contada por|Told by/.test(told)) fail("done", "the photo does not say who told it");
+  await page.goto(`${base}/visits/`, { waitUntil: "networkidle" });
+  await both("list");
+}
+
 async function restoreFlows(page, variant, problems) {
   const found = await page.evaluate(async () => {
     const first = async (query) => (await (await fetch(`/gallery/?${query}`)).text()).match(/href="(\/photos\/\d+\/)[?"]/)?.[1];
@@ -3146,7 +3318,7 @@ for (const variant of variants) {
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, galleryFilters: galleryFiltersFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
     thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows, galleryWeight: galleryWeightFlows, galleryReturn: galleryReturnFlows, facesCleanup: facesCleanupFlows,
     photoView: photoViewFlows, eyes: eyeFlows, eventDetail: eventDetailFlows, reviewQueue: reviewQueueFlows,
-    segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows, selectionBar: selectionBarFlows, eventFromSelection: eventFromSelectionFlows, sameMoment: sameMomentFlows, eventDescription: eventDescriptionFlows, compareAlso: compareAlsoFlows, dateEstimate: dateEstimateFlows,
+    segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows, selectionBar: selectionBarFlows, eventFromSelection: eventFromSelectionFlows, sameMoment: sameMomentFlows, eventDescription: eventDescriptionFlows, compareAlso: compareAlsoFlows, dateEstimate: dateEstimateFlows, visits: visitsFlows,
   };
   if (onlyPages.length) {
     // Only these pages (and the flows in UI_FLOWS, if any): a change that touches a few screens.

@@ -3004,6 +3004,11 @@
     const button = event.target.closest && event.target.closest("[data-close-dialog]");
     if (button && button.closest("dialog")) button.closest("dialog").close();
   });
+  // A form in a sheet that changes the page behind it: once done, the sheet goes away.
+  document.addEventListener("htmx:afterRequest", (event) => {
+    const form = event.detail.elt;
+    if (event.detail.successful && form.matches && form.matches("form[data-close-after]") && form.closest("dialog")) form.closest("dialog").close();
+  });
   // Characters typed in a textarea with data-counter («123 / 1500»).
   document.addEventListener("input", (event) => {
     if (!event.target.matches || !event.target.matches("textarea[data-counter]")) return;

@@ -1,0 +1,10 @@
+{% load i18n static catalog_tags %}
+{# Something recorded on this phone for a visit that already has another recording. #}
+<div class="message message-warning stack" data-visit-leftover="{{ visit.pk }}" data-state="{% url 'visit_state' visit.pk %}" hidden>
+  <p>{% translate "En este móvil queda una grabación de esta visita que no se ha subido, porque ya hay otra." %}</p>
+  <div class="actions">
+    <button type="button" class="button" data-visit-save>{% icon "download" %}<span>{% translate "Guardar el audio en el móvil" %}</span></button>
+    <button type="button" class="button danger" data-visit-discard data-question="{% translate '¿Borrar de este móvil la grabación sin subirla?' %}">{% translate "Descartar la grabación" %}</button>
+  </div>
+</div>
+<script src="{% static 'js/visit.js' %}" defer></script>

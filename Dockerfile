@@ -13,6 +13,9 @@ import tomllib
 print("\n".join(tomllib.load(open("pyproject.toml", "rb"))["project"]["dependencies"]))
 PY
 RUN pip install -r requirements.txt
+# The Spanish name recogniser of the visits (docs/spec/visits.md, models/NOTICE.md): in the
+# image, never downloaded at run time.
+RUN pip install --no-deps "es-core-news-md @ https://github.com/explosion/spacy-models/releases/download/es_core_news_md-3.8.0/es_core_news_md-3.8.0-py3-none-any.whl#sha256=478b8bb3f3e8eb149192f7d80e7cd64f990b7e9bccbc5329df41a57e86326be2"
 
 # ---- runtime -------------------------------------------------------------------
 FROM python:3.12-slim AS runtime

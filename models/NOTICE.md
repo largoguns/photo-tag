@@ -12,6 +12,13 @@ YuNet (`face_detection_yunet_2023mar.onnx`, MIT) and SFace
 (opencv/opencv_zoo); MobileNetV2 (`mobilenetv2-7.onnx`, Apache-2.0) from the ONNX Model
 Zoo (onnx/models).
 
+## `es_core_news_md` (Python package, in the Docker image)
+
+- **What it does**: finds the names of people in what is told in a visit, so that none of them leaves the NAS (`catalog/services/name_mask.py`, docs/spec/visits.md). It is the exception to the rule above: a Python package installed when the image is built (`Dockerfile`), not a file of `models/remote.json`. Never downloaded at run time.
+- **Source**: spaCy's Spanish pipeline by Explosion, version 3.8.0, from [explosion/spacy-models](https://github.com/explosion/spacy-models/releases/tag/es_core_news_md-3.8.0). Only its named entity recogniser is loaded.
+- **Licence**: GNU GPL 3.0, as stated by the package. It is used as is, inside this private application, and is not redistributed in the repository.
+- **File**: `es_core_news_md-3.8.0-py3-none-any.whl`, sha256 `478b8bb3f3e8eb149192f7d80e7cd64f990b7e9bccbc5329df41a57e86326be2`, 42 284 033 bytes.
+
 ## `scene_dinov2_small.onnx`
 
 - **What it does**: describes what a photo shows (the room, the furniture, the trees, the clothes) as 384 numbers, to tell photos of the same event apart from the rest (`scanner/services/scene_v2.py`, docs/spec/event-matching.md). It only describes; nothing is generated.

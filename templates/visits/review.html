@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% blocktranslate %}Visita a {{ name }}{% endblocktranslate %}{% endblock %}
+{% block content %}
+{{ people_json|json_script:"people-data" }}
+{% include "catalog/_combobox_texts.html" %}
+{% include "visits/_leftover.html" %}
+{% include "visits/_review.html" %}
+{% endblock %}

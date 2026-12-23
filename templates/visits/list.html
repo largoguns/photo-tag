@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% load i18n catalog_tags %}
+{% block title %}{% translate "Visitas" %}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>{% translate "Visitas" %}</h1>
+  <a class="button primary" href="{% url 'visit_new' %}">{% icon "add" %}<span>{% if draft %}{% translate "Seguir preparando" %}{% else %}{% translate "Nueva visita" %}{% endif %}</span></a>
+</div>
+<p class="muted visit-lead">{% translate "Ve a ver a alguien, enséñale fotos en el móvil y graba lo que cuente. La app sabe de qué foto hablaba y prepara sus anécdotas y propuestas." %}</p>
+<ul class="visit-list">
+  {% for visit in visits %}
+  <li>
+    <a class="card visit-row" href="{% url 'visit_detail' visit.pk %}">
+      {% if visit.face_id %}<img class="visit-avatar" src="{% face_url visit.face_id %}" alt="" width="48" height="48" loading="lazy">{% else %}<span class="visit-avatar" aria-hidden="true">{% icon "person" %}</span>{% endif %}
+      <span class="visit-row-main">
+        <strong>{% if visit.interviewee %}{% blocktranslate with name=visit.interviewee.shown_name %}Visita a {{ name }}{% endblocktranslate %}{% else %}{% translate "Visita" %}{% endif %}</strong>
+        <span class="muted">{{ visit.day }} · {% if visit.minutes %}{{ visit.minutes }} · {% endif %}{% blocktranslate count counter=visit.photo_count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}{% if not visit.mine and visit.created_by %} · {{ visit.created_by.get_display_name }}{% endif %}</span>
+      </span>
+      <span class="badge {% if visit.status == 'done' %}ok{% elif visit.status == 'failed' %}off{% elif visit.status == 'review' %}warn{% else %}info{% endif %}">{{ visit.get_status_display }}</span>
+    </a>
+  </li>
+  {% empty %}
+  <li class="empty">{% translate "Todavía no hay visitas. Prepara la primera en un par de minutos." %}</li>
+  {% endfor %}
+</ul>
+{% endblock %}

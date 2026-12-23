@@ -21,6 +21,9 @@ dependencies = [
     "google-genai>=1.30,<2",
     # Only for dictating anecdotes in the «stt» service (docs/spec/anecdote-voice-and-question.md).
     "sherpa-onnx>=1.12,<2",
+    # Only for hiding the names said in a visit before asking the text AI (docs/spec/visits.md).
+    # No wheels for newer Pythons yet: the image runs 3.12.
+    "spacy>=3.8,<3.9; python_version < '3.14'",
 ]
 
 [project.optional-dependencies]

@@ -16,7 +16,27 @@
       <h1>{% translate "Sin conexión" %}</h1>
       <p>{% translate "No se puede contactar con PhotoTag. Comprueba tu conexión y vuelve a intentarlo." %}</p>
       <button type="button" class="button primary" onclick="location.reload()">{% translate "Reintentar" %}</button>
+      <ul class="offline-visits" data-label="{% translate 'Abrir la visita preparada' %}" hidden></ul>
     </div>
   </main>
+  {# The visits kept on this phone (docs/spec/visits.md) open without connection. #}
+  <script>
+    (async () => {
+      if (!window.caches) return;
+      const list = document.querySelector(".offline-visits");
+      (await caches.keys()).forEach((name) => {
+        const id = (/^visit-(\d+)$/.exec(name) || [])[1];
+        if (!id) return;
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.className = "button";
+        link.href = `/visits/${id}/`;
+        link.textContent = list.dataset.label;
+        item.append(link);
+        list.append(item);
+        list.hidden = false;
+      });
+    })();
+  </script>
 </body>
 </html>

@@ -25,6 +25,7 @@ logger = logging.getLogger("catalog")
 
 SUMMARY_MAX = 500  # «De qué va», with an audio
 TEXT_MAX = 5000  # a story written instead of recorded
+VISIT_TEXT_MAX = 20000  # the transcript of a visit's clip (docs/spec/visits.md)
 POINTS = ("story", 10)  # once per photo and user, for a story worth listening to
 MIN_AUDIO_SECONDS = 20
 MIN_TEXT_CHARS = 200
@@ -58,6 +59,7 @@ def for_photo(photo, user):
     administrator) while processing or failed. Persons vetoed by `user` are left out."""
     stories = list(
         PhotoStory.objects.filter(photo=photo)
+        .exclude(status=PhotoStory.Status.DRAFT)  # not even for its author (visits.md)
         .select_related("author", "told_by")
         .prefetch_related("persons")
         .order_by("created_at", "id")
@@ -87,6 +89,16 @@ def about_person(person, user):
     return stories
 
 
+def for_person_page(person, user):
+    """The stories of a person's page: `person_voices`, those with their voice, apart from
+    the others that mention them."""
+    voices, others = [], []
+    for story in about_person(person, user):
+        own = story.told_by_id == person.pk and story.has_audio
+        (voices if own else others).append(story)
+    return {"person_voices": voices, "person_stories": others}
+
+
 def recent(user, count=3):
     stories = list(
         ready()
@@ -102,13 +114,25 @@ def _decorate(stories, user):
     """Chips without the persons `user` vetoed (the story itself is shown), and what the
     user may do with each one."""
     vetoed = vetoes.vetoed_ids(user)
+    visits = _visit_dates(stories)
     for story in stories:
+        story.visit_when = visits.get(story.pk)  # «Visita del 23 de diciembre»
+        story.text_max = _text_limit(story.has_audio, story.pk in visits)
         story.shown_persons = [p for p in story.persons.all() if p.pk not in vetoed]
         story.editable = can_change(user, story)
         story.teller = teller_name(story)
         story.recorded_by = (
             story.author.get_display_name() if story.told_by_id and story.author else ""
         )
+
+
+def _visit_dates(stories):
+    """{story pk: «23 de diciembre»} of the stories cut from a visit (visits.md)."""
+    from catalog.models import VisitPhoto
+    from catalog.services.visits import day_label
+
+    rows = VisitPhoto.objects.filter(story__in=[s.pk for s in stories]).select_related("visit")
+    return {row.story_id: day_label(row.visit.when) for row in rows}
 
 
 def teller_name(story):
@@ -138,9 +162,15 @@ def _persons(ids):
     return found
 
 
-def _clean_text(text, with_audio):
+def _text_limit(with_audio, from_visit=False):
+    if from_visit:
+        return VISIT_TEXT_MAX
+    return SUMMARY_MAX if with_audio else TEXT_MAX
+
+
+def _clean_text(text, with_audio, from_visit=False):
     text = (text or "").strip()
-    limit = SUMMARY_MAX if with_audio else TEXT_MAX
+    limit = _text_limit(with_audio, from_visit)
     if len(text) > limit:
         raise ValidationError(
             _("El texto es demasiado largo: como mucho %(max)s caracteres.") % {"max": limit}
@@ -197,7 +227,7 @@ def create(user, photo, *, audio=None, text="", person_ids=None, told_by=None):
 def edit(user, story, *, text, person_ids):
     if not can_change(user, story):
         raise PermissionDenied
-    story.text = _clean_text(text, story.has_audio)
+    story.text = _clean_text(text, story.has_audio, story.visit_photos.exists())
     if not story.text and not story.has_audio:
         raise ValidationError(_("Una historia escrita necesita su texto."))
     with transaction.atomic():

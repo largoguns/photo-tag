@@ -1,0 +1,4 @@
+{% load i18n catalog_tags %}
+<form method="post" action="{% url 'visit_delete' visit.pk %}" data-confirm="{% translate '¿Borrar la visita y su grabación? Lo que ya hayas enviado se queda en el álbum.' %}" data-confirm-ok="{% translate 'Borrar' %}" data-confirm-variant="danger">
+  {% csrf_token %}<button type="submit" class="button danger">{% icon "delete" %}{% translate "Borrar la visita" %}</button>
+</form>

@@ -22,6 +22,12 @@ def _wants_fragment(request):
     return request.htmx_partial or request.headers.get("X-Requested-With") == "fetch"
 
 
+def _story(pk):
+    """A story anyone may ask for: the drafts of a visit only exist in its review."""
+    stories_ = PhotoStory.objects.exclude(status=PhotoStory.Status.DRAFT)
+    return get_object_or_404(stories_.select_related("photo"), pk=pk)
+
+
 def section(request, photo, status=200, error=""):
     """The «Historias» section of a photo (also polled while one is being processed)."""
     return render(
@@ -79,7 +85,7 @@ def story_create(request, pk):
 
 @require_POST
 def story_edit(request, pk):
-    story = get_object_or_404(PhotoStory.objects.select_related("photo"), pk=pk)
+    story = _story(pk)
     try:
         stories.edit(
             request.user,
@@ -94,7 +100,7 @@ def story_edit(request, pk):
 
 @require_POST
 def story_delete(request, pk):
-    story = get_object_or_404(PhotoStory.objects.select_related("photo"), pk=pk)
+    story = _story(pk)
     photo = story.photo
     stories.delete(request.user, story)  # PermissionDenied → 403
     if not _wants_fragment(request):
@@ -104,7 +110,7 @@ def story_delete(request, pk):
 
 @require_POST
 def story_retry(request, pk):
-    story = get_object_or_404(PhotoStory.objects.select_related("photo"), pk=pk)
+    story = _story(pk)
     stories.retry(request.user, story)
     return _back(request, story.photo)
 

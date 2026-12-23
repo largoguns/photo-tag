@@ -1,0 +1,22 @@
+{% load i18n catalog_tags %}
+{# «Añadir foto»: tap the photos and add them together. #}
+<form method="post" action="{% url 'visit_photos' visit.pk %}" hx-post="{% url 'visit_photos' visit.pk %}" hx-target="#visit-prepare" hx-swap="outerHTML" class="visit-picker" data-close-after>
+  {% csrf_token %}<input type="hidden" name="action" value="add">
+  <nav class="chips" aria-label="{% translate 'Qué fotos' %}">
+    {% if visit.interviewee %}<button type="button" class="chip" hx-get="{% url 'visit_picker' visit.pk %}?who=person" hx-target="#visit-picker-body" hx-swap="innerHTML" aria-pressed="{% if who == 'person' %}true{% else %}false{% endif %}">{% blocktranslate with name=visit.interviewee.shown_name %}Con {{ name }}{% endblocktranslate %}</button>{% endif %}
+    <button type="button" class="chip" hx-get="{% url 'visit_picker' visit.pk %}?who=unnamed" hx-target="#visit-picker-body" hx-swap="innerHTML" aria-pressed="{% if who == 'unnamed' %}true{% else %}false{% endif %}">{% translate "Caras sin nombre" %}</button>
+    <button type="button" class="chip" hx-get="{% url 'visit_picker' visit.pk %}?who=all" hx-target="#visit-picker-body" hx-swap="innerHTML" aria-pressed="{% if who == 'all' %}true{% else %}false{% endif %}">{% translate "Todas" %}</button>
+  </nav>
+  <div class="visit-picker-grid">
+    {% for photo in page %}
+    <label class="visit-pick"><input type="checkbox" name="photo" value="{{ photo.pk }}"><img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}"><span aria-hidden="true">{% icon "check" %}</span></label>
+    {% empty %}
+    <p class="empty">{% translate "No hay más fotos aquí." %}</p>
+    {% endfor %}
+  </div>
+  <div class="visit-picker-bar">
+    {% if page.has_previous %}<button type="button" class="button text icon-only" hx-get="{% url 'visit_picker' visit.pk %}?who={{ who }}&amp;page={{ page.previous_page_number }}" hx-target="#visit-picker-body" hx-swap="innerHTML" aria-label="{% translate 'Anteriores' %}">{% icon "chevron_left" %}</button>{% endif %}
+    {% if page.has_next %}<button type="button" class="button text icon-only" hx-get="{% url 'visit_picker' visit.pk %}?who={{ who }}&amp;page={{ page.next_page_number }}" hx-target="#visit-picker-body" hx-swap="innerHTML" aria-label="{% translate 'Siguientes' %}">{% icon "chevron_right" %}</button>{% endif %}
+    <button type="submit" class="button primary">{% translate "Añadir a la visita" %}</button>
+  </div>
+</form>

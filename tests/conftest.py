@@ -137,6 +137,7 @@ def data_dirs(settings, tmp_path):
     settings.BACKUPS_DIR = tmp_path / "backups"
     settings.INCOMING_DIR = tmp_path / "scans" / "incoming"
     settings.STORIES_INCOMING_DIR = settings.INCOMING_DIR / "stories"
+    settings.VISITS_INCOMING_DIR = settings.INCOMING_DIR / "visits"
     settings.NOW_INCOMING_DIR = settings.INCOMING_DIR / "now"
     settings.MOBILE_INCOMING_DIR = settings.INCOMING_DIR / "mobile"
     settings.MOBILE_SHOTS_DIR = tmp_path / "scans" / "mobile"
