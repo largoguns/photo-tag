@@ -978,6 +978,18 @@ button.suggestion-face:hover img, button.suggestion-face:focus-visible img { out
 .combobox-option span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .combobox-option[aria-selected="true"], .combobox-option:hover { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 .combobox-option.create { color: var(--md-primary); font-weight: 500; }
+/* Existing events in the description box: cover, name, years and photos. In the flow, under
+   the field, so a sheet scrolls to it instead of cutting it. */
+.event-options { position: static; margin-top: .25rem; max-height: min(20rem, 45dvh); overscroll-behavior: contain; scroll-margin-bottom: 6rem; }
+dialog .event-options { scroll-margin-bottom: 1rem; }
+.event-options-title { padding: .5rem 1rem .25rem; font-size: .8rem; font-weight: 500; color: var(--md-on-surface-variant); }
+.event-option { min-height: 56px; padding: .4rem 1rem; }
+.event-option[data-suggested] + .event-option:not([data-suggested]) { border-top: 1px solid var(--md-outline-variant); }
+.event-option[hidden] { display: none; }
+.combobox-option .existing-event-cover { width: 44px; height: 44px; border-radius: 10px; }
+.combobox-option .existing-event-text { display: flex; flex-direction: column; flex: 1; font-size: .9rem; }
+.combobox-option .existing-event-text span, .event-options .create span { white-space: normal; overflow: visible; }
+.event-options .create span { overflow-wrap: anywhere; }
 
 /* ------------------------------------------------- Fullscreen viewer -- */
 .viewer {

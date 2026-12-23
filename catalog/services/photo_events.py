@@ -16,7 +16,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from catalog.models import PhotoEvent, PhotoEventPerson, Proposal, event_key
+from catalog.models import Photo, PhotoEvent, PhotoEventPerson, Proposal, event_key
 
 Action = Proposal.EventAction
 key = event_key
@@ -183,6 +183,24 @@ def is_specific(event_type, description):
     """A specific event: neither of a catch-all type («Misceláneo») nor without a
     description (photo-suggestions.md, «Mismo momento»)."""
     return not event_type.is_catch_all and bool((description or "").strip())
+
+
+def year_span(dates):
+    """(first, last) year of `dates`, pairs (precision, date value) of an event's photos.
+    Decades only count when no photo has a year; None without dated photos."""
+    years, decades = [], []
+    for precision, value in dates:
+        if not value:
+            continue
+        if precision == Photo.DatePrecision.DECADE:
+            decades.append(value.year // 10 * 10)
+        else:
+            years.append(value.year)
+    if years:
+        return min(years), max(years)
+    if decades:
+        return min(decades), max(decades) + 9
+    return None
 
 
 def catch_all_to_replace(photo, proposal):

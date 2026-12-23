@@ -161,6 +161,7 @@ urlpatterns = [
     path("proposals/<int:pk>/decide/", views.decide, name="decide"),
     path("proposals/<int:pk>/withdraw/", views.withdraw_proposal, name="withdraw_proposal"),
     path("events/", event_views.events, name="events"),
+    path("events/descriptions/", event_views.event_descriptions, name="event_descriptions"),
     path("events/<int:type_pk>/", event_views.event_detail, name="event_detail"),
     path("events/<int:type_pk>/rename/", event_views.event_rename, name="event_rename"),
     path(

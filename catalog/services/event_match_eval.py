@@ -71,6 +71,7 @@ class Data:
     years: list
     file_names: list
     index: dict = field(default_factory=dict)
+    decade_only: list = field(default_factory=list)  # the date is a decade: no known year
 
 
 def load():
@@ -86,6 +87,7 @@ def load():
             "print_features",
             "date_value",
             "file_name",
+            "date_precision",
         )
     )
     pks = np.array([r[0] for r in rows], dtype=np.int64)
@@ -128,6 +130,7 @@ def load():
         clothes=clothes,
         events=[frozenset(e) for e in events],
         years=[r[6].year if r[6] else None for r in rows],
+        decade_only=[bool(r[6]) and r[8] == Photo.DatePrecision.DECADE for r in rows],
         file_names=[r[7] for r in rows],
         index=index,
     )

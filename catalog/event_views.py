@@ -57,6 +57,30 @@ def events(request):
     )
 
 
+def event_descriptions(request):
+    """The existing events of a type, for the description box of the event forms (HTMX).
+    `photo` is optional: batch tagging has several."""
+    from catalog.services import event_search, vetoes
+
+    # `event_type`: the name of the form's select, which htmx sends as it is.
+    type_id = request.GET.get("type") or request.GET.get("event_type", "")
+    event_type = EventType.objects.filter(pk=type_id).first() if type_id.isdigit() else None
+    photo = None
+    photo_id = request.GET.get("photo", "")
+    if photo_id:
+        photo = get_object_or_404(
+            Photo.objects.select_related("scan"), pk=photo_id if photo_id.isdigit() else 0
+        )
+        if not photo.scan.reviewed and not request.user.is_catalog_admin:
+            raise Http404
+    options = event_search.options(event_type, request.user, photo) if event_type else []
+    return render(
+        request,
+        "catalog/_event_description_options.html",
+        {"options": options, "image_key": vetoes.image_key(request.user)},
+    )
+
+
 def event_detail(request, type_pk):
     from catalog.services import event_order
     from videos.services import listing

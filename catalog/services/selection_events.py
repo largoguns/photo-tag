@@ -66,12 +66,7 @@ class ExistingEvent:
 
     @property
     def years(self):
-        row = self.row
-        if row.year_from is None:
-            return ""
-        if row.year_from == row.year_to:
-            return str(row.year_from)
-        return f"{row.year_from}–{row.year_to}"
+        return self.row.years
 
     @property
     def search_text(self):
@@ -272,10 +267,10 @@ def _agreed(values):
     return values.pop() if len(values) == 1 else None
 
 
-def existing_events():
+def existing_events(user=None):
     """Every specific event (types without protagonists), newest first, with its date and
-    place when its photos agree."""
-    rows, _types = events_service.collect()
+    place when its photos agree; without the photos `user` has vetoed."""
+    rows, _types = events_service.collect(user=user)
     rows = [
         row
         for row in rows
@@ -357,7 +352,7 @@ def build(photos, user):
     if places:
         sheet.location = _most_common(places)
         sheet.location_checked = len({p.pk for p in places}) == 1
-    sheet.existing = existing_events()
+    sheet.existing = existing_events(user)
     counts = Counter(key for item in [*selected, *candidates] for key in item.event_keys)
     keys = [key for key, _n in counts.most_common()]
     keys += [

@@ -1,0 +1,16 @@
+{% load i18n %}
+{# Description of an event, searching the existing ones of the type chosen in #{{ id }}-type #}
+{# (event_search.py). id: prefix of the ids; value: the current description; photo: optional. #}
+<div class="field" data-event-description>
+  <label for="{{ id }}-description">{% translate "Descripción (opcional)" %}</label>
+  <div class="combobox event-combobox">
+    <input type="text" id="{{ id }}-description" name="description" maxlength="255" autocomplete="off" value="{{ value|default:'' }}"
+           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="{{ id }}-description-list"
+           data-event-combobox data-create-label="{% blocktranslate with text='%s' %}Usar «{{ text }}» como evento nuevo{% endblocktranslate %}"
+           placeholder="{% translate 'Buscar o escribir un evento' %}">
+    <ul class="combobox-list event-options" id="{{ id }}-description-list" role="listbox" aria-label="{% translate 'Eventos' %}" hidden
+        hx-get="{% url 'event_descriptions' %}{% if photo %}?photo={{ photo.pk }}{% endif %}" hx-include="#{{ id }}-type"
+        hx-trigger="change from:#{{ id }}-type, event-options" hx-target="this" hx-swap="innerHTML" hx-sync="this:replace"></ul>
+  </div>
+  <p class="message message-warning" role="status" data-event-year-warning hidden></p>
+</div>

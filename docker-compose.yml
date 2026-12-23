@@ -183,6 +183,7 @@ services:
       FACES_CLEANUP_THRESHOLD: ${FACES_CLEANUP_THRESHOLD:-12}
       SCENE_MATCH_THRESHOLD: ${SCENE_MATCH_THRESHOLD:-0.5}
       SCENE_MATCH_STRONG: ${SCENE_MATCH_STRONG:-0.75}
+      EVENT_CANDIDATE_YEAR_MARGIN: ${EVENT_CANDIDATE_YEAR_MARGIN:-0}
       BATCH_MAX_PHOTOS: ${BATCH_MAX_PHOTOS:-200}
       UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-50}
       # Person videos: faces used (smaller or more turned ones are left out) and their number.

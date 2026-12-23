@@ -1576,7 +1576,8 @@
   function moveComboboxSelection(input, step) {
     const list = comboboxList(input);
     if (!list || list.hidden) return;
-    const options = [...list.children];
+    const options = [...list.querySelectorAll('[role="option"]:not([hidden])')];
+    if (!options.length) return;
     const current = options.findIndex((o) => o.getAttribute("aria-selected") === "true");
     const next = (current + step + options.length) % options.length;
     options.forEach((o, i) => o.setAttribute("aria-selected", i === next ? "true" : "false"));
@@ -1640,6 +1641,7 @@
   });
 
   function chooseOption(input, option) {
+    if ("eventCombobox" in input.dataset) { chooseEventOption(input, option); return; }
     if ("personMulti" in input.dataset) { addPersonChip(input, option); return; }
     input.value = option.dataset.value;
     setPersonFields(input, option.dataset.personId || "", option.dataset.newPerson || "");
@@ -1694,6 +1696,157 @@
     if (event.target.matches && event.target.matches(COMBOBOX)) {
       window.setTimeout(() => closeCombobox(event.target), 150);
     }
+  });
+
+  // --- Existing events in the description box of the event forms (_event_description.html) ---
+  // The server sends the events of the chosen type, in their order, as rows of the list
+  // (event_search.py); here they are filtered and one is taken with its exact description, so
+  // the photo joins that event. Typing something else is still a new event.
+  const EVENT_COMBOBOX = "[data-event-combobox]";
+  const EVENT_OPTIONS = 8; // rows shown while typing
+  const eventRows = (input) => [...comboboxList(input).querySelectorAll("[data-option-label]")];
+  const eventTypeOf = (input) => {
+    const select = input.form && input.form.querySelector("select[data-event-type]");
+    return select && /^\d+$/.test(select.value) ? select.value : "";
+  };
+  // Mirrors event_key (catalog/models.py): the same event, any case and spacing.
+  const eventKey = (value) => String(value).split(/\s+/).filter(Boolean).join(" ").toLowerCase();
+
+  function closeEventOptions(input) {
+    const list = comboboxList(input);
+    if (list) list.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+  }
+
+  // `all`: every event, whatever the box says (opening it on an event already chosen).
+  function renderEventOptions(input, all) {
+    const list = comboboxList(input);
+    if (!eventTypeOf(input)) { closeEventOptions(input); return; }
+    const query = nameKey(input.value);
+    const rows = eventRows(input);
+    const same = rows.some((row) => nameKey(row.dataset.optionLabel) === query);
+    const filter = query && !(all && same);
+    let shown = 0;
+    rows.forEach((row) => {
+      row.hidden = !!filter && (shown >= EVENT_OPTIONS || !looseMatch(query, row.dataset.optionLabel));
+      if (!row.hidden) shown += 1;
+    });
+    const title = list.querySelector("[data-suggested-title]");
+    if (title) title.hidden = !rows.some((row) => "suggested" in row.dataset && !row.hidden);
+    list.querySelectorAll("[data-event-create]").forEach((row) => row.remove());
+    if (query && !same) {
+      const text = input.value.replace(/\s+/g, " ").trim();
+      const create = document.createElement("li");
+      create.className = "combobox-option create";
+      create.id = `${list.id}-create`;
+      create.setAttribute("role", "option");
+      create.dataset.eventCreate = text;
+      const label = document.createElement("span");
+      label.textContent = input.dataset.createLabel.replace("%s", () => text);
+      create.appendChild(label);
+      list.appendChild(create);
+      shown += 1;
+    }
+    list.querySelectorAll('[role="option"]').forEach((row) => row.setAttribute("aria-selected", "false"));
+    input.removeAttribute("aria-activedescendant");
+    list.hidden = shown === 0;
+    list.scrollTop = 0;
+    input.setAttribute("aria-expanded", list.hidden ? "false" : "true");
+    // Just opened (not while typing): not left below the fold or behind the sheet's buttons.
+    if (all && !list.hidden) list.scrollIntoView({ block: "nearest" });
+  }
+
+  // «Este evento es de 1992 y la foto es de 1985»: a notice, it can be saved anyway.
+  function syncEventWarning(input) {
+    const warning = input.closest("[data-event-description]").querySelector("[data-event-year-warning]");
+    const key = eventKey(input.value);
+    const row = key && eventRows(input).find((item) => item.dataset.key === key);
+    warning.textContent = (row && row.dataset.yearWarning) || "";
+    warning.hidden = !warning.textContent;
+  }
+
+  function openEventOptions(input) {
+    const list = comboboxList(input);
+    if (!eventTypeOf(input)) return;
+    // Not loaded yet for this type: «Cambiar» opens with its type already chosen.
+    if (list.dataset.loadedType !== eventTypeOf(input)) window.htmx.trigger(list, "event-options");
+    else renderEventOptions(input, true);
+  }
+
+  function chooseEventOption(input, option) {
+    if (option.dataset.eventCreate) input.value = option.dataset.eventCreate;
+    else {
+      input.value = option.dataset.optionLabel; // verbatim: the same event
+      track("event.pick_existing");
+    }
+    syncEventWarning(input);
+    input.focus();
+    closeEventOptions(input);
+  }
+
+  document.addEventListener("htmx:afterSwap", (event) => {
+    const list = event.target;
+    if (!list.matches || !list.matches(".event-options")) return;
+    const input = document.querySelector(`[aria-controls="${list.id}"]`);
+    if (!input) return;
+    list.dataset.loadedType = eventTypeOf(input);
+    eventRows(input).forEach((row, index) => { row.id = `${list.id}-${index}`; });
+    syncEventWarning(input);
+    if (document.activeElement === input) renderEventOptions(input, true);
+  });
+  document.addEventListener("change", (event) => {
+    if (event.target.matches("select[data-event-type]")) {
+      const input = event.target.form && event.target.form.querySelector(EVENT_COMBOBOX);
+      if (!input) return;
+      const list = comboboxList(input); // the rows of the other type
+      list.innerHTML = "";
+      delete list.dataset.loadedType;
+      closeEventOptions(input);
+      syncEventWarning(input);
+    } else if (event.target.matches(EVENT_COMBOBOX)) syncEventWarning(event.target);
+  });
+  document.addEventListener("focusin", (event) => {
+    if (event.target.matches(EVENT_COMBOBOX) && comboboxList(event.target).hidden) openEventOptions(event.target);
+  });
+  document.addEventListener("click", (event) => {
+    // Already focused with the list closed (just after choosing): a tap opens it again.
+    if (event.target.matches(EVENT_COMBOBOX) && comboboxList(event.target).hidden) openEventOptions(event.target);
+  });
+  document.addEventListener("input", (event) => {
+    if (!event.target.matches(EVENT_COMBOBOX)) return;
+    renderEventOptions(event.target, false);
+    syncEventWarning(event.target);
+  });
+  document.addEventListener("keydown", (event) => {
+    const input = event.target;
+    if (!input.matches || !input.matches(EVENT_COMBOBOX)) return;
+    const list = comboboxList(input);
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (list.hidden) openEventOptions(input);
+      moveComboboxSelection(input, event.key === "ArrowDown" ? 1 : -1);
+    } else if (event.key === "Escape" && !list.hidden) {
+      event.preventDefault(); // closes the list, not the sheet it is in
+      closeEventOptions(input);
+    } else if (event.key === "Enter" && !list.hidden) {
+      const selected = list.querySelector('[aria-selected="true"]');
+      if (selected) { event.preventDefault(); chooseEventOption(input, selected); }
+    }
+  });
+  // In a sheet the list pushes what is below: closing it between pressing and releasing
+  // «Guardar» would move the button away, so it waits for the release.
+  let pointerIsDown = false;
+  document.addEventListener("pointerdown", () => { pointerIsDown = true; }, true);
+  ["pointerup", "pointercancel"].forEach((type) => document.addEventListener(type, () => { pointerIsDown = false; }, true));
+  document.addEventListener("focusout", (event) => {
+    if (!event.target.matches || !event.target.matches(EVENT_COMBOBOX)) return;
+    const input = event.target;
+    const close = () => window.setTimeout(() => {
+      if (document.activeElement !== input) closeEventOptions(input);
+    }, 150);
+    if (pointerIsDown) document.addEventListener("pointerup", close, { once: true });
+    else close();
   });
 
   // Normalize the name before sending ("adri" → "Adri"); the server does it too.

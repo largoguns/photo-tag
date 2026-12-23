@@ -457,13 +457,14 @@ def _moment_events(pks):
     return found
 
 
-def same_moment(photo, index, user=None):
+def same_moment(photo, index, user=None, other_events=False):
     """Other photos that look like they are from the same moment as `photo`.
 
     A candidate has the same scene (cosine >= VISUAL_FULL) or comes from the same scan with
     cosine >= MOMENT_SAME_SCAN; their candidates join too (single link, MOMENT_HOPS steps),
     up to MOMENT_MAX photos with `photo`. Only visible photos (not discarded, reviewed scan),
-    and never one with a specific event `photo` does not have. The pool is compared with the
+    and never one with a specific event `photo` does not have (unless `other_events`, to know
+    which events its moment already has). The pool is compared with the
     photo once; the second step only compares the rows that can still be two steps away.
     """
     pks, scans, vectors = index.moment_pool()
@@ -485,7 +486,7 @@ def same_moment(photo, index, user=None):
         for r in rows:
             seen.add(r)
             found = events.get(int(pks[r]), [])
-            if any(
+            if not other_events and any(
                 photo_events.is_specific(t, d) and (t.pk, event_key(d)) not in own_keys
                 for t, d in found
             ):

@@ -876,6 +876,98 @@ async function dateEstimateFlows(page, variant, problems) {
 
 // «Comparar con tu foto» of an event (compare-accept-date-location.md): «También» with the
 // similar photo's date and place, the pager switching them, and accepting without the place.
+// Existing events in the description box (event_search.py): the list of the type, filtering,
+// the keyboard, joining one, the notice about the years, and the batch sheet.
+async function eventDescriptionFlows(page, variant, problems) {
+  const hotel = "Hotel Príncipe Sol - Torremolinos";
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    const fail = (issue) => problems.push({ variant: variant.name, width, url: "event-description", issues: [issue] });
+    const check = async (name) => {
+      await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-event-description-${name}.png`) });
+      const issues = await findIssues(page);
+      if (issues.length) problems.push({ variant: variant.name, width, url: `event-description-${name}`, issues });
+    };
+    // Photos without an event: one of another year than the hotel's and one that is not.
+    await page.goto(`${base}/`, { waitUntil: "networkidle" });
+    const found = await page.evaluate(async (name) => {
+      const out = {};
+      for (const listing of ["/gallery/?missing=event", "/gallery/?missing=event&page=2", "/gallery/"]) {
+        const ids = [...new Set([...(await (await fetch(listing)).text()).matchAll(/\/photos\/(\d+)\//g)].map((m) => m[1]))];
+        for (const pk of ids) {
+          const html = await (await fetch(`/photos/${pk}/?edit=1&panel=event`)).text();
+          if (!html.includes('id="event-description"')) continue;
+          out.type = html.match(/<option value="(\d+)"[^>]*data-name="Vacaciones"/)[1];
+          const list = await (await fetch(`/events/descriptions/?type=${out.type}&photo=${pk}`)).text();
+          const row = list.split("<li").find((item) => item.includes(name)) || "";
+          if (row.includes("data-year-warning")) out.other = out.other || pk;
+          else if (row) out.photo = out.photo || pk;
+          if (out.other && out.photo) return out;
+        }
+      }
+      return out;
+    }, hotel);
+    if (!found.photo || !found.other) { fail("no photo to add to the hotel event in the demo data"); continue; }
+    const input = page.locator("#event-description");
+    const rows = page.locator("#event-description-list [data-option-label]:visible");
+    const open = async (pk) => {
+      await page.goto(`${base}/photos/${pk}/?edit=1&panel=event`, { waitUntil: "networkidle" });
+      await page.selectOption("#event-type", found.type);
+      await page.waitForSelector("#event-description-list [data-option-label]", { state: "attached" });
+      await input.click();
+    };
+    const hotelRow = rows.filter({ hasText: hotel });
+    await open(found.photo);
+    const before = Number(((await hotelRow.innerText()).match(/1992 · (\d+)/) || [])[1]);
+    if (!before) fail("the hotel row does not say its year and photos");
+    await hotelRow.scrollIntoViewIfNeeded();
+    for (const row of await rows.all()) if ((await row.boundingBox()).height < 44) fail("a row under 44 px");
+    await check("list");
+    await input.pressSequentially("princ");
+    if ((await rows.count()) !== 1) fail(`«princ» shows ${await rows.count()} rows`);
+    const create = page.locator("#event-description-list [data-event-create]");
+    if (!/«princ»/.test(await create.textContent())) fail("no «Usar «princ» como evento nuevo»");
+    await check("typing");
+    await input.fill(hotel.toUpperCase().replace("Í", "I"));
+    if (await create.count()) fail("a new event offered for the name of an existing one");
+    await input.fill("princ");
+    await input.press("ArrowDown");
+    if (!(await input.getAttribute("aria-activedescendant"))) fail("no active option with the arrows");
+    await input.press("Escape");
+    if ((await input.getAttribute("aria-expanded")) !== "false") fail("Escape does not close the list");
+    await input.press("ArrowDown");
+    await input.press("Enter");
+    if ((await input.inputValue()) !== hotel) fail(`chose «${await input.inputValue()}»`);
+    await page.locator(".event-form:has(#event-description) button[type=submit]").click();
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(300);
+    await page.goto(`${base}/events/${found.type}/?d=${encodeURIComponent(hotel)}`, { waitUntil: "networkidle" });
+    if (!new RegExp(`\\b${before + 1} (fotos|photos)`).test(await page.locator("main").innerText())) fail(`the event does not have ${before + 1} photos`);
+    await open(found.other);
+    await hotelRow.click();
+    const warning = page.locator("[data-event-year-warning]:visible");
+    if (!(await warning.count()) || !/1992.*1985/.test(await warning.first().textContent())) fail("no notice about the years");
+    await check("warning");
+    // The batch sheet shares the box.
+    await page.goto(`${base}/gallery/`, { waitUntil: "networkidle" });
+    await page.locator('[data-selection="start"]:visible').first().click();
+    await page.locator(".jitem a").first().click();
+    await page.click('[data-selection="tag"]');
+    await page.waitForSelector("#batch-event-type");
+    await page.selectOption("#batch-event-type", found.type);
+    await page.waitForSelector("#batch-event-description-list [data-option-label]", { state: "attached" });
+    await page.click("#batch-event-description");
+    await page.waitForTimeout(200);
+    const batchRow = page.locator("#batch-event-description-list [data-option-label]:visible").first();
+    if (!(await batchRow.count())) fail("no events in the batch sheet");
+    else {
+      const [row, footer] = [await batchRow.boundingBox(), await page.locator(".batch-actions").boundingBox()];
+      if (row.y + row.height > footer.y) fail("the events of the batch sheet are behind its buttons");
+    }
+    await check("batch");
+  }
+}
+
 async function compareAlsoFlows(page, variant, problems) {
   const found = await page.evaluate(async () => {
     for (let pk = 1; pk <= 120; pk++) {
@@ -3054,7 +3146,7 @@ for (const variant of variants) {
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, galleryFilters: galleryFiltersFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
     thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows, galleryWeight: galleryWeightFlows, galleryReturn: galleryReturnFlows, facesCleanup: facesCleanupFlows,
     photoView: photoViewFlows, eyes: eyeFlows, eventDetail: eventDetailFlows, reviewQueue: reviewQueueFlows,
-    segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows, selectionBar: selectionBarFlows, eventFromSelection: eventFromSelectionFlows, sameMoment: sameMomentFlows, compareAlso: compareAlsoFlows, dateEstimate: dateEstimateFlows,
+    segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows, selectionBar: selectionBarFlows, eventFromSelection: eventFromSelectionFlows, sameMoment: sameMomentFlows, eventDescription: eventDescriptionFlows, compareAlso: compareAlsoFlows, dateEstimate: dateEstimateFlows,
   };
   if (onlyPages.length) {
     // Only these pages (and the flows in UI_FLOWS, if any): a change that touches a few screens.

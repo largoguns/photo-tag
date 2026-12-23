@@ -57,6 +57,7 @@ EXCLUDED_VIEWS = frozenset(
         "nav_admin_alerts",
         "quiz_eye_strip",
         "quiz_eye_photo",
+        "event_descriptions",
         "video_thumbnail",
         "external_upload_image",
         "admin_ai_trial_image",

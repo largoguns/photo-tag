@@ -1,0 +1,9 @@
+{% load i18n %}
+{# Existing events of the chosen type, inside the listbox of _event_description.html. The #}
+{# client filters them, numbers their ids and adds «Usar … como evento nuevo». #}
+{% for option in options %}
+{% if forloop.first and option.suggested %}<li class="event-options-title" role="presentation" data-suggested-title>{% translate "Sugeridos para esta foto" %}</li>{% endif %}
+<li class="combobox-option event-option" role="option" aria-selected="false" data-option-label="{{ option.row.description }}" data-key="{{ option.row.key }}" data-years="{{ option.row.years }}"{% if option.suggested %} data-suggested{% endif %}{% if option.year_warning %} data-year-warning="{{ option.year_warning }}"{% endif %}>
+  {% include "catalog/_existing_event_text.html" with row=option.row with_type=False %}
+</li>
+{% endfor %}

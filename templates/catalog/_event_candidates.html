@@ -11,7 +11,7 @@
       {% for item in candidates %}{% with photo=item.photo candidate=item.candidate %}
       <li class="event-candidate">
         <button type="button" class="event-candidate-thumb" data-open-sheet="compare-sheet" data-compare-open
-                hx-get="{% url 'photo_compare' photo.pk %}?field=event&amp;ref={{ candidate.reference_id }}&amp;event_type={{ event_type.pk }}&amp;description={{ description|urlencode }}&amp;next={{ request.get_full_path|urlencode }}"
+                hx-get="{% url 'photo_compare' photo.pk %}?field=event&amp;ref={{ candidate.reference_id }}&amp;event_type={{ event_type.pk }}&amp;description={{ description|urlencode }}&amp;candidate=1&amp;next={{ request.get_full_path|urlencode }}"
                 hx-target="#compare-body" hx-swap="innerHTML"
                 aria-label="{% blocktranslate with id=photo.pk %}Comparar la foto {{ id }} con el evento{% endblocktranslate %}">
           <img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}" alt="" loading="lazy" width="{{ photo|thumb_width:400 }}" height="{{ photo|thumb_height:400 }}">

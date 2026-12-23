@@ -5,6 +5,7 @@ Only what the user may see: visible photos (as the gallery), no vetoed person na
 face of one shown.
 """
 
+from collections import Counter
 from dataclasses import dataclass, field
 
 from django.http import Http404
@@ -164,13 +165,34 @@ def _date_key(photo):
     return (photo.date_precision, photo.date_value)
 
 
-def also_options(photo, others, user, event_type=None):
+def event_year(event_type, description):
+    """(year, whether it is the only one): the most frequent year of the event's photos.
+    None when it is not a specific event or none of its photos has a year."""
+    if not photo_events.is_specific(event_type, description):
+        return None
+    years = Counter(
+        value.year
+        for value in Photo.objects.visible()
+        .with_event(event_type, description)
+        .filter(date_value__isnull=False)
+        .exclude(date_precision=Photo.DatePrecision.DECADE)
+        .values_list("date_value", flat=True)
+    )
+    if not years:
+        return None
+    return min(years, key=lambda year: (-years[year], year)), len(years) == 1
+
+
+def also_options(photo, others, user, event_type=None, event_year=None):
     """For «Sí, es este evento» (compare-accept-date-location.md, 1): per other photo, its
     date and place offered to propose too ({"date": …, "location": …}, None when not shown).
 
     Ticked when my photo has no value nor an open proposal of mine for it; unticked, with
     my value («ahora: …»), when it differs; hidden when it is the same. A catch-all event
     («Misceláneo») is not the same day: its date is offered unticked.
+
+    `event_year` (an event's candidate): an undated photo is offered the event's year, ticked
+    when all the event is of that year and unticked when it spans several.
     """
     from catalog.models import Proposal
 
@@ -200,6 +222,17 @@ def also_options(photo, others, user, event_type=None):
                 "now": photo.date_label() if mine_date else "",
                 "checked": not mine_date and Proposal.Kind.DATE not in open_kinds and not catch_all,
             }
+        if event_year and not mine_date:
+            year, only_year = event_year
+            if date is None or not only_year or date["precision"] == Photo.DatePrecision.DECADE:
+                date = {
+                    "label": str(year),
+                    "precision": Photo.DatePrecision.YEAR,
+                    "year": year,
+                    "date": "",
+                    "now": "",
+                    "checked": only_year and Proposal.Kind.DATE not in open_kinds,
+                }
         location = None
         if other.location_id and other.location_id != photo.location_id:
             location = {

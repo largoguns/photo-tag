@@ -18,7 +18,8 @@ from django.utils.http import urlencode
 from django.utils.translation import gettext as _
 
 from accounts.services import audit
-from catalog.models import EventType, PhotoEvent, Proposal, event_key
+from catalog.models import EventType, Face, PhotoEvent, Proposal, event_key
+from catalog.services import photo_events, vetoes
 from catalog.services.names import matches
 
 
@@ -32,11 +33,29 @@ class EventRow:
     cover: dict | None = None  # pk and image_version of the cover photo
     has_video: bool = False
     _titles: Counter = field(default_factory=Counter, repr=False)
+    _dates: list = field(default_factory=list, repr=False)  # (precision, date) of its photos
 
     @property
     def url(self):
         base = reverse("event_detail", args=[self.event_type.pk])
         return f"{base}?{urlencode({'d': self.description})}"
+
+    @property
+    def key(self):
+        return event_key(self.description)
+
+    @property
+    def span(self):
+        """(first, last) year (photo_events.year_span), None without dated photos."""
+        return photo_events.year_span(self._dates)
+
+    @property
+    def years(self):
+        """«1992», «1991–1992» or ""."""
+        if self.span is None:
+            return ""
+        first, last = self.span
+        return str(first) if first == last else f"{first}–{last}"
 
 
 @dataclass
@@ -57,21 +76,29 @@ class TypeRow:
 _key = event_key
 
 
-def _photos():
-    """One row per accepted event of a visible photo."""
-    return (
-        PhotoEvent.objects.filter(photo__discarded=False, photo__scan__reviewed=True)
-        .values_list(
-            "photo_id",
-            "event_type_id",
-            "description",
-            "photo__date_value",
-            "photo__sharpness",
-            "photo__image_version",
-            "photo__ph_color",
+def _photos(event_type=None, user=None):
+    """One row per accepted event of a visible photo (of one type; without the photos where
+    someone `user` vetoed appears)."""
+    rows = PhotoEvent.objects.filter(photo__discarded=False, photo__scan__reviewed=True)
+    if event_type is not None:
+        rows = rows.filter(event_type=event_type)
+    vetoed = vetoes.vetoed_ids(user)
+    if vetoed:
+        rows = rows.exclude(
+            photo_id__in=Face.objects.filter(
+                person_id__in=vetoed, status=Face.Status.ACTIVE
+            ).values("photo_id")
         )
-        .order_by("photo_id", "pk")
-    )
+    return rows.values_list(
+        "photo_id",
+        "event_type_id",
+        "description",
+        "photo__date_value",
+        "photo__sharpness",
+        "photo__image_version",
+        "photo__ph_color",
+        "photo__date_precision",
+    ).order_by("photo_id", "pk")
 
 
 def _better_cover(current, sharpness, pk, version, color=""):
@@ -116,11 +143,14 @@ def _newest_first(rows, name):
     return rows
 
 
-def collect():
-    """(events, types) with photos, newest first."""
+def collect(event_type=None, user=None):
+    """(events, types) with photos, newest first; only those of `event_type` when given, and
+    without the photos `user` has vetoed."""
     types = EventType.objects.in_bulk()
     events, by_type, counted = {}, {}, set()
-    for pk, type_id, description, date, sharpness, version, color in _photos():
+    for pk, type_id, description, date, sharpness, version, color, precision in _photos(
+        event_type, user
+    ):
         type_row = by_type.setdefault(type_id, TypeRow(types[type_id]))
         if (type_id, pk) not in counted:  # two birthdays in one photo: one photo of the type
             counted.add((type_id, pk))
@@ -137,6 +167,7 @@ def collect():
         row.photo_count += 1
         row._titles[description.strip()] += 1
         _years(row, date)
+        row._dates.append((precision, date))
         row.cover = _better_cover(row.cover, sharpness, pk, version, color)
 
     with_video, types_with_video = _videos()

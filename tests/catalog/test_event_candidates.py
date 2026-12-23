@@ -1,6 +1,9 @@
 """«Puede que también sean de este evento» on an event's page
 (docs/spec/event-matching.md, 3.2)."""
 
+import datetime
+import re
+
 import numpy as np
 import pytest
 from django.urls import reverse
@@ -130,3 +133,107 @@ def test_not_of_this_event_is_remembered(client, setting, alice):
     )
     assert EventCandidateSkip.objects.filter(photo=setting["plain"]).exists()
     assert setting["plain"].pk not in found(setting, alice)
+
+
+# --- the event's years ---------------------------------------------------------------------
+
+DECADE = Photo.DatePrecision.DECADE
+
+
+def dated(photo, year, precision=Photo.DatePrecision.YEAR):
+    Photo.objects.filter(pk=photo.pk).update(
+        date_value=datetime.date(year, 1, 1), date_precision=precision
+    )
+
+
+def candidate_of(year=None, precision=Photo.DatePrecision.YEAR):
+    """One more photo that looks like the event of `setting`."""
+    photo = one_photo()
+    member = PhotoEvent.objects.filter(description="María").first().photo
+    Photo.objects.filter(pk=photo.pk).update(scene_embedding=member.scene_embedding)
+    if year:
+        dated(photo, year, precision)
+    return photo
+
+
+def date_event(setting, *years):
+    for photo, year in zip(setting["event"], years, strict=True):
+        dated(photo, year)
+
+
+def test_a_specific_event_only_takes_photos_of_its_year(setting, alice):
+    date_event(setting, 1992, 1992, 1992)
+    old, same = candidate_of(1985), candidate_of(1992)
+    decade, other_decade = candidate_of(1990, DECADE), candidate_of(1980, DECADE)
+    ids = found(setting, alice)
+    assert {same.pk, decade.pk, setting["plain"].pk} <= ids
+    assert old.pk not in ids and other_decade.pk not in ids
+    event_ids = [p.pk for p in setting["event"]]
+    shown = event_candidates.decorate(
+        event_candidates.find(setting["type"], "María", event_ids, alice)
+    )
+    chips = {item["photo"].pk: item["chips"] for item in shown}
+    assert "sin fecha" in chips[setting["plain"].pk]
+    assert "1992" in chips[same.pk] and "años 90" in chips[decade.pk]
+
+
+def test_the_years_of_the_event_and_the_margin(setting, alice, settings):
+    date_event(setting, 1991, 1992, 1992)
+    first, last, after = candidate_of(1991), candidate_of(1992), candidate_of(1993)
+    ids = found(setting, alice)
+    assert {first.pk, last.pk} <= ids and after.pk not in ids
+    settings.EVENT_CANDIDATE_YEAR_MARGIN = 1
+    assert after.pk in found(setting, alice)
+
+
+def test_a_decade_only_counts_when_no_photo_has_a_year(setting):
+    ids = [p.pk for p in setting["event"]]
+    dated(setting["event"][0], 1980, DECADE)
+    assert event_candidates.year_window(setting["type"], "María", ids) == (1980, 1989)
+    dated(setting["event"][1], 1992)
+    assert event_candidates.year_window(setting["type"], "María", ids) == (1992, 1992)
+
+
+def test_generic_or_undated_events_take_any_year(setting, alice):
+    old = candidate_of(1985)
+    assert old.pk in found(setting, alice)  # no photo of the event has a date
+    date_event(setting, 1992, 1992, 1992)
+    ids = [p.pk for p in setting["event"]]
+    assert event_candidates.year_window(setting["type"], "", ids) is None
+    setting["type"].is_catch_all = True
+    assert event_candidates.year_window(setting["type"], "María", ids) is None
+
+
+def test_the_cache_follows_the_dates_of_the_event(setting, alice):
+    date_event(setting, 1992, 1992, 1992)
+    old = candidate_of(1985)
+    assert old.pk not in found(setting, alice)
+    dated(setting["event"][0], 1985)
+    assert old.pk in found(setting, alice)
+
+
+def offered_date(client, setting, photo, reference):
+    """(year, ticked) of the date «Sí, es este evento» offers for a candidate."""
+    html = client.get(
+        reverse("photo_compare", args=[photo.pk]),
+        {
+            "field": "event",
+            "ref": reference.pk,
+            "event_type": setting["type"].pk,
+            "description": "María",
+            "candidate": 1,
+        },
+    ).content.decode()
+    group = html.split("data-compare-also-group")[1]
+    box = re.search(r'<input[^>]*name="with_date"[^>]*>', group, re.S).group(0)
+    return re.search(r'name="date_year" value="(\d+)"', group).group(1), " checked" in box
+
+
+def test_an_undated_candidate_is_offered_the_events_year(client, setting, alice):
+    client.force_login(alice)
+    undated, *_rest = setting["event"]
+    for photo in setting["event"][1:]:
+        dated(photo, 1992)
+    assert offered_date(client, setting, setting["plain"], undated) == ("1992", True)
+    dated(undated, 1991)  # several years: the most frequent one, unticked
+    assert offered_date(client, setting, setting["plain"], undated) == ("1992", False)

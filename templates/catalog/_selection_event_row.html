@@ -3,9 +3,7 @@
 <li data-event-row data-search="{{ event.search_text }}"{% if position > 8 %} hidden{% endif %}>
   <label class="option existing-event">
     <input type="radio" name="existing" value="{{ event.value }}" required data-key="{{ event.key }}" data-date="{{ event.date_value }}" data-date-text="{{ event.date_text }}" data-location="{{ event.location.pk|default:'' }}">
-    {% if event.row.cover %}<img class="existing-event-cover" src="{% url 'photo_image' event.row.cover.pk 400 %}?v={{ event.row.cover.image_version }}{{ image_key }}" alt="" loading="lazy" width="44" height="44">{% else %}<span class="existing-event-cover" aria-hidden="true">{% icon "event" %}</span>{% endif %}
-    <span class="existing-event-text"><span class="existing-event-name">{{ event.row.event_type }} — {{ event.row.description }}</span>
-      <span class="muted">{% if event.years %}{{ event.years }} · {% endif %}{% blocktranslate count counter=event.row.photo_count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</span></span>
+    {% include "catalog/_existing_event_text.html" with row=event.row with_type=True %}
     <span class="existing-event-check" aria-hidden="true">{% icon "check" %}</span>
   </label>
 </li>

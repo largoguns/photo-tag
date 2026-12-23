@@ -4,9 +4,10 @@ without this event that look like the whole event, on its page.
 Each candidate is scored against every photo of the event with today's combination of
 signals (the phase 2 one when there is one): the mean of its 3 best scores. It needs the
 threshold, at least 2 photos of the event above «posible» (or 1 in «mismo sitio») and no
-other specific event already accepted. At most 12, best first. Computed from the loaded
-fingerprints and cached for 10 minutes per event (the key changes with the event's photos
-and its skips).
+other specific event already accepted. A specific event only takes photos of its own years
+(`EVENT_CANDIDATE_YEAR_MARGIN` more on each side) or without a date. At most 12, best first.
+Computed from the loaded fingerprints and cached for 10 minutes per event (the key changes
+with the event's photos, its years and its skips).
 """
 
 import hashlib
@@ -17,8 +18,9 @@ from django.conf import settings
 from django.core.cache import cache
 from django.utils.translation import gettext as _
 
-from catalog.models import EventCandidateSkip, Face, Photo, event_key
+from catalog.models import EventCandidateSkip, Face, Photo, event_key, short_decade
 from catalog.services import event_match_eval as signals_source
+from catalog.services import photo_events
 
 MAX_CANDIDATES = 12
 BEST_OF = 3
@@ -36,6 +38,8 @@ class Candidate:
     reference_id: int  # the event's most similar photo, for the comparison
     reasons: list = field(default_factory=list)
     year: int | None = None
+    decade_only: bool = False
+    undated: bool = False  # without a date, for an event with years: «sin fecha»
 
 
 def _reason_labels():
@@ -48,10 +52,36 @@ def _reason_labels():
     }
 
 
-def _cache_key(event_type, description, photo_ids, skipped):
-    """Changes with the event's photos and skips; only safe characters (any cache)."""
+def year_window(event_type, description, event_photo_ids):
+    """(first, last) year a candidate may have, or None when any will do: the event is not
+    specific or none of its photos has a date."""
+    if not photo_events.is_specific(event_type, description):
+        return None
+    span = photo_events.year_span(
+        Photo.objects.filter(pk__in=event_photo_ids, date_value__isnull=False).values_list(
+            "date_precision", "date_value"
+        )
+    )
+    if span is None:
+        return None
+    margin = settings.EVENT_CANDIDATE_YEAR_MARGIN
+    return span[0] - margin, span[1] + margin
+
+
+def _in_window(window, year, decade_only):
+    if window is None or year is None:
+        return True
+    first, last = window
+    if decade_only:
+        decade = year // 10 * 10
+        return decade <= last and decade + 9 >= first
+    return first <= year <= last
+
+
+def _cache_key(event_type, description, photo_ids, skipped, window):
+    """Changes with the event's photos, years and skips; only safe characters (any cache)."""
     digest = hashlib.sha1(
-        f"{event_key(description)}|{sorted(photo_ids)}|{sorted(skipped)}".encode(),
+        f"{event_key(description)}|{sorted(photo_ids)}|{sorted(skipped)}|{window}".encode(),
         usedforsecurity=False,
     ).hexdigest()[:20]
     return f"event_candidates:{event_type.pk}:{digest}"
@@ -71,10 +101,11 @@ def find(event_type, description, event_photo_ids, user):
     from catalog.services import vetoes
 
     skipped = skipped_ids(event_type, description)
-    key = _cache_key(event_type, description, event_photo_ids, skipped)
+    window = year_window(event_type, description, event_photo_ids)
+    key = _cache_key(event_type, description, event_photo_ids, skipped, window)
     found = cache.get(key)
     if found is None:
-        found = compute(event_type, description, event_photo_ids, skipped)
+        found = compute(event_type, description, event_photo_ids, skipped, window)
         cache.set(key, found, CACHE_SECONDS)
     hidden = set()
     vetoed = vetoes.vetoed_ids(user)
@@ -108,7 +139,7 @@ def forget():
     _LOADED["data"] = None
 
 
-def compute(event_type, description, event_photo_ids, skipped):
+def compute(event_type, description, event_photo_ids, skipped, window=None):
     data = _data()
     own = (event_type.pk, event_key(description))
     members = [data.index[pk] for pk in event_photo_ids if pk in data.index]
@@ -123,6 +154,7 @@ def compute(event_type, description, event_photo_ids, skipped):
             and int(data.pks[i]) not in skipped
             and not (events - {own})  # no other specific event accepted
             and own not in events
+            and _in_window(window, data.years[i], data.decade_only[i])
         ],
         dtype=np.int64,
     )
@@ -178,6 +210,8 @@ def compute(event_type, description, event_photo_ids, skipped):
                 reference_id=int(data.pks[members[row]]),
                 reasons=reasons,
                 year=data.years[pool[k]],
+                decade_only=data.decade_only[pool[k]],
+                undated=window is not None and data.years[pool[k]] is None,
             )
         )
         if len(result) >= MAX_CANDIDATES * 2:  # room for the vetoes of each viewer
@@ -209,8 +243,12 @@ def decorate(candidates):
         if photo is None:
             continue
         chips = [labels[name] for name in candidate.reasons if name in labels]
-        if candidate.year:
+        if candidate.year and candidate.decade_only:
+            chips.append(short_decade(candidate.year // 10 * 10))
+        elif candidate.year:
             chips.append(str(candidate.year))
+        elif candidate.undated:
+            chips.append(_("sin fecha"))
         shown.append({"candidate": candidate, "photo": photo, "chips": chips})
     return shown
 

@@ -312,6 +312,7 @@ def main():
     seed_anecdotes(maria)
     seed_anecdote_video()
     seed_same_moment()
+    seed_existing_event()
     seed_date_estimate()
     seed_home()
     print(
@@ -742,6 +743,39 @@ def seed_same_moment():
             date_precision="year" if dated else "",
         )
     PhotoEvent.objects.create(photo=group[3], event_type=misc)
+
+
+def seed_existing_event():
+    """«Vacaciones — Hotel Príncipe Sol - Torremolinos» (11 photos of 1992) and photos without
+    an event to add to it from the event form: undated ones, one of the same scene, and two of
+    1985, which get the notice about the years."""
+    from catalog.models import Scan
+    from scanner.services import scene
+
+    holidays = EventType.objects.get(name="Vacaciones")
+    sources = list(Photo.objects.order_by("pk")[:4])
+    scan = Scan.objects.create(reviewed=True, sha256=f"{9500:064d}", file_name="hotel-1992.png")
+    base = np.random.default_rng(1992).normal(size=scene.SCENE_DIM).astype(np.float32)
+    alike = scene.to_bytes(base / np.linalg.norm(base))
+    for index in range(19):
+        source = sources[index % len(sources)]
+        year = 1992 if index < 11 else 1985 if index > 16 else None
+        photo = Photo.objects.create(
+            scan=scan,
+            file_name=source.file_name,
+            index=index,
+            width=source.width,
+            height=source.height,
+            scene_embedding=alike if index in (0, 1, 11) else None,
+            date_value=datetime.date(year, 1, 1) if year else None,
+            date_precision="year" if year else "",
+        )
+        if index < 11:
+            PhotoEvent.objects.create(
+                photo=photo,
+                event_type=holidays,
+                description="Hotel Príncipe Sol - Torremolinos",
+            )
 
 
 def seed_date_estimate():

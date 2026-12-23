@@ -864,7 +864,15 @@ def photo_compare(request, pk):
         sides = compare.describe(others, request.user)
         if field == compare.EVENT:
             # «También»: the date and place of each similar photo (compare-accept-date-location.md).
-            also = compare.also_options(photo, others, request.user, found.event_type)
+            # An event's candidate without a date is offered the event's year.
+            event_year = (
+                compare.event_year(found.event_type, found.description)
+                if request.GET.get("candidate")
+                else None
+            )
+            also = compare.also_options(
+                photo, others, request.user, found.event_type, event_year=event_year
+            )
             for side, options in zip(sides, also, strict=True):
                 side.also = options if options["date"] or options["location"] else None
             context["others_also"] = any(side.also for side in sides)

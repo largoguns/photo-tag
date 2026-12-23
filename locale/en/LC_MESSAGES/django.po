@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PhotoTag\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 15:58+0100\n"
+"POT-Creation-Date: 2026-12-23 17:27+0100\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -802,8 +802,8 @@ msgid "Tipo de evento"
 msgstr "Event type"
 
 #: accounts/services/audit_catalog.py:193 catalog/models.py:911
-#: catalog/models.py:1722 catalog/views.py:1299
-#: templates/catalog/_batch_sheet.html:71
+#: catalog/models.py:1722 catalog/views.py:1307
+#: templates/catalog/_batch_sheet.html:68
 #: templates/catalog/_compare_side.html:18
 #: templates/catalog/_gallery_filters.html:143
 #: templates/catalog/_photo_facts.html:20
@@ -1011,7 +1011,7 @@ msgstr[0] "“%(event)s”: %(count)s photo linked."
 msgstr[1] "“%(event)s”: %(count)s photos linked."
 
 #: catalog/admin_views.py:121 catalog/admin_views.py:213
-#: catalog/services/voting.py:268 catalog/views.py:995
+#: catalog/services/voting.py:268 catalog/views.py:1003
 msgid "Acción no válida."
 msgstr "Invalid action."
 
@@ -1298,7 +1298,7 @@ msgstr "Colour version deleted."
 msgid "Nivel %(number)s · %(belt)s"
 msgstr "Level %(number)s · %(belt)s"
 
-#: catalog/corner_admin_views.py:36 catalog/views.py:1546
+#: catalog/corner_admin_views.py:36 catalog/views.py:1554
 msgid "Recorte guardado. Se aplica en unos segundos."
 msgstr "Crop saved. It will be applied in a few seconds."
 
@@ -1310,19 +1310,19 @@ msgstr[0] "%(count)s photo is being cropped again; it will take a few seconds."
 msgstr[1] ""
 "%(count)s photos are being cropped again; it will take a few seconds."
 
-#: catalog/event_views.py:176
+#: catalog/event_views.py:200
 #, python-format
 msgid "Propuesto el evento para %(count)s foto."
 msgid_plural "Propuesto el evento para %(count)s fotos."
 msgstr[0] "Event proposed for %(count)s photo."
 msgstr[1] "Event proposed for %(count)s photos."
 
-#: catalog/event_views.py:193
+#: catalog/event_views.py:217
 msgid "No se volverán a sugerir para este evento."
 msgstr "They will not be suggested for this event again."
 
-#: catalog/event_views.py:203 templates/catalog/_person_card.html:10
-#: templates/catalog/_selection_event_row.html:8
+#: catalog/event_views.py:227 templates/catalog/_existing_event_text.html:6
+#: templates/catalog/_person_card.html:10
 #: templates/catalog/admin/_review_section.html:13
 #: templates/catalog/admin/ai.html:52
 #: templates/catalog/admin/location_form.html:11
@@ -1344,26 +1344,26 @@ msgid_plural "%(counter)s fotos"
 msgstr[0] "%(counter)s photo"
 msgstr[1] "%(counter)s photos"
 
-#: catalog/event_views.py:215
+#: catalog/event_views.py:239
 msgid "Cambiar nombre"
 msgstr "Rename"
 
-#: catalog/event_views.py:216
+#: catalog/event_views.py:240
 msgid "Tipo, nombre y de quién es"
 msgstr "Type, name and whose it is"
 
-#: catalog/event_views.py:228
+#: catalog/event_views.py:252
 #, python-format
 msgid "Colorear %(counter)s monocroma"
 msgid_plural "Colorear %(counter)s monocromas"
 msgstr[0] "Colorize %(counter)s monochrome"
 msgstr[1] "Colorize %(counter)s monochrome"
 
-#: catalog/event_views.py:231
+#: catalog/event_views.py:255
 msgid "Las fotos en blanco y negro o sepia"
 msgstr "The black and white or sepia photos"
 
-#: catalog/event_views.py:244 templates/catalog/_restore_batch_form.html:24
+#: catalog/event_views.py:268 templates/catalog/_restore_batch_form.html:24
 #: templates/catalog/admin/colorize.html:65
 #, python-format
 msgid "Restaurar %(counter)s foto"
@@ -1371,11 +1371,11 @@ msgid_plural "Restaurar %(counter)s fotos"
 msgstr[0] "Restore %(counter)s photo"
 msgstr[1] "Restore %(counter)s photos"
 
-#: catalog/event_views.py:247
+#: catalog/event_views.py:271
 msgid "Arañazos, motas y colores apagados"
 msgstr "Scratches, specks and faded colours"
 
-#: catalog/event_views.py:307
+#: catalog/event_views.py:331
 #, python-format
 msgid ""
 "Evento renombrado. Ya había otro con ese nombre y ahora son uno solo, con "
@@ -1390,11 +1390,11 @@ msgstr[1] ""
 "Event renamed. Another event already had that name and they are now one, "
 "with %(count)d photos."
 
-#: catalog/event_views.py:316
+#: catalog/event_views.py:340
 msgid "Evento renombrado."
 msgstr "Event renamed."
 
-#: catalog/event_views.py:321
+#: catalog/event_views.py:345
 #, python-format
 msgid "%(count)d foto no se ha cambiado: ya tenía otro evento de ese tipo."
 msgid_plural ""
@@ -1692,13 +1692,13 @@ msgstr "To catalogue"
 msgid "Catalogada"
 msgstr "Cataloged"
 
-#: catalog/models.py:143 templates/catalog/_batch_sheet.html:55
+#: catalog/models.py:143 templates/catalog/_batch_sheet.html:52
 #: templates/catalog/_photo_workspace.html:406
 msgid "Fecha exacta"
 msgstr "Exact date"
 
 #: catalog/models.py:144 catalog/models.py:386 catalog/models.py:1807
-#: templates/catalog/_batch_sheet.html:59 templates/catalog/_life_dates.html:34
+#: templates/catalog/_batch_sheet.html:56 templates/catalog/_life_dates.html:34
 #: templates/catalog/_photo_workspace.html:410
 #: templates/catalog/anecdotes/_form.html:53
 #: templates/catalog/anecdotes/_tell.html:79
@@ -2003,7 +2003,7 @@ msgid "Identidad de cara"
 msgstr "Face identity"
 
 #: catalog/models.py:909 catalog/models.py:1720 catalog/models.py:2119
-#: catalog/views.py:1299 templates/accounts/audit.html:13
+#: catalog/views.py:1307 templates/accounts/audit.html:13
 #: templates/accounts/audit.html:113 templates/catalog/_batch_sheet.html:24
 #: templates/catalog/_compare_side.html:16
 #: templates/catalog/_event_sheet.html:6 templates/catalog/_photo_facts.html:18
@@ -2016,9 +2016,9 @@ msgstr "Face identity"
 msgid "Evento"
 msgstr "Event"
 
-#: catalog/models.py:910 catalog/models.py:1721 catalog/views.py:1299
-#: templates/catalog/_batch_sheet.html:48
-#: templates/catalog/_batch_sheet.html:63
+#: catalog/models.py:910 catalog/models.py:1721 catalog/views.py:1307
+#: templates/catalog/_batch_sheet.html:45
+#: templates/catalog/_batch_sheet.html:60
 #: templates/catalog/_compare_side.html:17
 #: templates/catalog/_photo_facts.html:19
 #: templates/catalog/_photo_workspace.html:372
@@ -2469,7 +2469,7 @@ msgstr "game question"
 msgid "título"
 msgstr "title"
 
-#: catalog/models.py:1934 templates/catalog/_date_estimate_sheet.html:91
+#: catalog/models.py:1934 templates/catalog/_date_estimate_sheet.html:92
 #, python-format
 msgid "Hacia %(year)s"
 msgstr "Around %(year)s"
@@ -3925,133 +3925,138 @@ msgstr "filled with an earlier method (%(method)s)"
 msgid "Radio %(radius)s px · %(how)s"
 msgstr "Radius %(radius)s px · %(how)s"
 
-#: catalog/services/date_estimate.py:233
+#: catalog/services/date_estimate.py:234
 msgid "Límites de las personas"
 msgstr "People's limits"
 
-#: catalog/services/date_estimate.py:241
+#: catalog/services/date_estimate.py:242
 #, python-format
 msgid "%(name)s nació en %(date)s"
 msgstr "%(name)s was born in %(date)s"
 
-#: catalog/services/date_estimate.py:255
+#: catalog/services/date_estimate.py:256
 #, python-format
 msgid "%(name)s falleció en %(date)s"
 msgstr "%(name)s died in %(date)s"
 
-#: catalog/services/date_estimate.py:554
+#: catalog/services/date_estimate.py:573
 #, python-format
 msgid "La foto de al lado es de %(year)s y comparte carrete"
 msgstr "The photo next to it is from %(year)s and shares the roll"
 
-#: catalog/services/date_estimate.py:556
+#: catalog/services/date_estimate.py:575
 #, python-format
 msgid "La foto de al lado en el escaneo es de %(year)s"
 msgstr "The photo next to it in the scan is from %(year)s"
 
-#: catalog/services/date_estimate.py:558
+#: catalog/services/date_estimate.py:577
 #: catalog/services/photo_suggestions.py:91
 msgid "Mismo escaneo"
 msgstr "Same scan"
 
-#: catalog/services/date_estimate.py:568
+#: catalog/services/date_estimate.py:588
 msgid "Primera foto"
 msgstr "First photo"
 
-#: catalog/services/date_estimate.py:569
+#: catalog/services/date_estimate.py:589
 #, python-format
 msgid "%(name)s no sale en fotos antes de %(year)s"
 msgstr "%(name)s is in no photo before %(year)s"
 
-#: catalog/services/date_estimate.py:588
+#: catalog/services/date_estimate.py:609
 msgid "Papel y revelado"
 msgstr "Paper and printing"
 
-#: catalog/services/date_estimate.py:589
+#: catalog/services/date_estimate.py:610
 #, python-format
 msgid "Borde y tono como las copias de %(a)s–%(b)s"
 msgstr "Border and tone like the prints of %(a)s–%(b)s"
 
-#: catalog/services/date_estimate.py:639
+#: catalog/services/date_estimate.py:660
 #, python-format
 msgid "Coinciden las %(n)s personas"
 msgstr "All %(n)s people agree"
 
-#: catalog/services/date_estimate.py:641
+#: catalog/services/date_estimate.py:662
 #, python-format
 msgid "Coinciden %(n)s de las %(total)s personas"
 msgstr "%(n)s of the %(total)s people agree"
 
-#: catalog/services/date_estimate.py:646
+#: catalog/services/date_estimate.py:667
 #, python-format
 msgid "Por el parecido de %(name)s"
 msgstr "By how %(name)s looks"
 
-#: catalog/services/date_estimate.py:648
+#: catalog/services/date_estimate.py:669
 msgid "Por la foto de al lado en el escaneo"
 msgstr "By the photo next to it in the scan"
 
-#: catalog/services/date_estimate.py:650
+#: catalog/services/date_estimate.py:671
 msgid "Por el papel y el revelado"
 msgstr "By the paper and the printing"
 
-#: catalog/services/date_estimate.py:654
+#: catalog/services/date_estimate.py:675
 #, python-format
 msgid "%(first)s y la foto de al lado en el escaneo"
 msgstr "%(first)s, and so does the photo next to it in the scan"
 
-#: catalog/services/date_estimate.py:747
+#: catalog/services/date_estimate.py:768
 msgid "confianza alta"
 msgstr "high confidence"
 
-#: catalog/services/date_estimate.py:748
+#: catalog/services/date_estimate.py:769
 msgid "confianza media"
 msgstr "medium confidence"
 
-#: catalog/services/date_estimate.py:749
+#: catalog/services/date_estimate.py:770
 msgid "confianza baja"
 msgstr "low confidence"
 
-#: catalog/services/date_estimate.py:755
+#: catalog/services/date_estimate.py:776
 #, python-format
 msgid "%(n)s fechada"
 msgid_plural "%(n)s fechadas"
 msgstr[0] "%(n)s dated"
 msgstr[1] "%(n)s dated"
 
-#: catalog/services/date_estimate.py:758
+#: catalog/services/date_estimate.py:779
 msgid "sin fecha de nacimiento"
 msgstr "no birth date"
 
-#: catalog/services/date_estimate.py:760
+#: catalog/services/date_estimate.py:781
 #, python-format
 msgid "nació en %(date)s"
 msgstr "born in %(date)s"
 
-#: catalog/services/date_estimate.py:771
+#: catalog/services/date_estimate.py:792
 #, python-format
 msgid "%(name)s tenía %(age)s"
 msgstr "%(name)s was %(age)s"
 
-#: catalog/services/event_candidates.py:43
+#: catalog/services/event_candidates.py:47
 msgid "mismo sitio"
 msgstr "same place"
 
-#: catalog/services/event_candidates.py:44
+#: catalog/services/event_candidates.py:48
 msgid "mismo fondo"
 msgstr "same background"
 
-#: catalog/services/event_candidates.py:45
+#: catalog/services/event_candidates.py:49
 msgid "mismo revelado"
 msgstr "same printing"
 
-#: catalog/services/event_candidates.py:46
+#: catalog/services/event_candidates.py:50
 msgid "mismo escaneo"
 msgstr "same scan"
 
-#: catalog/services/event_candidates.py:47
+#: catalog/services/event_candidates.py:51
 msgid "mismas personas"
 msgstr "same people"
+
+#: catalog/services/event_candidates.py:251
+#: templates/catalog/_date_estimate_sheet.html:8
+msgid "sin fecha"
+msgstr "undated"
 
 #: catalog/services/event_order.py:39 catalog/services/family_site_build.py:496
 #, python-format
@@ -4078,6 +4083,11 @@ msgstr "Choose the two people of the event."
 msgid "Este evento ya no tiene fotos sin protagonistas."
 msgstr "This event has no photos without protagonists any more."
 
+#: catalog/services/event_search.py:61
+#, python-format
+msgid "Este evento es de %(event_years)s y la foto es de %(photo_year)s"
+msgstr "This event is from %(event_years)s and the photo from %(photo_year)s"
+
 #: catalog/services/event_type_ai.py:238
 msgid "Nombre en inglés"
 msgstr "English name"
@@ -4093,11 +4103,11 @@ msgstr "English name"
 msgid "Protagonistas"
 msgstr "Protagonists"
 
-#: catalog/services/events.py:240
+#: catalog/services/events.py:271
 msgid "Escribe el nombre del evento."
 msgstr "Enter the name of the event."
 
-#: catalog/services/events.py:250
+#: catalog/services/events.py:281
 msgid "Este evento ya no tiene fotos."
 msgstr "This event has no photos any more."
 
@@ -5115,7 +5125,7 @@ msgstr "A location cannot be merged with itself."
 msgid "Solo se pueden fusionar ubicaciones que no estén ya fusionadas."
 msgstr "Only locations that are not merged yet can be merged."
 
-#: catalog/services/moments.py:51 catalog/services/selection_events.py:151
+#: catalog/services/moments.py:51 catalog/services/selection_events.py:146
 #, python-format
 msgid "década de %(decade)s"
 msgstr "the %(decade)ss"
@@ -5152,7 +5162,7 @@ msgid_plural "Propuesto «%(name)s» para %(count)s fotos"
 msgstr[0] "Proposed «%(name)s» for %(count)s photo"
 msgstr[1] "Proposed «%(name)s» for %(count)s photos"
 
-#: catalog/services/moments.py:147 catalog/views.py:1307
+#: catalog/services/moments.py:147 catalog/views.py:1315
 #, python-format
 msgid "%(count)s ya lo tenía"
 msgid_plural "%(count)s ya lo tenían"
@@ -5365,7 +5375,7 @@ msgid "Solo se pueden fusionar personas activas."
 msgstr "Only active people can be merged."
 
 #: catalog/services/photo_events.py:81 catalog/services/voting.py:271
-#: catalog/views.py:1003
+#: catalog/views.py:1011
 msgid "Ese evento ya no está en la foto."
 msgstr "That event is no longer on the photo."
 
@@ -5938,7 +5948,7 @@ msgstr "Good evening"
 msgid "Varios"
 msgstr "Several"
 
-#: catalog/views.py:218 catalog/views.py:220 catalog/views.py:1068
+#: catalog/views.py:218 catalog/views.py:220 catalog/views.py:1076
 #: templates/catalog/admin/unlinked_events.html:27
 msgid "y"
 msgstr "and"
@@ -5980,115 +5990,115 @@ msgstr "Main photo updated."
 msgid "El archivo no está disponible ahora mismo."
 msgstr "The archive is not available right now."
 
-#: catalog/views.py:903
+#: catalog/views.py:911
 msgid "¡No quedan fotos sin catalogar!"
 msgstr "No uncataloged photos left!"
 
-#: catalog/views.py:1050
+#: catalog/views.py:1058
 msgid "evento"
 msgstr "event"
 
-#: catalog/views.py:1053
+#: catalog/views.py:1061
 msgid "fecha"
 msgstr "date"
 
-#: catalog/views.py:1064
+#: catalog/views.py:1072
 msgid "ubicación"
 msgstr "location"
 
-#: catalog/views.py:1068
+#: catalog/views.py:1076
 #, python-format
 msgid "Propuesto: %(items)s"
 msgstr "Proposed: %(items)s"
 
-#: catalog/views.py:1153
+#: catalog/views.py:1161
 msgid "Marca al menos una foto."
 msgstr "Tick at least one photo."
 
-#: catalog/views.py:1211 catalog/views.py:1289
+#: catalog/views.py:1219 catalog/views.py:1297
 msgid "Indica la fecha completa."
 msgstr "Enter the full date."
 
-#: catalog/views.py:1303
+#: catalog/views.py:1311
 #, python-format
 msgid "añadido en %(count)s"
 msgstr "added to %(count)s"
 
-#: catalog/views.py:1305
+#: catalog/views.py:1313
 #, python-format
 msgid "guardado en %(count)s"
 msgstr "saved in %(count)s"
 
-#: catalog/views.py:1311
+#: catalog/views.py:1319
 #, python-format
 msgid "%(count)s tenía otro de ese tipo"
 msgid_plural "%(count)s tenían otro de ese tipo"
 msgstr[0] "%(count)s had another of that type"
 msgstr[1] "%(count)s had another of that type"
 
-#: catalog/views.py:1317
+#: catalog/views.py:1325
 #, python-format
 msgid "%(count)s tiene otro"
 msgid_plural "%(count)s tienen otro"
 msgstr[0] "%(count)s has another one"
 msgstr[1] "%(count)s have another one"
 
-#: catalog/views.py:1320
+#: catalog/views.py:1328
 #, python-format
 msgid "%(count)s sin hueco"
 msgstr "%(count)s with no room"
 
-#: catalog/views.py:1322 scanner/views.py:103
+#: catalog/views.py:1330 scanner/views.py:103
 #, python-format
 msgid "%(count)s con error"
 msgstr "%(count)s with errors"
 
-#: catalog/views.py:1420
+#: catalog/views.py:1428
 msgid "Modo de color no válido."
 msgstr "Invalid colour mode."
 
-#: catalog/views.py:1540
+#: catalog/views.py:1548
 msgid "No se han encontrado esquinas redondeadas: no se ha rellenado nada."
 msgstr "No rounded corners were found: nothing was filled."
 
-#: catalog/views.py:1544
+#: catalog/views.py:1552
 msgid ""
 "No se puede recortar así: el recuadro se sale del escaneo o es muy pequeño."
 msgstr ""
 "That crop is not possible: the box goes outside the scan or is too small."
 
-#: catalog/views.py:1566
+#: catalog/views.py:1574
 msgid "Recortar foto"
 msgstr "Crop photo"
 
-#: catalog/views.py:1568 templates/catalog/now_new.html:13
+#: catalog/views.py:1576 templates/catalog/now_new.html:13
 #: templates/catalog/now_view.html:10
 msgid "Volver a la foto"
 msgstr "Back to the photo"
 
-#: catalog/views.py:1569
+#: catalog/views.py:1577
 msgid "Guardar recorte"
 msgstr "Save crop"
 
-#: catalog/views.py:1677
+#: catalog/views.py:1685
 msgid ""
 "No se puede añadir así: el recuadro se sale del escaneo o es muy pequeño."
 msgstr ""
 "It cannot be added like this: the box goes outside the scan or is too small."
 
-#: catalog/views.py:1679
+#: catalog/views.py:1687
 msgid "Foto añadida al escaneo. Aparecerá en unos segundos."
 msgstr "Photo added to the scan. It will appear in a few seconds."
 
-#: catalog/views.py:1694
+#: catalog/views.py:1702
 msgid "Añadir foto del escaneo"
 msgstr "Add a photo from the scan"
 
-#: catalog/views.py:1696 templates/catalog/now_align.html:6
+#: catalog/views.py:1704 templates/catalog/now_align.html:6
 msgid "Volver"
 msgstr "Back"
 
-#: catalog/views.py:1697 templates/catalog/admin/review_queue.html:39
+#: catalog/views.py:1705 templates/catalog/admin/review_queue.html:39
 #: templates/scanner/_scan_panel.html:38
 msgid "Añadir foto"
 msgstr "Add photo"
@@ -7735,6 +7745,7 @@ msgid "La página que buscas no existe."
 msgstr "The page you are looking for does not exist."
 
 #: templates/_global_search_results.html:4
+#: templates/catalog/_event_description.html:11
 #: templates/catalog/_gallery_filters.html:172
 #: templates/catalog/_gallery_tabs.html:5
 #: templates/catalog/_photo_facts.html:18
@@ -8763,15 +8774,7 @@ msgstr "Graduation"
 msgid "Se añadirá a la lista de eventos."
 msgstr "It will be added to the list of events."
 
-#: templates/catalog/_batch_sheet.html:40 templates/catalog/_event_form.html:23
-msgid "Descripción (opcional)"
-msgstr "Description (optional)"
-
-#: templates/catalog/_batch_sheet.html:41 templates/catalog/_event_form.html:24
-msgid "Boda de Luis y Ana"
-msgstr "Luis and Ana's wedding"
-
-#: templates/catalog/_batch_sheet.html:44
+#: templates/catalog/_batch_sheet.html:41
 #, python-format
 msgid ""
 "%(counter)s ya tiene algún evento: el nuevo se añade a los suyos (si es de "
@@ -8786,54 +8789,54 @@ msgstr[1] ""
 "%(counter)s already have events: the new one is added to theirs (if it is of "
 "a type they already have, they are skipped unless you tick “Also change it”)."
 
-#: templates/catalog/_batch_sheet.html:52 templates/catalog/_life_dates.html:18
+#: templates/catalog/_batch_sheet.html:49 templates/catalog/_life_dates.html:18
 #: templates/catalog/_photo_workspace.html:403
 #: templates/catalog/anecdotes/_form.html:54
 #: templates/catalog/anecdotes/_tell.html:80
 msgid "Precisión"
 msgstr "Precision"
 
-#: templates/catalog/_batch_sheet.html:67
+#: templates/catalog/_batch_sheet.html:64
 #, python-format
 msgid "%(counter)s ya tiene fecha."
 msgid_plural "%(counter)s ya tienen fecha."
 msgstr[0] "%(counter)s already has a date."
 msgstr[1] "%(counter)s already have a date."
 
-#: templates/catalog/_batch_sheet.html:74
+#: templates/catalog/_batch_sheet.html:71
 #: templates/catalog/_photo_workspace.html:434
 msgid "¿Dónde se hizo?"
 msgstr "Where was it taken?"
 
-#: templates/catalog/_batch_sheet.html:78
+#: templates/catalog/_batch_sheet.html:75
 #: templates/catalog/_photo_workspace.html:439
 msgid "Casa de los abuelos"
 msgstr "Grandparents' house"
 
-#: templates/catalog/_batch_sheet.html:83
+#: templates/catalog/_batch_sheet.html:80
 #: templates/catalog/_photo_workspace.html:443
 msgid "Localidad (opcional)"
 msgstr "Town (optional)"
 
-#: templates/catalog/_batch_sheet.html:84
+#: templates/catalog/_batch_sheet.html:81
 #: templates/catalog/_photo_workspace.html:443
 #: templates/catalog/admin/_review_section.html:23
 #: templates/catalog/admin/location_form.html:41
 msgid "Localidad"
 msgstr "Town"
 
-#: templates/catalog/_batch_sheet.html:86
+#: templates/catalog/_batch_sheet.html:83
 #, python-format
 msgid "%(counter)s ya tiene ubicación."
 msgid_plural "%(counter)s ya tienen ubicación."
 msgstr[0] "%(counter)s already has a location."
 msgstr[1] "%(counter)s already have a location."
 
-#: templates/catalog/_batch_sheet.html:90
+#: templates/catalog/_batch_sheet.html:87
 msgid "Cambiarlo también en las que ya tienen uno"
 msgstr "Also change it in the ones that already have one"
 
-#: templates/catalog/_batch_sheet.html:94
+#: templates/catalog/_batch_sheet.html:91
 #, python-format
 msgid "Guardar en %(counter)s foto"
 msgid_plural "Guardar en %(counter)s fotos"
@@ -9238,10 +9241,6 @@ msgstr "Your photo"
 msgid "aceptada %(date)s"
 msgstr "accepted %(date)s"
 
-#: templates/catalog/_date_estimate_sheet.html:8
-msgid "sin fecha"
-msgstr "undated"
-
 #: templates/catalog/_date_estimate_sheet.html:21
 msgid "Foto fechada"
 msgstr "Dated photo"
@@ -9251,7 +9250,11 @@ msgid "Abrir esta foto"
 msgstr "Open this photo"
 
 #: templates/catalog/_date_estimate_sheet.html:33
-#: templates/catalog/_date_estimate_sheet.html:112
+msgid "Las caras aún se están preparando para comparar"
+msgstr "The faces are still being prepared for comparing"
+
+#: templates/catalog/_date_estimate_sheet.html:33
+#: templates/catalog/_date_estimate_sheet.html:113
 msgid "Aún no hay fotos fechadas de estas personas para comparar"
 msgstr "There are no dated photos of these people to compare with yet"
 
@@ -9281,26 +9284,26 @@ msgstr "Show beside it: %(name)s in %(year)s"
 msgid "Otras pistas"
 msgstr "Other clues"
 
-#: templates/catalog/_date_estimate_sheet.html:91
+#: templates/catalog/_date_estimate_sheet.html:92
 msgid "Estimación"
 msgstr "Estimate"
 
-#: templates/catalog/_date_estimate_sheet.html:91
+#: templates/catalog/_date_estimate_sheet.html:92
 #, python-format
 msgid "entre %(a)s y %(b)s"
 msgstr "between %(a)s and %(b)s"
 
-#: templates/catalog/_date_estimate_sheet.html:96
-#: templates/catalog/_date_estimate_sheet.html:103
+#: templates/catalog/_date_estimate_sheet.html:97
+#: templates/catalog/_date_estimate_sheet.html:104
 msgid "Ya tiene esta fecha"
 msgstr "It already has this date"
 
-#: templates/catalog/_date_estimate_sheet.html:100
+#: templates/catalog/_date_estimate_sheet.html:101
 #, python-format
 msgid "Proponer década de %(decade)s"
 msgstr "Propose the %(decade)ss"
 
-#: templates/catalog/_date_estimate_sheet.html:107
+#: templates/catalog/_date_estimate_sheet.html:108
 #: templates/catalog/_photo_workspace.html:389
 #, python-format
 msgid "Proponer %(year)s"
@@ -9367,6 +9370,23 @@ msgstr "Compare with the event"
 msgid "Cargando…"
 msgstr "Loading…"
 
+#: templates/catalog/_event_description.html:5
+msgid "Descripción (opcional)"
+msgstr "Description (optional)"
+
+#: templates/catalog/_event_description.html:9
+#, python-format
+msgid "Usar «%(text)s» como evento nuevo"
+msgstr "Use «%(text)s» as a new event"
+
+#: templates/catalog/_event_description.html:10
+msgid "Buscar o escribir un evento"
+msgstr "Search or type an event"
+
+#: templates/catalog/_event_description_options.html:5
+msgid "Sugeridos para esta foto"
+msgstr "Suggested for this photo"
+
 #: templates/catalog/_event_form.html:11
 #: templates/catalog/_moment_sheet.html:29
 #: templates/catalog/_selection_event_sheet.html:56
@@ -9389,19 +9409,19 @@ msgstr ""
 "If it is not in the list. An administrator will review it before adding it; "
 "places go in Location."
 
-#: templates/catalog/_event_form.html:27
+#: templates/catalog/_event_form.html:24
 msgid "Guardar el cambio"
 msgstr "Save the change"
 
-#: templates/catalog/_event_form.html:27
+#: templates/catalog/_event_form.html:24
 msgid "Proponer el cambio"
 msgstr "Propose the change"
 
-#: templates/catalog/_event_form.html:27
+#: templates/catalog/_event_form.html:24
 msgid "Guardar evento"
 msgstr "Save event"
 
-#: templates/catalog/_event_form.html:27
+#: templates/catalog/_event_form.html:24
 msgid "Proponer evento"
 msgstr "Propose event"
 

@@ -394,6 +394,8 @@ FACE_MESH_MODEL_PATH = Path(
 )
 SCENE_MATCH_THRESHOLD = float(env("SCENE_MATCH_THRESHOLD", "0.5"))
 SCENE_MATCH_STRONG = float(env("SCENE_MATCH_STRONG", "0.75"))
+# «Puede que también sean de este evento»: years allowed around the event's own ones.
+EVENT_CANDIDATE_YEAR_MARGIN = int(env("EVENT_CANDIDATE_YEAR_MARGIN", "0"))
 # Colour mode of each photo (docs/spec/colorize.md): thresholds to calibrate with
 # `classify_color --report`.
 COLOR_GRAYSCALE_MAX_CHROMA = float(env("COLOR_GRAYSCALE_MAX_CHROMA", "6"))

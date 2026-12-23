@@ -36,10 +36,7 @@
         <input type="text" id="batch-event-name" name="event_name" maxlength="100" autocomplete="off" placeholder="{% translate 'Graduación' %}">
         <span class="helptext">{% translate "Se añadirá a la lista de eventos." %}</span>
       </div>
-      <div class="field" data-event-description>
-        <label for="batch-event-description">{% translate "Descripción (opcional)" %}</label>
-        <input type="text" id="batch-event-description" name="description" maxlength="255" placeholder="{% translate 'Boda de Luis y Ana' %}">
-      </div>
+      {% include "catalog/_event_description.html" with id="batch-event" value="" photo=None %}
       {% include "catalog/_event_subjects.html" with id="batch-event" subjects=None %}
       {% if with_event %}<p class="hint muted">{% blocktranslate count counter=with_event %}{{ counter }} ya tiene algún evento: el nuevo se añade a los suyos (si es de un tipo que ya tiene, se salta salvo que marques «Cambiarlo también»).{% plural %}{{ counter }} ya tienen algún evento: el nuevo se añade a los suyos (si es de un tipo que ya tienen, se saltan salvo que marques «Cambiarlo también»).{% endblocktranslate %}</p>{% endif %}
     </section>
