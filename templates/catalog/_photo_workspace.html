@@ -48,12 +48,10 @@
     {# at once; outside the version view the face boxes stay over it #}
     {# (photo-page-preferred-version.md). #}
     {# Both keep their element across HTMX swaps (hx-preserve, ids that change with the image). #}
-    <div class="photo-frame{% if busy %} locked{% endif %}{% if clean_faces and not variant_view %} cleaning{% endif %}{% if photo.pending_rotation %} rotating{% endif %}{% if display == "color" %} show-color{% elif display == "restored" %} show-restored{% endif %}{% if variant_view %} is-variant-view{% endif %}" id="photo-frame" data-photo-id="{{ photo.pk }}" data-color-frame data-ph-stage{% if photo.ph_hint %}="hint"{% endif %}
+    <div class="photo-frame{% if busy %} locked{% endif %}{% if clean_faces and not variant_view %} cleaning{% endif %}{% if photo.pending_rotation %} rotating{% endif %}{% if display == "color" %} show-color{% elif display == "restored" %} show-restored{% endif %}{% if variant_view %} is-variant-view{% endif %}" id="photo-frame" data-color-frame data-ph-stage{% if photo.ph_hint %}="hint"{% endif %}
          style="--ph-color:{{ photo.ph_color|default:'var(--md-surface-container-high)' }};{% if photo.ph_hint %} --ph-img:url({{ photo.ph_hint }});{% endif %} aspect-ratio: {{ photo.width }} / {{ photo.height }};{% if photo.pending_rotation %} --pending: {% if photo.pending_rotation == 270 %}-90{% else %}{{ photo.pending_rotation }}{% endif %}deg; --fit: {{ photo|rotation_fit }};{% endif %}"
          data-width="{{ photo.width }}" data-height="{{ photo.height }}"
-         data-src="{{ stage.1600 }}" data-full-url="{{ stage.full }}"
-         {% if color_stage %}data-color-src="{{ color_stage.1600 }}" data-color-full-url="{{ color_stage.full }}"{% endif %}
-         {% if restored_stage %}data-restored-src="{{ restored_stage.1600 }}" data-restored-full-url="{{ restored_stage.full }}"{% endif %}
+        {% version_data photo versions stages %}
          title="{% translate 'Toca la foto para verla a pantalla completa' %}"
          {% if prev_photo %}data-prev-url="{{ prev_url }}"{% endif %}
          {% if next_photo %}data-next-url="{{ next_url }}"{% endif %}
@@ -142,6 +140,7 @@
         <span class="spacer"></span>
         {% if faces %}<button type="button" class="button viewer-faces-toggle" data-viewer="faces" aria-pressed="false">{% icon "face" %}<span>{% translate "Mostrar caras" %}</span></button>{% endif %}
       </div>
+      {% version_pill extra="viewer-version" %}
       <div class="viewer-zoom">
         <button type="button" class="button icon-only" data-viewer="zoom-in" aria-label="{% translate 'Acercar' %}">{% icon "zoom_in" %}</button>
         <button type="button" class="button icon-only" data-viewer="zoom-out" aria-label="{% translate 'Alejar' %}">{% icon "zoom_out" %}</button>

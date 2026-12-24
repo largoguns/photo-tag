@@ -13,7 +13,7 @@
       <section class="stack" aria-labelledby="visit-before-title">
         <h2 id="visit-before-title">{% translate "Antes de salir" %}</h2>
         <ul class="visit-thumbs">
-          {% for row in rows %}<li><img src="{% url 'photo_image' row.photo_id 400 %}?v={{ row.photo.image_version }}{{ image_key }}" alt="{% blocktranslate with id=row.photo_id %}Foto {{ id }}{% endblocktranslate %}" width="{{ row.photo.width }}" height="{{ row.photo.height }}"></li>{% endfor %}
+          {% for row in rows %}<li><img src="{% photo_src row.photo 400 %}" alt="{% blocktranslate with id=row.photo_id %}Foto {{ id }}{% endblocktranslate %}" width="{{ row.photo.width }}" height="{{ row.photo.height }}"></li>{% endfor %}
         </ul>
         {% if not rows %}<p class="message message-warning">{% translate "Esta visita no tiene fotos que puedas ver." %}</p>{% endif %}
         <ul class="visit-checks" aria-live="polite">
@@ -65,6 +65,7 @@
       <button type="button" class="visit-zone visit-zone-next" data-visit-next aria-label="{% translate 'Foto siguiente' %}"></button>
     </div>
     <button type="button" class="visit-pill" data-visit-menu-open aria-haspopup="dialog" aria-label="{% translate 'Opciones de la visita' %}"><span class="visit-dot" aria-hidden="true"></span><span data-visit-counter></span><span data-visit-clock>0:00</span>{% icon "more_vert" %}</button>
+    {% version_pill extra="visit-version" %}
     <p class="visit-toast" data-visit-toast role="status" hidden></p>
     <p class="visit-banner" data-visit-banner role="alert" hidden></p>
     <button type="button" class="visit-hint" data-visit-hint aria-expanded="false" aria-controls="visit-questions" aria-label="{% translate 'Si te quedas en blanco' %}">?</button>

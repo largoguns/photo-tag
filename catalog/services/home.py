@@ -31,7 +31,7 @@ from catalog.models import (
     Proposal,
     UnnamedFaceGroup,
 )
-from catalog.services import focal, vetoes
+from catalog.services import display, focal, vetoes
 
 logger = logging.getLogger("catalog")
 
@@ -166,7 +166,7 @@ def memory_for(user, today=None):
             found = _remember(user, today, chosen)
     key = (
         f"home:memory:{user.pk}:{today.isoformat()}:{found.photo_id}"
-        f":{found.photo.image_version}:{user.veto_version}"
+        f":{display.stamp(found.photo, user=user)}:{user.veto_version}"
     )
     return cache.get_or_set(
         key, lambda: describe(found.photo, user, today, now_photo=found.now_photo), CACHE_SECONDS
@@ -536,25 +536,25 @@ def decades(today=None):
             Photo.objects.visible()
             .filter(status=Photo.Status.CATALOGED, date_value__isnull=False)
             .annotate(year=ExtractYear("date_value"))
-            .values_list("pk", "year", "image_version", "width", "height", "ph_color")
+            .values("pk", "year", "width", "height", "ph_color", *display.FIELDS)
         )
         by_decade = {}
-        for pk, year, version, width, height, color in rows:
-            by_decade.setdefault(year // 10 * 10, []).append((pk, version, width, height, color))
+        for row in rows:
+            by_decade.setdefault(row["year"] // 10 * 10, []).append(row)
         rng = random.Random(today.isoformat())
         cards = []
         for decade in sorted(by_decade):
             photos = by_decade[decade]
-            pk, version, width, height, color = rng.choice(photos)
+            photo = rng.choice(photos)
             cards.append(
                 {
                     "decade": decade,
                     "count": len(photos),
-                    "cover": pk,
-                    "version": version,
-                    "width": width,
-                    "height": height,
-                    "color": color,
+                    "cover": photo["pk"],
+                    "photo": photo,
+                    "width": photo["width"],
+                    "height": photo["height"],
+                    "color": photo["ph_color"],
                 }
             )
         return cards

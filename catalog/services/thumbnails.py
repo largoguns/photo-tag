@@ -14,7 +14,7 @@ from django.conf import settings
 from django.db import IntegrityError
 
 from catalog.models import MissingThumbnail, Photo, PhotoVariant
-from catalog.services import image_cache, variant_storage
+from catalog.services import display, image_cache, variant_storage
 from scanner.services import images
 
 logger = logging.getLogger("catalog")
@@ -97,7 +97,9 @@ def regenerate_pending(limit=BATCH):
         try:
             if _make(_key(row)):
                 made += 1
-                if row.photo_id:
+                if row.variant_id:  # it may not have been readable when it was chosen
+                    display.refresh(row.variant.photo)
+                else:
                     image_cache.warm_faces(row.photo)
             else:
                 logger.warning("event=thumbnail_no_original row=%s", row.pk)

@@ -77,14 +77,14 @@
     {% for photo in scan.photos.all %}
     <li class="photo-card{% if photo.discarded %} discarded{% endif %}{% if photo.warn %} warn{% endif %}" id="review-photo-{{ photo.pk }}" data-review-card="{{ photo.number }}">
       <span class="review-number desk-only" aria-hidden="true">{{ photo.number }}</span>
-      <a data-ph-box style="--ph-color:{{ photo.ph_color|default:'var(--md-surface-container-high)' }}" href="{% url 'photo_detail' photo.pk %}"><img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}" alt="{% blocktranslate with index=photo.index %}Recorte {{ index }}{% endblocktranslate %}" loading="lazy" decoding="async" data-ph width="{{ photo.width }}" height="{{ photo.height }}"></a>
+      <a data-ph-box style="--ph-color:{{ photo.ph_color|default:'var(--md-surface-container-high)' }}" href="{% url 'photo_detail' photo.pk %}"><img src="{% photo_src photo 400 "original" %}" alt="{% blocktranslate with index=photo.index %}Recorte {{ index }}{% endblocktranslate %}" loading="lazy" decoding="async" data-ph width="{{ photo.width }}" height="{{ photo.height }}"></a>
       <div class="review-card-notes">
       {% if photo.corners.pending %}<span class="review-corners muted">{% icon "rounded_corner" %}{% translate "Esquinas pendientes de rellenar" %}</span>
       {% elif photo.corners.filled_with %}<span class="review-corners muted">{% icon "rounded_corner" %}{% if photo.corners.rounded %}{% blocktranslate count count=photo.corners.rounded %}{{ count }} esquina rellenada{% plural %}{{ count }} esquinas rellenadas{% endblocktranslate %}{% else %}{% translate "Bordes rellenados" %}{% endif %}</span>{% endif %}
       {% if photo.duplicate_of %}
       <div class="duplicate-pair">
         <span class="muted">{% icon "content_copy" %} {% blocktranslate with id=photo.duplicate_of_id %}Posible duplicado de la foto {{ id }}{% endblocktranslate %}</span>
-        <a href="{% url 'photo_detail' photo.duplicate_of_id %}"><img src="{% url 'photo_image' photo.duplicate_of_id 400 %}?v={{ photo.duplicate_of.image_version }}{{ image_key }}" alt="{% blocktranslate with id=photo.duplicate_of_id %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" width="{{ photo.duplicate_of.width }}" height="{{ photo.duplicate_of.height }}"></a>
+        <a href="{% url 'photo_detail' photo.duplicate_of_id %}"><img src="{% photo_src photo.duplicate_of 400 "original" %}" alt="{% blocktranslate with id=photo.duplicate_of_id %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" width="{{ photo.duplicate_of.width }}" height="{{ photo.duplicate_of.height }}"></a>
         <form method="post" action="{% url 'admin_photo_not_duplicate' photo.pk %}">
           {% csrf_token %}<button type="submit" class="button small">{% translate "No es duplicado" %}</button>
         </form>

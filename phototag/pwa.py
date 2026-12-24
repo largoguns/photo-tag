@@ -79,8 +79,7 @@ def manifest(request):
 # Image views whose versioned URLs the service worker may keep (docs/spec/ui.md, PWA).
 IMAGE_ROUTES = [
     ("photo_image", [0, "400"]),
-    ("color_image", [0, "400"]),
-    ("restored_image", [0, "400"]),
+    ("photo_image_kind", [0, "400", "color"]),
     ("face_image", [0]),
     ("scan_preview", [0]),
     ("video_thumbnail", [0]),
@@ -97,6 +96,7 @@ def image_patterns():
     for name, args in IMAGE_ROUTES:
         path = re.escape(reverse(name, args=args))
         path = path.replace("/0/", r"/\d+/").replace(r"/400/", r"/[^/]+/")
+        path = path.replace("/color/", "/[^/]+/")
         patterns.append(f"^{path}$")
     return patterns
 

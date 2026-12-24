@@ -149,11 +149,11 @@ def test_the_immersive_view_holds_both_versions(client, colorized, alice):
     content = page(client, photo)
 
     stage = content.split("data-viewer-content", 1)[0].rsplit("<div", 1)[1]
-    assert "show-color" not in stage  # the original first
-    assert reverse("photo_image", args=[photo.pk, "1600"]) in content
-    assert reverse("color_image", args=[photo.pk, "1600"]) in content
+    assert "show-color" in stage  # the best version first
+    assert reverse("photo_image_kind", args=[photo.pk, "1600", "original"]) in content
+    assert reverse("photo_image_kind", args=[photo.pk, "1600", "color"]) in content
     color = content.split('class="photo-color"', 1)[1].split(">", 1)[0]
-    assert 'loading="eager"' in color and 'aria-hidden="true"' in color
+    assert 'loading="eager"' in color and 'aria-hidden="true"' not in color
     # The compact switch is in the top bar, not again in the information panel.
     bar = content.split('class="immersive-bar"', 1)[1].split("</header>", 1)[0]
     assert "color-switch compact" in bar and 'data-color-version="color"' in bar

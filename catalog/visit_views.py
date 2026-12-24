@@ -25,6 +25,7 @@ from catalog import presenters
 from catalog.models import Face, Person, Photo, Visit, VisitSuggestion
 from catalog.services import (
     avatars,
+    display,
     qr,
     story_storage,
     vetoes,
@@ -264,9 +265,14 @@ def _texts(name):
 def _phone_data(request, visit, rows):
     """Everything the phone needs without connection."""
     photos = []
+    key = display.user_key(request.user)
     for row in rows:
         photo = row.photo
-        version = f"?v={presenters.image_version(photo, request.user)}"
+        # Every version, to change between them without connection (docs/spec/display.md).
+        versions = [
+            {"kind": row["kind"], "src": row["urls"]["1600"]}
+            for row in display.versions(photo, key=key)
+        ]
         faces = []
         for face in visits.visible_faces(photo):
             person = face.person
@@ -284,8 +290,9 @@ def _phone_data(request, visit, rows):
         photos.append(
             {
                 "id": photo.pk,
-                "src": reverse("photo_image", args=[photo.pk, 1600]) + version,
-                "thumb": reverse("photo_image", args=[photo.pk, 400]) + version,
+                "versions": versions,
+                "kind": versions[-1 if display.prefers_original(request.user) else 0]["kind"],
+                "thumb": display.url(photo, 400, user=request.user, key=key),
                 "w": photo.width,
                 "h": photo.height,
                 "faces": faces,

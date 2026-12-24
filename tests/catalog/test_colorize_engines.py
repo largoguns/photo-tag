@@ -285,7 +285,7 @@ def test_style_chips_fade_between_versions_and_the_url_keeps_it(client, mono, ad
     assert "data-current" in current
     chips = content.split('class="colorize-style-chips"', 1)[1].split("</nav>", 1)[0]
     assert 'data-color-engine="guided"' in chips and "engine=light" in chips
-    image = reverse("color_image", args=[mono.pk, "1600"])
+    image = reverse("photo_image_kind", args=[mono.pk, "1600", "color"])
     assert client.get(image, {"engine": "guided"}).status_code == 200
 
 

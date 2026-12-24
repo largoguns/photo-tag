@@ -68,6 +68,7 @@ def model():
 def _face_crop(face):
     from scanner.services import images
 
+    # original on purpose (best-version-everywhere.md)
     image = cv2.imread(str(images.photo_path(face.photo.file_name)))
     if image is None:
         return None

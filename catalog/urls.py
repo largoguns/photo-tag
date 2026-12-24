@@ -49,6 +49,9 @@ urlpatterns = [
     path("photos/shared/", views.log_share, name="log_share"),
     path("photos/<int:pk>/", views.photo_detail, name="photo_detail"),
     path("photos/<int:pk>/image/<str:size>/", views.photo_image, name="photo_image"),
+    path(
+        "photos/<int:pk>/image/<str:size>/<str:kind>/", views.photo_image, name="photo_image_kind"
+    ),
     path("photos/<int:pk>/compare/", views.photo_compare, name="photo_compare"),
     path("photos/<int:pk>/date-estimate/", views.photo_date_estimate, name="photo_date_estimate"),
     path("photos/<int:pk>/moment-event/", views.moment_event, name="moment_event"),
@@ -126,7 +129,13 @@ urlpatterns = [
     path("colorize-jobs/<int:pk>/cancel/", colorize_views.colorize_cancel, name="colorize_cancel"),
     path("photos/<int:pk>/color/download/", colorize_views.color_download, name="color_download"),
     path("photos/<int:pk>/color/delete/", colorize_views.color_delete, name="color_delete"),
-    path("photos/<int:pk>/color/<str:size>/", colorize_views.color_image, name="color_image"),
+    # Old addresses, for one release (docs/spec/display.md).
+    path(
+        "photos/<int:pk>/color/<str:size>/",
+        views.photo_image_alias,
+        {"kind": "color"},
+        name="color_image",
+    ),
     # Eye colour (docs/spec/eye-color.md): the «Ojos» tool and its images.
     path("photos/<int:pk>/eyes/", eye_views.eye_tool, name="eye_tool"),
     path("versions/<int:pk>/eyes/preview/", eye_views.eye_tool_preview, name="eye_tool_preview"),
@@ -163,7 +172,10 @@ urlpatterns = [
     ),
     path("photos/<int:pk>/restored/delete/", restore_views.restored_delete, name="restored_delete"),
     path(
-        "photos/<int:pk>/restored/<str:size>/", restore_views.restored_image, name="restored_image"
+        "photos/<int:pk>/restored/<str:size>/",
+        views.photo_image_alias,
+        {"kind": "restored"},
+        name="restored_image",
     ),
     path("photos/<int:pk>/crop/", views.crop_photo, name="crop_photo"),
     path("photos/<int:pk>/corners/", views.photo_corners_mode, name="photo_corners_mode"),

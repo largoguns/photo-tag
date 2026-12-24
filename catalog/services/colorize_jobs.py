@@ -19,7 +19,7 @@ from django.utils.translation import gettext as _
 
 from accounts.services import audit
 from catalog.models import ColorizeJob, FileCleanup, Photo, PhotoVariant
-from catalog.services import variant_storage
+from catalog.services import display, variant_storage
 from scanner.services import colorize, images
 
 logger = logging.getLogger("catalog")
@@ -265,6 +265,7 @@ def _source_image(job):
                 }
                 return image
         job.options = {key: v for key, v in job.options.items() if key != "source"}
+    # original on purpose (best-version-everywhere.md)
     return cv2.imread(str(images.photo_path(job.photo.file_name)), cv2.IMREAD_COLOR)
 
 
@@ -374,6 +375,7 @@ def run(job):
         if job.operation == ColorizeJob.Operation.COLORIZE:
             image = _source_image(job)
         else:
+            # original on purpose (best-version-everywhere.md)
             image = cv2.imread(str(images.photo_path(job.photo.file_name)), cv2.IMREAD_COLOR)
         if image is None:
             raise ColorizeError(_("No se pudo leer la foto."))
@@ -457,6 +459,7 @@ def _save_variant(job, data, kind=PhotoVariant.Kind.COLORIZED, stored=None):
                 pk=variant.pk
             ):
                 other.delete()
+        display.refresh(job.photo)
     return variant
 
 
@@ -514,7 +517,9 @@ def delete_variant(variant, user):
     if not can_delete_variant(user, variant):
         raise PermissionDenied
     audit.log(user, "variant.delete", variant.photo, kind=variant.kind, engine=variant.engine)
+    photo = variant.photo
     variant.delete()  # the worker removes the files (catalog/signals.py)
+    display.refresh(photo)
 
 
 def discard_variants(photo):
@@ -524,6 +529,7 @@ def discard_variants(photo):
     for variant in PhotoVariant.objects.filter(photo_id=photo.pk):
         variant.delete()
         deleted += 1
+    display.refresh(photo)
     if deleted:
         logger.info("event=variants_discarded photo=%s count=%s", photo.pk, deleted)
     return deleted

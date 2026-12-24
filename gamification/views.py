@@ -252,7 +252,7 @@ def quiz_image(request, pk, index, level):
     photo = get_object_or_404(Photo, pk=attempt.questions[index]["photo_id"])
     from catalog.services import vetoes
 
-    data = pixelate.render(photo, level, vetoes.faces_to_blur(request.user, photo))
+    data = pixelate.render(photo, level, vetoes.faces_to_blur(request.user, photo), request.user)
     if data is None:
         raise Http404
     response = HttpResponse(data, content_type="image/jpeg")
@@ -397,7 +397,9 @@ def quiz_eye_photo(request, pk, index):
     from catalog.services import vetoes
 
     photo = get_object_or_404(Photo, pk=attempt.questions[index]["photo_id"])
-    data = pixelate.render(photo, pixelate.SHARP, vetoes.faces_to_blur(request.user, photo))
+    data = pixelate.render(
+        photo, pixelate.SHARP, vetoes.faces_to_blur(request.user, photo), request.user
+    )
     if data is None:
         raise Http404
     response = HttpResponse(data, content_type="image/jpeg")

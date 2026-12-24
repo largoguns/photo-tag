@@ -66,11 +66,10 @@ def profile(request):
                 profile_form.save()
                 messages.success(request, _("Perfil actualizado."))
                 return redirect("profile")
-        elif "save_gallery" in request.POST:  # restored and colour thumbnails
-            request.user.gallery_restored = bool(request.POST.get("gallery_restored"))
-            request.user.gallery_colorized = bool(request.POST.get("gallery_colorized"))
-            request.user.save(update_fields=["gallery_restored", "gallery_colorized"])
-            messages.success(request, _("Preferencia de la galería guardada."))
+        elif "save_photos" in request.POST:  # best version or originals (display.md)
+            request.user.prefer_original = bool(request.POST.get("prefer_original"))
+            request.user.save(update_fields=["prefer_original"])
+            messages.success(request, _("Preferencia de las fotos guardada."))
             return redirect("profile")
         elif "profile_face" in request.POST:
             try:

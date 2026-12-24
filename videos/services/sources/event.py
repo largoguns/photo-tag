@@ -107,10 +107,13 @@ class EventSelection:
             year_to=max(years, default=None),
         )
 
-    def fingerprint(self):
-        """Every photo of the event (duplicates too): changes when the event changes."""
-        everything = sorted([*(p.pk for p in self.photos), *(p.pk for p in self.duplicates)])
-        return engine.fingerprint([{"photo": pk} for pk in everything])
+    def fingerprint(self, versions=True):
+        """Every photo of the event (duplicates too): changes when the event changes, or
+        the version of a photo that the video shows."""
+        everything = sorted([*self.photos, *self.duplicates], key=lambda photo: photo.pk)
+        return engine.fingerprint(
+            [engine.with_stamp({"photo": photo.pk}, photo, versions) for photo in everything]
+        )
 
 
 def select(event_type, description, manual=False):

@@ -30,6 +30,7 @@
           {% for choice in form.color %}<label><input type="radio" name="color" value="{{ choice.data.value }}" {% if choice.data.selected %}checked{% endif %}><span><span>{{ choice.choice_label }}</span></span></label>{% endfor %}
         </div>
       </fieldset>
+      <label class="checkbox"><input type="checkbox" name="versions" {% if form.versions.value %}checked{% endif %}><span class="video-music-mode"><span>{% translate "Usar versiones mejoradas" %}</span><span class="muted video-music-hint">{% translate "Las fotos en color o restauradas, si las tienen." %}</span></span></label>
       <label class="checkbox"><input type="checkbox" name="show_year" {% if form.show_year.value %}checked{% endif %}>{% translate "Mostrar el año en cada foto" %}</label>
     </section>
     {% include "videos/_music_options.html" %}
@@ -52,7 +53,7 @@
       <li>
         <label class="video-photo-option">
           <input type="checkbox" name="photo" value="{{ photo.pk }}" {% if photo.pk in chosen %}checked{% endif %}>
-          <img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}">
+          <img src="{% photo_src photo 400 %}" alt="{% blocktranslate with id=photo.pk %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}">
           <span class="video-photo-check" aria-hidden="true">{% icon "check" %}</span>
         </label>
       </li>

@@ -1,10 +1,10 @@
-{% load i18n %}
+{% load i18n catalog_tags %}
 <section class="home-decades" aria-labelledby="decades-title">
   <h2 id="decades-title">{% translate "Explorar por décadas" %}</h2>
   <ul class="decades-grid">
     {% for card in decades %}
     <li><a class="decade-card" data-ph-box style="--ph-color:{{ card.color|default:'var(--md-surface-container-high)' }}" href="{% url 'gallery' %}?decade={{ card.decade }}">
-      <img src="{% url 'photo_image' card.cover 400 %}?v={{ card.version }}{{ image_key }}" alt="" loading="lazy" decoding="async" data-ph width="{{ card.width }}" height="{{ card.height }}" style="object-position: {{ card.focal }}">
+      <img src="{% photo_src card.photo 400 %}" alt="" loading="lazy" decoding="async" data-ph width="{{ card.width }}" height="{{ card.height }}" style="object-position: {{ card.focal }}">
       <span class="decade-text"><strong>{{ card.label }}</strong><span>{% blocktranslate count counter=card.count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</span></span>
     </a></li>
     {% endfor %}

@@ -266,12 +266,17 @@ def anecdote_video_form(request, pk):
     has_video = anecdote_jobs.current(anecdote) is not None
     values = {"format": "landscape", "pause": settings.ANECDOTE_VIDEO_PAUSE_SECONDS}
     values["music"] = "auto"
+    versions = request.method != "POST" or bool(request.POST.get("versions"))
     error, status, confirm = "", 200, False
     if request.method == "POST":
         values = anecdote_jobs.clean_options(request.POST)
         try:
             anecdote_jobs.create(
-                request.user, anecdote, request.POST, replace=request.POST.get("replace") == "1"
+                request.user,
+                anecdote,
+                request.POST,
+                replace=request.POST.get("replace") == "1",
+                versions=versions,
             )
         except anecdote_jobs.AlreadyHasVideo:
             confirm, status = True, 409
@@ -290,6 +295,7 @@ def anecdote_video_form(request, pk):
         "has_video": has_video,
         "pauses": anecdote_jobs.PAUSES,
         "values": values,
+        "versions": versions,
         "error": error,
         "confirm_replace": confirm,
         "next": back,

@@ -9,17 +9,15 @@ from django.db.models import Count, Q
 from django.urls import reverse
 
 from catalog.models import Location, Photo
+from catalog.services import display
 
 PREVIEW_PHOTOS = 6
 
 
-def _thumb(photo, key=""):
-    return f"{reverse('photo_image', args=[photo.pk, 400])}?v={photo.image_version}{key}"
-
-
-def map_locations(key=""):
+def map_locations(user=None):
     """[{id, name, locality, lat, lng, count, photos: [{id, thumb, url}]}] of the placed
     locations with at least one visible photo, most photographed first."""
+    key = display.user_key(user)
     locations = list(
         Location.objects.filter(
             merged_into__isnull=True, latitude__isnull=False, longitude__isnull=False
@@ -35,7 +33,7 @@ def map_locations(key=""):
         Photo.objects.visible()
         .filter(location__in=locations)
         .order_by("location_id", "-date_value", "-pk")
-        .only("pk", "location_id", "image_version")
+        .only("pk", "location_id", *display.FIELDS)
     )
     for photo in photos:
         mine = previews.setdefault(photo.location_id, [])
@@ -43,7 +41,7 @@ def map_locations(key=""):
             mine.append(
                 {
                     "id": photo.pk,
-                    "thumb": _thumb(photo, key),
+                    "thumb": display.url(photo, 400, user=user, key=key),
                     "url": reverse("photo_detail", args=[photo.pk]),
                 }
             )

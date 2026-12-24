@@ -159,4 +159,5 @@ def set_automatic(photo):
 
 def read(photo):
     """The photo's file as a BGR image, or None if it cannot be read."""
+    # original on purpose (best-version-everywhere.md)
     return cv2.imread(str(photo_path(photo.file_name)), cv2.IMREAD_COLOR)

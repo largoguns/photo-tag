@@ -3,6 +3,7 @@ cache in /data/cache, missing thumbnails, signing out and the service worker."""
 
 import io
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -16,7 +17,7 @@ from accounts.models import Role
 from catalog import presenters
 from catalog.middleware import versions_for
 from catalog.models import Face, MissingThumbnail, Person, Photo
-from catalog.services import image_cache, thumbnails, vetoes
+from catalog.services import display, image_cache, thumbnails, vetoes
 from catalog.services.avatars import face_url
 from scanner.services import images
 from tests.conftest import make_user
@@ -327,8 +328,12 @@ def test_the_photo_page_prefetches_its_neighbours(client, alice, photo):
     )
     client.force_login(alice)
     html = client.get(reverse("photo_detail", args=[photo.pk])).content.decode()
-    neighbour = _photo_url(other, alice, size="1600")
-    assert "data-prefetch=" in html and neighbour in html
+    # The very address the neighbour's own page asks for, or the prefetch would be wasted.
+    neighbour = display.url(other, "1600", display.ORIGINAL, user=alice)
+    prefetch = re.search(r'data-prefetch="([^"]*)"', html).group(1)
+    assert neighbour in prefetch
+    page = client.get(reverse("photo_detail", args=[other.pk])).content.decode()
+    assert f'src="{neighbour}"' in page or f'data-src="{neighbour}"' in page
 
 
 def test_the_service_worker_keeps_versioned_images_and_forgets_them(client):

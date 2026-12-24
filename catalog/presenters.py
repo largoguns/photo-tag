@@ -6,7 +6,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
 from catalog.models import Face, Photo, Proposal, Vote
-from catalog.services import photo_events, photo_suggestions, photo_work, vetoes
+from catalog.services import display, photo_events, photo_suggestions, photo_work, vetoes
 from catalog.services.avatars import face_url
 from catalog.services.similarity import IdentityIndex
 
@@ -230,25 +230,22 @@ def _neighbour_urls(photo, user, nav_query, editing=False):
     key = vetoes.image_key(user)
     strip_pks = [*around.before, photo.pk, *around.after]
     rows = {
-        pk: (version, color, width, height)
-        for pk, version, color, width, height in Photo.objects.filter(pk__in=strip_pks).values_list(
-            "pk", "image_version", "ph_color", "width", "height"
+        row["pk"]: row
+        for row in Photo.objects.filter(pk__in=strip_pks).values(
+            "pk", "ph_color", "width", "height", "display_variant__engine", *display.FIELDS
         )
     }
-    versions = {pk: row[0] for pk, row in rows.items()}
-    # The version the user sees instead of the original, as in the gallery
-    # (photo-page-preferred-version.md): the same URLs the photo page then uses.
-    preferred = gallery.preferred_versions(strip_pks, user)
 
     def image(pk, size):
-        kind, stem, engine = preferred.get(pk, ("", "", ""))
-        if kind == "color":
-            return f"{reverse('color_image', args=[pk, size])}?v={stem}{key}&engine={engine}"
-        if kind == "restored":
-            return f"{reverse('restored_image', args=[pk, size])}?v={stem}{key}"
-        return f"{reverse('photo_image', args=[pk, size])}?v={versions[pk]}{key}"
+        return display.url(rows[pk], size, user=user, key=key)
 
-    prefetch = [image(pk, "1600") for pk in (previous, following) if pk in versions]
+    def page_image(pk):
+        """The very address their pages use (stage_urls): kept, it is not asked for again."""
+        row, kind = rows[pk], display.best_kind(rows[pk], user)
+        engine = "" if kind == display.ORIGINAL else row["display_variant__engine"]
+        return display.kind_url(pk, "1600", kind, display.stamp(row, user=user), key, engine)
+
+    prefetch = [page_image(pk) for pk in (previous, following) if pk in rows]
     strip = [
         {
             "pk": pk,
@@ -256,12 +253,12 @@ def _neighbour_urls(photo, user, nav_query, editing=False):
             "thumb": image(pk, "400"),
             "current": pk == photo.pk,
             # Placeholder colour and size: the strip keeps its place while it loads.
-            "color": rows[pk][1],
-            "width": rows[pk][2],
-            "height": rows[pk][3],
+            "color": rows[pk]["ph_color"],
+            "width": rows[pk]["width"],
+            "height": rows[pk]["height"],
         }
         for pk in strip_pks
-        if pk in versions
+        if pk in rows
     ]
     return {
         "photo_strip": strip if len(strip) > 1 else [],
@@ -538,35 +535,22 @@ def color_variant(photo, engine=None):
     return chosen or (variants[0] if variants else None)
 
 
-def variant_stem(variant):
-    # The image key too: correcting the eyes changes the image, not the date.
-    key = (variant.image_key or "").rsplit("/", 1)[-1][:8]
-    return f"c{variant.pk}-{int(variant.created_at.timestamp())}-{key}"
-
-
 def image_version(photo, user, variant=None):
-    """Current ``?v=`` of the image of a photo (or of its variant) as seen by `user`:
+    """Current ``?v=`` of the original of a photo (or of its variant) as seen by `user`:
     changes when the image changes or the user's vetoes do (catalog/http.py)."""
-    from catalog.services import vetoes
-
-    stem = str(photo.image_version) if variant is None else variant_stem(variant)
+    stem = str(photo.image_version) if variant is None else display.variant_stem(variant)
     return f"{stem}{vetoes.image_key(user)}"
 
 
 def stage_urls(photo, user, variant=None):
-    """URLs of the image shown on the photo page, by size: the original or its variant."""
-    from django.urls import reverse
-
+    """URLs of one version of the photo, by size, for the photo page: the original or
+    exactly `variant` (its style is named, colorize-engines.md)."""
+    kind = display.ORIGINAL if variant is None else display.KIND_OF[variant.kind]
     version = image_version(photo, user, variant)
-    if variant is None:
-        name = "photo_image"
-    else:
-        name = "restored_image" if variant.kind == "restored" else "color_image"
-        if variant.kind == "colorized":
-            version += f"&engine={variant.engine}"
+    engine = variant.engine if variant is not None else ""
     return {
-        size: f"{reverse(name, args=[photo.pk, size])}?v={version}"
-        for size in ("400", "800", "1600", "full")
+        size: display.kind_url(photo.pk, size, kind, version, engine=engine)
+        for size in (*display.SIZES, "full")
     }
 
 
@@ -955,60 +939,6 @@ def _restore_ai_sheet(photo, offered):
     }
 
 
-DISPLAYS = ("original", "restored", "color")
-# A version whose shape differs more than this from the photo's would misplace the boxes.
-ASPECT_TOLERANCE = 0.01
-_aspect_fits = {}  # (image_key, width, height) → bool: logged once per variant
-
-
-def variant_fits(photo, variant):
-    """Whether `variant` keeps the photo's geometry (its aspect ratio within 1 %), so the
-    face boxes, in percentages, land on the faces. An image that cannot be read now (the
-    archive away) is given the benefit of the doubt and checked again next time."""
-    import logging
-
-    from PIL import Image
-
-    from catalog.services import variant_storage
-
-    if not photo.width or not photo.height:
-        return True
-    cache_key = (variant.image_key, photo.width, photo.height)
-    if cache_key in _aspect_fits:
-        return _aspect_fits[cache_key]
-    try:
-        with Image.open(variant_storage.path(variant.image_key)) as image:
-            width, height = image.size
-    except (OSError, ValueError):
-        return True
-    expected = photo.width / photo.height
-    fits = bool(height) and abs(width / height - expected) / expected <= ASPECT_TOLERANCE
-    if not fits:
-        logging.getLogger(__name__).warning(
-            "event=variant_aspect_mismatch photo=%s variant=%s size=%sx%s photo_size=%sx%s",
-            photo.pk,
-            variant.pk,
-            width,
-            height,
-            photo.width,
-            photo.height,
-        )
-    _aspect_fits[cache_key] = fits
-    return fits
-
-
-def default_display(photo, user, colorize, restore):
-    """The image the photo page shows first (photo-page-preferred-version.md): the same
-    version the gallery shows to `user`, colour over restored, if it keeps the photo's
-    geometry; else the original."""
-    colour, restored = colorize["variant"], restore["variant"]
-    if getattr(user, "gallery_colorized", False) and colour and variant_fits(photo, colour):
-        return "color"
-    if getattr(user, "gallery_restored", False) and restored and variant_fits(photo, restored):
-        return "restored"
-    return "original"
-
-
 def versions(photo, colorize, restore, shown=None):
     """The versions of the photo for the switch (docs/spec/restore.md): «Original ·
     Restaurada · Color», only those that exist; and the one shown (`shown`, the displayed
@@ -1076,9 +1006,7 @@ def version_choices(photo, versions, colorize, stages):
             "hint": texts[key][1],
             "thumb": stages[key]["400"],
             "download": downloads[key],
-            "share": share
-            if key == "original"
-            else f"{share}&variant={key}{engine if key == 'color' else ''}",
+            "share": f"{share}&variant={key}{engine if key == 'color' else ''}",
             "selected": key == versions["shown"],
         }
         for key in order

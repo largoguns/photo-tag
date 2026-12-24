@@ -100,18 +100,41 @@ def fingerprint(items):
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
-def load_item_image(item):
-    """BGR image of the photo an item comes from (a face item loads its whole photo)."""
+def stamp_of(photo, versions=True):
+    """The image `photo` has in a video, for its fingerprint: the stamp of its best version
+    (docs/spec/display.md) or, without `versions`, of the original. "" while it is still as
+    it was scanned, so the videos made before this stay up to date."""
+    from catalog.services import display
+
+    stamp = display.stamp(photo) if versions else str(photo.image_version)
+    return "" if stamp == "0" else stamp
+
+
+def with_stamp(entry, photo, versions=True):
+    """An element of a fingerprint with the stamp of its photo, if it has one."""
+    stamp = stamp_of(photo, versions)
+    return entry | {"stamp": stamp} if stamp else entry
+
+
+def load_item_image(item, kind=None):
+    """BGR image of the photo an item comes from (a face item loads its whole photo), in
+    its best version or in the one asked for, always at the size of the photo: the boxes and
+    landmarks of the faces are in its pixels."""
     from catalog.models import Face, Photo
-    from scanner.services.images import photo_path
+    from catalog.services import display
 
     if item.kind == FACE:
         photo = Face.objects.select_related("photo").get(pk=item.pk).photo
     else:
         photo = Photo.objects.get(pk=item.pk)
-    image = cv2.imread(str(photo_path(photo.file_name)), cv2.IMREAD_COLOR)
+    image = cv2.imread(str(display.path(photo, "full", kind)), cv2.IMREAD_COLOR)
+    if image is None:
+        image = cv2.imread(str(display.path(photo, "full", display.ORIGINAL)), cv2.IMREAD_COLOR)
     if image is None:
         raise FileNotFoundError(photo.file_name)
+    size = (photo.width, photo.height)
+    if (image.shape[1], image.shape[0]) != size and display.best_kind(photo) != display.ORIGINAL:
+        image = cv2.resize(image, size, interpolation=cv2.INTER_AREA)
     return image
 
 
@@ -120,10 +143,13 @@ class RenderContext:
     canvas: canvases.Canvas
     options: dict = field(default_factory=dict)
     load_image: Callable[[Item], np.ndarray] | None = None
+    versions: bool = True  # the best version of each photo; False, the originals
 
     def __post_init__(self):
-        if self.load_image is None:
+        if self.load_image is None and self.versions:
             self.load_image = lambda item: load_item_image(item)
+        elif self.load_image is None:
+            self.load_image = lambda item: load_item_image(item, "original")
 
     def option(self, name, default=None):
         return self.options.get(name, default)

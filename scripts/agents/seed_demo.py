@@ -33,7 +33,7 @@ from django.utils import timezone  # noqa: E402
 
 from accounts.models import Role, User  # noqa: E402
 from catalog.models import Anecdote, EventType, Face, Person, Photo, PhotoEvent  # noqa: E402
-from catalog.services import voting  # noqa: E402
+from catalog.services import display, voting  # noqa: E402
 from scanner.services import pipeline  # noqa: E402
 
 PASSWORD = "Demo-Password-1"
@@ -1789,6 +1789,29 @@ def seed_crowd(faces=24):
     return photo
 
 
+def seed_versions():
+    """A restored and a colour version (tinted, no engine) on every photo that lacks them:
+    the version switch of every screen (docs/spec/display.md, flow `versions`)."""
+    from catalog.models import PhotoVariant
+    from catalog.services import variant_storage
+    from scanner.services import images
+
+    for photo in Photo.objects.prefetch_related("variants"):
+        image = cv2.imread(str(images.photo_path(photo.file_name)))
+        have = {variant.kind for variant in photo.variants.all()}
+        for kind, tint in (("restored", (0, 45, 0)), ("colorized", (0, 0, 70))):
+            if image is None or kind in have:
+                continue
+            tinted = cv2.add(image, np.full_like(image, tint))
+            data = cv2.imencode(".jpg", tinted)[1].tobytes()
+            key, size = variant_storage.store(data, kind)
+            PhotoVariant.objects.create(
+                photo=photo, kind=kind, engine="demo", image_key=key, size=size
+            )
+        display.refresh(photo)
+    print("Every photo has a restored and a colour version.")
+
+
 if __name__ == "__main__":
     if "--usage" in sys.argv:
         seed_usage()
@@ -1796,6 +1819,9 @@ if __name__ == "__main__":
         seed_many(int(sys.argv[sys.argv.index("--many") + 1]))
     elif "--crowd" in sys.argv:
         seed_crowd()
+    elif "--versions" in sys.argv:
+        seed_versions()
     else:
         main()
         seed_crowd()
+        display.refresh_all(Photo.objects.all())  # versions created without the services

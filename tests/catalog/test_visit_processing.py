@@ -322,6 +322,18 @@ def test_no_name_is_sent(visit, engine, alice, papa):
     assert row.extraction == "done" and row.mask_map["[N1]"] == "Lola"
 
 
+def test_the_versions_on_screen_are_in_the_message(visit):
+    row = visit.photos.select_related("photo", "visit").first()
+    masker = visit_extraction.name_mask.Masker()
+    assert not any("Versión" in line for line in visit_extraction.context(row, masker)[0])
+    row.shown_kind = "color"
+    VisitMark.objects.create(
+        visit=visit, photo=row.photo, at_seconds=1, kind="version", shown_kind="original"
+    )
+    lines, _people = visit_extraction.context(row, masker)
+    assert "Versión de la foto en pantalla: original, coloreada" in lines
+
+
 def test_a_leak_stops_the_message(visit, engine, monkeypatch, caplog):
     fake = engine([])
     row = _one(visit)

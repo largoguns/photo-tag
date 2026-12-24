@@ -241,6 +241,7 @@ def _existing_restored(photo):
 def process(upload):
     """Fit the uploaded images, compose the versions and store their previews."""
     photo = upload.photo
+    # original on purpose (best-version-everywhere.md)
     original = cv2.imread(str(images.photo_path(photo.file_name)), cv2.IMREAD_COLOR)
     if original is None:
         raise UploadError(_("No se pudo leer la foto."))

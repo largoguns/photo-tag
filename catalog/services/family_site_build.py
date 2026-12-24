@@ -19,14 +19,14 @@ from pathlib import Path
 
 import numpy as np
 from django.conf import settings
+from django.db.models import prefetch_related_objects
 from django.template.loader import render_to_string
 from django.utils import formats, timezone, translation
 from django.utils.translation import gettext as _
 from PIL import Image
 
 from catalog.models import EventType, Face, PhotoEvent, PhotoVariant
-from catalog.services import family_circle, family_sites, life_dates, tree_layout, variant_storage
-from scanner.services import images
+from catalog.services import display, family_circle, family_sites, life_dates, tree_layout
 
 FULL_SIDE, THUMB_SIDE, AVATAR_SIDE = 2048, 400, 160
 FULL_QUALITY, THUMB_QUALITY = 85, 80
@@ -60,11 +60,20 @@ def opaque(site, kind, pk):
 
 def _clean_jpeg(source, side, quality, box=None):
     """JPEG bytes of `source` at most `side` px, rebuilt from its pixels only (no EXIF,
-    XMP, IPTC nor GPS: nothing of the original file but the image)."""
+    XMP, IPTC nor GPS: nothing of the original file but the image). `box`: what to cut, in
+    shares of the image (0–1), whatever the size of the version."""
     with Image.open(source) as img:
         img = img.convert("RGB")
         if box is not None:
-            img = img.crop(box)
+            left, top, right, bottom = box
+            img = img.crop(
+                (
+                    round(left * img.width),
+                    round(top * img.height),
+                    round(right * img.width),
+                    round(bottom * img.height),
+                )
+            )
         img.thumbnail((side, side), Image.Resampling.LANCZOS)
         pixels = np.asarray(img)
     clean = Image.fromarray(pixels, "RGB")
@@ -130,16 +139,26 @@ def _ai_note(variant):
     return ""
 
 
-def _versions(photo_ids):
-    """{photo id: {"restored": variant, "color": variant}}: the restored one (any engine)
-    and the newest colour one."""
-    versions = defaultdict(dict)
-    for variant in PhotoVariant.objects.filter(photo_id__in=photo_ids).order_by(
-        "photo_id", "-created_at", "-pk"
-    ):
-        slot = "restored" if variant.kind == PhotoVariant.Kind.RESTORED else "color"
-        versions[variant.photo_id].setdefault(slot, variant)
-    return versions
+def _versions(photo):
+    """[(key, label, suffix, source, identity, note)] of the versions of `photo`, the one
+    the application shows first (docs/spec/display.md)."""
+    labels = {
+        display.COLOR: (_("Color"), "c"),
+        display.RESTORED: (_("Restaurada"), "r"),
+        display.ORIGINAL: (_("Original"), "o"),
+    }
+    rows = []
+    for kind in display.available(photo):
+        shown = display.resolve(photo, kind)
+        source = shown.full_path
+        if shown.variant is None:
+            identity, note = f"photo:{photo.file_name}:{photo.image_version}", ""
+        elif source.exists():
+            identity, note = f"variant:{shown.variant.image_key}", _ai_note(shown.variant)
+        else:
+            continue
+        rows.append((kind, *labels[kind], source, identity, note))
+    return rows
 
 
 def _life_years(person):
@@ -176,7 +195,7 @@ def _generate(site, progress):
         return opaque(site, "person", person_id)
 
     # Photos: versions, faces with names, date, events (type only) and place.
-    versions = _versions(selection.photo_ids)
+    prefetch_related_objects(photos, "variants")
     faces = defaultdict(list)
     for face in Face.objects.filter(
         photo_id__in=selection.photo_ids, status=Face.Status.ACTIVE, person__isnull=False
@@ -197,43 +216,20 @@ def _generate(site, progress):
     total = max(1, len(photos))
     for index, photo in enumerate(photos):
         key = opaque(site, "photo", photo.pk)
-        source = images.photo_path(photo.file_name)
-        identity = f"photo:{photo.file_name}:{photo.image_version}"
         rows = [
             {
-                "key": "original",
-                "label": _("Original"),
-                "full": imgs.write(f"img/{key}-o.jpg", source, identity, FULL_SIDE, FULL_QUALITY),
-                "thumb": imgs.write(
-                    f"img/{key}-o-t.jpg", source, identity, THUMB_SIDE, THUMB_QUALITY
+                "key": kind,
+                "label": label,
+                "full": imgs.write(
+                    f"img/{key}-{suffix}.jpg", source, identity, FULL_SIDE, FULL_QUALITY
                 ),
-                "note": "",
+                "thumb": imgs.write(
+                    f"img/{key}-{suffix}-t.jpg", source, identity, THUMB_SIDE, THUMB_QUALITY
+                ),
+                "note": note,
             }
+            for kind, label, suffix, source, identity, note in _versions(photo)
         ]
-        for slot, label, suffix in (
-            ("restored", _("Restaurada"), "r"),
-            ("color", _("Color"), "c"),
-        ):
-            variant = versions[photo.pk].get(slot)
-            if variant is None:
-                continue
-            path = variant_storage.path(variant.image_key)
-            if not path.exists():
-                continue
-            ident = f"variant:{variant.image_key}"
-            rows.append(
-                {
-                    "key": slot,
-                    "label": label,
-                    "full": imgs.write(
-                        f"img/{key}-{suffix}.jpg", path, ident, FULL_SIDE, FULL_QUALITY
-                    ),
-                    "thumb": imgs.write(
-                        f"img/{key}-{suffix}-t.jpg", path, ident, THUMB_SIDE, THUMB_QUALITY
-                    ),
-                    "note": _ai_note(variant),
-                }
-            )
         people = []
         for face in faces[photo.pk]:
             person = persons.get(face.person_id)
@@ -295,15 +291,15 @@ def _generate(site, progress):
         photo, face = chosen
         margin = 0.35 * max(face.w, face.h)
         box = (
-            int(max(0, face.x - margin)),
-            int(max(0, face.y - margin)),
-            int(min(photo.width, face.x + face.w + margin)),
-            int(min(photo.height, face.y + face.h + margin)),
+            round(max(0, face.x - margin) / photo.width, 5),
+            round(max(0, face.y - margin) / photo.height, 5),
+            round(min(photo.width, face.x + face.w + margin) / photo.width, 5),
+            round(min(photo.height, face.y + face.h + margin) / photo.height, 5),
         )
         avatars[person_id] = imgs.write(
             f"img/p-{pid(person_id)}.jpg",
-            images.photo_path(photo.file_name),
-            f"avatar:{photo.file_name}:{photo.image_version}",
+            display.path(photo, "full"),
+            f"avatar:{photo.file_name}:{display.stamp(photo)}",
             AVATAR_SIDE,
             THUMB_QUALITY,
             box,

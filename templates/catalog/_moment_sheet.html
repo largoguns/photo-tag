@@ -12,7 +12,7 @@
     {% csrf_token %}<input type="hidden" name="panel" value="event">
     <ul class="moment-grid">
       <li class="moment-photo is-fixed">
-        <span class="moment-thumb"><img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}" alt="" loading="lazy" width="{{ photo|thumb_width:400 }}" height="{{ photo|thumb_height:400 }}"></span>
+        <span class="moment-thumb"><img src="{% photo_src photo 400 %}" alt="" loading="lazy" width="{{ photo|thumb_width:400 }}" height="{{ photo|thumb_height:400 }}"></span>
         <span class="moment-photo-label"><strong>{% translate "Esta foto" %}</strong></span>
       </li>
       {% for candidate in moment.strong %}{% include "catalog/_moment_photo.html" with checked=True %}{% endfor %}

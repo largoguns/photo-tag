@@ -46,7 +46,7 @@
     <ul class="family-site-photos">
       {% for row in outsiders %}
       <li class="family-site-photo">
-        <a href="{% url 'photo_detail' row.photo.pk %}"><img src="{% url 'photo_image' row.photo.pk 400 %}?v={{ row.photo.image_version }}" alt="" loading="lazy" width="{{ row.photo|thumb_width:400 }}" height="{{ row.photo|thumb_height:400 }}"></a>
+        <a href="{% url 'photo_detail' row.photo.pk %}"><img src="{% photo_src row.photo 400 %}" alt="" loading="lazy" width="{{ row.photo|thumb_width:400 }}" height="{{ row.photo|thumb_height:400 }}"></a>
         <span class="muted">{% for person in row.names %}{{ person.display_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
         {% include "catalog/admin/_family_site_remove.html" with kind="photo" key=row.photo.pk label=_("Quitar de esta web") %}
       </li>
@@ -66,12 +66,12 @@
     {% if event %}{% include "catalog/admin/_family_site_remove.html" with kind="event" key=event label=_("Quitar evento") %}{% endif %}
     {% if new %}
     <h2 id="new">{% translate "Nuevas desde la última vez" %}</h2>
-    <ul class="family-site-photos">{% for photo in new %}<li class="family-site-photo"><a href="{% url 'photo_detail' photo.pk %}"><img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}" alt="" loading="lazy" width="{{ photo|thumb_width:400 }}" height="{{ photo|thumb_height:400 }}"></a>{% include "catalog/admin/_family_site_remove.html" with kind="photo" key=photo.pk label=_("Quitar de esta web") %}</li>{% endfor %}</ul>
+    <ul class="family-site-photos">{% for photo in new %}<li class="family-site-photo"><a href="{% url 'photo_detail' photo.pk %}"><img src="{% photo_src photo 400 %}" alt="" loading="lazy" width="{{ photo|thumb_width:400 }}" height="{{ photo|thumb_height:400 }}"></a>{% include "catalog/admin/_family_site_remove.html" with kind="photo" key=photo.pk label=_("Quitar de esta web") %}</li>{% endfor %}</ul>
     <h2>{% translate "Todas" %}</h2>
     {% endif %}
     <ul class="family-site-photos">
       {% for photo in shown_photos %}
-      <li class="family-site-photo"><a href="{% url 'photo_detail' photo.pk %}"><img src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}" alt="" loading="lazy" width="{{ photo|thumb_width:400 }}" height="{{ photo|thumb_height:400 }}"></a><span class="muted">{{ photo.date_label|default:_("Sin fecha") }}</span>{% include "catalog/admin/_family_site_remove.html" with kind="photo" key=photo.pk label=_("Quitar de esta web") %}</li>
+      <li class="family-site-photo"><a href="{% url 'photo_detail' photo.pk %}"><img src="{% photo_src photo 400 %}" alt="" loading="lazy" width="{{ photo|thumb_width:400 }}" height="{{ photo|thumb_height:400 }}"></a><span class="muted">{{ photo.date_label|default:_("Sin fecha") }}</span>{% include "catalog/admin/_family_site_remove.html" with kind="photo" key=photo.pk label=_("Quitar de esta web") %}</li>
       {% empty %}<li class="muted">{% translate "Ninguna foto." %}</li>
       {% endfor %}
     </ul>

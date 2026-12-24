@@ -17,16 +17,24 @@ TILE_MAX = 1440
 
 
 @register.filter
-def tile_sizes(photo):
+def tile_sizes(photo, first=""):
     """`sizes` of a gallery tile for browsers without `sizes="auto"`: its width at each
     row height (docs/spec/screens.md, fix-gallery-image-weight), never 25vw/50vw guesses
-    that make a 1.5× desktop pick the 1600 thumbnail for a 137 px tile."""
+    that make a 1.5× desktop pick the 1600 thumbnail for a 137 px tile. `first`: a size
+    to put before them («auto»)."""
     ratio = photo.width / photo.height if photo.width and photo.height else 1
-    parts = []
+    parts = [first] if first else []
     for min_width, row_h in GALLERY_ROW_HEIGHTS:
         width = min(round(ratio * row_h * TILE_STRETCH), TILE_MAX)
         parts.append(f"(min-width: {min_width}px) {width}px" if min_width else f"{width}px")
     return ", ".join(parts)
+
+
+@register.filter
+def tile_alt(photo, alt):
+    """The alternative text of a gallery tile: `alt` and the photo's events."""
+    events = ", ".join(str(event.event_type) for event in photo.events.all())
+    return f"{alt} — {events}" if events else alt
 
 
 @register.filter
@@ -284,58 +292,319 @@ def _ph_style(color, hint, ratio):
     return ";".join(parts)
 
 
+def _viewer(context):
+    """(user, suffix of ?v= with their vetoes) of the page being rendered."""
+    from catalog.services import display
+
+    user = context.get("user") or getattr(context.get("request"), "user", None)
+    key = context.get("image_key")
+    return user, display.user_key(user) if key is None else key
+
+
 @register.simple_tag(takes_context=True)
-def photo_img(
-    context,
-    photo,
-    size=400,
-    sizes="",
-    priority=False,
-    hint=False,
-    alt="",
-    img_style="",
-    img_class="",
-    **attrs,
-):
-    """A photo in a box of its own shape that shows its colour (and, with `hint`, a tiny
-    blurred preview) until the image arrives and fades in. `class` goes on the box."""
-    from django.urls import reverse
+def photo_src(context, photo, size=400, version=""):
+    """URL of a photo with its current ?v=: its best version for the user or, with
+    `version` («original» on the technical screens), that one (docs/spec/display.md).
+    `photo`: a Photo, or a dict with `pk` and the columns of display.FIELDS."""
+    from catalog.services import display
+
+    user, key = _viewer(context)
+    return display.url(photo, size, version or None, user=user, key=key)
+
+
+def _img(photo, urls, size, **options):
+    """The <img> of a photo. `urls`: {size: url} of the version shown."""
     from django.utils.html import format_html
     from django.utils.safestring import mark_safe
 
-    version = f"{photo.image_version}{context.get('image_key', '')}"
-
-    def url(s):
-        return f"{reverse('photo_image', args=[photo.pk, s])}?v={version}"
-
     width, height = photo.width or 1, photo.height or 1
-    srcset = ", ".join(f"{url(s)} {min(s, width)}w" for s in (400, 800, 1600))
-    preview = getattr(photo, "ph_hint", "") if hint else ""
-    box_class = "ph ph-hint" if hint else "ph"
-    if attrs.get("class"):
-        box_class += f" {attrs['class']}"
     extra = []
-    if sizes:
-        extra.append(format_html(' sizes="{}"', sizes))
-    if img_style:
-        extra.append(format_html(' style="{}"', img_style))
-    if img_class:
-        extra.append(format_html(' class="{}"', img_class))
-    extra.append(
-        mark_safe(' loading="eager" fetchpriority="high"' if priority else ' loading="lazy"')
-    )
+    if options.get("sizes"):
+        extra.append(format_html(' sizes="{}"', options["sizes"]))
+    if options.get("position"):
+        extra.append(format_html(' style="object-position: {}"', options["position"]))
+    if options.get("img_class"):
+        extra.append(format_html(' class="{}"', options["img_class"]))
+    if options.get("switched"):
+        extra.append(mark_safe(" data-version-img"))
+    loading = ' loading="eager" fetchpriority="high"' if options.get("priority") else None
+    extra.append(mark_safe(loading or ' loading="lazy"'))
     return format_html(
-        '<span class="{}" style="{}"><img src="{}" srcset="{}" width="{}" height="{}"{}'
-        ' decoding="async" alt="{}" data-ph></span>',
-        box_class,
-        _ph_style(getattr(photo, "ph_color", ""), preview, f"{width} / {height}"),
-        url(size),
-        srcset,
+        '<img src="{}" srcset="{}" width="{}" height="{}"{} decoding="async" alt="{}" data-ph>',
+        urls[str(size)],
+        _srcset(photo, urls),
         width,
         height,
         mark_safe("".join(extra)),
-        alt,
+        options.get("alt", ""),
     )
+
+
+def _srcset(photo, urls):
+    return ", ".join(
+        f"{urls[size]} {min(int(size), photo.width or 1)}w" for size in ("400", "800", "1600")
+    )
+
+
+def _ph_box(photo, img, hint=False, box_class=""):
+    """`img` in a box of the photo's shape with its colour until it loads."""
+    from django.utils.html import format_html
+
+    preview = getattr(photo, "ph_hint", "") if hint else ""
+    classes = "ph ph-hint" if hint else "ph"
+    return format_html(
+        '<span class="{}" style="{}">{}</span>',
+        f"{classes} {box_class}" if box_class else classes,
+        _ph_style(
+            getattr(photo, "ph_color", ""), preview, f"{photo.width or 1} / {photo.height or 1}"
+        ),
+        img,
+    )
+
+
+@register.simple_tag(takes_context=True)
+def photo_img(context, photo, size=400, version="", bare=False, hint=False, **attrs):
+    """A photo in a box of its own shape that shows its colour (and, with `hint`, a tiny
+    blurred preview) until the image arrives and fades in. `class` goes on the box.
+
+    It is the best version of the photo for the user or, with `version`, that one (docs/
+    spec/display.md). `bare`: only the <img>, for a tile that is a box already. Also
+    `sizes`, `alt`, `priority`, `img_class` and `position` (object-position)."""
+    from catalog.services import display
+
+    user, key = _viewer(context)
+    urls = {
+        each: display.url(photo, each, version or None, user=user, key=key)
+        for each in display.SIZES
+    }
+    box_class = attrs.pop("class", "")
+    img = _img(photo, urls, size, **attrs)
+    return img if bare else _ph_box(photo, img, hint, box_class)
+
+
+# --- Large photos, always with their version switch (docs/spec/display.md) ----------------
+
+VERSION_ICONS = {"color": "palette", "restored": "healing", "original": "image"}
+
+
+def _version_labels():
+    from django.utils.translation import gettext
+
+    return {
+        "color": gettext("Color"),
+        "restored": gettext("Restaurada"),
+        "original": gettext("Original"),
+    }
+
+
+@register.simple_tag
+def version_pill(kind="", kinds="", corner="top-end", compact=False, extra=""):
+    """The button that changes the version of the photo it is over: a tap shows the next
+    one. Without `kinds` (the full-screen viewer, a visit) JavaScript fills it in."""
+    from django.utils.html import format_html, format_html_join
+    from django.utils.translation import gettext
+
+    labels = _version_labels()
+    kinds = list(kinds or [])
+    kind = kind or "original"
+    following = kinds[(kinds.index(kind) + 1) % len(kinds)] if kind in kinds else kind
+    # Translators: spoken by screen readers on the button that changes the version shown.
+    text = gettext("Versión: %(now)s. Cambiar a %(next)s")
+    return format_html(
+        '<button type="button" class="version-pill {}{}{}" data-version-next data-label="{}"{}'
+        ' data-kind="{}" aria-label="{}"{}>{}<span data-version-label>{}</span></button>',
+        corner,
+        " compact" if compact else "",
+        f" {extra}" if extra else "",
+        text,
+        format_html_join("", ' data-label-{}="{}"', labels.items()),
+        kind,
+        text % {"now": labels[kind], "next": labels[following]},
+        "" if len(kinds) > 1 else _hidden(),
+        format_html_join(
+            "",
+            '<span class="version-icon" data-version-icon="{}">{}</span>',
+            [(each, icon(name)) for each, name in VERSION_ICONS.items()],
+        ),
+        labels[kind],
+    )
+
+
+def _hidden():
+    from django.utils.safestring import mark_safe
+
+    return mark_safe(" hidden")
+
+
+def _version_data(photo, rows, kind, given=False):
+    """The attributes of an element whose photo can change version: where each one is."""
+    from django.utils.html import format_html, format_html_join
+
+    data = [("src", "1600"), ("full", "full")]
+    return format_html(
+        ' data-version-switch data-photo-id="{}" data-kind="{}" data-kinds="{}"{}{}{}',
+        photo.pk,
+        kind,
+        " ".join(row["kind"] for row in rows),
+        " data-version-given" if given else "",
+        format_html_join(
+            "",
+            ' data-{}-{}="{}"',
+            [(name, row["kind"], row["urls"][size]) for row in rows for name, size in data],
+        ),
+        format_html_join(
+            "",
+            ' data-srcset-{}="{}"',
+            [(row["kind"], _srcset(photo, row["urls"])) for row in rows],
+        ),
+    )
+
+
+def _photo_full(context, photo, content="", **options):
+    from django.utils.html import format_html
+    from django.utils.safestring import mark_safe
+    from django.utils.translation import gettext
+
+    from catalog.services import display
+
+    user, key = _viewer(context)
+    rows = display.versions(photo, key=key)
+    kinds = [row["kind"] for row in rows]
+    given = options.get("kind") if options.get("kind") in kinds else ""
+    best = display.ORIGINAL if display.prefers_original(user) else kinds[0]
+    kind = given or best
+    urls = next(row["urls"] for row in rows if row["kind"] == kind)
+    link_class, href = options.get("link_class", ""), options.get("href", "")
+    boxed = bool(href or options.get("zoom"))
+    img = ""
+    if options.get("image", True):
+        img = _img(photo, urls, options.get("size", 1600), switched=True, **options["img"])
+        if not boxed:
+            img = _ph_box(photo, img, options.get("hint", False))
+    if options.get("frame"):
+        img = format_html(
+            '<span class="{}" style="aspect-ratio: {} / {}">{}{}</span>',
+            options["frame"],
+            photo.width or 1,
+            photo.height or 1,
+            img,
+            content,
+        )
+        content = ""
+    if boxed:
+        hint = getattr(photo, "ph_hint", "") if options.get("hint") else ""
+        style = f"--ph-color:{getattr(photo, 'ph_color', '') or NEUTRAL_PH}"
+        style += f";--ph-img:url({hint})" if hint else ""
+        box = (
+            format_html(' data-ph-box{} style="{}"', mark_safe('="hint"') if hint else "", style)
+            if img
+            else ""
+        )
+        if href:
+            target = ' target="_blank" rel="noopener"' if options.get("new_tab") else ""
+            open_tag = format_html(
+                '<a class="{}" href="{}"{}{}>', link_class, href, mark_safe(target), box
+            )
+            close_tag = mark_safe("</a>")
+        else:
+            label = gettext("Ver a pantalla completa")
+            open_tag = format_html(
+                '<button type="button" class="{}" data-compare-zoom data-src="{}" data-width="{}"'
+                ' data-height="{}" aria-label="{}" title="{}"{}>',
+                link_class,
+                urls["1600"],
+                photo.width,
+                photo.height,
+                label,
+                label,
+                box,
+            )
+            close_tag = mark_safe("</button>")
+        inside = format_html("{}{}{}{}", open_tag, img, content, close_tag)
+    else:
+        inside = format_html("{}{}", img, content)
+    pill = ""
+    if options.get("switch", True):
+        pill = version_pill(
+            kind, kinds, options.get("corner", "top-end"), options.get("compact", False)
+        )
+    return format_html(
+        '<div class="photo-full{}"{}>{}{}</div>',
+        f" {options['class']}" if options.get("class") else "",
+        _version_data(photo, rows, kind, bool(given)),
+        inside,
+        pill,
+    )
+
+
+IMG_OPTIONS = ("sizes", "alt", "priority", "img_class", "position")
+
+
+def _full_options(options):
+    options["img"] = {name: options.pop(name) for name in IMG_OPTIONS if name in options}
+    return options
+
+
+@register.simple_tag(takes_context=True)
+def photo_full(context, photo, **options):
+    """A large photo, the main subject of its screen, with the switch between the versions
+    it has (docs/spec/display.md). Every large photo uses this tag or `photo_full_block`.
+
+    href / zoom: the photo is a link, or opens full screen (`link_class`: class of that
+    element). corner: «top-end», «bottom-end» or «top-start». compact: a smaller pill.
+    switch=False: without the pill. kind: the version it opens with. image=False: only the
+    wrapper (the block brings its own picture, e.g. a face). `class` goes on the wrapper;
+    frame: class of a box of the photo's proportions around it, for what goes over a place of
+    the photo. new_tab: the link opens apart. `size`, `sizes`, `alt`, `priority`, `hint`,
+    `img_class` and `position`, as photo_img."""
+    return _photo_full(context, photo, **_full_options(options))
+
+
+@register.simple_block_tag(takes_context=True)
+def photo_full_block(context, content, photo, **options):
+    """`photo_full` with something over the photo (a caption, face boxes): the block, in
+    the link when there is one."""
+    return _photo_full(context, photo, content, **_full_options(options))
+
+
+@register.simple_tag(takes_context=True)
+def photo_versions(context, photo):
+    """What a template that draws its own <img data-version-img> needs for the switch:
+    `attrs` of the element around it, `src` and `srcset` of the version shown, and `kind`
+    and `kinds` for {% version_pill %} (the comparator of «Antes y ahora»)."""
+    from catalog.services import display
+
+    user, key = _viewer(context)
+    rows = display.versions(photo, key=key)
+    shown = rows[-1] if display.prefers_original(user) else rows[0]
+    return {
+        "attrs": _version_data(photo, rows, shown["kind"]),
+        "src": shown["urls"]["1600"],
+        "srcset": _srcset(photo, shown["urls"]),
+        "kind": shown["kind"],
+        "kinds": [row["kind"] for row in rows],
+    }
+
+
+@register.simple_tag
+def versioned_url(name, photo):
+    """URL of the page `name` of a photo that changes when its original does."""
+    from django.urls import reverse
+
+    return f"{reverse(name, args=[photo.pk])}?v={photo.image_version}"
+
+
+@register.simple_tag
+def version_data(photo, versions, stages):
+    """The same attributes on the frame of the photo page and of the immersive view, which
+    hold every version and have their own «Original · Restaurada · Color» control.
+    `stages`: {kind: urls by size}."""
+    rows = [
+        {"kind": kind, "urls": stages[kind]}
+        for kind in ("color", "restored", "original")
+        if stages.get(kind)
+    ]
+    return _version_data(photo, rows, versions["shown"])
 
 
 @register.simple_tag

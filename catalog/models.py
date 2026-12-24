@@ -197,6 +197,26 @@ class Photo(models.Model):
     ph_color = models.CharField(max_length=7, blank=True, editable=False)
     ph_hint = models.TextField(blank=True, editable=False)
     ph_version = models.PositiveIntegerField(null=True, blank=True, editable=False)
+
+    # The version every screen shows (docs/spec/display.md): the newest colour one, else the
+    # restored one, else the original. Written only by catalog/services/display.py.
+    class DisplayKind(models.TextChoices):
+        COLOR = "color", _("Color")
+        RESTORED = "restored", _("Restaurada")
+        ORIGINAL = "original", _("Original")
+
+    display_kind = models.CharField(
+        max_length=10, choices=DisplayKind.choices, default=DisplayKind.ORIGINAL, editable=False
+    )
+    display_variant = models.ForeignKey(
+        "PhotoVariant",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        editable=False,
+    )
+    display_stamp = models.CharField(max_length=60, blank=True, editable=False)
     # Perceptual hash (dHash, 64 bits as hex) to spot re-scans and recompressed copies.
     phash = models.CharField(max_length=16, blank=True, db_index=True)
     duplicate_of = models.ForeignKey(
@@ -2715,6 +2735,11 @@ class VisitPhoto(models.Model):
     )
     # {token: original}: never in a prompt, a log or an error (catalog/services/name_mask.py).
     mask_map = models.JSONField(default=dict, blank=True)
+    # Last version of the photo on screen during the visit («» if they never switched): the
+    # review opens with it (docs/spec/display.md).
+    shown_kind = models.CharField(
+        max_length=10, choices=Photo.DisplayKind.choices, blank=True, default=""
+    )
 
     class Meta:
         ordering = ["order", "pk"]
@@ -2727,12 +2752,23 @@ class VisitPhoto(models.Model):
 
 
 class VisitMark(models.Model):
-    """«Momento importante», or a face they zoomed into: whom they were talking about."""
+    """«Momento importante», a face they zoomed into (whom they were talking about), or
+    another version of the photo on screen (what they were looking at)."""
+
+    class Kind(models.TextChoices):
+        MOMENT = "moment", "moment"
+        FACE = "face", "face"
+        VERSION = "version", "version"
 
     visit = models.ForeignKey(Visit, on_delete=models.CASCADE, related_name="marks")
     at_seconds = models.FloatField()
     photo = models.ForeignKey(Photo, null=True, blank=True, on_delete=models.CASCADE)
     face = models.ForeignKey(Face, null=True, blank=True, on_delete=models.SET_NULL)
+    kind = models.CharField(max_length=8, choices=Kind.choices, default=Kind.MOMENT)
+    # Of a «version» mark: the version on screen from that moment.
+    shown_kind = models.CharField(
+        max_length=10, choices=Photo.DisplayKind.choices, blank=True, default=""
+    )
 
     class Meta:
         ordering = ["at_seconds", "pk"]

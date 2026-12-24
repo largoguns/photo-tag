@@ -32,7 +32,7 @@ from catalog.models import (
     Person,
     PhotoVariant,
 )
-from catalog.services import eye_colors, variant_storage
+from catalog.services import display, eye_colors, variant_storage
 from scanner.services import colorize, eye_color
 
 logger = logging.getLogger(__name__)
@@ -403,6 +403,7 @@ def _set_image(variant_pk, data, report=None, *, remove=False, restore=None, bat
         variant.options = options
         variant.size = _key_size(image_key) + _key_size(raw_key)
         variant.save(update_fields=["image_key", "raw_key", "options", "size"])
+        display.refresh(variant.photo)
     result = {
         "faces": report or [],
         "before_key": before,

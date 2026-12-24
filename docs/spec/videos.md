@@ -184,6 +184,7 @@ En la interfaz se llama **«Zoom y desplazamiento»** («Zoom y desplazamiento p
 | Color | Natural / Blanco y negro / Sepia | Natural |
 | Destacar la cara | sí / no (solo estilos de persona) | sí |
 | Mostrar evento o año en cada fotograma | sí / no | no |
+| Usar versiones mejoradas (en color o restauradas, si las tienen; [display.md](display.md)) | sí / no | sí |
 | Movimiento suave | sí / no (solo paso de los años) | sí |
 | Música | Sin música / Automática / canción concreta (ver 10) | Sin música |
 | Que el vídeo dure lo mismo que la canción («Ajustar a la música») | sí / no | sí |

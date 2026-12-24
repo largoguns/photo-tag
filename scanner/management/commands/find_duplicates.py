@@ -17,6 +17,7 @@ class Command(BaseCommand):
         hashed = 0
         variants = {}
         for photo in Photo.objects.active().order_by("pk"):
+            # original on purpose (best-version-everywhere.md)
             image = cv2.imread(str(images.photo_path(photo.file_name)))
             if image is None:
                 continue

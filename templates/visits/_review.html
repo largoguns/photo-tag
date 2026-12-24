@@ -17,7 +17,7 @@
   {% for block in blocks %}{% with row=block.row story=block.row.story %}
   <article class="card visit-block" id="photo-{{ row.pk }}">
     <div class="visit-block-photo">
-      <a href="{% url 'photo_detail' row.photo_id %}"><img src="{% url 'photo_image' row.photo_id 400 %}?v={{ row.photo.image_version }}{{ image_key }}" alt="" loading="lazy" width="{{ row.photo.width }}" height="{{ row.photo.height }}"></a>
+      {% url 'photo_detail' row.photo_id as photo_url %}{% photo_full row.photo href=photo_url size=800 kind=row.shown_kind compact=True %}
       <h2>{% blocktranslate with number=block.number %}Foto {{ number }}{% endblocktranslate %}{% if block.title %} · {{ block.title }}{% endif %}</h2>
     </div>
     <div class="visit-block-clip stack">

@@ -2,8 +2,6 @@
 
 from dataclasses import dataclass
 
-from django.urls import reverse
-
 COVER_PHOTOS = 4
 
 
@@ -52,38 +50,15 @@ def cover_photos(photos, limit=COVER_PHOTOS, first=None):
 
 
 def cover_images(photos, user):
-    """CoverImage of each photo: the version shown by default (the newest colour version,
-    else the restored one, else the original), always through the session-protected views."""
-    from catalog import presenters
-    from catalog.models import PhotoVariant
-    from catalog.services import focal
+    """CoverImage of each photo, in its best version (catalog/services/display.py)."""
+    from catalog.services import display, focal, vetoes
 
     photos = list(photos)
     points = focal.focal_points(photos, user)
-    ids = [photo.pk for photo in photos]
-    colorized, restored = {}, {}
-    variants = PhotoVariant.objects.filter(
-        photo_id__in=ids, kind__in=[PhotoVariant.Kind.COLORIZED, PhotoVariant.Kind.RESTORED]
-    ).order_by("created_at", "pk")
-    for variant in variants:  # oldest first: the newest colour version of each photo stays
-        if variant.kind == PhotoVariant.Kind.COLORIZED:
-            colorized[variant.photo_id] = variant
-        else:
-            restored.setdefault(variant.photo_id, variant)
+    key = vetoes.image_key(user)
     images = []
     for photo in photos:
-        variant = colorized.get(photo.pk) or restored.get(photo.pk)
-        if variant is None:
-            name = "photo_image"
-        else:
-            name = (
-                "color_image" if variant.kind == PhotoVariant.Kind.COLORIZED else "restored_image"
-            )
-        version = presenters.image_version(photo, user, variant)
-        urls = {
-            size: f"{reverse(name, args=[photo.pk, size])}?v={version}"
-            for size in ("400", "800", "1600")
-        }
+        urls = {size: display.url(photo, size, user=user, key=key) for size in display.SIZES}
         images.append(
             CoverImage(
                 photo=photo,

@@ -184,7 +184,7 @@ def test_face_crops_downloads_and_zip_are_blurred(client, alice, bob, family, te
 def test_image_urls_carry_the_veto_key(client, alice, family, textured):
     luis, marta, *_ = family
     client.force_login(alice)
-    url = reverse("photo_image", args=[textured.pk, 1600])
+    url = reverse("photo_image_kind", args=[textured.pk, 1600, "original"])
     assert (
         f'{url}?v={textured.image_version}"'
         in client.get(reverse("photo_detail", args=[textured.pk])).content.decode()

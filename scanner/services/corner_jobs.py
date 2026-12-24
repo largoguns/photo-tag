@@ -60,6 +60,9 @@ def _refill(photo, filler):
     images.save_photo(turned, photo.file_name)
     images.make_thumbnails(photo.file_name)
     Photo.objects.filter(pk=photo.pk).update(corners=info, image_version=photo.image_version + 1)
+    from catalog.services import display
+
+    display.refresh(photo)
     logger.info("event=corners_refilled photo=%s version=%s", photo.pk, info.get("version"))
     return info
 

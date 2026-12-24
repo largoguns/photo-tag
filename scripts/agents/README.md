@@ -6,7 +6,7 @@ Utilidades de desarrollo que usan los agentes (y cualquiera) para tareas repetit
 |---|---|
 | `po_untranslated.py` | Lista en JSON las entradas del `.po` vacías o *fuzzy*. |
 | `po_fill.py` | Aplica un JSON de traducciones a esas entradas, sin tocar las existentes. |
-| `seed_demo.py` | Rellena una base de datos local desechable con usuarios, escaneos, fechas y propuestas de ejemplo. |
+| `seed_demo.py` | Rellena una base de datos local desechable con usuarios, escaneos, fechas y propuestas de ejemplo. `--versions` da a cada foto una versión restaurada y otra en color, para el flujo `versions` de `ui_check.mjs`. |
 | `fake_navidrome.py` | Navidrome falso (API de Subsonic) que sirve las canciones de una carpeta, para probar la música de los vídeos sin el servidor real. |
 | `colorize_file.py` | Colorea un fichero con el motor de coloreado (`--saturation`, `--engine`) para probarlo con fotos reales. |
 | `convert_ddcolor.py` | Regenera `models/colorization_ddcolor_tiny.onnx` (motor opcional `ddcolor`, precisión mixta) desde el código y los pesos de los autores, en un contenedor desechable con PyTorch (ver su cabecera). |

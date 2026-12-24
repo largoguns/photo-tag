@@ -27,7 +27,7 @@
         {% for item in sheet.selected %}
         <li class="moment-photo is-chosen" data-event-photo>
           <label class="moment-pick">
-            <span class="moment-thumb"><img src="{% url 'photo_image' item.photo.pk 400 %}?v={{ item.photo.image_version }}{{ image_key }}" alt="" loading="lazy" width="{{ item.photo|thumb_width:400 }}" height="{{ item.photo|thumb_height:400 }}"></span>
+            <span class="moment-thumb"><img src="{% photo_src item.photo 400 %}" alt="" loading="lazy" width="{{ item.photo|thumb_width:400 }}" height="{{ item.photo|thumb_height:400 }}"></span>
             <span class="moment-photo-label"><input type="checkbox" name="photos" value="{{ item.photo.pk }}" checked data-chosen {% include "catalog/_selection_event_attrs.html" %}>
               <span class="visually-hidden">{% blocktranslate with id=item.photo.pk %}Foto {{ id }}{% endblocktranslate %}</span><span class="moment-done-label" hidden>{% translate "Ya en este evento" %}</span></span>
           </label>

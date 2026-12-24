@@ -172,11 +172,12 @@ class ThemeSelection:
     def chapter_count(self, picks=None):
         return len({item.chapter for item in self.items(picks)})
 
-    def fingerprint(self):
-        """Every usable photo with its chapter: new photos or changed dates change it."""
+    def fingerprint(self, versions=True):
+        """Every usable photo with its chapter and version: new photos, changed dates or
+        another version change it."""
         return engine.fingerprint(
             [
-                {"photo": photo.pk, "chapter": chapter.key}
+                engine.with_stamp({"photo": photo.pk, "chapter": chapter.key}, photo, versions)
                 for chapter in self.chapters
                 for photo in chapter.photos
             ]

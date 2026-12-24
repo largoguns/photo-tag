@@ -28,7 +28,13 @@ class MusicFields(forms.Form):
         return value
 
 
-class PersonVideoForm(MusicFields):
+class VersionFields(forms.Form):
+    """Which version of the photos the video shows (docs/spec/display.md)."""
+
+    versions = forms.BooleanField(label=_("Usar versiones mejoradas"), required=False, initial=True)
+
+
+class PersonVideoForm(MusicFields, VersionFields):
     """Options of a person video (docs/spec/videos.md, 8.1); only those already available."""
 
     style = forms.ChoiceField(
@@ -95,7 +101,7 @@ class PersonVideoForm(MusicFields):
         }
 
 
-class EventVideoForm(MusicFields):
+class EventVideoForm(MusicFields, VersionFields):
     """Options of an event video (docs/spec/videos.md, 8.1); only those already available."""
 
     style = forms.ChoiceField(

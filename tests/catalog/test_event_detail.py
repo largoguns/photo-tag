@@ -10,7 +10,7 @@ from django.utils import translation
 
 from catalog.event_views import admin_actions
 from catalog.models import EventType, Person, Photo, PhotoVariant
-from catalog.services import covers
+from catalog.services import covers, display
 from tests.helpers import add_event
 from tests.videos.conftest import make_job
 from videos.models import VideoJob
@@ -274,15 +274,16 @@ def test_cover_uses_the_colour_version_and_protected_urls(client, photo, alice):
     variant = PhotoVariant.objects.create(
         photo=sepia, kind="colorized", engine="fake", image_key="k"
     )
+    display.refresh(sepia)
     navidad = _event([photo, sepia])
 
     images = {image.photo.pk: image for image in covers.cover_images([photo, sepia], alice)}
-    assert images[sepia.pk].src.startswith(reverse("color_image", args=[sepia.pk, "1600"]))
+    assert images[sepia.pk].src.startswith(reverse("photo_image", args=[sepia.pk, "1600"]))
     assert f"c{variant.pk}-" in images[sepia.pk].src
     assert images[photo.pk].src.startswith(reverse("photo_image", args=[photo.pk, "1600"]))
 
     cover = _cover(_page(client, alice, navidad)).group(2)
-    assert reverse("color_image", args=[sepia.pk, "400"]) in cover
+    assert display.url(sepia, 400, user=alice) in cover
     assert reverse("photo_image", args=[photo.pk, "400"]) in cover
     client.logout()
     assert client.get(images[photo.pk].src).status_code in (302, 403)

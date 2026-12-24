@@ -1,6 +1,6 @@
 {% load i18n catalog_tags %}
 {# Cover, name, years and photo count of an existing event (`row`: events.EventRow), in the #}
 {# selection sheet and in the description box of the event forms. #}
-{% if row.cover %}<img class="existing-event-cover" src="{% url 'photo_image' row.cover.pk 400 %}?v={{ row.cover.image_version }}{{ image_key }}" alt="" loading="lazy" width="44" height="44">{% else %}<span class="existing-event-cover" aria-hidden="true">{% icon "event" %}</span>{% endif %}
+{% if row.cover %}<img class="existing-event-cover" src="{% photo_src row.cover 400 %}" alt="" loading="lazy" width="44" height="44">{% else %}<span class="existing-event-cover" aria-hidden="true">{% icon "event" %}</span>{% endif %}
 <span class="existing-event-text"><span class="existing-event-name">{% if with_type %}{{ row.event_type }} — {% endif %}{{ row.description }}</span>
   <span class="muted">{% if row.years %}{{ row.years }} · {% endif %}{% blocktranslate count counter=row.photo_count %}{{ counter }} foto{% plural %}{{ counter }} fotos{% endblocktranslate %}</span></span>

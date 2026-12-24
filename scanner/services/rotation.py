@@ -37,6 +37,7 @@ def request_rotation(user, photo, direction="right"):
 
 def _apply(photo):
     degrees = photo.pending_rotation % 360
+    # original on purpose (best-version-everywhere.md)
     image = cv2.imread(str(images.photo_path(photo.file_name)))
     if image is None:
         raise OSError(f"Photo file missing: {photo.file_name}")

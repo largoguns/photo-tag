@@ -290,7 +290,7 @@ def render(job, workdir, load_image=None):
     options = dict(job.options or {})
     if song.hold:
         options["hold_seconds"] = song.hold
-    ctx = engine.RenderContext(canvas=_canvas(job), options=options)
+    ctx = engine.RenderContext(canvas=_canvas(job), options=options, versions=job.versions)
     if load_image is not None:
         ctx.load_image = load_image
 

@@ -144,6 +144,7 @@ def compute_missing(limit=500):
     done = 0
     for _, group in groupby(pending, key=lambda f: f.photo_id):
         group = list(group)
+        # original on purpose (best-version-everywhere.md)
         image = cv2.imread(str(photo_path(group[0].photo.file_name)))
         if image is None:
             logger.warning("event=embedding_photo_missing photo=%s", group[0].photo_id)

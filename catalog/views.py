@@ -1,5 +1,4 @@
 import datetime
-from io import BytesIO
 from urllib.parse import urlencode
 
 from django.conf import settings
@@ -13,6 +12,7 @@ from django.http import (
     Http404,
     HttpResponse,
     HttpResponseBadRequest,
+    HttpResponsePermanentRedirect,
     JsonResponse,
     StreamingHttpResponse,
 )
@@ -52,6 +52,7 @@ from catalog.services import (
     batch_tagging,
     compare,
     date_estimate,
+    display,
     event_people,
     focal,
     image_cache,
@@ -67,12 +68,10 @@ from catalog.services import (
     similarity,
     stories,
     then_now,
-    thumbnails,
     vetoes,
     voting,
 )
 from catalog.services import home as home_service
-from scanner.services.images import photo_path, thumb_path
 
 QUESTIONS_STATUS = "questions"  # gallery «Estado»: photos with open questions (5.17)
 PERSON_PREVIEW_PHOTOS = 10  # person page; «Ver todas las fotos» opens the gallery
@@ -685,12 +684,15 @@ def _render_photo(request, photo, status=200):
     # editing, the rest of the page follows with an HTMX GET that keeps the images
     # (hx-preserve).
     wanted = request.GET.get("v") if request.method == "GET" else None
+    engine = request.GET.get("engine") if request.method == "GET" else None
+    if not engine and photo.display_kind == display.COLOR and photo.display_variant:
+        engine = photo.display_variant.engine  # the colour version every screen shows
     colorize = presenters.colorize_context(
         photo,
         request.user,
         color_view=wanted == "color",
         in_view=context["view_mode"],
-        engine=request.GET.get("engine") if request.method == "GET" else None,
+        engine=engine,
     )
     restore = presenters.restore_context(
         photo, request.user, restored_view=wanted == "restored", in_view=context["view_mode"]
@@ -708,8 +710,7 @@ def _render_photo(request, photo, status=200):
     context["display"] = (
         view_version
         if context["variant_view"]
-        else _chosen_display(request, colorize, restore)
-        or presenters.default_display(photo, request.user, colorize, restore)
+        else _chosen_display(request, colorize, restore) or display.best_kind(photo, request.user)
     )
     context["versions"] = presenters.versions(photo, colorize, restore, context["display"])
     context["here_url"] = presenters.here_url(
@@ -731,16 +732,14 @@ def _render_photo(request, photo, status=200):
         if restore["variant"]
         else None
     )
+    context["stages"] = {
+        "original": context["stage"],
+        "restored": context["restored_stage"],
+        "color": context["color_stage"],
+    }
     # «Compartir» and «Descargar» ask which version when there are several (3.1).
     context["version_choices"] = presenters.version_choices(
-        photo,
-        context["versions"],
-        colorize,
-        {
-            "original": context["stage"],
-            "restored": context["restored_stage"],
-            "color": context["color_stage"],
-        },
+        photo, context["versions"], colorize, context["stages"]
     )
     if request.user.is_catalog_admin:
         from scanner.services import color
@@ -776,7 +775,7 @@ def _chosen_display(request, colorize, restore):
 
 
 def photo_detail(request, pk):
-    photo = get_object_or_404(Photo.objects.select_related("scan"), pk=pk)
+    photo = get_object_or_404(Photo.objects.select_related("scan", "display_variant"), pk=pk)
     # Until its scan is accepted in the review queue, only administrators see the photo.
     if not photo.scan.reviewed and not request.user.is_catalog_admin:
         raise Http404
@@ -1358,25 +1357,23 @@ def _batch_tag_save(request):
 
 
 def download_photos(request):
-    """One photo as JPEG or several as a ZIP (when the browser cannot share files).
+    """One photo as JPEG or several as a ZIP (when the browser cannot share files), as the
+    user sees them: in their best version (docs/spec/display.md).
 
-    `?variant=restored|color` (one photo, photo-view-edit-redesign.md 3.1): that version
-    instead of the original, as «Descargar» gives it; a version the photo lacks is a 404."""
+    `?variant=original|restored|color` (one photo, photo-view-edit-redesign.md 3.1): that
+    version, as «Descargar» gives it; a version the photo lacks is a 404."""
     photos = sharing.photos_for(sharing.parse_ids(request.GET.get("ids")))
     if not photos:
         raise Http404
-    variant = request.GET.get("variant", "original")
-    if variant not in ("original", "restored", "color"):
+    variant = request.GET.get("variant") or None
+    if variant not in (None, *display.KINDS) or (variant and len(photos) != 1):
         raise Http404
-    if variant != "original":
-        if len(photos) != 1:
-            raise Http404
+    if variant in display.VARIANT_KINDS:
         return _variant_download(request, photos[0], variant)
     audit.log(request.user, "photo.download", None, count=len(photos), ids=[p.pk for p in photos])
     if len(photos) == 1:
-        blurred = sharing.photo_bytes(photos[0], request.user)
         response = FileResponse(
-            BytesIO(blurred) if blurred else photo_path(photos[0].file_name).open("rb"),
+            sharing.open_photo(photos[0], request.user, variant),
             content_type="image/jpeg",
             as_attachment=True,
             filename=sharing.download_name(photos[0]),
@@ -1823,40 +1820,70 @@ def propose_life_date(request, pk):
 # ---------------------------------------------------------------------------
 
 
-def photo_image(request, pk, size):
-    if size not in IMAGE_SIZES:
+def photo_image(request, pk, size, kind=None):
+    """The image of a photo: its best version for the user or, with `kind`, that version
+    (docs/spec/display.md). Which one is only decided by catalog/services/display.py."""
+    if size not in IMAGE_SIZES or kind not in (None, *display.KINDS):
         raise Http404
-    photo = get_object_or_404(Photo, pk=pk)
-    path, stand_in = thumbnails.pick(
-        photo_path(photo.file_name),
-        lambda s: thumb_path(photo.file_name, s),
-        size,
-        photo=photo,
+    photo = get_object_or_404(Photo.objects.select_related("display_variant"), pk=pk)
+    shown = _exact_version(photo, kind, request.GET.get("engine")) or display.resolve(
+        photo, kind, user=request.user
     )
+    path, stand_in = shown.pick(size)
+    if not path.exists() and shown.variant is not None:
+        # The files of the version are missing: the original meanwhile, never kept.
+        shown = display.resolve(photo, display.ORIGINAL)
+        path, stand_in = shown.pick(size)[0], True
     if not path.exists():
         raise Http404
-    return photo_image_response(
+    key = vetoes.image_key(request.user)
+    response = photo_image_response(
         request,
         photo=photo,
         path=path,
-        version=presenters.image_version(photo, request.user),
-        stem=f"{photo.pk}-{photo.image_version}",
+        version=f"{shown.stamp}{key}",
+        stem=shown.stem,
         size=size,
         stand_in=stand_in,
+        kind=shown.kind,
     )
+    if kind is not None:
+        response["Content-Location"] = display.kind_url(pk, size, shown.kind, shown.stamp, key)
+    if settings.DEBUG:
+        response["X-Display-Kind"] = shown.kind
+    return response
+
+
+def _exact_version(photo, kind, engine):
+    """The version of one style (`?engine=`, colorize-engines.md, «Comparar estilos»), if
+    the photo has it: whoever names it wants to see that one, whatever its shape."""
+    if not engine or kind not in display.VARIANT_KINDS:
+        return None
+    variant = photo.variants.filter(kind=display.VARIANT_KINDS[kind], engine=engine).first()
+    return display.Resolved(photo, kind, variant) if variant else None
+
+
+def photo_image_alias(request, pk, size, kind):
+    """The old addresses of the colour and restored versions, for one release."""
+    if size not in IMAGE_SIZES:
+        raise Http404
+    query = request.GET.urlencode()
+    url = reverse("photo_image_kind", args=[pk, size, kind])
+    return HttpResponsePermanentRedirect(f"{url}?{query}" if query else url)
 
 
 def face_image(request, pk):
-    """Square-ish crop around a face, used as person avatar (made once, then cached)."""
-    face = get_object_or_404(Face.objects.select_related("photo"), pk=pk)
+    """Square-ish crop around a face, used as person avatar (made once, then cached), cut
+    from the version of the photo the user sees."""
+    face = get_object_or_404(Face.objects.select_related("photo__display_variant"), pk=pk)
     photo = face.photo
-    source = thumb_path(photo.file_name, 1600)
-    if not source.exists():
-        source = photo_path(photo.file_name)
+    source = display.path(photo, 1600, user=request.user)
     if not source.exists():
         raise Http404
     boxes = vetoes.faces_to_blur(request.user, photo)
-    version = image_cache.face_version(face, photo.image_version, vetoes.image_key(request.user))
+    version = image_cache.face_version(
+        face, display.stamp(photo, user=request.user), vetoes.image_key(request.user)
+    )
     return image_response(
         request,
         version=version,

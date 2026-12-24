@@ -19,7 +19,7 @@ from django.utils.translation import gettext as _
 
 from accounts.services import audit
 from catalog.models import EventType, Face, PhotoEvent, Proposal, event_key
-from catalog.services import photo_events, vetoes
+from catalog.services import display, photo_events, vetoes
 from catalog.services.names import matches
 
 
@@ -30,7 +30,7 @@ class EventRow:
     photo_count: int = 0
     year_from: int | None = None
     year_to: int | None = None
-    cover: dict | None = None  # pk and image_version of the cover photo
+    cover: dict | None = None  # pk and what display.url needs of the cover photo
     has_video: bool = False
     _titles: Counter = field(default_factory=Counter, repr=False)
     _dates: list = field(default_factory=list, repr=False)  # (precision, date) of its photos
@@ -95,17 +95,18 @@ def _photos(event_type=None, user=None):
         "description",
         "photo__date_value",
         "photo__sharpness",
-        "photo__image_version",
         "photo__ph_color",
         "photo__date_precision",
+        *(f"photo__{name}" for name in display.FIELDS),
     ).order_by("photo_id", "pk")
 
 
-def _better_cover(current, sharpness, pk, version, color=""):
-    """The sharpest photo is the cover (the first one when sharpness is unknown)."""
+def _better_cover(current, sharpness, pk, shown, color=""):
+    """The sharpest photo is the cover (the first one when sharpness is unknown). `shown`:
+    its columns of display.FIELDS, for the URL of its image."""
     candidate = {
         "pk": pk,
-        "image_version": version,
+        **dict(zip(display.FIELDS, shown, strict=True)),
         "ph_color": color,
         "sharpness": sharpness or -1.0,
     }
@@ -148,7 +149,7 @@ def collect(event_type=None, user=None):
     without the photos `user` has vetoed."""
     types = EventType.objects.in_bulk()
     events, by_type, counted = {}, {}, set()
-    for pk, type_id, description, date, sharpness, version, color, precision in _photos(
+    for pk, type_id, description, date, sharpness, color, precision, *shown in _photos(
         event_type, user
     ):
         type_row = by_type.setdefault(type_id, TypeRow(types[type_id]))
@@ -156,7 +157,7 @@ def collect(event_type=None, user=None):
             counted.add((type_id, pk))
             type_row.photo_count += 1
             _years(type_row, date)
-            type_row.cover = _better_cover(type_row.cover, sharpness, pk, version, color)
+            type_row.cover = _better_cover(type_row.cover, sharpness, pk, shown, color)
         key = _key(description)
         if not key:
             continue
@@ -168,7 +169,7 @@ def collect(event_type=None, user=None):
         row._titles[description.strip()] += 1
         _years(row, date)
         row._dates.append((precision, date))
-        row.cover = _better_cover(row.cover, sharpness, pk, version, color)
+        row.cover = _better_cover(row.cover, sharpness, pk, shown, color)
 
     with_video, types_with_video = _videos()
     for (type_id, key), row in events.items():

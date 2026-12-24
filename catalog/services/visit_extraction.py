@@ -23,6 +23,7 @@ from catalog.models import (
     Person,
     PhotoEvent,
     Relationship,
+    VisitMark,
     VisitPhoto,
     VisitSuggestion,
     event_key,
@@ -222,7 +223,22 @@ def context(row, masker):
                 looked.append(text)
     if looked:
         lines.append(f"Mientras hablaba, acercaron estas caras: {'; '.join(looked)}")
+    lines += _versions_seen(row)
     return lines, people
+
+
+VERSION_NAMES = {"color": "coloreada", "restored": "restaurada", "original": "original"}
+
+
+def _versions_seen(row):
+    """The versions of the photo on screen while they spoke (docs/spec/display.md): a colour
+    somebody talks about may be the machine's, not the one of that day."""
+    marks = row.visit.marks.filter(photo_id=row.photo_id, kind=VisitMark.Kind.VERSION)
+    seen = list(dict.fromkeys([*marks.values_list("shown_kind", flat=True), row.shown_kind]))
+    names = [VERSION_NAMES[kind] for kind in seen if kind in VERSION_NAMES]
+    if not names or names == ["original"]:
+        return []
+    return [f"Versión de la foto en pantalla: {', '.join(names)}"]
 
 
 def build(row, masker):

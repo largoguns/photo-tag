@@ -142,6 +142,7 @@
     segments: [],
     open: null,
     marks: [],
+    versions: {},
     photo: 0,
   });
 
@@ -159,7 +160,7 @@
     document.querySelectorAll("script[src]").forEach((el) => urls.add(el.src));
     document.querySelectorAll("svg use").forEach((el) => urls.add((el.getAttribute("href") || "").split("#")[0]));
     data.photos.forEach((photo) => {
-      urls.add(photo.src);
+      photo.versions.forEach((version) => urls.add(version.src));
       urls.add(photo.thumb);
       photo.faces.forEach((face) => urls.add(face.src));
     });
@@ -349,10 +350,33 @@
     state.open = { photo: photo().id, start: elapsed() };
   }
 
-  function mark(face) {
-    state.marks.push({ at: elapsed(), photo: photo().id, face: face ? face.id : null });
+  function mark(face, version) {
+    state.marks.push({ at: elapsed(), photo: photo().id, face: face ? face.id : null, version: version || null });
     saveState();
   }
+
+  // Its versions (docs/spec/display.md): the best one first, then the last one shown.
+  const pill = root.querySelector("[data-version-next]");
+  const kindOf = (item) => state.versions[item.id] || item.kind;
+  const sourceOf = (item) => (item.versions.find((version) => version.kind === kindOf(item)) || item.versions[0]).src;
+
+  function paintPill() {
+    window.PhotoTag.paintVersionPill(pill, kindOf(photo()), photo().versions.map((version) => version.kind));
+  }
+
+  // The next version, where the photo is: the zoom and the place do not move. What was on
+  // screen when something was said is a mark.
+  function nextVersion() {
+    const current = photo();
+    const kinds = current.versions.map((version) => version.kind);
+    const kind = kinds[(kinds.indexOf(kindOf(current)) + 1) % kinds.length];
+    state.versions[current.id] = kind;
+    paintPill();
+    mark(null, kind);
+    track("photo.version");
+    window.PhotoTag.fadeTo(image, sourceOf(current));
+  }
+  pill.addEventListener("click", nextVersion);
 
   function layout() {
     const box = stage.getBoundingClientRect();
@@ -436,7 +460,10 @@
   function show(index) {
     state.photo = Math.max(0, Math.min(data.photos.length - 1, index));
     const current = photo();
-    image.src = current.src;
+    state.versions[current.id] = kindOf(current);
+    image.versionToken = (image.versionToken || 0) + 1; // a version still loading is not for this photo
+    image.src = sourceOf(current);
+    paintPill();
     image.style.backgroundImage = `url("${current.thumb}")`;
     const strip = find("faces");
     strip.replaceChildren(faceButton(current.thumb, texts.whole, "visit-whole", () => whole(true)));
@@ -459,7 +486,7 @@
     layout();
     whole(false);
     [state.photo - 1, state.photo + 1].forEach((near) => {
-      if (data.photos[near]) new Image().src = data.photos[near].src;
+      if (data.photos[near]) new Image().src = sourceOf(data.photos[near]);
     });
   }
 
@@ -760,6 +787,7 @@
         takes: state.takes,
         segments: state.segments,
         marks: state.marks,
+        versions: state.versions,
         started_at: state.started_at,
         ended_at: state.ended_at,
       }),
@@ -844,6 +872,7 @@
 
   (async () => {
     try { state = await loadState(); } catch (error) { state = null; }
+    if (state) state.versions = state.versions || {}; // recorded before there were any
     if (state && state.ended) { upload(); return; }
     if (state && state.chunks) recover();
     else state = null;

@@ -274,7 +274,8 @@ def test_the_phone_page_has_all_it_needs(client, alice, papa):
     faces = data["photos"][0]["faces"]
     assert [face["name"] for face in faces] == ["José García", ""]
     assert faces[0]["x"] == 0.125 and data["bitrate"] == 32000
-    assert "/1600/" in data["photos"][0]["src"] and "?v=" in data["photos"][0]["src"]
+    [version] = data["photos"][0]["versions"]  # it only has the original
+    assert "/1600/original/?v=" in version["src"] and version["kind"] == "original"
     assert "__fv" not in body  # versions of the faces filled in, also inside the JSON
 
 
@@ -357,6 +358,34 @@ def test_finish_saves_segments_and_marks(client, alice, visit):
     assert make.send_chunk(client, visit, 0, data=b"late").status_code == 200
     assert make.send_finish(client, visit).status_code == 200
     assert visit.marks.count() == 2
+
+
+def test_finish_saves_the_versions_on_screen(client, alice, visit):
+    """docs/spec/display.md: the last one of each photo, and every change as a mark."""
+    client.force_login(alice)
+    first, second = (row.photo for row in visit.photos.all())
+    face = first.faces.get()
+    make.send_chunk(client, visit, 0)
+    make.send_chunk(client, visit, 1, take=1)
+    response = make.send_finish(
+        client,
+        visit,
+        marks=[
+            {"at": 1, "photo": first.pk, "face": None, "version": "original"},
+            {"at": 3, "photo": first.pk, "face": face.pk, "version": None},
+            {"at": 5, "photo": first.pk, "face": None, "version": None},
+            {"at": 7, "photo": first.pk, "face": None, "version": "sepia"},
+        ],
+        versions={str(first.pk): "original", str(second.pk): ["color"]},
+    )
+    assert response.status_code == 200
+    assert list(visit.marks.values_list("kind", "shown_kind")) == [
+        ("version", "original"),
+        ("face", ""),
+        ("moment", ""),
+        ("moment", ""),
+    ]
+    assert [row.shown_kind for row in visit.photos.all()] == ["original", ""]
 
 
 def test_two_phones_are_never_mixed(client, alice, visit):

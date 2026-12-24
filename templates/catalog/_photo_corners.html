@@ -5,7 +5,7 @@
 <ul class="photo-chip-actions">
   {% if corners.unfilled %}
   <li><button type="button" class="photo-chip-action hold" data-unfilled-hold
-              data-unfilled-src="{% url 'photo_unfilled' photo.pk %}?v={{ photo.image_version }}">{% icon "touch_app" %}<span>{% translate "Mantén pulsado para ver sin rellenar" %}</span></button></li>
+              data-unfilled-src="{% versioned_url 'photo_unfilled' photo %}">{% icon "touch_app" %}<span>{% translate "Mantén pulsado para ver sin rellenar" %}</span></button></li>
   {% endif %}
   {% if corners.can_fill or corners.can_unfill %}
   {# Filling is only ever on demand (fix-corners-on-demand-checkbox.md). #}

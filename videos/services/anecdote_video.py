@@ -27,7 +27,7 @@ import numpy as np
 from django.conf import settings
 from django.utils.translation import gettext as _
 
-from catalog.models import Anecdote, Face, Photo, PhotoVariant
+from catalog.models import Anecdote, Face, Photo
 from videos.services import canvas as canvases
 from videos.services import encoder, engine, text
 from videos.services.sources import anecdote as source
@@ -178,29 +178,6 @@ def total_seconds(voice_seconds, protagonists, pause, style=RIDDLE):
 # ---------------------------------------------------------------------------
 # Images
 # ---------------------------------------------------------------------------
-
-
-def load_photo(item):
-    """A photo of the video: its colorized version when the original is black and white
-    and has one, else the photo itself."""
-    from catalog.services import variant_storage
-
-    photo = Photo.objects.filter(pk=item.pk).only("color_mode").first()
-    if photo is not None and photo.color_mode in (
-        Photo.ColorMode.GRAYSCALE,
-        Photo.ColorMode.SEPIA,
-        Photo.ColorMode.TINTED,
-    ):
-        variant = (
-            PhotoVariant.objects.filter(photo_id=item.pk, kind=PhotoVariant.Kind.COLORIZED)
-            .order_by("-created_at")
-            .first()
-        )
-        if variant is not None:
-            image = cv2.imread(str(variant_storage.path(variant.image_key)), cv2.IMREAD_COLOR)
-            if image is not None:
-                return image
-    return engine.load_item_image(item)
 
 
 def _boxes(photo_ids, person_ids):
@@ -903,11 +880,11 @@ def render(job, workdir, load_image=None, watch_factory=None, song=None):
     from videos.services import runner
 
     plan = make_plan(job)
-    ctx = engine.RenderContext(canvas=runner._canvas(job), options=dict(job.options or {}))
+    ctx = engine.RenderContext(
+        canvas=runner._canvas(job), options=dict(job.options or {}), versions=job.versions
+    )
     if load_image is not None:
         ctx.load_image = load_image
-    else:
-        ctx.load_image = load_photo
     credits = song.credits if song is not None else None
     timeline, marks = build(plan, ctx, credits)
     total = timeline.duration

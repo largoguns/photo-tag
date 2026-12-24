@@ -123,11 +123,16 @@ class PersonSelection:
             year_to=max(years, default=None),
         )
 
-    def fingerprint(self):
-        """Every valid face with its year: changes when the collection changes (9.3)."""
+    def fingerprint(self, versions=True):
+        """Every valid face with its year and the version of its photo: changes when the
+        collection changes (9.3)."""
         return engine.fingerprint(
             [
-                {"face": candidate.face.pk, "year": candidate.year}
+                engine.with_stamp(
+                    {"face": candidate.face.pk, "year": candidate.year},
+                    candidate.face.photo,
+                    versions,
+                )
                 for choice in self.years
                 for candidate in choice.candidates
             ]

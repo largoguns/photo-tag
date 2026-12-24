@@ -212,7 +212,9 @@ def test_cancelling_from_the_page(client, mono, alice, bob, admin_user):
 # --- Viewing the colour version ---------------------------------------------------------
 
 
-def test_the_original_is_shown_by_default(client, mono, colorized, alice):
+def test_the_original_is_shown_to_who_prefers_it(client, mono, colorized, alice):
+    alice.prefer_original = True
+    alice.save(update_fields=["prefer_original"])
     client.force_login(alice)
     content = page(client, mono, edit="1")
 
@@ -234,8 +236,8 @@ def test_the_colour_view_hides_cataloging(client, mono, colorized, alice):
     # original (CSS), and nothing to catalog.
     frame = content.split('id="photo-frame"', 1)[0].rsplit("<div", 1)[1]
     assert "show-color" in frame
-    assert reverse("color_image", args=[mono.pk, "1600"]) in content
-    assert reverse("photo_image", args=[mono.pk, "1600"]) in content
+    assert reverse("photo_image_kind", args=[mono.pk, "1600", "color"]) in content
+    assert reverse("photo_image_kind", args=[mono.pk, "1600", "original"]) in content
     assert 'data-action="draw-face"' not in content
     assert 'id="event-panel"' not in content and "propose_add_face" not in content
     assert 'class="photo-facts colorized-panel"' in content and "Descargar" in content
@@ -251,23 +253,27 @@ def test_the_colour_view_without_a_variant_shows_the_original(client, mono, alic
 
 
 def test_the_colour_image_is_served_with_a_session(client, mono, colorized, alice):
-    url = reverse("color_image", args=[mono.pk, "full"])
+    url = reverse("photo_image_kind", args=[mono.pk, "full", "color"])
     assert client.get(url).status_code == 302  # login first
 
     client.force_login(alice)
     for size in ("400", "1600", "full"):
-        response = client.get(reverse("color_image", args=[mono.pk, size]))
+        response = client.get(reverse("photo_image_kind", args=[mono.pk, size, "color"]))
         assert response.status_code == 200 and response["Content-Type"] == "image/jpeg"
     data = b"".join(client.get(url).streaming_content)
     image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
     assert image.shape == (mono.height, mono.width, 3)
-    assert client.get(reverse("color_image", args=[mono.pk, "999"])).status_code == 404
+    assert (
+        client.get(reverse("photo_image_kind", args=[mono.pk, "999", "color"])).status_code == 404
+    )
 
 
 def test_no_variant_no_image(client, mono, alice):
     client.force_login(alice)
 
-    assert client.get(reverse("color_image", args=[mono.pk, "full"])).status_code == 404
+    # The next version there is, saying which one (docs/spec/display.md).
+    response = client.get(reverse("photo_image_kind", args=[mono.pk, "full", "color"]))
+    assert response.status_code == 200 and "/original/" in response["Content-Location"]
     assert client.get(reverse("color_download", args=[mono.pk])).status_code == 404
 
 
@@ -278,7 +284,7 @@ def test_vetoed_faces_are_blurred_in_the_colour_version_too(client, mono, colori
     vetoes.veto(alice, person)
     client.force_login(alice)
 
-    response = client.get(reverse("color_image", args=[mono.pk, "full"]))
+    response = client.get(reverse("photo_image_kind", args=[mono.pk, "full", "color"]))
 
     # The blurred copy (from the image cache), never the colorized file as it is.
     served = b"".join(response.streaming_content) if response.streaming else response.content

@@ -105,9 +105,10 @@ def selection(anecdote, seconds=None):
     return [scoring.photo_item(photo) for photo in chosen]
 
 
-def fingerprint(anecdote, items=None, style="riddle"):
+def fingerprint(anecdote, items=None, style="riddle", versions=True):
     """What the video was made from (4.2): narration and text, question (title in a
-    story), protagonists, related photo and era, the photos, the tone and the style. A riddle's
+    story), protagonists, related photo and era, the photos with the version they show, the
+    tone and the style. A riddle's
     has no style or title: the videos made before the styles stay up to date."""
     items = selection(anecdote) if items is None else items
     data = {
@@ -119,6 +120,13 @@ def fingerprint(anecdote, items=None, style="riddle"):
         "era": [anecdote.era_year, anecdote.era_precision],
         "photos": [item.pk for item in items],
     }
+    shown = {
+        photo.pk: stamp
+        for photo in Photo.objects.filter(pk__in=data["photos"])
+        if (stamp := engine.stamp_of(photo, versions))
+    }
+    if shown:
+        data["stamps"] = sorted(shown.items())
     if anecdote.mood:  # only when there is one: the videos made before tones stay up to date
         data["mood"] = anecdote.mood
     if style != "riddle":

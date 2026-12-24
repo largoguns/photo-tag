@@ -114,14 +114,11 @@ def _cover(image, width, height, center=(0.5, 0.5)):
 
 
 def _photo_image(photo, user):
-    """The photo (1600 px thumbnail) with the faces `user` vetoed blurred."""
-    from catalog.services import vetoes
-    from scanner.services.images import photo_path, thumb_path
+    """The photo as `user` sees it (1600 px thumbnail of its best version, docs/spec/
+    display.md) with the faces they vetoed blurred."""
+    from catalog.services import display, vetoes
 
-    source = thumb_path(photo.file_name, 1600)
-    if not source.exists():
-        source = photo_path(photo.file_name)
-    with Image.open(source) as opened:
+    with Image.open(display.path(photo, 1600, user=user)) as opened:
         image = opened.convert("RGB")
     boxes = vetoes.faces_to_blur(user, photo)
     if boxes:

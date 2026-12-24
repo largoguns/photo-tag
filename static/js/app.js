@@ -583,32 +583,68 @@
     ownPhotoInViewer(parts);
     track("photo.fullscreen");
     const version = shownVersion(frame);
-    const variant = version !== "original";
-    // No face boxes in the version view (to look at it); a version shown while cataloguing
-    // keeps them (photo-page-preferred-version.md).
-    const lookOnly = variant && frame.classList.contains("is-variant-view");
-    parts.el.classList.toggle("color", lookOnly);
-    if (lookOnly) parts.el.classList.remove("show-faces");
+    viewerSource = frame;
+    lookOnlyViewer(parts, version);
     const img = parts.content.querySelector("img");
     if (img.dataset.version !== version) {
-      img.src = variant ? frame.dataset[`${version}Src`] : frame.dataset.src;
+      img.src = versionUrl(frame, version);
       img.dataset.version = version;
       delete img.dataset.full;
     }
+    paintPill(parts.el.querySelector("[data-version-next]"), version, kindsOf(frame));
     parts.el.showModal();
     resetViewer();
     history.pushState({ photoViewer: true }, "");
-    const fullUrl = variant ? frame.dataset[`${version}FullUrl`] : frame.dataset.fullUrl;
-    if (fullUrl && !img.dataset.full) {
-      const full = new Image();
-      full.onload = () => { if (img.dataset.version === version) { img.src = full.src; img.dataset.full = "1"; } };
-      full.src = fullUrl;
+    loadFull(img, versionUrl(frame, version, "full"));
+  }
+
+  // What gives the viewer its photo and its versions: the frame of the page or the figure
+  // that was tapped (docs/spec/display.md).
+  let viewerSource = null;
+
+  // No face boxes in the version view (to look at it); a version shown while cataloguing
+  // keeps them (photo-page-preferred-version.md).
+  function lookOnlyViewer(parts, version) {
+    const lookOnly = version !== "original" && viewerSource.classList.contains("is-variant-view");
+    parts.el.classList.toggle("color", lookOnly);
+    if (lookOnly) parts.el.classList.remove("show-faces");
+  }
+
+  function loadFull(img, url) {
+    if (!url || img.dataset.full) return;
+    const version = img.dataset.version;
+    const full = new Image();
+    full.onload = () => { if (img.dataset.version === version) { img.src = full.src; img.dataset.full = "1"; } };
+    full.src = url;
+  }
+
+  // The viewer's pill: the next version of what it shows, with the same zoom. The page's own
+  // photo follows when the viewer closes; any other one, at once.
+  function nextInViewer(pill) {
+    const parts = partsOf(document.getElementById("photo-viewer"));
+    const img = parts.content.querySelector("img");
+    const own = viewerSource.hasAttribute("data-color-frame");
+    const kind = nextKind(viewerSource, pill.dataset.kind);
+    paintPill(pill, kind, kindsOf(viewerSource));
+    img.dataset.version = own ? kind : `other-${kind}`;
+    delete img.dataset.full;
+    if (own) {
+      lookOnlyViewer(parts, kind);
+      rememberDisplay(viewerSource, kind);
+    } else {
+      chooseVersion(viewerSource, kind);
     }
+    pill.classList.add("loading");
+    fadeTo(img, versionUrl(viewerSource, kind)).then((done) => {
+      if (pill.dataset.kind !== kind) return; // switched again meanwhile
+      pill.classList.remove("loading");
+      if (done && own) loadFull(img, versionUrl(viewerSource, kind, "full"));
+    });
   }
 
   // Comparing a suggestion (suggestions-faces-withdraw-compare.md, 3.2): the same viewer,
   // with its zoom, shows another photo; the next openViewer() puts the page's photo back.
-  function openViewerWith(src, width, height) {
+  function openViewerWith(src, width, height, source) {
     const parts = partsOf(document.getElementById("photo-viewer"));
     if (!parts || parts.el.open || !width || !height) return;
     const el = parts.el;
@@ -624,6 +660,8 @@
     img.src = src;
     img.dataset.version = "other";
     delete img.dataset.full;
+    viewerSource = source;
+    paintPill(el.querySelector("[data-version-next]"), source ? source.dataset.kind : "original", source ? kindsOf(source) : []);
     el.showModal();
     resetViewer();
     history.pushState({ photoViewer: true }, "");
@@ -657,7 +695,7 @@
     }
     const zoom = event.target.closest("[data-compare-zoom]");
     if (zoom) {
-      openViewerWith(zoom.dataset.src, Number(zoom.dataset.width), Number(zoom.dataset.height));
+      openViewerWith(zoom.dataset.src, Number(zoom.dataset.width), Number(zoom.dataset.height), zoom.closest("[data-version-switch]"));
       return;
     }
     // ‹ › through the other photos or faces of the suggestion.
@@ -735,6 +773,9 @@
     parts.el.close();
     viewer.pointers.clear();
     if (!fromHistory && history.state && history.state.photoViewer) history.back();
+    // The version chosen in the viewer stays on the page.
+    const pill = parts.el.querySelector("[data-version-next]");
+    if (viewerSource && viewerSource.isConnected && viewerSource.hasAttribute("data-color-frame")) setVersion(viewerSource, pill.dataset.kind);
   }
 
   window.addEventListener("popstate", () => closeViewer(true));
@@ -1099,6 +1140,7 @@
   function rememberDisplay(frame, version) {
     if (!frame.dataset.photoId) return;
     try { sessionStorage.setItem(displayKey(frame.dataset.photoId), version); } catch { /* private mode */ }
+    followVersion(document, frame.dataset.photoId, version, frame);
   }
 
   function rememberedDisplay(id) {
@@ -1194,9 +1236,9 @@
     event.preventDefault();
     if (img.hasAttribute("data-current") && frame.classList.contains("show-color")) return;
     frame.querySelectorAll(".photo-color").forEach((each) => each.toggleAttribute("data-current", each === img));
-    if (frame.dataset.colorSrc !== undefined) {
-      frame.dataset.colorSrc = img.getAttribute("src");
-      frame.dataset.colorFullUrl = img.dataset.fullUrl || img.dataset.fullSrc || "";
+    if (frame.dataset.srcColor !== undefined) {
+      frame.dataset.srcColor = img.getAttribute("src");
+      frame.dataset.fullColor = img.dataset.fullUrl || img.dataset.fullSrc || "";
     }
     scope.querySelectorAll("[data-color-engine]").forEach((each) => {
       each.setAttribute("aria-pressed", each.dataset.colorEngine === chip.dataset.colorEngine ? "true" : "false");
@@ -1257,7 +1299,157 @@
     showVersion(scope, frame, chosen, null);
     requestAnimationFrame(() => requestAnimationFrame(() => frame.classList.remove("is-instant")));
   }
-  ready(applyRememberedDisplay);
+
+  // --- The version switch of every large photo (docs/spec/display.md) --------------------
+  // [data-version-switch] is around the photo and says where each version is (data-src-,
+  // data-srcset- and data-full- color/restored/original); the pill [data-version-next]
+  // shows the next one on the same <img>. The choice is the photo page's (displayKey), so
+  // every place that shows the photo during the session follows it. The photo page and the
+  // immersive view hold all their images and keep their own control (showVersion).
+  const kindsOf = (el) => (el.dataset.kinds || "original").split(" ");
+  const capital = (kind) => kind.charAt(0).toUpperCase() + kind.slice(1);
+  const versionUrl = (el, kind, what = "src") => el.dataset[what + capital(kind)] || "";
+  const nextKind = (el, kind) => {
+    const kinds = kindsOf(el);
+    return kinds[(kinds.indexOf(kind) + 1) % kinds.length];
+  };
+
+  function paintPill(pill, kind, kinds) {
+    if (!pill) return;
+    const name = (each) => pill.dataset[`label${capital(each)}`];
+    const next = kinds[(kinds.indexOf(kind) + 1) % kinds.length] || kind;
+    pill.hidden = kinds.length < 2;
+    pill.dataset.kind = kind;
+    pill.classList.remove("loading");
+    pill.querySelector("[data-version-label]").textContent = name(kind);
+    pill.setAttribute("aria-label", pill.dataset.label.replace("%(now)s", name(kind)).replace("%(next)s", name(next)));
+  }
+  window.PhotoTag.paintVersionPill = paintPill; // visit.js
+
+  // The new version over the old one, which fades out on top. Resolves to false if it could
+  // not be loaded or another one was chosen meanwhile.
+  function fadeTo(img, src, srcset) {
+    const token = (img.versionToken || 0) + 1;
+    img.versionToken = token;
+    return new Promise((done) => {
+      const next = new Image();
+      next.onerror = () => done(false);
+      next.onload = () => {
+        if (img.versionToken !== token) { done(false); return; }
+        if (!reducedMotion.matches && img.animate && img.offsetWidth) fadeOut(img);
+        if (srcset) img.srcset = srcset;
+        img.src = src;
+        done(true);
+      };
+      if (srcset) { next.sizes = img.sizes; next.srcset = srcset; }
+      next.src = src;
+    });
+  }
+  window.PhotoTag.fadeTo = fadeTo; // visit.js
+
+  function fadeOut(img) {
+    const style = getComputedStyle(img);
+    const ghost = img.cloneNode();
+    [...ghost.attributes].forEach(({ name }) => { if (name === "id" || name.startsWith("data-")) ghost.removeAttribute(name); });
+    ghost.alt = "";
+    ghost.setAttribute("aria-hidden", "true");
+    Object.assign(ghost.style, {
+      position: "absolute", left: `${img.offsetLeft}px`, top: `${img.offsetTop}px`, right: "auto", bottom: "auto",
+      width: `${img.offsetWidth}px`, height: `${img.offsetHeight}px`, maxWidth: "none", maxHeight: "none", margin: "0",
+      objectFit: style.objectFit, objectPosition: style.objectPosition, pointerEvents: "none",
+    });
+    img.after(ghost);
+    const gone = () => ghost.remove();
+    ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, easing: "ease-in-out" }).finished.then(gone, gone);
+  }
+
+  function setVersion(el, kind, { instant = false } = {}) {
+    if (!kindsOf(el).includes(kind)) return;
+    if (el.hasAttribute("data-color-frame")) {
+      const scope = el.closest("#photo-workspace, #photo-immersive");
+      if (scope && (el.dataset.wanted || shownVersion(el)) !== kind && (kind === "original" || versionImage(el, kind))) showVersion(scope, el, kind, null);
+      return;
+    }
+    if (el.dataset.kind === kind) return;
+    const before = el.dataset.kind;
+    el.dataset.kind = kind;
+    const pill = el.querySelector("[data-version-next]");
+    const zoom = el.querySelector("[data-compare-zoom]");
+    paintPill(pill, kind, kindsOf(el));
+    if (zoom) zoom.dataset.src = versionUrl(el, kind);
+    const img = el.querySelector("[data-version-img]");
+    if (!img) return;
+    const src = versionUrl(el, kind);
+    const srcset = versionUrl(el, kind, "srcset");
+    if (instant) {
+      img.versionToken = (img.versionToken || 0) + 1;
+      img.srcset = srcset;
+      img.src = src;
+      return;
+    }
+    if (pill) pill.classList.add("loading");
+    const token = (img.versionToken || 0) + 1;
+    fadeTo(img, src, srcset).then((done) => {
+      if (img.versionToken !== token) return; // switched again meanwhile
+      if (pill) pill.classList.remove("loading");
+      if (done) return;
+      // It could not be loaded: the photo on screen is still the one from before.
+      el.dataset.kind = before;
+      paintPill(pill, before, kindsOf(el));
+      if (zoom) zoom.dataset.src = versionUrl(el, before);
+    });
+  }
+
+  function chooseVersion(el, kind) {
+    setVersion(el, kind);
+    rememberDisplay(el, kind);
+  }
+
+  // The rest of the places inside `root` that show the photo: the large ones switch and the
+  // small ones (the gallery, lists, cards), which show the best version, ask for that one.
+  // The ones that ask for a version by its own address stay as they are.
+  function followVersion(root, id, kind, source) {
+    root.querySelectorAll(`[data-version-switch][data-photo-id="${id}"]`).forEach((el) => {
+      if (el === source || el.classList.contains("is-variant-view")) return;
+      if (source || !(el.hasAttribute("data-color-frame") || el.hasAttribute("data-version-given"))) setVersion(el, kind, { instant: true });
+    });
+    const address = new RegExp(`(/photos/${id}/image/\\d+/)(?:(?:color|restored|original)/)?`, "g");
+    root.querySelectorAll(`img[src*="/photos/${id}/image/"]`).forEach((img) => {
+      if (!img.dataset.follows && /\/image\/\w+\/(color|restored|original)\//.test(img.getAttribute("src"))) return;
+      if (img.dataset.follows === kind) return;
+      img.dataset.follows = kind;
+      ["srcset", "src"].forEach((name) => {
+        const value = img.getAttribute(name);
+        if (value) img.setAttribute(name, value.replace(address, `$1${kind}/`));
+      });
+    });
+  }
+
+  function applyChoices(root) {
+    const prefix = displayKey("");
+    let keys = [];
+    try { keys = Object.keys(sessionStorage).filter((key) => key.startsWith(prefix)); } catch { /* private mode */ }
+    keys.forEach((key) => {
+      const id = key.slice(prefix.length);
+      const kind = rememberedDisplay(id);
+      if (/^\d+$/.test(id) && ["color", "restored", "original"].includes(kind)) followVersion(root, id, kind, null);
+    });
+  }
+  ready(() => { applyChoices(document); applyRememberedDisplay(); });
+  window.addEventListener("pageshow", (event) => { if (event.persisted) { applyChoices(document); applyRememberedDisplay(); } });
+  document.addEventListener("htmx:load", (event) => { if (event.detail.elt.parentElement) applyChoices(event.detail.elt.parentElement); });
+
+  document.addEventListener("click", (event) => {
+    const pill = event.target.closest && event.target.closest("[data-version-next]");
+    if (!pill) return;
+    const el = pill.closest("[data-version-switch]");
+    const inViewer = pill.closest("#photo-viewer");
+    if (!el && !inViewer) return; // a visit has its own (visit.js)
+    event.preventDefault();
+    track("photo.version");
+    if (inViewer) nextInViewer(pill);
+    else chooseVersion(el, nextKind(el, el.dataset.kind));
+  });
 
   // --- Flash messages fade out by themselves; tapping one closes it sooner -------------
   const MESSAGE_MS = { error: 10000, warning: 10000 };

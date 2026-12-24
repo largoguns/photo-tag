@@ -46,6 +46,7 @@ EXCLUDED_VIEWS = frozenset(
         "usage_answer",
         # Images and previews shown inside other screens
         "photo_image",
+        "photo_image_kind",
         "face_image",
         # A visit's upload, piece by piece, and the clips of its review
         "visit_state",

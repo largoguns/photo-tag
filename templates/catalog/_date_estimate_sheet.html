@@ -8,7 +8,7 @@
       <h3 id="date-mine" class="date-side-title">{% translate "Tu foto" %} <span class="muted">· {% if photo.date_value %}{% blocktranslate with date=photo.date_label %}aceptada {{ date }}{% endblocktranslate %}{% else %}{% translate "sin fecha" %}{% endif %}</span></h3>
       <div class="date-frame">
         <div class="date-fig" style="--ratio: {{ ratio }}">
-          {% photo_img photo 800 %}
+          {% photo_full photo size=800 compact=True %}
           {% for box in boxes %}
           <span class="date-box date-c{{ box.colour }}{% if box.row == current_row %} is-current{% elif current_row is not None %} is-dim{% endif %}" data-date-box="{{ box.row }}"
                 style="left: {{ box.box.left }}; top: {{ box.box.top }}; width: {{ box.box.width }}; height: {{ box.box.height }}" aria-hidden="true"></span>
@@ -23,7 +23,7 @@
       <div class="date-item" data-date-item="{{ item.index }}" data-row="{{ item.row }}"{% if not forloop.first %} hidden{% endif %}>
         <div class="date-frame">
           <div class="date-fig" style="--ratio: {{ item.ratio }}">
-            {% photo_img item.photo 800 %}
+            {% photo_full item.photo size=800 compact=True %}
             <span class="date-box is-current date-c{{ item.colour }}" style="left: {{ item.box.left }}; top: {{ item.box.top }}; width: {{ item.box.width }}; height: {{ item.box.height }}" aria-hidden="true"></span>
           </div>
         </div>

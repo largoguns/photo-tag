@@ -2,12 +2,10 @@
 {% if memory %}
 <section class="home-memory" aria-labelledby="memory-title">
   {% with photo=memory.photo %}
-  <a class="memory-card{% if memory.portrait %} portrait{% endif %}" data-ph-box{% if photo.ph_hint %}="hint"{% endif %} style="--ph-color:{{ photo.ph_color|default:'var(--md-surface-container-high)' }};{% if photo.ph_hint %} --ph-img:url({{ photo.ph_hint }});{% endif %}" href="{% if memory.now_photo %}{% url 'now_view' photo.pk %}{% elif memory.url %}{{ memory.url }}{% else %}{% url 'photo_detail' photo.pk %}{% endif %}">
-    {% if memory.portrait %}<img class="memory-backdrop" src="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }}" alt="" aria-hidden="true" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}">{% endif %}
-    <img class="memory-image" style="object-position: {{ memory.focal|default:'50% 40%' }}" src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }}"
-         srcset="{% url 'photo_image' photo.pk 400 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:400 }}w, {% url 'photo_image' photo.pk 800 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:800 }}w, {% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }} {{ photo|thumb_width:1600 }}w"
-         sizes="(min-width: 960px) 800px, 100vw" loading="eager" fetchpriority="high" decoding="async" data-ph width="{{ photo.width }}" height="{{ photo.height }}"
-         alt="{% if memory.title %}{% blocktranslate with title=memory.title when=memory.when names=memory.all_names %}Foto del recuerdo del día: {{ title }}, {{ when }}, con {{ names }}{% endblocktranslate %}{% else %}{% translate 'Foto del recuerdo del día' %}{% endif %}">
+  {% if memory.title %}{% blocktranslate with title=memory.title when=memory.when names=memory.all_names asvar alt %}Foto del recuerdo del día: {{ title }}, {{ when }}, con {{ names }}{% endblocktranslate %}{% else %}{% translate 'Foto del recuerdo del día' as alt %}{% endif %}
+  {% if memory.now_photo %}{% url 'now_view' photo.pk as memory_url %}{% elif memory.url %}{% firstof memory.url as memory_url %}{% else %}{% url 'photo_detail' photo.pk as memory_url %}{% endif %}
+  {% photo_full_block photo href=memory_url link_class=memory.portrait|yesno:"memory-card portrait,memory-card" hint=True img_class="memory-image" position=memory.focal|default:"50% 40%" sizes="(min-width: 960px) 800px, 100vw" priority=True alt=alt %}
+    {% if memory.portrait %}<img class="memory-backdrop" src="{% photo_src photo 400 %}" alt="" aria-hidden="true" loading="lazy" width="{{ photo.width }}" height="{{ photo.height }}">{% endif %}
     <span class="memory-label">{% if memory.now_photo %}{% icon "compare" %}{% translate "Antes y ahora" %}{% elif memory.first %}{% translate "Vuestro primer recuerdo" %}{% else %}{% translate "Recuerdo del día" %}{% endif %}</span>
     <span class="memory-caption">
       {% if memory.when %}<span class="memory-when">{{ memory.when }}</span>{% endif %}
@@ -20,7 +18,7 @@
       {% endif %}
       <span class="button memory-open" aria-hidden="true">{% translate "Ver recuerdo" %}</span>
     </span>
-  </a>
+  {% endphoto_full_block %}
   {% endwith %}
 </section>
 {% else %}

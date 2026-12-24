@@ -228,6 +228,7 @@ def files_to_check():
     from videos.services import storage as video_storage
 
     for photo in Photo.objects.only("pk", "file_name").order_by("pk"):
+        # original on purpose (best-version-everywhere.md)
         yield f"photo {photo.pk}", images.photo_path(photo.file_name), True
     for scan in Scan.objects.only("pk", "file_name").order_by("pk"):
         yield f"scan {scan.pk}", Path(settings.SCANS_PROCESSED_DIR) / scan.file_name, True

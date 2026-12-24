@@ -14,7 +14,6 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required
-from catalog import presenters
 from catalog.models import NowPhoto, Photo
 from catalog.services import then_now
 from catalog.views import IMAGE_CACHE, _safe_next
@@ -78,8 +77,6 @@ def now_view(request, pk):
                 and chosen.latitude is not None
             ),
             "back_url": _back(request, photo),
-            # The old photo as this user sees it (vetoed faces blurred).
-            "before_src": presenters.stage_urls(photo, request.user)["1600"],
             "after_src": reverse("now_image", args=[chosen.pk, "aligned", "1600"])
             + f"?v={chosen.aligned_key[4:16]}",
         },

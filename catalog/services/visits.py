@@ -31,7 +31,7 @@ from catalog.models import (
     VisitMark,
     VisitPhoto,
 )
-from catalog.services import kinship, life_dates, vetoes, visit_storage
+from catalog.services import display, kinship, life_dates, vetoes, visit_storage
 
 logger = logging.getLogger("catalog")
 
@@ -90,7 +90,9 @@ def check_manage(user, visit):
 
 def rows_for(user, visit):
     """The visit's photos `user` can see, in order: never one with a person they vetoed."""
-    rows = visit.photos.select_related("photo", "story").prefetch_related("photo__faces__person")
+    rows = visit.photos.select_related("photo", "story").prefetch_related(
+        "photo__faces__person", "photo__variants"
+    )
     hidden = vetoes.vetoed_ids(user)
     if hidden:
         rows = rows.exclude(photo__faces__in=faces_of(hidden))
@@ -557,6 +559,11 @@ def _moment(value):
     return when if now - timedelta(days=3650) < when <= now + timedelta(days=1) else None
 
 
+def _version(value):
+    """A version of a photo (docs/spec/display.md) as the phone says it, or ""."""
+    return value if isinstance(value, str) and value in display.KINDS else ""
+
+
 def _clean_finish(visit, data):
     """What the phone says of its recording, checked."""
     rows = {row.photo_id: row for row in visit.photos.all()}
@@ -581,12 +588,21 @@ def _clean_finish(visit, data):
             photo = int(item["photo"]) if item.get("photo") else None
             face = int(item["face"]) if item.get("face") else None
             photo = photo if photo in rows else None
-            marks.append((_number(item["at"]), photo, face if faces.get(face) == photo else None))
+            face = face if faces.get(face) == photo else None
+            mark = VisitMark(at_seconds=_number(item["at"]), photo_id=photo, face_id=face)
+            mark.shown_kind = _version(item.get("version"))
+            if mark.shown_kind:
+                mark.kind = VisitMark.Kind.VERSION
+            elif face:
+                mark.kind = VisitMark.Kind.FACE
+            marks.append(mark)
+        shown = data.get("versions") or {}
+        shown = {pk: _version(shown.get(str(pk))) for pk in rows}
     except (KeyError, TypeError, ValueError, AttributeError):
         raise ValidationError(_("Los datos de la grabación no son válidos.")) from None
     if not 0 < count <= visit_storage.MAX_CHUNKS:
         raise ValidationError(_("La grabación está vacía."))
-    return count, sorted(takes, key=lambda take: take["index"]), segments, marks
+    return count, sorted(takes, key=lambda take: take["index"]), segments, marks, shown
 
 
 def finish(visit, session, data):
@@ -596,7 +612,7 @@ def finish(visit, session, data):
         return visit
     if not isinstance(data, dict):
         raise ValidationError(_("Los datos de la grabación no son válidos."))
-    count, takes, segments, marks = _clean_finish(visit, data)
+    count, takes, segments, marks, shown = _clean_finish(visit, data)
     received = visit_storage.chunks(visit)
     missing = [index for index in range(count) if index not in received]
     if missing:
@@ -608,12 +624,12 @@ def finish(visit, session, data):
             return visit
         for row in visit.photos.all():
             row.segments = segments[row.photo_id]
-            row.save(update_fields=["segments"])
+            row.shown_kind = shown[row.photo_id]
+            row.save(update_fields=["segments", "shown_kind"])
         visit.marks.all().delete()
-        VisitMark.objects.bulk_create(
-            VisitMark(visit=visit, at_seconds=at, photo_id=photo, face_id=face)
-            for at, photo, face in marks
-        )
+        for mark in marks:
+            mark.visit = visit
+        VisitMark.objects.bulk_create(marks)
         visit.upload_info = {"session": session, "chunks": count, "takes": takes}
         visit.started_at = _moment(data.get("started_at")) or timezone.now()
         visit.ended_at = _moment(data.get("ended_at")) or timezone.now()

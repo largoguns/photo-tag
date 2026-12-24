@@ -36,6 +36,11 @@ def _manual(extra):
     return extra.get("origin", VideoJob.Origin.MANUAL) == VideoJob.Origin.MANUAL
 
 
+def _versions(options):
+    """«Usar versiones mejoradas» (docs/spec/display.md): on unless the form says no."""
+    return bool(options.get("versions", True))
+
+
 def _audit(user, job, **details):
     if user is not None:
         audit.log(user, "video.create", job, name=job.title, **details)
@@ -54,6 +59,7 @@ def create_person_video(user, person, options, picks=None, **extra):
         raise queue.VideoQueueError(
             _("Hacen falta caras de al menos %(min)d años distintos.") % {"min": found.min_years}
         )
+    versions = _versions(options)
     job = queue.enqueue(
         user=user,
         **extra,
@@ -65,7 +71,8 @@ def create_person_video(user, person, options, picks=None, **extra):
         title=selection.title,
         year_from=selection.year_from,
         year_to=selection.year_to,
-        source_fingerprint=found.fingerprint(),
+        versions=versions,
+        source_fingerprint=found.fingerprint(versions),
     )
     _audit(user, job, person=person.pk, faces=len(selection.items))
     return job
@@ -79,6 +86,7 @@ def create_event_video(user, event_type, description, options, picks=None, **ext
     problem = found.problem(picks)
     if problem:
         raise queue.VideoQueueError(problem)
+    versions = _versions(options)
     job = queue.enqueue(
         user=user,
         **extra,
@@ -94,7 +102,8 @@ def create_event_video(user, event_type, description, options, picks=None, **ext
         title=selection.title,
         year_from=selection.year_from,
         year_to=selection.year_to,
-        source_fingerprint=found.fingerprint(),
+        versions=versions,
+        source_fingerprint=found.fingerprint(versions),
     )
     _audit(user, job, event_type=event_type.pk, photos=count)
     return job
@@ -119,6 +128,7 @@ def create_theme_video(user, event_type, options, picks=None, person=None, **ext
     render_options["hold_seconds"] = found.pace(picks)
     if event_type is not None:
         render_options["chapter_type"] = event_type.pk
+    versions = _versions(options)
     job = queue.enqueue(
         user=user,
         **extra,
@@ -131,7 +141,8 @@ def create_theme_video(user, event_type, options, picks=None, person=None, **ext
         title=selection.title,
         year_from=selection.year_from,
         year_to=selection.year_to,
-        source_fingerprint=found.fingerprint(),
+        versions=versions,
+        source_fingerprint=found.fingerprint(versions),
     )
     _audit(
         user,

@@ -19,7 +19,8 @@
 {% if now.alignment == "none" %}
 <p class="message message-warning now-status" role="note">{% translate "No se ha podido alinear automáticamente." %} {% if can_change %}<a href="{% url 'now_align' now.pk %}">{% translate "Alinear a mano" %}</a>{% endif %}</p>
 {% endif %}
-{% include "catalog/_comparator.html" with width=photo.width height=photo.height before_label=then_label after_label=now_label %}
+{% photo_versions photo as then %}
+{% include "catalog/_comparator.html" with versioned=then width=photo.width height=photo.height before_label=then_label after_label=now_label %}
 {% if others|length > 1 %}
 <ul class="chips now-dates" aria-label="{% translate 'Fotos de hoy' %}">
   {% for other in others %}<li><a class="chip{% if other.pk == now.pk %} selected{% endif %}" href="?now={{ other.pk }}"{% if other.pk == now.pk %} aria-current="true"{% endif %}>{{ other.taken_at|date:"SHORT_DATE_FORMAT" }}</a></li>{% endfor %}

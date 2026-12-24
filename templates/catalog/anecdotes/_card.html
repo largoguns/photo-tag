@@ -17,7 +17,7 @@
     {% for person in anecdote.protagonists.all %}<li>{% include "catalog/_protagonist_chip.html" %}</li>{% endfor %}
   </ul>
   {% if anecdote.photo and not anecdote.photo.discarded %}
-  <a class="anecdote-photo-link" href="{% url 'photo_detail' anecdote.photo.pk %}"><img src="{% url 'photo_image' anecdote.photo.pk 400 %}?v={{ anecdote.photo.image_version }}{{ image_key }}" alt="{% translate 'Foto relacionada' %}" loading="lazy" width="{{ anecdote.photo.width }}" height="{{ anecdote.photo.height }}"></a>
+  {% url 'photo_detail' anecdote.photo.pk as photo_url %}{% translate 'Foto relacionada' as alt %}{% photo_full anecdote.photo href=photo_url link_class="anecdote-photo-link" size=800 alt=alt compact=True %}
   {% endif %}
   {% endif %}
 

@@ -828,34 +828,6 @@ def sections(all_blocks):
     return [tuple(section) for section in found]
 
 
-def preferred_versions(photo_ids, user):
-    """{pk: (kind, stem, engine)} of the version `user` sees instead of the original, for
-    the photos that have it: the colour one ("color", the newest) if they chose to see
-    those, else the restored one ("restored"), docs/spec/colorize.md and restore.md. The
-    stem is presenters.variant_stem, the ?v= restored_image and color_image check: anything
-    else is never "current" and loses the long cache (catalog/http.py)."""
-    from catalog.presenters import variant_stem
-
-    variant_fields = ("pk", "photo_id", "created_at", "image_key", "engine")
-    found = {}
-    if getattr(user, "gallery_restored", False):
-        found = {
-            variant.photo_id: ("restored", variant_stem(variant), variant.engine)
-            for variant in PhotoVariant.objects.filter(
-                photo_id__in=photo_ids, kind=PhotoVariant.Kind.RESTORED
-            ).only(*variant_fields)
-        }
-    if getattr(user, "gallery_colorized", False):
-        # Colour wins over restored; oldest first, so the newest of each photo stays.
-        for variant in (
-            PhotoVariant.objects.filter(photo_id__in=photo_ids, kind=PhotoVariant.Kind.COLORIZED)
-            .order_by("created_at", "pk")
-            .only(*variant_fields)
-        ):
-            found[variant.photo_id] = ("color", variant_stem(variant), variant.engine)
-    return found
-
-
 def block_photos(block, user, show_origin=False):
     """The photos of one block, in gallery order, ready for the justified grid. With
     `show_origin` each photo carries its `origin` for the tile's mark."""
@@ -877,7 +849,6 @@ def block_photos(block, user, show_origin=False):
         .filter(photo_id__in=block.ids)
         .values_list("photo_id", flat=True)
     )
-    preferred = preferred_versions(block.ids, user)
     told = set(_story_photos().filter(photo_id__in=block.ids).values_list("photo_id", flat=True))
     now = set(_then_now_photos().filter(photo_id__in=block.ids).values_list("photo_id", flat=True))
     unnamed = dict(
@@ -894,9 +865,6 @@ def block_photos(block, user, show_origin=False):
         photo.has_color_variant = photo.pk in colorized
         photo.has_stories = photo.pk in told
         photo.has_then_now = photo.pk in now
-        kind, stem, _engine = preferred.get(photo.pk, ("", "", ""))
-        photo.colorized_version = stem if kind == "color" else ""
-        photo.restored_version = stem if kind == "restored" else ""
         if show_origin:
             photo.origin_label = photo_origin.LABELS[photo.origin]
             photo.origin_icon = photo_origin.ICONS[photo.origin]

@@ -11,7 +11,7 @@
   <div class="now-align-photos">
     <figure class="now-align-side" data-align-side="then">
       <figcaption>{% translate "Antes" %}</figcaption>
-      <div class="now-align-frame"><img src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }}" alt="{% translate 'La foto antigua' %}" draggable="false" width="{{ photo|thumb_width:1600 }}" height="{{ photo|thumb_height:1600 }}"></div>
+      <div class="now-align-frame"><img src="{% photo_src photo 1600 "original" %}" alt="{% translate 'La foto antigua' %}" draggable="false" width="{{ photo|thumb_width:1600 }}" height="{{ photo|thumb_height:1600 }}"></div>
     </figure>
     <figure class="now-align-side" data-align-side="now">
       <figcaption>{% translate "Ahora" %}</figcaption>

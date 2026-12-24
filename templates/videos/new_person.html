@@ -49,6 +49,7 @@
           {% for choice in form.color %}<label><input type="radio" name="color" value="{{ choice.data.value }}" {% if choice.data.selected %}checked{% endif %}><span><span>{{ choice.choice_label }}</span></span></label>{% endfor %}
         </div>
       </fieldset>
+      <label class="checkbox"><input type="checkbox" name="versions" {% if form.versions.value %}checked{% endif %}><span class="video-music-mode"><span>{% translate "Usar versiones mejoradas" %}</span><span class="muted video-music-hint">{% translate "Las fotos en color o restauradas, si las tienen." %}</span></span></label>
       <label class="checkbox"><input type="checkbox" name="highlight_face" {% if form.highlight_face.value %}checked{% endif %}>{% translate "Destacar la cara" %}</label>
       <label class="checkbox"><input type="checkbox" name="smooth_motion" {% if form.smooth_motion.value %}checked{% endif %}>{% translate "Movimiento suave" %}</label>
       <label class="checkbox"><input type="checkbox" name="morph" {% if form.morph.value %}checked{% endif %}><span class="video-music-mode"><span>{% translate "Transición con morphing" %}</span><span class="muted video-music-hint">{% translate "Las caras se transforman de un año al siguiente. Tarda más en generarse." %}</span></span></label>

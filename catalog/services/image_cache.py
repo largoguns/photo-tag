@@ -1,6 +1,7 @@
 """Derived images that can be made again at any time, in /data/cache (fix-image-cache).
 
-- ``faces/<face>-<version>[-u<user>k<vetoes>].jpg``: face avatars (240 px). The suffix
+- ``faces/<face>-<version>[-u<user>k<vetoes>].jpg``: face avatars (240 px), cut from the
+  version of the photo shown (its stamp is in the name, docs/spec/display.md). The suffix
   only when the user has vetoed someone in that photo (their faces are blurred).
 - ``vetoed/<photo>-<image version>-<boxes>-u<user>k<vetoes>-<size>.jpg`` (``c<variant>-…``
   for colorized or restored versions): photos with the faces a user vetoed blurred.
@@ -25,7 +26,7 @@ from pathlib import Path
 from django.conf import settings
 from PIL import Image
 
-from scanner.services.images import photo_path, thumb_path
+from catalog.services import display
 
 logger = logging.getLogger("catalog")
 
@@ -34,8 +35,11 @@ AVATAR_MARGIN = 0.3  # around the face box, as a share of its larger side
 TOUCH_AFTER_SECONDS = 24 * 3600  # how often a hit refreshes the date used by the cleanup
 TEMP_MAX_AGE_SECONDS = 3600
 
-FACE_NAME = re.compile(r"^(\d+)-(\d+)\.(\d+)\.(\d+)\.(\d+)\.(\d+)(?:-u(\d+)k(\d+))?\.jpg$")
-VETOED_NAME = re.compile(r"^(c?)(\d+)-(\d+)-([0-9a-f]+)-u(\d+)k(\d+)-(\w+)\.jpg$")
+FACE_NAME = re.compile(r"^(\d+)-(.+)\.(\d+)\.(\d+)\.(\d+)\.(\d+)(?:-u(\d+)k(\d+))?\.jpg$")
+VETOED_NAME = re.compile(
+    r"^(?:(?P<photo>\d+)-(?P<version>\d+)|(?P<stem>c(?P<variant>\d+)-\d+-.*))"
+    r"-[0-9a-f]+-u(?P<user>\d+)k(?P<vetoes>\d+)-\w+\.jpg$"
+)
 
 
 def root():
@@ -83,10 +87,11 @@ def get_or_create(relative, build):
 # ---------------------------------------------------------------------------
 
 
-def face_version(face, image_version, user_key=""):
+def face_version(face, stamp, user_key=""):
     """Version of a face avatar: changes when the photo or the face box changes, and
-    with the user's vetoes (catalog.services.vetoes.image_key)."""
-    return f"{image_version}.{face.x}.{face.y}.{face.w}.{face.h}{user_key}"
+    with the user's vetoes (catalog.services.vetoes.image_key). `stamp`: the one of the
+    version of the photo shown (display.stamp)."""
+    return f"{stamp}.{face.x}.{face.y}.{face.w}.{face.h}{user_key}"
 
 
 def _user_suffix(user, boxes):
@@ -94,19 +99,17 @@ def _user_suffix(user, boxes):
 
 
 def face_name(face, user=None, boxes=()):
-    version = face_version(face, face.photo.image_version)
+    version = face_version(face, display.stamp(face.photo, user=user))
     return f"faces/{face.pk}-{version}{_user_suffix(user, boxes)}.jpg"
 
 
-def render_face(face, boxes=()):
-    """JPEG bytes of the square-ish crop around `face`, with `boxes` blurred."""
+def render_face(face, boxes=(), user=None):
+    """JPEG bytes of the square-ish crop around `face`, with `boxes` blurred. The box is
+    relative to the photo: valid for any version that fits it."""
     from catalog.services import vetoes
 
     photo = face.photo
-    source = thumb_path(photo.file_name, 1600)
-    if not source.exists():
-        source = photo_path(photo.file_name)
-    with Image.open(source) as img:
+    with Image.open(display.path(photo, 1600, user=user)) as img:
         if boxes:
             img = vetoes.blur(img, boxes, photo.width)
         scale = img.width / photo.width
@@ -126,7 +129,7 @@ def render_face(face, boxes=()):
 
 def face_avatar(face, user=None, boxes=()):
     """The avatar of `face` as seen by `user` (Path in the cache, or bytes)."""
-    return get_or_create(face_name(face, user, boxes), lambda: render_face(face, boxes))
+    return get_or_create(face_name(face, user, boxes), lambda: render_face(face, boxes, user))
 
 
 def warm_faces(photo):
@@ -150,7 +153,7 @@ def boxes_key(boxes):
 
 
 def vetoed_name(stem, boxes, user, size):
-    """stem: ``<photo>-<image version>`` or ``c<variant>-<timestamp>``."""
+    """stem: ``<photo>-<image version>`` or a version's stamp (display.Resolved.stem)."""
     return f"vetoed/{stem}-{boxes_key(boxes)}-u{user.pk}k{user.veto_version}-{size}.jpg"
 
 
@@ -180,16 +183,16 @@ def _stale_faces(files, veto_versions):
     parsed = {entry: FACE_NAME.match(entry.name) for entry in files}
     ids = {int(match[1]) for match in parsed.values() if match}
     current = {
-        row[0]: row[1:]
-        for row in Face.objects.filter(pk__in=ids).values_list(
-            "pk", "photo__image_version", "x", "y", "w", "h"
+        pk: ({str(version), stamp}, [str(value) for value in box])
+        for pk, version, stamp, *box in Face.objects.filter(pk__in=ids).values_list(
+            "pk", "photo__image_version", "photo__display_stamp", "x", "y", "w", "h"
         )
     }
     for entry, match in parsed.items():
         if not match:
             continue
-        face_id, *version = (int(part) for part in match.groups()[:6])
-        if current.get(face_id) != tuple(version):
+        stamps, box = current.get(int(match[1]), ((), []))
+        if match[2] not in stamps or list(match.groups()[2:6]) != box:
             yield entry
         elif match[7] and veto_versions.get(int(match[7])) != int(match[8]):
             yield entry
@@ -199,20 +202,26 @@ def _stale_vetoed(files, veto_versions):
     from catalog.models import Photo, PhotoVariant
 
     parsed = {entry: VETOED_NAME.match(entry.name) for entry in files}
-    photo_ids = {int(m[2]) for m in parsed.values() if m and not m[1]}
-    variant_ids = {int(m[2]) for m in parsed.values() if m and m[1]}
-    photos = dict(Photo.objects.filter(pk__in=photo_ids).values_list("pk", "image_version"))
+    found = [match for match in parsed.values() if match]
+    photos = dict(
+        Photo.objects.filter(pk__in={int(m["photo"]) for m in found if m["photo"]}).values_list(
+            "pk", "image_version"
+        )
+    )
     variants = {
-        pk: int(created.timestamp())
-        for pk, created in PhotoVariant.objects.filter(pk__in=variant_ids).values_list(
-            "pk", "created_at"
+        variant.pk: display.variant_stem(variant)
+        for variant in PhotoVariant.objects.filter(
+            pk__in={int(m["variant"]) for m in found if m["variant"]}
         )
     }
     for entry, match in parsed.items():
         if not match:
             continue
-        current = (variants if match[1] else photos).get(int(match[2]))
-        if current != int(match[3]) or veto_versions.get(int(match[5])) != int(match[6]):
+        if match["photo"]:
+            current = photos.get(int(match["photo"])) == int(match["version"])
+        else:
+            current = variants.get(int(match["variant"])) == match["stem"]
+        if not current or veto_versions.get(int(match["user"])) != int(match["vetoes"]):
             yield entry
 
 

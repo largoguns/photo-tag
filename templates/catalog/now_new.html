@@ -8,7 +8,7 @@
 {% block main_class %}now-main now-camera-main{% endblock %}
 {% block content %}
 <div class="now-camera" data-now-camera data-landscape="{% if landscape %}1{% else %}0{% endif %}"
-     data-ghost-src="{% url 'photo_image' photo.pk 1600 %}?v={{ photo.image_version }}{{ image_key }}" data-edges-src="{% url 'now_ghost' photo.pk %}">
+     data-ghost-src="{% photo_src photo 1600 "original" %}" data-edges-src="{% url 'now_ghost' photo.pk %}">
   <header class="now-bar">
     <a class="immersive-icon" href="{{ back_url }}" aria-label="{% translate 'Volver a la foto' %}" title="{% translate 'Volver a la foto' %}">{% icon "arrow_back" %}</a>
     <h1>{% translate "La foto de hoy" %}</h1>

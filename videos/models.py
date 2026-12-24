@@ -59,6 +59,9 @@ class VideoJob(models.Model):
     style = models.CharField(_("estilo"), max_length=20, choices=Style.choices)
     options = models.JSONField(default=dict, blank=True)
     items = models.JSONField(default=list, blank=True)
+    # Photos in their best version, colour or restored (docs/spec/display.md); off, the
+    # originals.
+    versions = models.BooleanField(_("Usar versiones mejoradas"), default=True)
     title = models.CharField(_("título"), max_length=255)
     year_from = models.PositiveSmallIntegerField(null=True, blank=True)
     year_to = models.PositiveSmallIntegerField(null=True, blank=True)

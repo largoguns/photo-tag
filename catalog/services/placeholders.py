@@ -3,7 +3,8 @@
 Every photo keeps the average colour of the image shown by default (`ph_color`) and a
 16 px preview as a WebP data URI (`ph_hint`, ≤ 600 bytes). Both come from the 400 px
 thumbnail, never from the original, and are made again by the worker whenever
-`image_version` changes (`ph_version` remembers which version they belong to).
+`image_version` or the version shown (docs/spec/display.md) changes; `ph_version` remembers
+which image version they belong to.
 
 A photo with faces of a vetoed person keeps only the colour: a 16 px preview shows no
 one, but this way no exception to the vetoes is needed.
@@ -18,8 +19,7 @@ from django.db.models import F, Q
 from PIL import Image
 
 from catalog.models import Face, Photo
-from catalog.services import thumbnails
-from scanner.services import images
+from catalog.services import display
 
 logger = logging.getLogger("catalog")
 
@@ -64,18 +64,16 @@ def has_vetoed_faces(photo):
 def compute(photo):
     """Make `photo`'s colour and preview from its 400 px thumbnail and save them.
 
-    Returns False when the thumbnail is missing (it is queued for the worker, and the
+    Returns False when the thumbnail is missing (`pick` queues it for the worker, and the
     photo is left without placeholder until the nightly pass).
     """
-    path = images.thumb_path(photo.file_name, 400)
+    path, stand_in = display.resolve(photo).pick(400)
     color, hint = "", ""
-    if path.exists():
+    if path.exists() and not stand_in:
         with Image.open(path) as image:
             image.load()
             color = average_color(image)
             hint = "" if has_vetoed_faces(photo) else tiny_preview(image)
-    else:
-        thumbnails.queue(photo=photo)
     Photo.objects.filter(pk=photo.pk).update(
         ph_color=color, ph_hint=hint, ph_version=photo.image_version
     )
@@ -102,7 +100,7 @@ def stale():
 
 def refresh_stale(limit=BATCH):
     """Worker: new photos and photos whose image changed (rotation, crop, corners)."""
-    photos = list(stale().only("pk", "file_name", "image_version").order_by("-pk")[:limit])
+    photos = list(stale().only("pk", "file_name", *display.FIELDS).order_by("-pk")[:limit])
     made = _run(photos)
     if made:
         logger.info("event=placeholders_refreshed count=%d", made)
@@ -111,7 +109,7 @@ def refresh_stale(limit=BATCH):
 
 def backfill(missing=False, limit=None):
     """Make the placeholders of every photo, or only those without a colour (`missing`)."""
-    photos = Photo.objects.only("pk", "file_name", "image_version").order_by("pk")
+    photos = Photo.objects.only("pk", "file_name", *display.FIELDS).order_by("pk")
     if missing:
         photos = photos.filter(ph_color="")
     if limit:

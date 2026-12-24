@@ -32,14 +32,9 @@ class User(AbstractUser):
     )
     must_change_password = models.BooleanField(_("debe cambiar la contraseña"), default=True)
     theme = models.CharField(_("tema"), max_length=10, choices=Theme.choices, default=Theme.AUTO)
-    # Gallery thumbnails of the restored versions instead of the originals (restore.md).
-    gallery_restored = models.BooleanField(
-        _("Ver las versiones restauradas en la galería"), default=False
-    )
-    # … and of the colour versions (docs/spec/colorize.md); colour wins over restored.
-    gallery_colorized = models.BooleanField(
-        _("Ver las versiones en color en la galería"), default=False
-    )
+    # Every screen shows the photos' best version, colour or restored (docs/spec/display.md),
+    # unless they ask for the originals.
+    prefer_original = models.BooleanField(_("Mostrar siempre las fotos originales"), default=False)
 
     # How «Personas» lists people (persons-by-kinship.md): A–Z, or by kinship to the
     # user's own person; remembered from the last choice.

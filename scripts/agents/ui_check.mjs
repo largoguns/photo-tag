@@ -2753,17 +2753,17 @@ async function celebrationFlows(page, variant, problems) {
   }
 }
 
-// Mi perfil → Galería: the restored and colour thumbnails (restore.md, colorize.md).
+// Mi perfil → Fotos: the best version or always the originals (docs/spec/display.md).
 async function galleryPrefsFlows(page, variant, problems) {
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
     await page.goto(`${base}/accounts/profile/`, { waitUntil: "networkidle" });
-    await page.click("#setting-gallery summary");
-    await page.locator("#setting-gallery").scrollIntoViewIfNeeded();
+    await page.click("#setting-photos summary");
+    await page.locator("#setting-photos").scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-gallery-prefs.png`) });
     const issues = await findIssues(page);
-    for (const name of ["gallery_restored", "gallery_colorized"]) {
-      const box = await page.locator(`#setting-gallery label:has([name="${name}"])`).boundingBox();
+    for (const name of ["prefer_original"]) {
+      const box = await page.locator(`#setting-photos label:has([name="${name}"])`).boundingBox();
       if (!box || box.height < 44) issues.push(`touch target ${name} ${box ? Math.round(box.height) : "missing"}`);
     }
     if (issues.length) problems.push({ variant: variant.name, width, url: "gallery-prefs", issues });
@@ -3023,6 +3023,226 @@ async function photoViewFlows(page, variant, problems) {
     if (await page.locator(".draw-rect").isVisible()) fail("the box stays after cancelling");
     if (!(await page.evaluate(() => document.activeElement?.matches('[data-action="draw-face"]')))) fail("the focus does not return to «Dibujar cara»");
   }
+}
+
+// The best version everywhere and the switch of the large photos (docs/spec/display.md):
+// on the data of «seed_demo.py --versions», where every photo has the three versions. With
+// DJANGO_DEBUG=1 the images say which one they are (X-Display-Kind).
+async function versionsFlows(page, variant, problems) {
+  const context = page.context();
+  await context.grantPermissions(["microphone"], { origin: base });
+  let width = 390;
+  const fail = (name, issue) => problems.push({ variant: variant.name, width, url: `versions-${name}`, issues: [issue] });
+  const check = async (name) => {
+    await page.screenshot({ path: path.join(outDir, `${variant.name}-${width}-versions-${name}.png`) });
+    // Under an open sheet, the photo page's toolbar scrolls sideways on its own.
+    const issues = (await findIssues(page)).filter((issue) => !/toolbar-|rotate-actions|\.tool\b|svg\.icon|: use\.|span\. "(Compartir|Descargar)"/.test(issue));
+    if (issues.length) problems.push({ variant: variant.name, width, url: `versions-${name}`, issues });
+  };
+  const size = async (value) => {
+    width = value;
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+  };
+  const open = async (url) => { await page.goto(`${base}${url}`, { waitUntil: "networkidle" }); };
+  const kindOf = (url) => page.evaluate(async (address) => (await fetch(address)).headers.get("X-Display-Kind"), url);
+  const pillKind = (scope) => page.locator(`${scope} [data-version-next]`).first().getAttribute("data-kind");
+  const tapPill = async (scope, name) => {
+    const pill = page.locator(`${scope} [data-version-next]`).first();
+    const box = await pill.boundingBox();
+    if (!box || box.height < 44 || box.width < 44) fail(name, `pill ${box ? `${Math.round(box.width)}x${Math.round(box.height)}` : "missing"}`);
+    await pill.click();
+    await page.waitForTimeout(700);
+  };
+  // Three taps go through every version and come back; the image is the one the pill says.
+  const cycle = async (scope, name) => {
+    const seen = [];
+    for (let step = 0; step < 3; step += 1) {
+      await tapPill(scope, name);
+      const kind = await pillKind(scope);
+      seen.push(kind);
+      const src = await page.locator(`${scope} [data-version-img]`).first().evaluate((img) => img.currentSrc);
+      if (!src.includes(`/${kind}/`)) fail(name, `the pill says ${kind} and the image is ${src}`);
+    }
+    if (new Set(seen).size !== 3) fail(name, `three taps: ${seen.join(" → ")}`);
+  };
+
+  const found = await page.evaluate(async () => {
+    const links = {};
+    for (let id = 1; id <= 90 && !(links.compare && links.date && links.view); id += 1) {
+      const edit = await fetch(`/photos/${id}/?edit=1`);
+      if (!edit.ok) continue;
+      const html = await edit.text();
+      if (!html.includes('data-kinds="color restored original"')) continue;
+      if (!links.compare && html.includes("data-compare-open") && /hx-get="[^"]*\/compare\//.test(html)) links.compare = `/photos/${id}/?edit=1`;
+      if (!links.date) {
+        const sheet = await (await fetch(`/photos/${id}/date-estimate/`)).text();
+        if (sheet.includes("data-date-item")) links.date = `/photos/${id}/`;
+      }
+      links.view = links.view || `/photos/${id}/`;
+      links.person = links.person || html.match(/href="(\/persons\/\d+\/)"/)?.[1];
+      links.event = links.event || html.match(/href="(\/events\/\d+\/\?d=[^"]+)"/)?.[1]?.replace(/&amp;/g, "&");
+    }
+    return links;
+  });
+  if (!found.view) { fail("data", "no photo with the three versions: seed_demo.py --versions"); return; }
+
+  // 1. The best version, wherever a photo is.
+  for (const url of ["/gallery/", "/", found.person, found.event].filter(Boolean)) {
+    await open(url);
+    const images = await page.evaluate(() => [...document.querySelectorAll('main img[src*="/photos/"][src*="/image/"]')].slice(0, 4).map((img) => img.currentSrc || img.src));
+    if (!images.length) fail("best", `no photos in ${url}`);
+    for (const src of images) if (await kindOf(src) !== "color") fail("best", `${url}: ${src} is ${await kindOf(src)}`);
+  }
+
+  for (const value of [390, 1440]) {
+    await size(value);
+    // 2. Inicio: the two large photos.
+    await open("/");
+    await check("home");
+    for (const scope of [".home-memory", ".home-step"]) if (await page.locator(`${scope} [data-version-next]`).count()) await cycle(scope, "home");
+    // 3. The comparison: one switch per side, and the viewer over it.
+    if (found.compare) {
+      await open(found.compare);
+      await page.evaluate(() => document.querySelector('[data-compare-open][hx-get*="/compare/"]').click());
+      await page.locator("#compare-body [data-version-switch]").first().waitFor({ timeout: 10000 });
+      await page.waitForTimeout(500);
+      await check("compare");
+      if (await page.locator("#compare-body .compare-side:first-child [data-version-next]").count()) {
+        const other = "#compare-body .compare-side:last-child";
+        const before = await pillKind(other);
+        await tapPill("#compare-body .compare-side:first-child", "compare");
+        if (await pillKind(other) !== before) fail("compare", "a side changes the other one");
+        await cycle(other, "compare");
+        await page.locator("#compare-body [data-compare-zoom]").first().click();
+        await page.waitForTimeout(400);
+        const mine = await pillKind("#compare-body .compare-side:first-child");
+        if (await pillKind("#photo-viewer") !== mine) fail("viewer", "it opens with another version");
+        await page.locator('#photo-viewer [data-viewer="zoom-in"]').click();
+        const zoom = () => page.evaluate(() => document.querySelector("#photo-viewer [data-viewer-content]").style.transform);
+        const place = await zoom();
+        await tapPill("#photo-viewer", "viewer");
+        if (await zoom() !== place) fail("viewer", "the zoom moves with the version");
+        await check("viewer");
+        await page.locator('#photo-viewer [data-viewer="close"]').click();
+        if (await pillKind("#compare-body .compare-side:first-child") === mine) fail("viewer", "the side does not follow the viewer");
+      }
+    }
+    // 4. «¿De cuándo es esta foto?», its content as the sheet gets it.
+    if (found.date) {
+      await open(`${found.date}?edit=1`);
+      const opener = page.locator('[data-compare-open][hx-get*="date-estimate"]').first();
+      if (await opener.count()) {
+        await opener.evaluate((button) => button.click());
+        await page.locator(".date-side [data-version-next]").first().waitFor({ timeout: 10000 });
+        await page.waitForTimeout(500);
+        await check("date");
+        await cycle(".date-side:last-child .date-item:not([hidden])", "date");
+      }
+    }
+    // 5. The photo page: its viewer changes the page too; the immersive view, its control.
+    await open(`${found.view}?edit=1`);
+    const shown = () => page.evaluate(() => ["color", "restored"].find((kind) => document.getElementById("photo-frame").classList.contains(`show-${kind}`)) || "original");
+    const box = await page.locator("#photo-frame").boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height - 12);
+    await page.waitForTimeout(400);
+    if (await page.locator("#photo-viewer[open]").count()) {
+      await tapPill("#photo-viewer", "page-viewer");
+      const wanted = await pillKind("#photo-viewer");
+      await page.locator('#photo-viewer [data-viewer="close"]').click();
+      await page.waitForTimeout(600);
+      if (await shown() !== wanted) fail("page-viewer", `the viewer said ${wanted} and the page shows ${await shown()}`);
+    } else fail("page-viewer", "the viewer does not open");
+    await page.evaluate(() => sessionStorage.clear());
+    await open(found.view);
+    if (await page.locator("#photo-immersive").count()) {
+      await page.locator('.immersive-bar [data-color-version="original"]').click();
+      await page.waitForTimeout(700);
+      await check("immersive");
+      // The gallery follows the choice of the session.
+      const id = found.view.match(/\d+/)[0];
+      await open("/gallery/");
+      const tile = page.locator(`img[src*="/photos/${id}/image/"]`).first();
+      if (await tile.count() && !(await tile.getAttribute("src")).includes("/original/")) fail("session", "the gallery does not follow the choice");
+    }
+    await page.evaluate(() => sessionStorage.clear());
+  }
+
+  // 6. A visit without connection: every version is on the phone; changing it keeps the zoom.
+  await size(390);
+  await open("/visits/new/");
+  if (!(await page.locator(".visit-ready").count())) {
+    await page.locator('.visit-choice:has([name="person"])').first().click();
+    await page.locator(".visit-ready").waitFor({ timeout: 15000 });
+  }
+  await page.waitForTimeout(400);
+  if (await page.locator(".visit-photo").count() < 2) {
+    await page.click('[data-open-sheet="visit-picker"]');
+    await page.locator('[hx-get*="who=all"]').click();
+    await page.waitForTimeout(600);
+    for (const index of [0, 1]) await page.locator(".visit-pick").nth(index).click();
+    await page.click('.visit-picker-bar [type="submit"]');
+    await page.waitForFunction(() => document.querySelectorAll(".visit-photo").length > 1);
+    await page.waitForTimeout(400);
+  }
+  await check("prepare");
+  await page.click(".visit-ready button");
+  await page.waitForURL(/\/visits\/\d+\/$/);
+  await page.waitForTimeout(800);
+  if (await page.locator("[data-visit-mic]").isVisible()) await page.click("[data-visit-mic]");
+  try {
+    await page.waitForFunction(() => document.querySelectorAll('[data-visit-check][data-state="ok"]').length === 3, null, { timeout: 45000 });
+  } catch (error) {
+    fail("visit", `checks: ${await page.locator(".visit-checks").innerText()}`);
+    return;
+  }
+  await context.setOffline(true);
+  await page.reload();
+  await page.locator("[data-visit-start]").click();
+  await page.locator("[data-visit-mode]").waitFor();
+  await page.waitForTimeout(900);
+  await check("visit");
+  const overlaps = await page.evaluate(() => {
+    const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+    const pill = rect(".visit-version");
+    return [".visit-faces", ".visit-hint", ".visit-pill"].filter((selector) => {
+      const other = rect(selector);
+      return pill.left < other.right && pill.right > other.left && pill.top < other.bottom && pill.bottom > other.top;
+    }).concat(pill.height < 48 ? [`height ${pill.height}`] : []);
+  });
+  if (overlaps.length) fail("visit", `the pill is over ${overlaps.join(", ")}`);
+  const state = () => page.evaluate(() => { const image = document.querySelector("[data-visit-image]"); return { place: image.style.transform, src: image.getAttribute("src"), loaded: image.complete && image.naturalWidth > 0 }; });
+  const everyVersion = async (name) => {
+    const seen = new Set();
+    for (let step = 0; step < 3; step += 1) {
+      const before = await state();
+      await page.click(".visit-version");
+      await page.waitForTimeout(500);
+      const after = await state();
+      if (after.place !== before.place) fail(name, "the zoom or the place changes with the version");
+      if (after.src === before.src || !after.loaded) fail(name, `the version does not load without connection: ${after.src}`);
+      seen.add(after.src);
+    }
+    if (seen.size !== 3) fail(name, `${seen.size} versions of 3`);
+  };
+  const face = page.locator("[data-visit-faces] button[data-face]").first();
+  if (await face.count()) {
+    await face.click();
+    await page.waitForTimeout(600);
+  }
+  await everyVersion("visit-zoom");
+  await check("visit-zoom");
+  await page.click(".visit-whole");
+  await page.waitForTimeout(600);
+  const counter = () => page.locator("[data-visit-counter]").innerText();
+  const first = await counter();
+  await page.mouse.move(280, 400);
+  await page.mouse.down();
+  await page.mouse.move(80, 404, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  if (await counter() === first) fail("visit", "the photo does not change");
+  await everyVersion("visit-next");
+  await context.setOffline(false);
 }
 
 // A visit from beginning to end (docs/spec/visits.md): prepared, kept on the phone, done
@@ -3318,7 +3538,7 @@ for (const variant of variants) {
     addPhoto: addPhotoFlows, galleryNav: galleryNavFlows, galleryFilters: galleryFiltersFlows, stories: storiesFlows, lifeDates: lifeDatesFlows,
     thenNow: thenNowFlows, restore: restoreFlows, paidAi: paidAiFlows, familySites: familySiteFlows, external: externalFlows, celebrations: celebrationFlows, mobileScan: mobileScanFlows, galleryPrefs: galleryPrefsFlows, archiveCard: archiveCardFlows, adminHome: adminHomeFlows, home: homeFlows, push: pushFlows, anecdotes: anecdotesFlows, whatsNew: whatsNewFlows, imageCache: imageCacheFlows, galleryWeight: galleryWeightFlows, galleryReturn: galleryReturnFlows, facesCleanup: facesCleanupFlows,
     photoView: photoViewFlows, eyes: eyeFlows, eventDetail: eventDetailFlows, reviewQueue: reviewQueueFlows,
-    segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows, selectionBar: selectionBarFlows, eventFromSelection: eventFromSelectionFlows, sameMoment: sameMomentFlows, eventDescription: eventDescriptionFlows, compareAlso: compareAlsoFlows, dateEstimate: dateEstimateFlows, visits: visitsFlows,
+    segmentedTabs: segmentedTabsFlows, pageTitles: pageTitlesFlows, placeholders: placeholdersFlows, selectionBar: selectionBarFlows, eventFromSelection: eventFromSelectionFlows, sameMoment: sameMomentFlows, eventDescription: eventDescriptionFlows, compareAlso: compareAlsoFlows, dateEstimate: dateEstimateFlows, visits: visitsFlows, versions: versionsFlows,
   };
   if (onlyPages.length) {
     // Only these pages (and the flows in UI_FLOWS, if any): a change that touches a few screens.

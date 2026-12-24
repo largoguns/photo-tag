@@ -148,6 +148,7 @@ def fingerprint(image, photo):
 def _read(photo):
     """The 400 px thumbnail (enough for both fingerprints), or the photo itself."""
     thumb = thumb_path(photo.file_name, settings.THUMBNAIL_SIZES[0])
+    # original on purpose (best-version-everywhere.md)
     for path in (thumb, photo_path(photo.file_name)):
         image = cv2.imread(str(path))
         if image is not None:

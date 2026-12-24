@@ -13,7 +13,7 @@ from django.urls import reverse
 from PIL import Image
 
 from catalog.models import MissingThumbnail, PhotoVariant
-from catalog.services import thumbnails, variant_storage
+from catalog.services import display, thumbnails, variant_storage
 from catalog.templatetags.catalog_tags import tile_sizes
 from scanner.services import geo_match, images, scene, scene_v2
 
@@ -32,7 +32,9 @@ def _jpeg(width=800, height=600, colour=(30, 120, 200)):
 def _variant(photo, kind, user=None):
     prefix = "restored" if kind == PhotoVariant.Kind.RESTORED else variant_storage.PREFIX
     key, _size = variant_storage.store(_jpeg(colour=(10, 20, 30 + len(kind))), prefix)
-    return PhotoVariant.objects.create(photo=photo, kind=kind, engine="classic", image_key=key)
+    found = PhotoVariant.objects.create(photo=photo, kind=kind, engine="classic", image_key=key)
+    display.refresh(photo)
+    return found
 
 
 def _block(client):
@@ -83,22 +85,17 @@ def test_gallery_tiles_offer_three_sizes_and_sizes_auto(client, photo, alice):
 
 
 @pytest.mark.parametrize(
-    ("kind", "choice", "view"),
-    [
-        (PhotoVariant.Kind.COLORIZED, "gallery_colorized", "color_image"),
-        (PhotoVariant.Kind.RESTORED, "gallery_restored", "restored_image"),
-    ],
+    ("kind",),
+    [(PhotoVariant.Kind.COLORIZED,), (PhotoVariant.Kind.RESTORED,)],
 )
-def test_colour_and_restored_tiles_are_immutable(client, photo, alice, kind, choice, view):
-    _variant(photo, kind)
-    setattr(alice, choice, True)
-    alice.save(update_fields=[choice])
+def test_colour_and_restored_tiles_are_immutable(client, photo, alice, kind):
+    variant = _variant(photo, kind)
     client.force_login(alice)
-    prefix = reverse(view, args=[photo.pk, "400"])
+    prefix = reverse("photo_image", args=[photo.pk, "400"])
     [tag] = [t for t in _imgs(_block(client)) if prefix in (_attr(t, "src") or "")]
     srcset = _attr(tag, "srcset")
     for size in ("400", "800", "1600"):
-        assert reverse(view, args=[photo.pk, size]) in srcset
+        assert f"{reverse('photo_image', args=[photo.pk, size])}?v=c{variant.pk}-" in srcset
     assert _attr(tag, "sizes").startswith("auto,")
     response = client.get(_attr(tag, "src").replace("&amp;", "&"))
     assert response.status_code == 200
@@ -124,15 +121,15 @@ def test_photo_image_800_is_served_and_a_missing_one_is_a_stand_in(client, photo
 
 
 @pytest.mark.parametrize(
-    ("kind", "view"),
-    [(PhotoVariant.Kind.COLORIZED, "color_image"), (PhotoVariant.Kind.RESTORED, "restored_image")],
+    ("kind", "shown"),
+    [(PhotoVariant.Kind.COLORIZED, "color"), (PhotoVariant.Kind.RESTORED, "restored")],
 )
-def test_variant_image_800(client, photo, alice, kind, view):
+def test_variant_image_800(client, photo, alice, kind, shown):
     from catalog import presenters
 
     variant = _variant(photo, kind)
     client.force_login(alice)
-    url = f"{reverse(view, args=[photo.pk, '800'])}?v="
+    url = f"{reverse('photo_image_kind', args=[photo.pk, '800', shown])}?v="
     url += presenters.image_version(photo, alice, variant)
     assert client.get(url)["Cache-Control"] == LONG
     variant_storage.thumb_path(variant.image_key, 800).unlink()

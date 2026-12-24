@@ -70,9 +70,10 @@ def image_response(
     return mark(response)
 
 
-def photo_image_response(request, *, photo, path, version, stem, size, stand_in=False):
+def photo_image_response(request, *, photo, path, version, stem, size, stand_in=False, kind=""):
     """A photo or one of its variants: the file itself or, with faces the user vetoed,
-    its blurred copy from the image cache (catalog/services/image_cache.py)."""
+    its blurred copy from the image cache (catalog/services/image_cache.py). `kind`: which
+    version it is (catalog/services/display.py), part of the ETag."""
     from catalog.services import image_cache, vetoes
 
     boxes = vetoes.faces_to_blur(request.user, photo)
@@ -86,7 +87,7 @@ def photo_image_response(request, *, photo, path, version, stem, size, stand_in=
     return image_response(
         request,
         version=version,
-        tag_parts=(size, image_cache.boxes_key(boxes) if boxes else ""),
+        tag_parts=(size, kind, image_cache.boxes_key(boxes) if boxes else ""),
         path=path,
         body=body,
         short=stand_in,

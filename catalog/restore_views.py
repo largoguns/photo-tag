@@ -11,10 +11,8 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required
 from catalog import busy, presenters
-from catalog.colorize_views import variant_image
 from catalog.models import ColorizeJob, Photo
 from catalog.services import colorize_jobs, variant_storage, vetoes
-from catalog.views import IMAGE_SIZES
 
 OPTION_KEYS = ("dust", "scratches", "color", "contrast", "grain", "sharpen")
 
@@ -233,13 +231,6 @@ def _variant_or_404(photo):
     if variant is None:
         raise Http404
     return variant
-
-
-def restored_image(request, pk, size):
-    if size not in IMAGE_SIZES:
-        raise Http404
-    photo = get_object_or_404(Photo, pk=pk)
-    return variant_image(request, photo, _variant_or_404(photo), size)
 
 
 def restored_download(request, pk):

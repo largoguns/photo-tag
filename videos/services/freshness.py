@@ -39,7 +39,7 @@ def is_stale(job):
     if not job.source_fingerprint:
         return False
     found = current_selection(job)
-    return found is not None and found.fingerprint() != job.source_fingerprint
+    return found is not None and found.fingerprint(job.versions) != job.source_fingerprint
 
 
 def refresh(job):
@@ -80,7 +80,7 @@ def create_again(job, user=None, **extra):
 
     extra: origin and replaces (automatic videos). Raises queue.VideoQueueError.
     """
-    options = dict(job.options or {})
+    options = dict(job.options or {}) | {"versions": job.versions}
     if job.source_type == Source.PERSON:
         return creation.create_person_video(user, job.person, options, **extra)
     if job.source_type == Source.EVENT:

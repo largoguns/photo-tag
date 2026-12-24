@@ -9,7 +9,7 @@ from io import BytesIO
 
 from PIL import Image
 
-from scanner.services.images import photo_path, thumb_path
+from catalog.services import display
 
 MAX_SIDE = 800
 # Blocks across the longer side for each level; the level after the last one is sharp.
@@ -17,13 +17,11 @@ LEVEL_BLOCKS = (6, 12, 20, 32, 64)
 SHARP = len(LEVEL_BLOCKS)
 
 
-def source_path(photo):
-    """The 1600 px thumbnail, or the photo itself if there is no thumbnail; None if
-    neither file exists."""
-    for path in (thumb_path(photo.file_name, 1600), photo_path(photo.file_name)):
-        if path.exists():
-            return path
-    return None
+def source_path(photo, user=None):
+    """The 1600 px thumbnail of the version `user` sees (docs/spec/display.md), or the
+    image itself without it; None if there is no file."""
+    path = display.path(photo, 1600, user=user)
+    return path if path.exists() else None
 
 
 def pixelate(image, blocks):
@@ -36,10 +34,10 @@ def pixelate(image, blocks):
     return small.resize((width, height), Image.Resampling.NEAREST)
 
 
-def render(photo, level=SHARP, blurred_faces=()):
+def render(photo, level=SHARP, blurred_faces=(), user=None):
     """JPEG bytes of `photo` at `level` (0 … SHARP), at most MAX_SIDE px; None if the
     photo file is missing. `blurred_faces`: face boxes vetoed by the player."""
-    path = source_path(photo)
+    path = source_path(photo, user)
     if path is None:
         return None
     with Image.open(path) as source:

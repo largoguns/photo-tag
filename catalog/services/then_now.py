@@ -442,6 +442,7 @@ def _prepare(now):
 
 def _process(now):
     photo = now.photo
+    # original on purpose (best-version-everywhere.md)
     then_image = cv2.imread(str(images.photo_path(photo.file_name)))
     if then_image is None:
         raise ValueError("the old photo is missing")

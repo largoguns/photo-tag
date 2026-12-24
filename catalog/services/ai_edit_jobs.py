@@ -545,6 +545,7 @@ def _source(job):
             image = cv2.imread(str(variant_storage.path(restored.image_key)), cv2.IMREAD_COLOR)
             if image is not None:
                 return image, "restored", restored
+    # original on purpose (best-version-everywhere.md)
     image = cv2.imread(str(images.photo_path(job.photo.file_name)), cv2.IMREAD_COLOR)
     if image is None:
         raise ColorizeError(_("No se pudo leer la foto."))
@@ -1297,6 +1298,7 @@ def _trial(provider, photo, operation, model):
     """One request → one AiTrial with Google's image as it came (on the photo's frame). A
     restoration keeps its conversation, so the version saved from it can be colorized as
     step 2 of the chat."""
+    # original on purpose (best-version-everywhere.md)
     image = cv2.imread(str(images.photo_path(photo.file_name)), cv2.IMREAD_COLOR)
     trial = AiTrial.objects.create(photo=photo, provider=ENGINE, model=model, operation=operation)
 

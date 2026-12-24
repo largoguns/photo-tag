@@ -120,7 +120,14 @@ def clean_options(data):
     return options
 
 
-def create(user, anecdote, options=None, replace=False, origin=VideoJob.Origin.MANUAL):
+def create(
+    user,
+    anecdote,
+    options=None,
+    replace=False,
+    origin=VideoJob.Origin.MANUAL,
+    versions=True,
+):
     """Queue the video of `anecdote`. Raises queue.VideoQueueError with the reason, or
     AlreadyHasVideo when it has one and `replace` was not confirmed."""
     if origin == VideoJob.Origin.MANUAL and not can_make(user, anecdote):
@@ -156,7 +163,8 @@ def create(user, anecdote, options=None, replace=False, origin=VideoJob.Origin.M
                 title=source.question_for(anecdote) or "",
                 year_from=anecdote.era_year,
                 year_to=anecdote.era_year,
-                source_fingerprint=source.fingerprint(anecdote, items, options["style"]),
+                versions=versions,
+                source_fingerprint=source.fingerprint(anecdote, items, options["style"], versions),
             )
     except IntegrityError:
         raise queue.VideoQueueError(_("El vídeo de esta anécdota ya se está generando.")) from None
@@ -193,7 +201,7 @@ def outdated(anecdote):
     if video is None:
         return False
     return video.source_fingerprint != source.fingerprint(
-        anecdote, style=anecdote_video.default_style()
+        anecdote, style=anecdote_video.default_style(), versions=video.versions
     )
 
 

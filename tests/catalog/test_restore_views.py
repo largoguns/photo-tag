@@ -12,7 +12,7 @@ from django.utils import translation
 
 from accounts.models import AuditLog
 from catalog.models import ColorizeBatch, ColorizeJob, FileCleanup, Photo, PhotoVariant
-from catalog.services import colorize_batches, colorize_jobs, variant_storage
+from catalog.services import colorize_batches, colorize_jobs, display, variant_storage
 from scanner.services import colorize, images, rotation
 from tests.catalog.test_colorize_jobs import FakeEngine
 from tests.catalog.test_photo_view import complete, is_view_mode, page  # noqa: F401
@@ -225,7 +225,7 @@ def test_three_versions_with_their_url(client, restored, alice):
     assert "?v=restored" in switch and "?v=color" in switch
     frame = content.split('id="photo-frame"', 1)[0].rsplit("<div", 1)[1]
     assert "show-restored" in frame
-    assert reverse("restored_image", args=[photo.pk, "1600"]) in content
+    assert reverse("photo_image_kind", args=[photo.pk, "1600", "restored"]) in content
     assert 'class="photo-facts colorized-panel restored-panel"' in content
     assert 'data-action="draw-face"' not in content  # cataloging is on the original
     assert reverse("restored_download", args=[photo.pk]) in content
@@ -317,7 +317,9 @@ def test_gallery_filters(client, dusty, alice, admin_user):
     assert other.pk not in gallery_ids(client, color="colorized")
 
 
-def test_restored_thumbnails_only_for_who_chose_them(client, restored, alice):
+def test_the_gallery_shows_the_best_version_unless_the_originals_are_preferred(
+    client, restored, alice
+):
     photo = restored.photo
     client.force_login(alice)
 
@@ -325,36 +327,18 @@ def test_restored_thumbnails_only_for_who_chose_them(client, restored, alice):
         response = client.get(reverse("gallery"), {"block": "0"}, HTTP_HX_REQUEST="true")
         return response.content.decode()
 
-    restored_url = reverse("restored_image", args=[photo.pk, "400"])
-    assert restored_url not in thumbnail()
-    client.post(reverse("profile"), {"save_gallery": "1", "gallery_restored": "1"})
-    alice.refresh_from_db()
-    assert alice.gallery_restored
-    assert restored_url in thumbnail()
-
-
-def test_colour_thumbnails_only_for_who_chose_them_and_over_the_restored(client, restored, alice):
-    photo = restored.photo
+    assert f"?v=c{restored.pk}-" in thumbnail()
     old = PhotoVariant.objects.create(photo=photo, engine="zhang2016", image_key="old.jpg")
     newest = PhotoVariant.objects.create(photo=photo, engine="ddcolor", image_key="new.jpg")
-    client.force_login(alice)
-
-    def thumbnail():
-        response = client.get(reverse("gallery"), {"block": "0"}, HTTP_HX_REQUEST="true")
-        return response.content.decode()
-
-    colour_url = reverse("color_image", args=[photo.pk, "400"])
-    restored_url = reverse("restored_image", args=[photo.pk, "400"])
-    assert colour_url not in thumbnail()
-    client.post(
-        reverse("profile"), {"save_gallery": "1", "gallery_restored": "1", "gallery_colorized": "1"}
-    )
-    alice.refresh_from_db()
-    assert alice.gallery_colorized and alice.gallery_restored
+    display.refresh(photo)
     html = thumbnail()
     # The colour version wins, the newest one (the one the photo page shows first).
-    assert colour_url in html and restored_url not in html
-    assert f"c{newest.pk}-" in html and f"c{old.pk}-" not in html
+    assert f"?v=c{newest.pk}-" in html
+    assert f"c{old.pk}-" not in html and f"c{restored.pk}-" not in html
+    client.post(reverse("profile"), {"save_photos": "1", "prefer_original": "1"})
+    alice.refresh_from_db()
+    assert alice.prefer_original
+    assert f"?v={photo.image_version}" in thumbnail() and "?v=c" not in thumbnail()
 
 
 # --- Batches ------------------------------------------------------------------------------

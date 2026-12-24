@@ -33,6 +33,7 @@
           {% for seconds in pauses %}<label><input type="radio" name="pause" value="{{ seconds }}"{% if values.pause == seconds %} checked{% endif %}><span><span>{% blocktranslate %}{{ seconds }} s{% endblocktranslate %}</span></span></label>{% endfor %}
         </div>
       </fieldset>{% endif %}
+      <label class="checkbox"><input type="checkbox" name="versions"{% if versions %} checked{% endif %}><span class="video-music-mode"><span>{% translate "Usar versiones mejoradas" %}</span><span class="muted video-music-hint">{% translate "Las fotos en color o restauradas, si las tienen." %}</span></span></label>
     </section>
     <section class="card stack video-music" aria-labelledby="video-music-title">
       <h2 id="video-music-title">{% translate "Música" %}</h2>

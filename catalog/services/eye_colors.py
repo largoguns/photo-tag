@@ -215,6 +215,7 @@ def measure_pending(limit=None, today=None):
         by_photo.setdefault(face.photo_id, []).append(face)
     for photo_faces in by_photo.values():
         photo = photo_faces[0].photo
+        # original on purpose (best-version-everywhere.md)
         image = cv2.imread(str(images.photo_path(photo.file_name)), cv2.IMREAD_COLOR)
         lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB) if image is not None else None
         for face in photo_faces:

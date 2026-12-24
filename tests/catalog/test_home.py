@@ -282,8 +282,9 @@ def test_a_bounded_number_of_queries(album, alice, client, django_assert_max_num
     client.force_login(alice)
     client.get(reverse("home"))  # fills the caches and today's memory
     # Session, menu and avatars included, and the feature usage's single upsert; the faces
-    # of the decade covers and of the next step's photo, for their focal points.
-    with django_assert_max_num_queries(23):
+    # of the decade covers and of the next step's photo, for their focal points; and the
+    # versions of the two large photos, for their switch (docs/spec/display.md).
+    with django_assert_max_num_queries(25):
         client.get(reverse("home"))
 
 

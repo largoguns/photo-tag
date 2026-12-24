@@ -119,7 +119,7 @@ robots.txt            Disallow: /
 - **Personas**: el círculo, con avatar (recorte de cara de una foto incluida), nombre y años de vida si se conocen ([fechas de vida](life-dates.md)), agrupado por generación. Las personas de fuera del círculo no tienen página propia.
 - **Persona**: avatar, nombre, años, parentescos dentro del círculo («Hija de…», «Pareja de…») y sus fotos incluidas, por fecha.
 - **Visor de foto**:
-  - la imagen, con el selector **«Original · Restaurada · Color»** si la foto tiene esas versiones (la restaurada que tenga, sea del motor que sea; y la coloreada del estilo marcado como preferido, o la más reciente), con el mismo fundido que la aplicación;
+  - la imagen, con el selector **«Original · Restaurada · Color»** si la foto tiene esas versiones (la más reciente de cada una). Se abre por la mejor ([display.md](display.md)), con el mismo fundido que la aplicación;
   - debajo, las personas que salen (las del círculo enlazan a su página) y, al tocar «Mostrar caras», sus recuadros con el nombre;
   - fecha aceptada (con su precisión: «Verano de 1974», «Hacia 1960»), eventos (solo el tipo, sin la descripción libre) y lugar aceptado (solo el nombre);
   - anterior y siguiente (dentro de la página desde la que se llegó), deslizamiento en el móvil y teclado.

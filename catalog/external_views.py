@@ -13,6 +13,7 @@ from catalog import busy
 from catalog.models import ExternalUpload, Photo
 from catalog.services import (
     colorize_jobs,
+    display,
     external_prompts,
     external_versions,
     variant_storage,
@@ -68,9 +69,12 @@ def ai_chat_panel(request, pk):
             "restore_prompt": external_prompts.RESTORE,
             "colorize_prompt": external_prompts.COLORIZE,
             "max_hint": external_prompts.MAX_HINT,
-            "image_url": reverse("photo_image", args=[photo.pk, "full"])
-            + f"?v={photo.image_version}",
-            "restored_url": reverse("restored_image", args=[photo.pk, "full"]) if restored else "",
+            "image_url": display.url(photo, "full", display.ORIGINAL, user=request.user),
+            "restored_url": display.kind_url(
+                photo.pk, "full", display.RESTORED, display.variant_stem(restored)
+            )
+            if restored
+            else "",
         },
     )
 

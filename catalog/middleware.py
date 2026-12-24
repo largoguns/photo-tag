@@ -3,7 +3,7 @@
 import re
 from collections import namedtuple
 
-from catalog.services import image_cache, vetoes
+from catalog.services import display, image_cache, vetoes
 
 PLACEHOLDER = re.compile(rb"__fv(\d+)__")
 FILLED_TYPES = ("text/html", "application/json")
@@ -44,11 +44,13 @@ def versions_for(face_ids, user):
 
     key = vetoes.image_key(user) if user is not None and user.is_authenticated else ""
     rows = Face.objects.filter(pk__in=face_ids).values_list(
-        "pk", "x", "y", "w", "h", "photo__image_version"
+        "pk", "x", "y", "w", "h", *(f"photo__{name}" for name in display.FIELDS)
     )
     return {
-        pk: image_cache.face_version(Box(x, y, w, h), image_version, key)
-        for pk, x, y, w, h, image_version in rows
+        pk: image_cache.face_version(
+            Box(*box), display.stamp(dict(zip(display.FIELDS, shown, strict=True)), user=user), key
+        )
+        for pk, *box, shown in ((*row[:5], row[5:]) for row in rows)
     }
 
 

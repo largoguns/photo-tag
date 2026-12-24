@@ -702,5 +702,16 @@
       "en": "In «Visits» (in your menu) choose who you are going to see and we suggest a few photos with questions for each one. Take them on your phone: they work without a connection, you tap a face to see it up close, and what they tell you is recorded. At home it uploads by itself; then you go through what they told photo by photo, in their own voice, and what you accept reaches the family to vote on. On each person's page, «Voices» gathers everything they have told."
     },
     "link": {"url": "/visits/", "label": {"es": "Abrir Visitas", "en": "Open Visits"}}
+  },
+  {
+    "seq": 52,
+    "id": "best-version",
+    "date": "2026-12-24",
+    "icon": "palette",
+    "title": {"es": "Cada foto, en su mejor versión", "en": "Every photo at its best"},
+    "body": {
+      "es": "Si una foto tiene versión en color o restaurada, ahora se ve así en toda la aplicación: en la galería, en Inicio, en los eventos, en las caras y en los vídeos nuevos. Cuando la foto sale en grande, toca el nombre de la versión («Color», «Restaurada» u «Original») para cambiar a otra. Si prefieres ver siempre las originales, actívalo en Mi perfil → «Fotos».",
+      "en": "If a photo has a colour or restored version, you now see it that way across the whole app: in the gallery, on Home, in events, in faces and in new videos. When the photo is shown large, tap the name of the version («Colour», «Restored» or «Original») to switch to another. If you would rather always see the originals, turn it on in My profile → «Photos»."
+    }
   }
 ]

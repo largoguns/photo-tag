@@ -303,6 +303,7 @@ def source_image(photo):
             image = None
         if image is not None and image.shape[:2] == (photo.height, photo.width):
             return image
+    # original on purpose (best-version-everywhere.md)
     return cv2.imread(str(images.photo_path(photo.file_name)), cv2.IMREAD_COLOR)
 
 

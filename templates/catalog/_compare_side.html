@@ -1,15 +1,11 @@
 {% load i18n catalog_tags %}
 {# One side of the comparison: the photo (or the face) and what it has. Tapping it opens it #}
 {# full screen with the viewer's zoom. `reference`: the photo the suggestion came from. #}
-{% url 'photo_image' side.photo.pk 1600 as full_src %}
-<button type="button" class="compare-figure" data-compare-zoom data-src="{{ full_src }}?v={{ side.photo.image_version }}{{ image_key }}" data-width="{{ side.photo.width }}" data-height="{{ side.photo.height }}"
-        aria-label="{% translate 'Ver a pantalla completa' %}" title="{% translate 'Ver a pantalla completa' %}">
-  {% if side.face %}
-  <img src="{% face_url side.face.pk %}" alt="" loading="lazy" width="240" height="240">
-  {% else %}
-  <img src="{{ full_src }}?v={{ side.photo.image_version }}{{ image_key }}" alt="" loading="lazy">
-  {% endif %}
-</button>
+{% if side.face %}
+{% photo_full_block side.photo zoom=True link_class="compare-figure" image=False switch=False %}<img src="{% face_url side.face.pk %}" alt="" loading="lazy" width="240" height="240">{% endphoto_full_block %}
+{% else %}
+{% photo_full side.photo zoom=True link_class="compare-figure" %}
+{% endif %}
 <dl class="compare-facts">
   {% if reference and suggestion %}<div class="compare-suggested"><dt>{% translate "Sugerido" %}</dt><dd>{{ suggestion.text }}</dd></div>{% endif %}
   <div><dt>{% translate "Personas" %}</dt><dd>{% if side.people %}{{ side.people|join:", " }}{% else %}<span class="muted">{% translate "Nadie identificado" %}</span>{% endif %}</dd></div>

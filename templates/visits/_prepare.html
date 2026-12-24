@@ -58,7 +58,7 @@
     {% for row in rows %}
     <li class="card visit-photo" id="visit-photo-{{ row.pk }}">
       <div class="visit-photo-image">
-        <a href="{% url 'photo_detail' row.photo_id %}" target="_blank" rel="noopener"><img src="{% url 'photo_image' row.photo_id 400 %}?v={{ row.photo.image_version }}{{ image_key }}" alt="{% blocktranslate with id=row.photo_id %}Foto {{ id }}{% endblocktranslate %}" loading="lazy" width="{{ row.photo.width }}" height="{{ row.photo.height }}"></a>
+        {% url 'photo_detail' row.photo_id as photo_url %}{% blocktranslate with id=row.photo_id asvar alt %}Foto {{ id }}{% endblocktranslate %}{% photo_full row.photo href=photo_url new_tab=True size=800 alt=alt compact=True %}
         <span class="visit-number" aria-hidden="true">{{ forloop.counter }}</span>
       </div>
       <div class="visit-photo-main">
